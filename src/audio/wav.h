@@ -35,7 +35,8 @@ struct WavFile {
 };
 
 // Writes the sound (from ToPcm24) to a new file in the folder, under RecordingName. Creates the folder if it
-// is not there. Never touches a file that is, and leaves none behind that is not complete.
+// is not there. Never touches a file that is, and leaves none behind that is not complete. It goes where the user may
+// write without being elevated, whatever Mixbar may (core/as_user.h).
 WavFile WriteWav(const std::wstring& folder, const std::wstring& what, const SYSTEMTIME& at, const std::vector<uint8_t>& pcm);
 
 }  // namespace mixbar::audio

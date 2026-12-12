@@ -37,7 +37,8 @@ std::optional<audio::CaptureSource> g_startWith;  // see StartReplayWithMixbar
 std::wstring MusicFolder() {
     PWSTR path = nullptr;
     std::wstring folder;
-    if (SUCCEEDED(SHGetKnownFolderPath(FOLDERID_Music, KF_FLAG_CREATE, nullptr, &path))) folder = path;
+    // Only where it is; WriteWav makes it, as the user (see core/as_user.h).
+    if (SUCCEEDED(SHGetKnownFolderPath(FOLDERID_Music, KF_FLAG_DONT_VERIFY, nullptr, &path))) folder = path;
     CoTaskMemFree(path);
     return folder;
 }

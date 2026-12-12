@@ -7,6 +7,8 @@
 #include <cstdio>
 #include <mutex>
 
+#include "core/as_user.h"
+
 namespace mixbar {
 
 namespace {
@@ -31,6 +33,8 @@ void CloseFile() {
 // took 5 to 8 ms for each line on the developer's machine, and over 100 when it was busy. Others may read it,
 // add to it (a second Mixbar started for a check) or delete it in the meantime.
 bool EnsureOpen() {
+    const as_user::Scope user;  // for finding and opening it; what is written goes through the handle
+    if (!user) return false;
     // Deleted, or thrown into the recycle bin, which only moves it: start another.
     if (g_file != INVALID_HANDLE_VALUE && GetFileAttributesW(g_path.c_str()) == INVALID_FILE_ATTRIBUTES) CloseFile();
     if (g_file != INVALID_HANDLE_VALUE) return true;
@@ -51,16 +55,12 @@ void SetDataDir(const std::wstring& dir) {
 std::wstring DataDir() {
     static std::wstring dir = [] {
         std::wstring d = g_dataDir;
-        if (!d.empty()) {
-            SHCreateDirectoryExW(nullptr, d.c_str(), nullptr);
-            return d;
-        }
         PWSTR base = nullptr;
-        if (SUCCEEDED(SHGetKnownFolderPath(FOLDERID_LocalAppData, KF_FLAG_CREATE, nullptr, &base))) {
+        // Only where it is; making it is for MakeFolder (see core/as_user.h).
+        if (d.empty() && SUCCEEDED(SHGetKnownFolderPath(FOLDERID_LocalAppData, KF_FLAG_DONT_VERIFY, nullptr, &base)))
             d = std::wstring(base) + L"\\Mixbar";
-            CoTaskMemFree(base);
-            CreateDirectoryW(d.c_str(), nullptr);
-        }
+        CoTaskMemFree(base);
+        if (!d.empty()) as_user::MakeFolder(d);
         return d;
     }();
     return dir;
@@ -70,8 +70,9 @@ void LogInit(const std::wstring& path, unsigned long long most) {
     std::lock_guard<std::mutex> hold(g_lock);
     CloseFile();
     g_path = path;
+    const as_user::Scope user;
     WIN32_FILE_ATTRIBUTE_DATA file;
-    if (!path.empty() && GetFileAttributesExW(path.c_str(), GetFileExInfoStandard, &file) &&
+    if (user && !path.empty() && GetFileAttributesExW(path.c_str(), GetFileExInfoStandard, &file) &&
         (static_cast<unsigned long long>(file.nFileSizeHigh) << 32 | file.nFileSizeLow) > most)
         MoveFileExW(path.c_str(), (path + L".old").c_str(), MOVEFILE_REPLACE_EXISTING);
 }
