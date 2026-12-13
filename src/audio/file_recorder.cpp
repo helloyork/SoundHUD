@@ -157,7 +157,7 @@ struct FileRecorder::Job {
         int64_t at = 0, lost = 0;
         bool awake = false;
         constexpr int64_t kWakes = static_cast<int64_t>(kWaking * kRate);
-        std::vector<Frame> part(kRate / 2);
+        std::vector<Frame> part(static_cast<size_t>(std::max<int64_t>(kWakes, kRate / 2)));
         for (Ticks end = 0; wrong == ERROR_SUCCESS && !end;) {
             WaitForSingleObject(wake, kEveryMs);
             end = stop;

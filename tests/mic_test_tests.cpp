@@ -163,6 +163,22 @@ TEST(MicTestRecordsPlaysAndSays) {
     CHECK(b.test->Now() == MicTest::Stage::Idle && b.at.clock->Alarms() == 0);
 }
 
+TEST(MicTestPlaysNoClickWhereTheDeviceWokeUpLate) {
+    Bench b;
+    b.at.Sector();
+    b.Begin();
+    std::vector<Frame> sound(static_cast<size_t>(5.5 * kRate), Frame{0.5f, 0.5f});
+    const auto hole = sound.begin() + static_cast<ptrdiff_t>(1.6 * kRate);
+    std::fill(hole, hole + 3 * kRate / 1000, Frame{});
+    b.ring->Append(b.Now(), sound.data(), sound.size(), false);
+    b.at.clock->Pass(5.5);
+    CHECK(b.test->Now() == MicTest::Stage::Playing);
+    float steepest = std::fabs(b.played[0].left);
+    for (size_t i = 1; i < 2 * kRate; ++i) steepest = std::max(steepest, std::fabs(b.played[i].left - b.played[i - 1].left));
+    CHECK(steepest < 0.01f);
+    CHECK(std::count(b.played.begin() + kRate, b.played.begin() + 2 * kRate, Frame{}) >= 3 * kRate / 1000);  // it is in there
+}
+
 TEST(MicTestIsStoppedAndBegunAnew) {
     Bench b;
     b.Begin();
