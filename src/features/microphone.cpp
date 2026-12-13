@@ -263,6 +263,13 @@ void Microphone::SetMuted(bool muted, std::function<void(MicOutcome)> done) {
     Follow();
 }
 
+void Microphone::GiveBack(std::function<void(MicOutcome)> done) {
+    if (closed_) return;
+    if (Now() == State::Unknown) return WhenKnown([this, done = std::move(done)] { GiveBack(done); });
+    if (talk_.Key()) return SetMuted(false, std::move(done));  // and waits for the key
+    Act([&] { mute_->GiveBack(std::move(done)); });
+}
+
 void Microphone::Toggle(HWND window) {
     WhenKnown([this, window] {
         const State now = Now();
