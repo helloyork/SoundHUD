@@ -23,6 +23,17 @@
 //        be in the level
 //   record overlap <file> <file> ...
 //        whether each file goes on where the one before it was: the same sound, only later
+//   record file <source> <seconds> <path>
+//        records straight into this file. Says how long it is twice a second
+//   record listen <recording device> <part of an output's id> <seconds>
+//        lets the microphone be heard on that output, which may not be the default one, and records both. They have to carry a
+//        1000 Hz tone in pulses, 900 ms on and 100 off: how much later each comes out than it went in, and whether the
+//        tone is ever anything but a sine, is printed every minute and at the end. What happens in the first 30 s, in which it
+//        finds out how punctual the devices are, is printed but not judged
+//   record play <file> <part of an output's id> [--stop s]
+//        plays a file once, on an output that is not the default one
+//   record costs <recording device> <part of an output's id>
+//        what each thing that can be done with a microphone costs while it is done, and what is left afterwards
 //   record exclusive <part of its id> <seconds>
 //        takes a device for itself and plays silence, as some players do. Refuses the default device
 //
@@ -43,11 +54,20 @@
 #include <cstdio>
 #include <cstring>
 #include <fstream>
+#include <functional>
+#include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
 #include "audio/capture.h"
 #include "audio/devices.h"
+#include "audio/file_recorder.h"
+#include "audio/master_volume.h"
+#include "audio/mic_listen.h"
+#include "audio/mic_mute.h"
+#include "audio/play_once.h"
+#include "audio/recorders.h"
 #include "core/log.h"
 #include "core/reach.h"
 #include "core/ui_thread.h"
@@ -228,6 +248,23 @@ int CaptureThreads() {
     return n;
 }
 
+// Looking at all threads there are costs more than recording does, so the time is taken before that, and
+// begins to count after it.
+struct Meter {
+    double since = 0, cpu = 0;
+    void Begin() {
+        cpu = CpuMs();
+        since = Ms();
+    }
+    void Report(const wchar_t* when) {
+        const double used = CpuMs() - cpu, passed = Ms() - since;
+        const Usage u = Measure();
+        Print(Fmt(L"%-34ls %8.2f ms CPU in %5.1f s = %.4f %% of a core | %2d threads, %d capturing | %4u handles | %6.1f MB private, %6.1f MB in memory",
+                  when, used, passed / 1000, used / passed * 100, u.threads, CaptureThreads(), u.handles, u.privateMb, u.workingMb));
+        Begin();
+    }
+};
+
 int Cost() {
     audio::CaptureSource source;
     if (!ReadSource(Arg(1), &source)) return 2;
@@ -235,20 +272,9 @@ int Cost() {
     Store settings;
     settings.Section(L"replay").Set(L"seconds", static_cast<int>(keep));
     Replay replay(settings);
-    // Looking at all threads there are costs more than recording does, so the time is taken before that, and
-    // begins to count after it.
-    double since = 0, cpu = 0;
-    const auto begin = [&] {
-        cpu = CpuMs();
-        since = Ms();
-    };
-    const auto report = [&](const wchar_t* when) {
-        const double used = CpuMs() - cpu, passed = Ms() - since;
-        const Usage u = Measure();
-        Print(Fmt(L"%-34ls %8.2f ms CPU in %5.1f s = %.4f %% of a core | %2d threads, %d capturing | %4u handles | %6.1f MB private, %6.1f MB in memory",
-                  when, used, passed / 1000, used / passed * 100, u.threads, CaptureThreads(), u.handles, u.privateMb, u.workingMb));
-        begin();
-    };
+    Meter meter;
+    const auto begin = [&] { meter.Begin(); };
+    const auto report = [&](const wchar_t* when) { meter.Report(when); };
     {  // Once before counting: what Windows loads for recording stays loaded.
         replay.Start(source);
         Pump(500);
@@ -564,6 +590,261 @@ int Overlap() {
     return bad ? 1 : 0;
 }
 
+// ---------------------------------------------------------------- the microphone
+
+// An output that nobody is listening to.
+std::wstring SilentOutput(const std::wstring& part) {
+    std::wstring id;
+    for (const audio::OutputDevice& d : audio::ListOutputs())
+        if (!part.empty() && !d.roles && d.id.find(part) != std::wstring::npos) id = d.id;
+    if (id.empty()) Print(L"no such output, or it is a default one");
+    return id;
+}
+
+int RecordFile() {
+    audio::CaptureSource source;
+    if (!ReadSource(Arg(1), &source) || Arg(3).empty()) return 2;
+    const double start = Ms();
+    std::unique_ptr<audio::FileRecorder> recorder;
+    audio::CaptureState told;
+    recorder = std::make_unique<audio::FileRecorder>(source, [path = Arg(3)](int attempt) {
+        const size_t dot = path.rfind(L'.');
+        return attempt == 1 ? path : path.substr(0, dot) + Fmt(L" (%d)", attempt) + path.substr(dot);
+    }, [&] {
+        if (recorder->State() == told) return;
+        told = recorder->State();
+        Print(Fmt(L"%8.0f ms  %ls", Ms() - start, Describe(told).c_str()));
+    });
+    const double end = start + _wtof(Arg(2).c_str()) * 1000;
+    while (Ms() < end && !recorder->Ended()) {
+        PumpUntil(500, [&] { return Ms() >= end || recorder->Ended(); });
+        Print(Fmt(L"%8.0f ms  %.2f s in %ls", Ms() - start, recorder->Seconds(), recorder->Path().c_str()));
+    }
+    const double stopped = Ms();
+    recorder->Stop();
+    PumpUntil(5000, [&] { return recorder->Ended(); });
+    Print(Fmt(L"ended after %.0f ms with %.3f s, error %u", Ms() - stopped, recorder->Seconds(), recorder->Error()));
+    return recorder->Ended() && recorder->Error() == ERROR_SUCCESS ? 0 : 1;
+}
+
+int Play() {
+    Wav wav;
+    const std::wstring output = SilentOutput(Arg(2));
+    if (output.empty() || !ReadWav(Arg(1), &wav)) return 2;
+    std::vector<audio::Frame> sound(wav.left.size());
+    for (size_t i = 0; i < sound.size(); ++i) sound[i] = {static_cast<float>(wav.left[i]), static_cast<float>(wav.right[i])};
+    const double start = Ms(), stop = Number(L"--stop", 0);
+    std::optional<HRESULT> ended;
+    auto play = std::make_unique<audio::PlayOnce>(std::move(sound), [&](HRESULT hr) { ended = hr; }, output);
+    while (!ended && !(stop > 0 && Ms() - start > stop * 1000)) {
+        PumpUntil(500, [&] { return ended.has_value(); });
+        Print(Fmt(L"%8.0f ms  heard up to %.3f s", Ms() - start, play->Position()));
+    }
+    play.reset();
+    const bool gone = audio::WaitForCapturesToEnd(1000);
+    if (ended) Print(Fmt(L"ended after %.0f ms: 0x%08X", Ms() - start, static_cast<unsigned>(*ended)));
+    else Print(L"stopped");
+    return gone && (!ended || *ended == S_OK) ? 0 : 1;
+}
+
+// Follows a pulsed tone of 1000 Hz in a recording while it goes on.
+class Pulses {
+public:
+    std::vector<double> rises;  // when, in ms
+    double worst = 0;           // how far it was from a sine, as a part of its level
+    double worstAt = 0;
+
+    explicit Pulses(const audio::Ring& ring) : ring_(ring), at_(ring.End()) {}
+    // Looks at what has come since, as far as it is complete.
+    void Look() {
+        constexpr int kMs = audio::kRate / 1000, kPiece = 10 * kMs;  // a period is a millisecond
+        const audio::Ticks now = audio::Now();
+        const int64_t position = ring_.PositionAt(now);
+        const auto when = [&](double p) { return Ms() - (static_cast<double>(position) - p) / kMs; };
+        std::vector<audio::Frame> frames(static_cast<size_t>(kPiece));
+        for (; at_ + kPiece <= ring_.End(); at_ += kPiece) {
+            ring_.Read(at_, frames.data(), frames.size());
+            std::complex<double> all = 0, half[2];
+            double least = 1;
+            for (int m = 0; m < 10; ++m) {
+                std::complex<double> one = 0;
+                for (int i = 0; i < kMs; ++i) one += static_cast<double>(frames[static_cast<size_t>(m * kMs + i)].left) * std::polar(1.0, -2 * kPi * i / kMs);
+                one *= 2.0 / kMs;
+                all += one / 10.0;
+                half[m / 5] += one;
+                const double level = std::abs(one);
+                least = std::min(least, level);
+                // The edges take 5 ms: the moment at which it passes half of its level.
+                const double middle = static_cast<double>(at_ + m * kMs + kMs / 2);
+                if (last_ < kHalf && level >= kHalf) rises.push_back(when(middle - kMs * (level - kHalf) / (level - last_)));
+                last_ = level;
+            }
+            // Between pulses and at their edges it is not steady. The pieces before and after have to be as loud.
+            const bool loud = least > 0.9 * kFull;
+            if (loud && loudBefore_ && pendingOk_) Compare();
+            pending_ = frames;
+            pendingTone_ = all;
+            pendingTurn_ = std::arg(half[1] * std::conj(half[0])) / (kPiece / 2);
+            pendingOk_ = loud && loudBefore_;
+            pendingAt_ = when(static_cast<double>(at_));
+            loudBefore_ = loud;
+        }
+    }
+
+    static constexpr double kFull = 0.00316227766, kHalf = kFull / 2;  // -50 dBFS
+
+private:
+    void Compare() {
+        const double level = std::abs(pendingTone_);
+        for (size_t i = 0; i < pending_.size(); ++i) {
+            // As fast as it is: two clocks are brought together by playing a little faster or slower for a while.
+            const double turned = pendingTurn_ * (static_cast<double>(i) - static_cast<double>(pending_.size() - 1) / 2);
+            const double sine = (pendingTone_ * std::polar(1.0, 2 * kPi * static_cast<double>(i % 48) / 48 + turned)).real();
+            const double away = std::abs(pending_[i].left - sine) / level;
+            if (away > worst) worst = away, worstAt = pendingAt_;
+        }
+    }
+    const audio::Ring& ring_;
+    int64_t at_;
+    double last_ = 1;
+    std::vector<audio::Frame> pending_;
+    std::complex<double> pendingTone_;
+    double pendingTurn_ = 0;  // a sample
+    bool loudBefore_ = false, pendingOk_ = false;
+    double pendingAt_ = 0;
+};
+
+int Listen() {
+    const std::wstring output = SilentOutput(Arg(2));
+    audio::CaptureSource microphone, heard;
+    if (output.empty() || !ReadSource(L"input:" + Arg(1), &microphone)) return 2;
+    heard.kind = audio::CaptureSource::Kind::Output;
+    heard.device = output;
+    const double start = Ms(), seconds = _wtof(Arg(3).c_str());
+    std::unique_ptr<audio::MicListen> listen;
+    listen = std::make_unique<audio::MicListen>([&] {
+        static const wchar_t* const kKinds[] = {L"starting", L"running", L"no microphone", L"no permission", L"microphone in use", L"no output", L"output in use", L"failed"};
+        const audio::ListenState& s = listen->State();
+        Print(Fmt(L"%8.0f ms  %ls (0x%08X)", Ms() - start, kKinds[static_cast<int>(s.kind)], static_cast<unsigned>(s.error)));
+    }, microphone.device, output);
+    const audio::Capture in(microphone, 10), out(heard, 10);
+    Pump(2000);
+    Pulses went(*in.Sound()), came(*out.Sound());
+    std::vector<double> delays;
+    size_t matched = 0, from = 0, judged = 0;
+    int bad = 0, breaks = 0, breaksBefore = 0;
+    double worst = 0, worstAt = 0, firstMean = 0, lastMean = 0;
+    const auto report = [&](bool judge) {
+        if (delays.size() == from) {
+            Print(Fmt(L"%5.0f s  WRONG no pulses", (Ms() - start) / 1000));
+            ++bad;
+            return;
+        }
+        double sum = 0;
+        for (size_t i = from; i < delays.size(); ++i) sum += delays[i];
+        const double mean = sum / static_cast<double>(delays.size() - from);
+        const auto [least, most] = std::minmax_element(delays.begin() + static_cast<ptrdiff_t>(from), delays.end());
+        Print(Fmt(L"%5.0f s  %3zu pulses, heard %.2f ms after (%.2f to %.2f); its own account %.1f ms; %d breaks; furthest from a sine %.1f dB going in, %.1f dB coming out",
+                  (Ms() - start) / 1000, delays.size() - from, mean, *least, *most, listen->Delay() * 1000, listen->Breaks() - breaks, Db(went.worst), Db(came.worst)));
+        breaks = listen->Breaks();
+        if (!judge) breaksBefore = breaks, judged = delays.size();
+        else {
+            if (!firstMean) firstMean = mean;
+            lastMean = mean;
+            if (came.worst > worst) worst = came.worst, worstAt = came.worstAt;
+        }
+        from = delays.size();
+        went.worst = came.worst = 0;
+    };
+    double next = start + 30000;
+    bool settled = false;
+    while (Ms() - start < seconds * 1000) {
+        Pump(1000);
+        went.Look();
+        came.Look();
+        // Each comes out a moment after it went in, and they are a second apart.
+        for (; matched < went.rises.size(); ++matched) {
+            const double rise = went.rises[matched];
+            const auto it = std::lower_bound(came.rises.begin(), came.rises.end(), rise);
+            if (it == came.rises.end()) break;
+            if (*it - rise < 500) delays.push_back(*it - rise);
+            else Print(Fmt(L"WRONG the pulse at %.0f ms did not come out", rise - start)), ++bad;
+        }
+        if (Ms() >= next) {
+            report(settled);
+            settled = true;
+            next += 60000;
+        }
+    }
+    if (delays.size() > from + 5) report(settled);
+    if (delays.size() > judged) {
+        const auto [least, most] = std::minmax_element(delays.begin() + static_cast<ptrdiff_t>(judged), delays.end());
+        const int broke = listen->Breaks() - breaksBefore;
+        const bool steady = *most - *least < 12 && std::abs(lastMean - firstMean) < 3, whole = !broke && worst < 0.01;
+        Print(Fmt(L"%-5ls it stays the same: %.2f to %.2f ms, %+.2f from the first minute to the last", steady ? L"ok" : L"WRONG", *least, *most, lastMean - firstMean));
+        Print(Fmt(L"%-5ls nothing but the tone, without a click: %d breaks, the furthest from a sine %.1f dB at %.1f s", whole ? L"ok" : L"WRONG", broke, Db(worst),
+                  (worstAt - start) / 1000));
+        bad += !steady + !whole;
+    }
+    const double ending = Ms();
+    listen.reset();
+    Print(Fmt(L"letting go took %.3f ms", Ms() - ending));
+    return bad ? 1 : 0;
+}
+
+int Costs() {
+    const std::wstring output = SilentOutput(Arg(2));
+    audio::CaptureSource microphone;
+    if (output.empty() || !ReadSource(L"input:" + Arg(1), &microphone)) return 2;
+    const std::wstring file = Fmt(L"%ls\\record-costs-%u.wav", [] {
+        static wchar_t temp[MAX_PATH];
+        GetTempPathW(MAX_PATH, temp);
+        return temp;
+    }(), GetCurrentProcessId());
+    struct Thing {
+        const wchar_t* name;
+        std::function<std::shared_ptr<void>()> make;
+    };
+    audio::Recorders recorders;
+    audio::MicMute mute({}, {});
+    const Thing things[] = {
+        {L"the list of recording devices", [] { return std::make_shared<audio::InputWatch>([](const audio::InputList&) {}); }},
+        {L"its level", [&] {
+            auto volume = std::make_shared<audio::InputVolume>(microphone.device);
+            volume->Watch([] {});
+            return volume;
+        }},
+        {L"whether it is muted", [&] { return mute.Watch([] {}); }},
+        {L"who records", [&] { return recorders.Watch([](const audio::RecorderList&) {}); }},
+        {L"the sound, 5 s of it", [&] { return std::make_shared<audio::Capture>(microphone, 5); }},
+        {L"hearing it live", [&] { return std::make_shared<audio::MicListen>([] {}, microphone.device, output); }},
+        {L"into a file", [&] { return std::make_shared<audio::FileRecorder>(microphone, [file](int) { return file; }); }},
+        {L"playing a minute of silence", [&] { return std::make_shared<audio::PlayOnce>(std::vector<audio::Frame>(60 * audio::kRate), [](HRESULT) {}, output); }},
+    };
+    Meter meter;
+    for (const Thing& t : things) {  // once before counting: what Windows loads stays loaded
+        const auto it = t.make();
+        Pump(700);
+    }
+    DeleteFileW(file.c_str());
+    Pump(3000);
+    meter.Begin();
+    Pump(10000);
+    meter.Report(L"nothing");
+    for (const Thing& t : things) {
+        auto it = t.make();
+        Pump(20000);
+        meter.Report(t.name);
+        it.reset();
+        Pump(1000);
+        meter.Report(L"    the second after");
+        Pump(10000);
+        meter.Report(L"    the 10 s after that");
+        DeleteFileW(file.c_str());
+    }
+    return 0;
+}
+
 // ---------------------------------------------------------------- another program that wants the device
 
 int Exclusive() {
@@ -633,7 +914,12 @@ int wmain(int argc, wchar_t** argv) {
     else if (Arg(0) == L"analyse") rc = Analyse();
     else if (Arg(0) == L"overlap") rc = Overlap();
     else if (Arg(0) == L"exclusive") rc = Exclusive();
+    else if (Arg(0) == L"file") rc = RecordFile();
+    else if (Arg(0) == L"play") rc = Play();
+    else if (Arg(0) == L"listen") rc = Listen();
+    else if (Arg(0) == L"costs") rc = Costs();
     if (rc == 2) Print(L"see the top of tools/record/record.cpp");
+    audio::WaitForCapturesToEnd(3000);
     ui_thread::Shutdown();
     CoUninitialize();
     return rc;

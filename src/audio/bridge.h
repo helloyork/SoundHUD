@@ -20,11 +20,45 @@
 
 namespace mixbar::audio {
 
+// The most of something in the last five to ten minutes, or `least`: what a device has to be expected to do again. After one
+// bad moment that does not come back it goes down again, slowly, so that nobody hears it. But never below `least`, which is
+// one piece: as two clocks drift, each piece comes a little earlier than the one before, for an hour perhaps, and then
+// all of a sudden a whole piece late.
+class Habit {
+public:
+    explicit Habit(double least) : least_(least), most_(least) {}
+    void Saw(double value) { now_ = value > now_ ? value : now_; }
+    void Pass(double seconds);
+    double Most() const { return most_; }
+
+private:
+    const double least_;
+    double most_, before_ = 0, now_ = 0, since_ = 0;
+};
+
+// How much has to be waiting at an output device, so that it never runs dry before it asks for more. A sound card asks
+// each time it has taken a piece, and to have one more ready is enough. But some devices, virtual ones above all, take
+// two or more at once now and then and none for a while after that. That is found out as it happens: a little more than is
+// needed is always there, so a device that has left nothing at all wanted more than there was.
+class Supply {
+public:
+    explicit Supply(double period) : period_(period), taken_(period) {}
+    // The device asks, `passed` seconds after the last time, and so much is still waiting, in seconds. Returns how much
+    // should be waiting after it has been given more.
+    double Wanted(double passed, double queued);
+    int Dry() const { return dry_; }  // how often it had too little; not counting the beginning, when devices fill themselves
+
+private:
+    const double period_;
+    Habit taken_;
+    double left_ = 0;  // was waiting after the last time
+    int asked_ = 0, dry_ = 0;
+};
+
 class Bridge {
 public:
-    // The rates in frames a second, and how long the pieces are that the devices give and take, in seconds. The shorter
-    // these are, the sooner the sound is heard.
-    Bridge(int inRate, int outRate, double inPeriod, double outPeriod);
+    // The rates in frames a second, and how long the pieces are that come, in seconds.
+    Bridge(int inRate, int outRate, double inPeriod);
 
     // Sound that began at `at`. Pieces follow each other.
     void Write(Ticks at, const Frame* frames, size_t count);
@@ -48,7 +82,7 @@ private:
     Frame At(double position) const;
     void Render(double& position, double step, Frame* out, size_t count) const;
 
-    const double inRate_, outRate_, outPeriod_;
+    const double inRate_, outRate_;
     std::vector<float> filter_;  // kPhases + 1 rows of kTaps
 
     // What has been recorded and is still needed. Positions count input frames from the first ever written.
@@ -60,7 +94,10 @@ private:
     bool flowing_ = false;  // something is being played
     Frame last_;            // the last frame played
     double delay_ = 0, drift_ = 0;
-    double lateness_;       // how old the newest sound is at worst when some is needed
+    int late_ = 0;          // how many times in a row it was far too late
+    double leastLate_ = 0;  // and by how much at least
+    Habit lateness_;        // how old the newest sound is at worst when some is needed, and by how much that is too early
+    double ahead_ = 0;      // how much waits at the device after a piece has been read
     double oldest_ = 0;     // and how old the newest has become so far
     int64_t seen_ = 0;      // `end_` when last read
     int gaps_ = 0, jumps_ = 0;

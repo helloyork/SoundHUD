@@ -12,7 +12,7 @@
 
 namespace mixbar::audio {
 
-// Make it, and destroy it, on the UI thread. Neither waits for anything; destroying it stops the sound within some 30 ms.
+// Make it, and destroy it, on the UI thread. Neither waits for anything; destroying it stops the sound within some 50 ms.
 class PlayOnce {
 public:
     // `sound` is at kRate. `ended` is called on the UI thread when all of it has been heard, with S_OK, or when it cannot be

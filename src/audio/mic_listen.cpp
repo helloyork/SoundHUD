@@ -144,8 +144,14 @@ struct MicListen::Engine : std::enable_shared_from_this<Engine> {
     Stream in, out;
     ComPtr<IAudioCaptureClient> capture;
     ComPtr<IAudioRenderClient> render;
+    UINT32 room = 0;  // what the output can hold at most
     std::unique_ptr<Bridge> bridge;
-    int broken = 0;  // breaks of the bridges before this one
+    std::unique_ptr<Supply> supply;
+    int broken = 0;    // what the two of them had counted last
+    Ticks asked = 0;   // when the output did last
+    ComPtr<IAudioClock> clock;
+    UINT64 clockRate = 1, given = 0;  // frames, to the output since it was opened
+    double beyond = -1;  // how long the output keeps what it has taken before it is heard, by its own account
     Ticks expected = 0;
     float gain = 0;
     std::vector<Frame> part;
@@ -171,7 +177,11 @@ struct MicListen::Engine : std::enable_shared_from_this<Engine> {
         ComPtr<IMMDevice> device;
         std::wstring id;
         HRESULT hr = FindOutput(output, &device, &id);
-        if (FAILED(hr) || FAILED(hr = out.Open(device.Get(), kPlaying)) || FAILED(hr = out.client->GetService(IID_PPV_ARGS(&render)))) return hr;
+        if (FAILED(hr) || FAILED(hr = out.Open(device.Get(), kPlaying)) || FAILED(hr = out.client->GetService(IID_PPV_ARGS(&render))) ||
+            FAILED(hr = out.client->GetBufferSize(&room)) || FAILED(hr = out.client->GetService(IID_PPV_ARGS(&clock))) || FAILED(hr = clock->GetFrequency(&clockRate)))
+            return hr;
+        given = out.period;
+        beyond = -1;
         out.device = id;
         BYTE* data = nullptr;
         if (FAILED(hr = render->GetBuffer(out.period, &data)) || FAILED(hr = render->ReleaseBuffer(out.period, AUDCLNT_BUFFERFLAGS_SILENT))) return hr;
@@ -187,11 +197,11 @@ struct MicListen::Engine : std::enable_shared_from_this<Engine> {
         if (render && FadeOut())
             for (int i = 0; i < 3; ++i) WaitForSingleObject(out.ready, 30);  // until it has been heard
         render.Reset();
+        clock.Reset();
         out.Close();
         Separate();
     }
     void Separate() {
-        if (bridge) broken += bridge->Gaps() + bridge->Jumps();
         bridge.reset();
         delay = 0;
     }
@@ -237,10 +247,20 @@ HRESULT MicListen::Engine::Hear() {
 HRESULT MicListen::Engine::Play() {
     UINT32 queued = 0;
     HRESULT hr = out.client->GetCurrentPadding(&queued);
-    if (FAILED(hr) || queued >= out.period) return hr;
-    hr = Put(queued, out.period - queued, stop ? 0.0f : volume.load(), static_cast<float>(1 / (kRamp * out.rate)));
-    delay = bridge->Delay();
-    breaks = broken + bridge->Gaps() + bridge->Jumps();
+    if (FAILED(hr)) return hr;
+    const Ticks now = Now();
+    const double wanted = supply->Wanted(static_cast<double>(now - asked) / kSecond, static_cast<double>(queued) / out.rate);
+    asked = now;
+    const UINT32 full = std::min(static_cast<UINT32>(wanted * out.rate + 0.5), room);
+    if (queued >= full) return S_OK;
+    hr = Put(queued, full - queued, stop ? 0.0f : volume.load(), static_cast<float>(1 / (kRamp * out.rate)));
+    if (UINT64 played = 0; SUCCEEDED(clock->GetPosition(&played, nullptr)) && played) {
+        const double takenBy = static_cast<double>(given - full) / out.rate - static_cast<double>(played) / static_cast<double>(clockRate);
+        beyond = beyond < 0 ? std::max(takenBy, 0.0) : std::max(beyond + (takenBy - beyond) * 0.02, 0.0);
+    }
+    delay = bridge->Delay() > 0 ? bridge->Delay() + std::max(beyond, 0.0) : 0;
+    const int all = bridge->Gaps() + bridge->Jumps() + supply->Dry();
+    if (std::exchange(broken, all) < all) ++breaks;  // one interruption may count as two or three of these
     return hr;
 }
 
@@ -248,7 +268,7 @@ HRESULT MicListen::Engine::Play() {
 // after it has gone. False if there was nothing to fade, or no way to.
 bool MicListen::Engine::FadeOut() {
     UINT32 queued = 0;
-    if (!bridge || gain <= 0 || FAILED(out.client->GetCurrentPadding(&queued))) return false;
+    if (!bridge || gain <= 0 || FAILED(out.client->GetCurrentPadding(&queued)) || queued + out.period > room) return false;
     return SUCCEEDED(Put(queued, out.period, 0, gain / static_cast<float>(out.period)));
 }
 
@@ -268,6 +288,7 @@ HRESULT MicListen::Engine::Put(UINT32 queued, UINT32 count, float target, float 
             for (int c = 2; c < out.channels; ++c) *sample++ = 0;
         }
     }
+    given += count;
     return render->ReleaseBuffer(count, 0);
 }
 
@@ -307,7 +328,10 @@ void MicListen::Engine::Run() {
                 opened = Now();
                 expected = 0;
                 gain = 0;
-                bridge = std::make_unique<Bridge>(in.rate, out.rate, static_cast<double>(in.period) / in.rate, static_cast<double>(out.period) / out.rate);
+                asked = opened;
+                broken = 0;
+                supply = std::make_unique<Supply>(static_cast<double>(out.period) / out.rate);
+                bridge = std::make_unique<Bridge>(in.rate, out.rate, static_cast<double>(in.period) / in.rate);
             }
             if (now != told) {
                 Log(L"listening: %ls (0x%08X)", now.kind == ListenState::Kind::Running
@@ -335,7 +359,7 @@ void MicListen::Engine::Run() {
             if (const DWORD delayMs = RetryDelay(failures)) WaitForSingleObject(wake, delayMs);
         }
     }
-    Log(L"listening: ended after %d breaks", broken + (bridge ? bridge->Gaps() + bridge->Jumps() : 0));
+    Log(L"listening: ended after %d breaks", breaks.load());
     if (render) WaitForSingleObject(out.ready, 30);  // the last piece, which is silence at its end
     CloseIn();
     CloseOut();

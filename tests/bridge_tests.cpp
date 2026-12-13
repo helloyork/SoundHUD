@@ -34,7 +34,7 @@ struct World {
     };
     // `standStill(t)`: whether the devices do without their threads just then.
     Result Run(double seconds, double settle, double stillFrom = 1e9, double still = 0) const {
-        Bridge bridge(inRate, outRate, inPeriod, outPeriod);
+        Bridge bridge(inRate, outRate, inPeriod);
         std::mt19937 random(7);
         std::uniform_real_distribution<double> some(0, 1);
         const double inTrue = inRate * (1 + inClock / 1e6), outTrue = outRate * (1 + outClock / 1e6);
@@ -88,7 +88,8 @@ struct World {
 }  // namespace
 
 TEST(BridgeKeepsTheDelayForAnHour) {
-    for (const auto& [in, out] : {std::pair{0.0, 0.0}, {100.0, -100.0}, {-150.0, 150.0}}) {
+    // The last two are nearly the same: it takes most of the hour for one to get a whole piece ahead of the other.
+    for (const auto& [in, out] : {std::pair{0.0, 0.0}, {100.0, -100.0}, {-150.0, 150.0}, {0.0, 4.0}, {4.0, 0.0}}) {
         World w;
         w.inClock = in;
         w.outClock = out;
@@ -141,7 +142,7 @@ TEST(BridgeStandsAMoreUnpunctualDevice) {
 }
 
 TEST(BridgeIsSilentUntilThereIsSomething) {
-    Bridge bridge(48000, 48000, 0.01, 0.01);
+    Bridge bridge(48000, 48000, 0.01);
     std::vector<Frame> out(480, Frame{1, 1});
     bridge.Read(1000 * kSecond, 0, out.data(), out.size());
     CHECK(std::all_of(out.begin(), out.end(), [](Frame f) { return f == Frame{}; }));
@@ -161,4 +162,124 @@ TEST(BridgeIsSilentUntilThereIsSomething) {
         if (i == 40) CHECK(std::abs(last - 0.5f) < 0.001f);
     }
     CHECK(last == 0 && steepest < 0.01f && bridge.Gaps() == 1);
+}
+
+// ---------------------------------------------------------------- the output
+
+namespace {
+
+// An output that asks every 10 ms, and now and then takes several pieces at once and then none for as long.
+struct Device {
+    int burst = 1, every = 1;
+
+    struct Result {
+        int dry = 0, late = 0;  // how often it had too little after the beginning, and how often after the first ten seconds
+        double wanted = 0;
+        int counted = 0;        // by the supply
+    };
+    Result Run(int seconds) const {
+        constexpr double kPiece = 0.01;
+        Supply supply(kPiece);
+        Result r;
+        double queued = kPiece;
+        int owed = 0;
+        for (int i = 1; i < seconds * 100; ++i) {
+            double take = kPiece;
+            if (i == 1) take = 3 * kPiece;  // it fills itself
+            else if (owed) take = 0, --owed;
+            else if (i % every == 0) take = burst * kPiece, owed = burst - 1;
+            if (take > queued + 1e-9 && i > 5) {
+                ++r.dry;
+                if (i > 1000) ++r.late;
+            }
+            queued = take > queued - 1e-9 ? 0 : queued - take;
+            r.wanted = supply.Wanted(kPiece, queued);
+            queued = std::max(queued, r.wanted);
+        }
+        r.counted = supply.Dry();
+        return r;
+    }
+};
+
+}  // namespace
+
+TEST(SupplyIsOnePieceForASoundCard) {
+    const Device::Result r = Device{}.Run(3600);
+    CHECK(r.dry == 0 && r.counted == 0 && std::abs(r.wanted - 0.011) < 1e-6);
+}
+
+TEST(SupplyFindsOutWhatADeviceTakesAtOnce) {
+    for (const int burst : {2, 4}) {
+        const Device::Result r = Device{.burst = burst, .every = 30}.Run(1800);
+        CHECK(r.dry == burst - 1 && r.counted == r.dry && r.late == 0);
+        CHECK(std::abs(r.wanted - (burst * 0.01 + 0.001)) < 0.0011);
+    }
+}
+
+TEST(SupplyHasALimit) {
+    Supply supply(0.01);
+    for (int i = 0; i < 100; ++i) CHECK(supply.Wanted(0.01, 0) < 0.062);  // it takes all there is, whatever there is
+}
+
+TEST(HabitsAreGivenUpWhenTheyAreNone) {
+    Habit h(0.01);
+    const auto pass = [&](int seconds) {
+        for (int i = 0; i < seconds * 100; ++i) h.Saw(0.01), h.Pass(0.01);
+    };
+    pass(10);
+    CHECK(h.Most() == 0.01);
+    h.Saw(0.05);  // once
+    pass(250);
+    CHECK(h.Most() == 0.05);
+    pass(600);
+    CHECK(h.Most() == 0.01);
+}
+
+TEST(BridgeIsSoonAsLateAsItHasToBe) {
+    // The devices get worse: every two seconds the newest sound is 1.6 ms older than it ever was when some is needed. By the
+    // next time the delay has become what it has to be since. And that it is far too late for one moment is no reason to
+    // leave anything out.
+    Bridge bridge(48000, 48000, 0.01);
+    const std::vector<Frame> loud(480, Frame{0.5f, 0.5f});
+    std::vector<Frame> out(480);
+    for (int i = 0; i < 3000; ++i) {
+        const Ticks end = 1000 * kSecond + i * (kSecond / 100), age = kSecond / 100 + (i % 200 == 0 ? i / 200 * (kSecond / 625) : 0);
+        bridge.Write(end - kSecond / 100, loud.data(), loud.size());
+        bridge.Read(end + age, 0, out.data(), out.size());
+        if (i && i % 200 == 0) CHECK(bridge.Delay() > bridge.Wanted() - 0.0005);
+    }
+    CHECK(bridge.Gaps() == 0 && bridge.Jumps() == 0 && bridge.Wanted() > 0.027);
+}
+
+TEST(BridgeStandsTwoVirtualDevices) {
+    // As measured: an output that takes two pieces at once now and then and none the next time, and a microphone that gives
+    // nothing twice and then three pieces. Sooner or later both happen at once.
+    Supply supply(0.01);
+    Bridge bridge(48000, 48000, 0.01);
+    const std::vector<Frame> loud(480, Frame{0.5f, 0.5f});
+    std::vector<Frame> out;
+    int owedIn = 0, gaps = 0, dry = 0;
+    double least = 1, most = 0;
+    size_t queued = 480;
+    constexpr int kMinute = 6000;
+    for (int i = 1; i < 10 * kMinute; ++i) {
+        const Ticks now = 1000 * kSecond + i * (kSecond / 100);
+        ++owedIn;
+        if (i % 23 > 1)
+            for (; owedIn; --owedIn) bridge.Write(now - owedIn * (kSecond / 100), loud.data(), loud.size());
+        const size_t take = i % 17 == 0 ? 960 : i % 17 == 1 ? 0 : 480;
+        queued -= std::min(take, queued);
+        const size_t full = static_cast<size_t>(std::lround(supply.Wanted(0.01, static_cast<double>(queued) / 48000) * 48000));
+        if (full > queued) {
+            out.resize(full - queued);
+            bridge.Read(now + kSecond / 1000, queued, out.data(), out.size());
+            queued = full;
+        }
+        if (i == kMinute) gaps = bridge.Gaps(), dry = supply.Dry();
+        if (i >= kMinute) least = std::min(least, bridge.Delay()), most = std::max(most, bridge.Delay());
+    }
+    CHECK(gaps + dry <= 6);  // until it knows them
+    CHECK(bridge.Gaps() == gaps && supply.Dry() == dry && bridge.Jumps() == 0);
+    CHECK(least > 0.05 && most < 0.075);  // 30 ms of one, 20 of the other, 10 for both at once
+    if (bridge.Gaps() != gaps || most >= 0.075) std::printf("    %d gaps in a minute, %d in ten; %.1f to %.1f ms\n", gaps, bridge.Gaps(), least * 1000, most * 1000);
 }

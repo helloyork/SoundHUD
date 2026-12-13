@@ -49,7 +49,8 @@ public:
     // How loud it is played, 0 to 1; 1 at first. Changes take 30 ms, so any number of them make no noise.
     void SetVolume(float volume);
 
-    // From the microphone to the output device's own buffer, in seconds; 0 while there is silence.
+    // From the microphone to the ear, in seconds, as far as Windows and the devices' drivers know: what wires, or the radio of a
+    // headset, take comes on top. 0 while there is silence.
     double Delay() const;
     // How often the sound had to be interrupted or shortened since it began, because a device stood still.
     int Breaks() const;

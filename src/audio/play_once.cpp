@@ -20,7 +20,7 @@ namespace {
 const GUID kSession = {0x7be4d2a0, 0x1c95, 0x4f3e, {0xb6, 0x08, 0x2d, 0x97, 0xe1, 0x5a, 0x40, 0xcf}};
 constexpr DWORD kFlags = AUDCLNT_STREAMFLAGS_EVENTCALLBACK | AUDCLNT_STREAMFLAGS_AUTOCONVERTPCM | AUDCLNT_STREAMFLAGS_SRC_DEFAULT_QUALITY |
                          AUDCLNT_STREAMFLAGS_NOPERSIST | AUDCLNT_SESSIONFLAGS_DISPLAY_HIDE | AUDCLNT_SESSIONFLAGS_EXPIREWHENUNOWNED;
-constexpr UINT32 kAhead = kRate / 50;  // this much is given to Windows in advance, so that stopping is quick
+constexpr UINT32 kAhead = kRate / 25;  // given to Windows in advance: little, so that stopping is quick, but some devices take 30 ms at once
 constexpr size_t kEdge = kRate / 200;  // the beginning and the end come and go within 5 ms: a sound cut off clicks
 constexpr int kTries = 20;             // that fail one after the other, 100 ms apart
 
