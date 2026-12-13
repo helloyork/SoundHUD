@@ -206,8 +206,7 @@ void Desk::Arrange() {
     dim_->SetBounds({0, 0, screen.w, screen.h});
     if (railLayer_) {
         const float room = screen.h - 2 * kMargin;
-        rail_->SetNames(true);
-        if (railLayer_->Measure({kRailWidth, ui::kUnbounded}).h > room) rail_->SetNames(false);
+        rail_->FitIn(room);
         const float height = std::min(railLayer_->Measure({kRailWidth, ui::kUnbounded}).h, room);
         railLayer_->SetBounds({kMargin, (screen.h - height) / 2, kRailWidth, height});
     }
@@ -233,6 +232,12 @@ void Desk::Retell() {
         if (viewed) CreateView(*item);
     }
     Arrange();
+}
+
+std::vector<std::pair<std::wstring, Point>> Desk::RailPlaces() {
+    if (!rail_) return {};
+    scene_.Layout();
+    return rail_->Places();
 }
 
 void Desk::SetVeil(float opacity) {

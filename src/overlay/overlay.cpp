@@ -138,6 +138,17 @@ void Overlay::Show(HWND front) {
     Log(L"overlay shown on %dx%d at %d dpi%ls, over %ls%ls", place_.screen.width, place_.screen.height, place_.screen.dpi,
         blurred_ ? L", blurred" : L"", DescribeWindow(behind_).c_str(),
         GetForegroundWindow() == window_.Handle() ? L"" : L"; it did not get the focus");
+    LogRail();
+}
+
+// Where the buttons of the rail are, in pixels from the top left of the overlay: "rail: volume 50,291; output 50,351".
+// The check scripts press them there (tools\rail.ps1), so that a panel more or less is none of their business.
+void Overlay::LogRail() {
+    std::wstring places;
+    for (const auto& [id, at] : desk_.RailPlaces())
+        places += Fmt(L"%ls%ls %d,%d", places.empty() ? L"" : L"; ", id.c_str(), static_cast<int>(std::lround(at.x * place_.screen.Scale())),
+                      static_cast<int>(std::lround(at.y * place_.screen.Scale())));
+    Log(L"rail: %ls", places.c_str());
 }
 
 void Overlay::Hide() {
@@ -215,6 +226,7 @@ void Overlay::MonitorsChanged() {
     if (same) return;
     Log(L"overlay now on %dx%d at %d dpi", now.screen.width, now.screen.height, now.screen.dpi);
     desk_.MoveTo(place_.screen, {place_.monitor.left, place_.monitor.top});
+    LogRail();
 }
 
 // ---- the focus

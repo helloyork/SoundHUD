@@ -3,6 +3,8 @@
 #pragma once
 
 #include <functional>
+#include <string>
+#include <utility>
 #include <vector>
 
 #include "overlay/panel.h"
@@ -15,12 +17,18 @@ public:
     explicit Rail(const Panels& panels);
 
     void SetOpen(const Panel& panel, bool open);
-    // Where the screen is too low for all of them with their names, the buttons are lower and have the names as tips.
-    void SetNames(bool names);
+    // Makes it as high as it wants to be, but no higher than `room` while that can be done: the buttons come closer
+    // together, then they lose their names, which are their tips from then on, and come closer together again.
+    void FitIn(float room);
     std::function<void(Panel& panel)> onClick;
+
+    // The middle of each button in the window, in DIPs, from the top, with the id of its panel. Once it is laid out.
+    std::vector<std::pair<std::wstring, ui::Point>> Places() const;
 
 private:
     class Button;
+
+    void SetButtons(bool names, float height);
 
     std::vector<Button*> buttons_;
 };

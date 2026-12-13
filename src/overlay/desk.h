@@ -9,6 +9,7 @@
 #include <functional>
 #include <memory>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "core/store.h"
@@ -69,6 +70,9 @@ public:
 
     // The screen it is on, or was on the last time.
     const Screen& On() const { return screen_; }
+    // Where the middle of each button of the rail is there, in DIPs, with the id of its panel. For whoever presses them
+    // from outside.
+    std::vector<std::pair<std::wstring, Point>> RailPlaces();
     // Where an open panel is there, or is on its way to.
     Rect BoundsOf(const Panel& panel) { return BoundsOf(ItemFor(panel)); }
 

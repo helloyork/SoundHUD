@@ -78,6 +78,7 @@ private:
     void GiveFocusBack();
     void PutAway();
     void MonitorsChanged();
+    void LogRail();
     // Another window has come to the front.
     void WatchFront(bool on);
     void FrontChanged(HWND front);

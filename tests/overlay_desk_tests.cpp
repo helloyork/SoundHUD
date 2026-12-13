@@ -196,6 +196,39 @@ TEST(DeskTheSettingsAreAtTheBottomOfTheRail) {
     CHECK(s.desk->IsOpen(*watch));
 }
 
+// With twelve panels the buttons come closer together on a lower screen, then lose their names, and stay large enough to
+// press. Where each of them is, the desk says itself.
+TEST(DeskTheRailFitsTwelvePanelsOnLowScreens) {
+    DeskStage s;
+    for (int i = 4; i <= 12; ++i)
+        s.Add({.id = std::to_wstring(i), .title = Str::Widgets, .glyph = 0xE718, .intent = i < 8 ? Intent::Control : i < 10 ? Intent::Watch : Intent::Settings, .size = {200, 140}, .least = {200, 140}});
+    s.Restart();
+    const struct {
+        Screen screen;
+        bool names;
+        float height;  // of a button
+    } kinds[] = {{{1920, 1080, 96}, true, 58},   {{2560, 1440, 144}, true, 58}, {{3840, 2160, 192}, true, 58}, {{1366, 768, 96}, true, 55},
+                 {{1920, 1080, 144}, true, 51},  {{1920, 1080, 168}, false, 42}, {{1920, 1080, 192}, false, 36}, {{1280, 720, 144}, false, 31}};
+    for (const auto& kind : kinds) {
+        s.Show(kind.screen);
+        const Rect rail = s.stage->scene.Layers()[1]->Bounds();
+        CHECK(rail.y >= kMargin - 0.5f && rail.Bottom() <= kind.screen.InDips().h - kMargin + 0.5f);
+        const auto places = s.desk->RailPlaces();
+        CHECK(places.size() == 12 && places.front().first == L"a" && places.back().first == L"12");
+        for (size_t i = 0; i + 1 < places.size(); ++i) CHECK(places[i + 1].second.y - places[i].second.y >= kind.height + 1.5f);
+        CHECK(places.back().second.y + kind.height / 2 < rail.Bottom() && places.back().second.y + kind.height / 2 > rail.Bottom() - 8);
+        // Without the name, it is the tip.
+        s.stage->scene.PointerMove(places.back().second);
+        const ui::View* button = s.stage->scene.HoveredView();
+        CHECK(button && button->Tip() == (kind.names ? L"" : Tr(Str::Widgets)));
+        CHECK(button && std::fabs(button->Bounds().h - kind.height) < 0.7f);
+        s.Click(places[5].second);
+        CHECK(s.desk->IsOpen(*s.panels.Find(places[5].first)));
+        s.desk->Close(*s.panels.Find(places[5].first));
+        s.Hide();
+    }
+}
+
 namespace {
 
 // Every text of the labels and tips in the scene.

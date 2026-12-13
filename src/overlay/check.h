@@ -14,9 +14,9 @@ namespace mixbar::overlay {
 std::optional<Screen> ParseScreen(const std::wstring& text);
 
 // --render-overlay <folder>: overlay-<screen>.png has three panels, one of them folded up and one in the hand,
-// held by two guides; overlay-empty-<screen>.png has none, and the pointer on the rail. Painted by the code that
-// paints the window, without one. The folder is created. False when something could not be written; the log
-// says what.
+// held by two guides; overlay-empty-<screen>.png has none, and the pointer on the rail; overlay-rail-<screen>.png has
+// a rail with twelve panels. Painted by the code that paints the window, without one. The folder is created. False
+// when something could not be written; the log says what.
 bool RenderOverlay(const std::wstring& folder, const std::vector<Screen>& screens);
 
 // --time-overlay <n>: opens and closes the overlay n times, drags, resizes and folds the sample panels through the

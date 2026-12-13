@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <functional>
 #include <iterator>
 
 #include "core/log.h"
@@ -40,8 +41,8 @@ struct Model {
     double time = 1;
     std::unique_ptr<Desk> desk;
 
-    explicit Model(const Screen& screen) {
-        RegisterSamplePanels(services, panels);
+    explicit Model(const Screen& screen, const std::function<void(Services&, Panels&)>& add = RegisterSamplePanels) {
+        add(services, panels);
         scene.clock = [this] { return time; };
         scene.Resize(screen.InDips(), screen.Scale());
         desk = std::make_unique<Desk>(scene, state, panels);
@@ -116,6 +117,38 @@ bool RenderEmpty(const Screen& screen, const std::wstring& path) {
     return Save(m, screen, path);
 }
 
+// The rail with twelve panels, three of them open. Nothing but their names and icons is of any use here, so words of about
+// the right length do for those that are not in this directory.
+bool RenderRail(const Screen& screen, const std::wstring& path) {
+    class Named : public Panel {
+    public:
+        using Panel::Panel;
+        std::unique_ptr<ui::View> CreateView() override { return std::make_unique<ui::View>(); }
+        void DestroyView() override {}
+    };
+    struct Button {
+        Intent intent;
+        Str title;
+        std::optional<Str> word;
+        wchar_t glyph;
+    };
+    static constexpr Button kButtons[] = {
+        {Intent::Control, Str::AppVolume, Str::RailAppVolume, 0xE9E9},    {Intent::Control, Str::OutputDevices, Str::RailOutputDevices, 0xE7F5},
+        {Intent::Control, Str::Media, {}, 0xE8D6},                        {Intent::Control, Str::Solo, {}, 0xE720},
+        {Intent::Control, Str::Overlay, {}, 0xE916},                      {Intent::Control, Str::Wheel, {}, 0xE8A9},
+        {Intent::Diagnose, Str::SoundHistory, Str::RailSoundHistory, 0xE81C}, {Intent::Diagnose, Str::LiveSources, Str::RailLiveSources, 0xE9D9},
+        {Intent::Capture, Str::ReplayBuffer, Str::RailReplayBuffer, 0xE7C8}, {Intent::Watch, Str::Widgets, {}, 0xE718},
+        {Intent::Settings, Str::Waveform, {}, 0xE9D5},                    {Intent::Settings, Str::Settings, {}, 0xE713}};
+    Model m(screen, [](Services& services, Panels& panels) {
+        int nth = 0;
+        for (const Button& b : kButtons)
+            panels.Add(std::make_unique<Named>(services, PanelInfo{.id = std::to_wstring(++nth), .title = b.title, .railName = b.word, .glyph = b.glyph, .intent = b.intent, .size = {200, 140}, .least = {200, 140}}));
+    });
+    for (const size_t open : {0, 4, 6}) m.desk->Open(*m.panels.All()[open]);
+    m.Wait(0.5);
+    return Save(m, screen, path);
+}
+
 // ---- costs
 
 // Runs the message loop for `ms` milliseconds. Every message that took longer than half a millisecond is noted.
@@ -180,6 +213,7 @@ bool RenderOverlay(const std::wstring& folder, const std::vector<Screen>& screen
         const std::wstring name = Fmt(L"%dx%d@%d.png", s.width, s.height, s.dpi);
         ok = RenderPanels(s, full + (L"\\overlay-" + name)) && ok;
         ok = RenderEmpty(s, full + (L"\\overlay-empty-" + name)) && ok;
+        ok = RenderRail(s, full + (L"\\overlay-rail-" + name)) && ok;
     }
     return ok;
 }
