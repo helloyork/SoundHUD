@@ -1,7 +1,9 @@
 #include "features/panels/output_panel.h"
 
 #include "check.h"
+#include "fake_formats.h"
 #include "fake_outputs.h"
+#include "features/panels/device_line.h"
 #include "panel_stage.h"
 #include "posted.h"
 
@@ -23,10 +25,21 @@ struct Bench {
     ~Bench() { stage = nullptr; }
     void Open() {
         stage = nullptr;
-        if (!panel) panel = MakeOutputPanel(around.services, outputs);
+        if (!panel) panel = MakeOutputPanel(around.services, outputs, formats);
         stage = std::make_unique<PanelStage>(*panel);
         system->Tell();
+        formats->Tell();
         stage->scene.Layout();
+    }
+    // The line of the current device, if it is there.
+    ui::DropDown* Format() { return FindView<ui::DropDown>(*stage->content); }
+    ui::Toggle* Exclusive() { return FindView<ui::Toggle>(*stage->content); }
+    // What its list offers.
+    std::vector<ui::View*> Entries() {
+        std::vector<ui::View*> entries;
+        if (ui::Layer* popup = stage->scene.Popup())
+            for (const auto& e : FindView<ui::ScrollView>(popup->Root())->Content().Children()) entries.push_back(e.get());
+        return entries;
     }
     ui::Tile& Tile(const std::wstring& id) {
         return *static_cast<ui::Tile*>(FindView<ui::TileList>(*stage->content)->RowFor(id));
@@ -62,6 +75,7 @@ struct Bench {
     Surroundings around;
     std::shared_ptr<FakeOutputs> system = std::make_shared<FakeOutputs>();
     std::shared_ptr<Outputs> outputs = std::make_shared<Outputs>(around.services, system);
+    std::shared_ptr<FakeFormats> formats = std::make_shared<FakeFormats>();
     Actions actions;
     std::unique_ptr<Panel> panel;
     std::unique_ptr<PanelStage> stage;
@@ -234,7 +248,7 @@ TEST(OutputPanelWithoutDevicesSaysSoAndFollowsThem) {
 TEST(OutputPanelWatchesTheDevicesOnlyWhileItIsSeen) {
     Bench b;
     b.system->Set({kSpeakers}, L"s");
-    b.panel = MakeOutputPanel(b.around.services, b.outputs);
+    b.panel = MakeOutputPanel(b.around.services, b.outputs, b.formats);
     b.panel->Start();
     CHECK(b.system->Watchers() == 0);
     b.panel->Stop();
@@ -244,4 +258,187 @@ TEST(OutputPanelWatchesTheDevicesOnlyWhileItIsSeen) {
     CHECK(!b.stage->scene.WantsFrame() && b.stage->scene.NextTimer() < 0);
     b.stage->Hide();
     CHECK(b.system->Watchers() == 0);
+}
+
+// ---- the line of the current device
+
+namespace {
+
+const audio::DeviceSettings kCd{{44100, 16, 16}, 2, 3, true}, kStudio{{48000, 24, 24}, 2, 3, false};
+const std::vector<audio::SampleFormat> kOffer{{44100, 16, 16}, {44100, 24, 24}, {48000, 16, 16}, {48000, 24, 24}, {192000, 24, 24}};
+
+}  // namespace
+
+TEST(FormatsAreWrittenAsPeopleSayThem) {
+    CHECK(FormatWords({44100, 16}) == L"44.1 kHz，16 位" && FormatWords({48000, 24}) == L"48 kHz，24 位");
+    CHECK(FormatWords({176400, 32}) == L"176.4 kHz，32 位" && FormatWords({22050, 16}) == L"22.05 kHz，16 位");
+    CHECK(FormatWords({11025, 8}) == L"11.025 kHz，8 位" && FormatWords({8000, 16}) == L"8 kHz，16 位");
+    CHECK(TrIn(Language::English, Str::SampleFormatWords, L"44.1", 16) == L"44.1 kHz, 16-bit");
+}
+
+TEST(FormatMenuIsInOrderAndHasTheCurrentOne) {
+    FormatMenu menu = MenuOf({{48000, 16}, {44100, 24}, {44100, 16}}, {44100, 24});
+    CHECK(menu.formats == (std::vector<audio::SampleFormat>{{44100, 16}, {44100, 24}, {48000, 16}}) && menu.selected == 1);
+    // Set to something that the driver does not say it takes.
+    menu = MenuOf({{44100, 16}, {96000, 16}}, {48000, 32});
+    CHECK(menu.formats.size() == 3 && menu.selected == 1 && menu.formats[1].bits == 32);
+    menu = MenuOf({}, {48000, 16});
+    CHECK(menu.formats.size() == 1 && menu.selected == 0);
+    menu = MenuOf(kOffer, {});
+    CHECK(menu.formats.size() == 5 && menu.selected == -1);
+}
+
+TEST(OutputPanelSaysWhatTheCurrentDeviceIsSetTo) {
+    Bench b;
+    b.formats->devices = {{L"s", kCd}, {L"h", kStudio}};
+    b.system->Set({kSpeakers, kHeadphones}, L"s");
+    b.Open();
+    CHECK(b.Format()->Text() == L"44.1 kHz，16 位" && b.Format()->Tip() == audio::FullName(kSpeakers));
+    CHECK(b.Exclusive()->On() && Says(*b.stage->content, L"独占模式"));
+    // All four devices are still in view.
+    CHECK(FindView<ui::TileList>(*b.stage->content)->MaxOffset() == 0);
+    // It goes with the default device.
+    b.Press(L"h");
+    HandlePosted();
+    b.formats->Tell();
+    CHECK(b.Format()->Text() == L"48 kHz，24 位" && !b.Exclusive()->On() && b.formats->Watchers() == 1);
+    // Somebody changes it in the Sound control panel.
+    b.formats->devices[L"h"] = {{96000, 24, 32}, 2, 3, true};
+    b.formats->Tell();
+    CHECK(b.Format()->Text() == L"96 kHz，24 位" && b.Exclusive()->On());
+    CHECK(b.formats->asked == 0);  // nobody has opened the list
+    // No device, no line.
+    b.system->Set({}, L"");
+    CHECK(!b.Format() && !b.Exclusive() && b.formats->Watchers() == 0);
+    b.stage->Hide();
+}
+
+TEST(OutputPanelLineFitsTheNarrowestPanel) {
+    Bench b;
+    b.formats->devices = {{L"s", {{176400, 24, 24}, 2, 3, true}}};
+    b.system->Set({kSpeakers}, L"s");
+    b.panel = MakeOutputPanel(b.around.services, b.outputs, b.formats);
+    for (const ui::Size size : {b.panel->Info().size, b.panel->Info().least}) {
+        b.stage = std::make_unique<PanelStage>(*b.panel, size, 1.0f);
+        b.system->Tell();
+        b.formats->Tell();
+        b.stage->scene.Layout();
+        const ui::Rect all = b.stage->content->WindowBounds(), format = b.Format()->WindowBounds(), toggle = b.Exclusive()->WindowBounds();
+        CHECK(FindView<ui::TileList>(*b.stage->content)->MaxOffset() == 0);
+        CHECK(format.x >= all.x && toggle.Right() <= all.Right() - 10 && toggle.Bottom() <= all.Bottom());
+        CHECK(format.Right() < toggle.x || format.Bottom() <= toggle.y);
+        CHECK(Says(*b.stage->content, L"独占模式"));
+        b.stage = nullptr;
+    }
+}
+
+TEST(OutputPanelAsksTheDeviceWhenItsListIsOpenedForTheFirstTime) {
+    Bench b;
+    b.formats->devices = {{L"s", kCd}, {L"h", kStudio}};
+    b.formats->offers = {{L"s", kOffer}, {L"h", {{48000, 24, 24}}}};
+    b.system->Set({kSpeakers, kHeadphones}, L"s");
+    b.Open();
+    b.formats->wait = true;
+    b.stage->Click(*b.Format());
+    CHECK(!b.stage->scene.Popup());
+    b.formats->Finish();
+    HandlePosted();
+    CHECK(b.formats->asked == 1 && b.Entries().size() == 5);
+    b.stage->Click(*b.Entries()[3]);
+    b.formats->Finish();
+    HandlePosted();
+    CHECK((b.formats->set == std::vector<audio::SampleFormat>{{48000, 24}}) && b.Format()->Text() == L"48 kHz，24 位");
+    // From now on it knows.
+    b.stage->Click(*b.Format());
+    CHECK(b.formats->asked == 1 && b.Entries().size() == 5);
+    b.stage->scene.ClosePopup();
+
+    // Another device is another question, and an answer about the one before is not for it.
+    b.Open();
+    b.stage->Click(*b.Format());
+    b.Press(L"h");
+    HandlePosted();
+    b.formats->Tell();
+    b.formats->Finish();
+    HandlePosted();
+    CHECK(!b.stage->scene.Popup() && b.formats->asked == 2);
+    // The pointer has left before the answer came: no list comes up by itself.
+    b.stage->Click(*b.Format());
+    b.stage->scene.PointerMove({1, 1});
+    b.formats->Finish();
+    HandlePosted();
+    CHECK(!b.stage->scene.Popup() && b.formats->asked == 3);
+    b.stage->Click(*b.Format());
+    CHECK(b.Entries().size() == 1);
+}
+
+TEST(OutputPanelShowsAFormatAtOnceAndTakesItBackWhenItIsRefused) {
+    Bench b;
+    b.formats->devices = {{L"s", kCd}};
+    b.formats->offers = {{L"s", kOffer}};
+    b.system->Set({kSpeakers}, L"s");
+    b.Open();
+    const auto choose = [&](int i) {
+        b.stage->Click(*b.Format());
+        HandlePosted();
+        b.stage->Click(*b.Entries()[i]);
+    };
+    b.stage->Click(*b.Format());
+    HandlePosted();
+    b.stage->scene.ClosePopup();
+    b.formats->wait = true;
+    choose(3);
+    CHECK(b.Format()->Text() == L"48 kHz，24 位" && b.formats->set.empty());
+    b.formats->Tell();  // the old one once more, before it is done
+    CHECK(b.Format()->Text() == L"48 kHz，24 位" && b.around.notices.shown.empty());
+    choose(0);  // changed their mind twice: what was passed over never gets to the device
+    choose(4);
+    b.formats->Finish();
+    HandlePosted();
+    CHECK(b.Format()->Text() == L"192 kHz，24 位");
+    b.formats->Finish();
+    HandlePosted();
+    CHECK((b.formats->set == std::vector<audio::SampleFormat>{{48000, 24}, {192000, 24}}));
+    CHECK(b.Format()->Text() == L"192 kHz，24 位" && b.around.notices.shown.empty());
+
+    b.formats->refuse = true;
+    choose(0);
+    CHECK(b.Format()->Text() == L"44.1 kHz，16 位");
+    b.formats->Finish();
+    HandlePosted();
+    CHECK(b.Format()->Text() == L"192 kHz，24 位" && b.around.notices.shown.size() == 1);
+    const ui::Notice& n = b.around.notices.shown[0];
+    CHECK(n.title == audio::OutputName(kSpeakers, b.system->devices) && n.text == L"格式更改失败" && n.window == reinterpret_cast<HWND>(0x30));
+
+    // Put away meanwhile: what was chosen last is what it comes to, and a failure is still said.
+    b.formats->refuse = false;
+    choose(0);
+    choose(1);
+    b.stage->Hide();
+    b.formats->Finish();
+    HandlePosted();
+    b.formats->Finish();
+    HandlePosted();
+    CHECK((b.formats->devices[L"s"].format == audio::SampleFormat{44100, 24}) && b.around.notices.shown.size() == 1);
+}
+
+TEST(OutputPanelSwitchesExclusiveMode) {
+    Bench b;
+    b.formats->devices = {{L"s", kCd}};
+    b.system->Set({kSpeakers}, L"s");
+    b.Open();
+    b.formats->wait = true;
+    b.stage->Click(*b.Exclusive());
+    b.formats->Tell();
+    CHECK(!b.Exclusive()->On());
+    b.formats->Finish();
+    HandlePosted();
+    CHECK(!b.Exclusive()->On() && b.formats->allowed == std::vector<bool>{false} && b.around.notices.shown.empty());
+    b.formats->refuse = true;
+    b.stage->Click(*b.Exclusive());
+    CHECK(b.Exclusive()->On());
+    b.formats->Finish();
+    HandlePosted();
+    CHECK(!b.Exclusive()->On() && b.around.notices.shown.size() == 1);
+    CHECK(b.around.notices.shown[0].title == L"独占模式" && b.around.notices.shown[0].text == L"更改失败");
 }

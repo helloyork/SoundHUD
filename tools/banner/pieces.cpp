@@ -21,6 +21,7 @@
 #include "core/store.h"
 #include "core/tr.h"
 #include "fake_listening.h"
+#include "fake_formats.h"
 #include "fake_outputs.h"
 #include "fake_players.h"
 #include "fake_replay.h"
@@ -189,6 +190,8 @@ float DrawVolume(Sheet& sheet, Point at, Size size, float scale, const Mixer& m)
 float DrawOutputs(Sheet& sheet, Point at, Size size, float scale, bool many) {
     using audio::DeviceForm;
     const auto system = std::make_shared<FakeOutputs>();
+    const auto formats = std::make_shared<FakeFormats>();
+    formats->devices[L"2"] = {{48000, 24, 24}, 2, 3, true};
     std::vector<std::wstring> skipped;
     if (!many) {
         system->Set({{L"1", L"Speakers", L"Realtek Audio", DeviceForm::Speakers},
@@ -212,12 +215,15 @@ float DrawOutputs(Sheet& sheet, Point at, Size size, float scale, bool many) {
     }
     return DrawPanel(
         sheet, at, size, scale,
-        [system, skipped](Surroundings& around) {
+        [system, formats, skipped](Surroundings& around) {
             auto outputs = std::make_shared<Outputs>(around.services, system);
             for (const std::wstring& id : skipped) outputs->SetSkipped(id, true);
-            return MakeOutputPanel(around.services, outputs);
+            return MakeOutputPanel(around.services, outputs, formats);
         },
-        [system] { system->Tell(); });
+        [system, formats] {
+            system->Tell();
+            formats->Tell();
+        });
 }
 
 // ---- Media

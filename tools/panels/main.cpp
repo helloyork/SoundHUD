@@ -27,6 +27,7 @@
 #include "core/log.h"
 #include "core/tr.h"
 #include "core/ui_thread.h"
+#include "fake_formats.h"
 #include "fake_outputs.h"
 #include "fake_routes.h"
 #include "fake_players.h"
@@ -344,8 +345,18 @@ std::vector<Shot> VolumeShots() {
 
 struct Devices {
     std::shared_ptr<FakeOutputs> system = std::make_shared<FakeOutputs>();
+    std::shared_ptr<FakeFormats> formats = std::make_shared<FakeFormats>();
     std::vector<std::wstring> skipped;
 
+    Devices() {
+        std::vector<audio::SampleFormat> all;
+        for (const unsigned rate : {44100, 48000, 88200, 96000, 192000})
+            for (const unsigned bits : {16, 24}) all.push_back({rate, bits, bits});
+        for (int i = 0; i < 14; ++i) {
+            formats->devices[std::to_wstring(i)] = {{48000, 24, 24}, 2, 3, true};
+            formats->offers[std::to_wstring(i)] = all;
+        }
+    }
     Shot Make(const std::wstring& name) {
         Shot shot;
         shot.name = L"output-" + name;
@@ -353,9 +364,12 @@ struct Devices {
         shot.make = [d = *this](Surroundings& around) {
             auto outputs = std::make_shared<Outputs>(around.services, d.system);
             for (const std::wstring& id : d.skipped) outputs->SetSkipped(id, true);
-            return MakeOutputPanel(around.services, outputs);
+            return MakeOutputPanel(around.services, outputs, d.formats);
         };
-        shot.run = [s = system] { s->Tell(); };
+        shot.run = [s = system, f = formats] {
+            s->Tell();
+            f->Tell();
+        };
         return shot;
     }
 };
@@ -382,6 +396,19 @@ std::vector<Shot> OutputShots() {
         const ui::Rect r = tile(stage, L"2")->WindowBounds();
         stage.scene.PointerMove({r.Right() - 22, r.y + 22});
     };
+
+    // The list of formats.
+    shots.push_back(d.Make(L"formats"));
+    shots.back().pose = [](PanelStage& stage) {
+        if (const auto* format = FindView<ui::DropDown>(*stage.content)) stage.Click(*format);
+    };
+    {
+        // The widest words there are, and not for exclusive use.
+        Devices studio;
+        studio.system->Set(usual, L"1");
+        studio.formats->devices[L"1"] = {{176400, 24, 32}, 2, 3, false};
+        shots.push_back(studio.Make(L"not-exclusive"));
+    }
 
     Devices calls;
     calls.system->Set(usual, L"1", L"2");
