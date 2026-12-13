@@ -174,8 +174,9 @@ TEST(MicPanelShowsPushToTalk) {
     CHECK(b.mic.at.Until(State::Waiting));
     b.stage->Run(0.07);
     CHECK(b.mic.level.ears == 1 && b.Button(0).Tip() == L"Mute microphone");  // the level is to be there with the first word
+    CHECK(b.Volume().Muted() && b.Volume().Enabled());
     b.keyboard.Press(VK_RCONTROL);
-    CHECK(b.mic.at.Now() == State::Talking);
+    CHECK(b.mic.at.Now() == State::Talking && !b.Volume().Muted());
     b.Press(0);  // by hand: that wins
     CHECK(b.mic.at.Now() == State::Muted && !b.mic.at.Heard(L"headset"));
     b.keyboard.Release(VK_RCONTROL);

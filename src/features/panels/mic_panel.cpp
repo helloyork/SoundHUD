@@ -393,7 +393,8 @@ private:
         body_->volume->SetVisible(!trouble);
         body_->percent->SetVisible(!trouble && known);
         body_->volume->SetEnabled(known && volume_.Adjustable());
-        body_->volume->SetMuted(microphone_->Now() == State::Muted);
+        const State now = microphone_->Now();
+        body_->volume->SetMuted(now == State::Muted || now == State::Waiting);  // in the colour of sound only while somebody hears it
         body_->volume->SetTip(Tr(Str::InputVolume));
         if (known) body_->volume->SetValue(std::max(0, volume_.Percent()) / 100.0f);
         ShowPercent();
