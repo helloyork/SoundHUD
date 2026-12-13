@@ -2,8 +2,8 @@
 //
 //   rules --trace <folder> <seconds>
 //       Writes down what happens to the sessions of the programs inside this folder, as Core Audio tells it and with no code
-//       of Mixbar's, a line each: what, process, milliseconds on the clock of QueryPerformanceCounter, volume.
-//       "new", "volume", "plays", "stops". Reads only.
+//       of Mixbar's, a line each: what, process, milliseconds on the clock of QueryPerformanceCounter, volume, and "muted"
+//       if it is. "new", "volume", "plays", "stops". Reads only.
 //   rules --insist <folder> <pid> <volume> <times a second> <seconds>
 //       Sets the volume of a program inside this folder again and again, as one does that has its own idea of it.
 //   rules --unplug <times>
@@ -89,7 +89,9 @@ using Object = Microsoft::WRL::RuntimeClass<Microsoft::WRL::RuntimeClassFlags<Mi
 struct Events : Object<IAudioSessionEvents> {
     explicit Events(DWORD p) : pid(p) {}
     const DWORD pid;
-    STDMETHODIMP OnSimpleVolumeChanged(float volume, BOOL, LPCGUID) override { return Say(L"volume %lu %.1f %.3f", pid, Ms(), volume), S_OK; }
+    STDMETHODIMP OnSimpleVolumeChanged(float volume, BOOL muted, LPCGUID) override {
+        return Say(L"volume %lu %.1f %.3f%ls", pid, Ms(), volume, muted ? L" muted" : L""), S_OK;
+    }
     STDMETHODIMP OnStateChanged(AudioSessionState state) override {
         if (state != AudioSessionStateExpired) Say(L"%ls %lu %.1f", state == AudioSessionStateActive ? L"plays" : L"stops", pid, Ms());
         return S_OK;

@@ -191,7 +191,7 @@ function Heard([string]$name) { [double]([regex]::Match((Read-Shared "$Work\$nam
 function Trace([string]$name) {
     $id = $script:started[$name].Id
     foreach ($line in (Read-Shared "$Work\trace.txt") -split "`r?`n") {
-        $what, $who, $at, $volume = $line -split ' '
+        $what, $who, $at, $volume, $null = $line -split ' '
         if ($who -eq "$id") { [pscustomobject]@{ what = $what; at = [double]$at; volume = [double]$volume } }
     }
 }

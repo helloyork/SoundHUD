@@ -1,5 +1,5 @@
-// panels: draws the control panels of the overlay, Replay buffer, Rules and Settings into PNGs, the sectors of the timers
-// and the microphone as the wheel shows them, and the notice of the volume keys, with made-up data.
+// panels: draws the control panels of the overlay, Replay buffer, Rules and Settings into PNGs, the sectors of the timers,
+// the scenes and the microphone as the wheel shows them, and the notices of the scenes and the volume keys, with made-up data.
 //
 //   panels <folder> [name] [--lang en|zh-CN] [--cover <image file>]
 //
@@ -981,6 +981,57 @@ bool DrawSceneSectors(const ScenesCase& c, const std::wstring& folder, int dpi) 
     return w.RenderPng(folder + L"\\wheel-scenes-" + c.name + Fmt(L"-%d.png", dpi), static_cast<UINT>(dpi), 0, 90, true, &error);
 }
 
+// scenes-notice-<dpi>.png: what is said when one comes or goes, one below the other.
+bool DrawSceneNotices(const std::wstring& folder, int dpi) {
+    std::vector<ui::Notice> all;
+    const auto said = [&](const wchar_t* id, const std::function<void(ScenesAt&)>& before) {
+        Surroundings around;
+        const std::unique_ptr<ScenesAt> world = SceneWorld({L"", ManyScenes()}, around.services, around.settings, around.state);
+        before(*world);
+        around.notices.shown.clear();
+        world->scenes->TurnOn(id, nullptr);
+        world->Run();
+        all.insert(all.end(), around.notices.shown.begin(), around.notices.shown.end());
+    };
+    const auto muted = [](ScenesAt& at) {
+        at.microphone.microphone->SetMuted(true);
+        LookUntil([&] { return at.mics->Muted(L"headset"); });
+        at.Run();
+    };
+    said(L"music", [](ScenesAt&) {});
+    said(L"meeting", muted);
+    said(L"stream", [](ScenesAt&) {});
+    said(L"game", [](ScenesAt& at) { at.Unplug(L"headphones", L"speakers"); });
+    said(L"game", [](ScenesAt& at) { at.outputs->refuse = true; });
+    // And one that goes.
+    Surroundings around;
+    const std::unique_ptr<ScenesAt> world = SceneWorld({L"", SomeScenes(), L"night"}, around.services, around.settings, around.state);
+    world->scenes->TurnOff(nullptr);
+    world->Run();
+    all.push_back(around.notices.shown.back());
+
+    constexpr float kLine = 72;
+    const ui::Size sheet{560, kLine * static_cast<float>(all.size()) + 40};
+    const float scale = dpi / 96.0f;
+    ui::Offscreen out(sheet, scale);
+    if (!out.Ok()) return false;
+    out.Backdrop();
+    ui::Scene scene;
+    scene.Resize(sheet, scale);
+    float y = 28;
+    for (const ui::Notice& notice : all) {
+        ui::Layer& layer = scene.AddLayer();
+        layer.SetOutset(ui::theme::kNoticeShadow.Extent());
+        layer.SetRoot<ui::NoticeView>().Set(notice);
+        const ui::Size size = layer.Measure({480, 48});
+        layer.SetBounds({std::round((sheet.w - size.w) / 2), y, size.w, size.h});
+        y += kLine;
+    }
+    scene.Layout();
+    out.Draw(scene, {0, 0});
+    return out.Save(folder + Fmt(L"\\scenes-notice-%d.png", dpi));
+}
+
 // ---- The microphone, as a panel and as sectors of the wheel
 
 struct MicCase {
@@ -1329,6 +1380,13 @@ int Render(const std::wstring& folder, const std::wstring& only) {
             std::printf("failed: %ls at %d\n", name.c_str(), dpi);
         }
     }
+    if (only.empty() || std::wstring(L"scenes-notice").find(only) != std::wstring::npos)
+        for (const int dpi : {96, 144, 192}) {
+            ++drawn;
+            if (DrawSceneNotices(full, dpi)) continue;
+            ++failed;
+            std::printf("failed: scenes-notice at %d\n", dpi);
+        }
     if (only.empty() || std::wstring(L"volume-notice").find(only) != std::wstring::npos)
         for (const int dpi : {96, 144, 192}) {
             ++drawn;
