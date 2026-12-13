@@ -168,7 +168,7 @@ struct Screen : Clock {
 struct Waveform {
     WaveSettings wave;
     int monitor = 0;
-    bool countdown = false;  // one of those instead
+    const wchar_t* other = nullptr;  // one of these instead: "countdown", "microphone"
 };
 
 WaveSettings From(const wchar_t* program, WaveSettings wave) {
@@ -208,10 +208,11 @@ struct PanelAlone : Clock {
         {
             KeptWidgets kept(state);
             for (const Waveform& w : all)
-                kept.Add(w.countdown ? L"countdown" : L"waveform", w.countdown ? json::Value::Object() : SaveWave(w.wave), {}, monitors, {static_cast<size_t>(w.monitor), {300, 300, 360, 96}});
+                kept.Add(w.other ? w.other : L"waveform", w.other ? json::Value::Object() : SaveWave(w.wave), {}, monitors, {static_cast<size_t>(w.monitor), {300, 300, 360, 96}});
         }
         types.Add(MakeWaveform(std::make_shared<FakeSessions>(), HearingOf(sound, now)));
         types.Add(MakeCountdown(timers.timers));
+        types.Add(MakeMicrophone(IdleMicrophone(services), std::make_shared<audio::Recorders>(std::make_shared<FakeSessions>())));
         host = std::make_unique<Host>(state, types, Outside{
             .open = [] { return std::make_unique<NoWindow>(); },
             .monitors = [monitors] { return monitors; },
@@ -281,7 +282,9 @@ bool DrawPanels(const std::wstring& folder, const std::shared_ptr<const audio::R
                                      {From(L"Spotify", bars)},
                                      {From(L"Microsoft Edge", line)},
                                      {From(kLongName.c_str(), {.style = WaveStyle::Bars, .accent = false, .lineWidth = 4, .mirrored = false})},
-                                     {.countdown = true}};
+                                     {.other = L"countdown"}};
+    std::vector<Waveform> six = five;
+    six.push_back({.other = L"microphone"});
     const std::vector<Waveform> apart{{filled}, {From(kLongName.c_str(), bars), 1}, {From(L"Spotify", line), 1}};
 
     struct State {
@@ -311,8 +314,8 @@ bool DrawPanels(const std::wstring& folder, const std::shared_ptr<const audio::R
     const std::vector<Waveform> none;
     const std::vector<std::vector<State>> lines{
         {{none, {}, pointAt(90, 80)}, {none, {}, choose(90, 82)}, {one, {}, [](PanelAlone& p) { p.host->Select(1); }}, {five, {}, [](PanelAlone& p) { p.host->Select(2); }}},
-        {{five, {340, 324}}, {five, {520, 324}, pointAt(420, 80)}, {one, {180, 139}}, {five, {180, 260}}},
-        {{five, {340, 324}, [](PanelAlone& p) { p.host->SetShown(false), p.Settle(1); }}, {apart, {}}, {apart, {}, pointAt(308, 110)}},
+        {{five, {340, 324}}, {six, {520, 324}, pointAt(420, 80)}, {one, {180, 139}}, {five, {180, 260}}},
+        {{six, {340, 324}, [](PanelAlone& p) { p.host->SetShown(false), p.Settle(1); }}, {apart, {}}, {apart, {}, pointAt(308, 110)}},
     };
 
     bool good = true;

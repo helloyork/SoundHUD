@@ -108,5 +108,7 @@ TEST(MicrophoneWidgetKeepsWhenItIsShown) {
     odd.Set(L"later", 1);
     const json::Value whole = b.type->Complete(odd);
     CHECK(whole[L"show"].AsString() == L"always" && whole[L"later"].AsInt() == 1);
-    CHECK(b.type->Summary(whole) == L"Always");
+    CHECK(b.type->Summary(whole) == L"Microphone");
+    odd.Set(L"show", L"muted");
+    CHECK(b.type->Summary(b.type->Complete(odd)) == L"While muted");
 }

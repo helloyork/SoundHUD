@@ -203,7 +203,11 @@ public:
         all.Set(L"show", kWhen[static_cast<int>(WhenOf(all))]);
         return all;
     }
-    std::wstring Summary(const json::Value& settings) const override { return Words(WhenOf(settings)); }
+    // One that is always there is simply the microphone; the others are told apart by when they are there.
+    std::wstring Summary(const json::Value& settings) const override {
+        const When when = WhenOf(settings);
+        return when == When::Always ? std::wstring(Tr(Str::Microphone)) : Words(when);
+    }
     std::unique_ptr<Miniature> CreateMiniature() const override { return std::make_unique<MicrophoneMiniature>(); }
     std::unique_ptr<Widget> Start(const json::Value& settings, bool onBackground) override {
         return std::make_unique<MicrophoneWidget>(microphone_, recorders_, settings, onBackground);
