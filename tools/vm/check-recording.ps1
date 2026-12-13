@@ -10,7 +10,7 @@
 param([Parameter(Mandatory)][string]$Bin, [Parameter(Mandatory)][string]$Out, [string]$Only = '')
 . "$PSScriptRoot\desk.ps1" -Bin $Bin -Out $Out
 $music = "$([Environment]::GetFolderPath('MyMusic'))\Mixbar"
-$places = @{ who = 100, 40, 560, 317; noise = 100, 380, 380, 285; replay = 680, 40, 380, 329; output = 1080, 40, 360, 344; volume = 1460, 40, 380, 400 }
+$places = @{ who = 100, 40, 560, 317; noise = 100, 380, 380, 285; replay = 680, 40, 380, 329; output = 1080, 40, 360, 344; volume = 1460, 40, 380, 430 }
 $script:hz = 600
 function Get-Saved { Get-ChildItem "$music\*.wav" -ErrorAction SilentlyContinue | Sort-Object LastWriteTime | Select-Object -Last 1 }
 # Plays for three seconds, saves, measures. $ms is how long Mixbar may take until it records again.

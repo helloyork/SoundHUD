@@ -10,7 +10,7 @@ param([Parameter(Mandatory)][string]$Bin, [Parameter(Mandatory)][string]$Out, [P
 try {
     $songs = @($Files -split ',')
     $null = Stop-Mixbar
-    Set-Panels @('volume', 'media') @{ volume = 100, 60, 575, 400; media = 700, 60, 380, 199 }
+    Set-Panels @('volume', 'media') @{ volume = 100, 60, 575, 430; media = 700, 60, 380, 199 }
     Remove-Item "$MixbarData\mixbar.log" -ErrorAction SilentlyContinue
     Start-Mixbar
     Note "players before: $(Get-Media)"
