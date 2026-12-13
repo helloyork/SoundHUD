@@ -45,7 +45,9 @@ Input is not on the wheel at first; add `input` to `wheel.sectors`. It switches 
 
 Choose a key in the Settings panel, in the line Push to talk; any key can be it but the volume keys. The microphone is then muted except while the key is held, and for 0.2 seconds after. The key still reaches the app in front. Mute mic works on top of it: muted by hand, the microphone stays muted whatever the key does, and choosing the sector again goes back to push to talk.
 
-Select the × beside the key to turn push to talk off. Then, when Mixbar exits and when you sign out of Windows, the microphone is as it was before; if Mixbar ends unexpectedly, the next start puts it back.
+Select the × beside the key to turn push to talk off. Then, when Mixbar exits and when you sign out of Windows, the microphone is as it was before.
+
+If Mixbar is ended by force or crashes, the microphone stays as it is at that moment: open if the key was held. As soon as Mixbar runs again it is muted until the key is held, or, if push to talk has been turned off meanwhile, as it was before push to talk; a notice says so if that mutes or unmutes it.
 
 ## Voice memo
 

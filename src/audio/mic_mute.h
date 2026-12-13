@@ -43,8 +43,11 @@ struct MicHold {
         Broken,  // it was, until somebody else opened a device. Those in `muted` are still muted by Mixbar
     } stage = Stage::Open;
     std::vector<std::wstring> muted;  // the devices Mixbar muted and has not opened again
+    // The other way round: those that somebody else had muted, and that Talk has opened since. To be muted in the end, also
+    // by the next Mixbar if this one is killed while they are open.
+    std::vector<std::wstring> lent;
 
-    bool Nothing() const { return stage == Stage::Open && muted.empty(); }  // there is nothing to keep
+    bool Nothing() const { return stage == Stage::Open && muted.empty() && lent.empty(); }  // there is nothing to keep
     bool operator==(const MicHold&) const = default;
 };
 
@@ -59,11 +62,12 @@ struct MicPlan {
     bool operator==(const MicPlan&) const = default;
 };
 MicPlan PlanMute(const std::vector<Mic>& mics, const MicHold& hold);
-// `defaults`: those too, whoever muted them.
+// `defaults`: those too, whoever muted them. Without, everything is to be as it was before: those that were lent are muted.
 MicPlan PlanOpen(const std::vector<Mic>& mics, const MicHold& hold, bool defaults);
 // Something has changed without Mixbar's doing. `before`: the ids of those that were there until now.
 MicPlan PlanChange(const std::vector<std::wstring>& before, const std::vector<Mic>& mics, const MicHold& hold);
-// After `open` has been carried out, as far as it went: those that are open now are no longer Mixbar's business.
+// After a plan has been carried out, as far as it went: those that are open now are no longer Mixbar's business, nor are
+// those that were lent and are muted again.
 MicHold AfterOpening(const std::vector<Mic>& mics, MicHold hold);
 
 // ---- Windows, or what a test makes up in its place.
@@ -114,16 +118,18 @@ public:
     bool Muted() const { return AllMuted(Mics()); }  // also when it was not Mixbar
     bool Talking() const;                            // open because of Talk
     const MicHold& Hold() const;
+    const std::vector<Mic>& AsFound() const;  // as they were when they became known, before anything was done to them
 
     // Mutes them all, or opens those described at the top. Done before it returns while somebody watches or the mute is
     // on; otherwise the devices have to be found first, which takes some milliseconds. `done` is called in either case.
     void Set(bool muted, std::function<void(MicOutcome)> done = {});
     // Opens only those that Mixbar muted: everything is as it was before the mute.
     void GiveBack(std::function<void(MicOutcome)> done = {});
-    // For push to talk: while the mute is on, opens what Set(false) would, and mutes it again, without the mute being over
-    // and without `keep` being called in between (unless a new device has come). Should Mixbar end while it is open, what
-    // was kept still says what to undo. Done before it returns; does nothing before Known, or while nothing is muted from
-    // here.
+    // For push to talk: while the mute is on, opens what Set(false) would, and mutes it again, without the mute being over.
+    // What was kept says all the time what to undo, also should Mixbar be killed while it is open: a device that somebody
+    // else had muted is kept as lent before it is opened for the first time, and is not opened if that cannot be. After that
+    // `keep` is not called any more, unless a new device has come. Done before it returns; does nothing before Known, or
+    // while nothing is muted from here.
     void Talk(bool open);
 
     struct State;

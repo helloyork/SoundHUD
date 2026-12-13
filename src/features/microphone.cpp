@@ -18,13 +18,16 @@ namespace {
 constexpr wchar_t kSection[] = L"microphone";  // in state.json
 constexpr wchar_t kMuted[] = L"muted", kBroken[] = L"broken";
 
-// "stage" is missing while nothing is muted; "devices" are those Mixbar has muted and not opened again.
+// "stage" is missing while nothing is muted; "devices" are those Mixbar has muted and not opened again, "muteAgain" those
+// the key has opened though somebody else had muted them.
 MicHold ReadHold(const json::Value& from) {
     MicHold hold;
     const std::wstring stage = from[L"stage"].AsString();
     hold.stage = stage == kMuted ? MicHold::Stage::Muted : stage == kBroken ? MicHold::Stage::Broken : MicHold::Stage::Open;
     for (const json::Value& v : from[L"devices"].Items())
         if (std::wstring id = v.AsString(); !id.empty()) hold.muted.push_back(std::move(id));
+    for (const json::Value& v : from[L"muteAgain"].Items())
+        if (std::wstring id = v.AsString(); !id.empty()) hold.lent.push_back(std::move(id));
     return hold;
 }
 
@@ -37,6 +40,18 @@ public:
     audio::SwitchResult MakeDefault(const std::wstring& id) override { return audio::SetDefaultInput(id); }
     void Run(std::function<void()> work) override { audio::RunInBackground(std::move(work)); }
 };
+
+json::Value AsArray(const std::vector<std::wstring>& ids) {
+    json::Value all = json::Value::Array();
+    for (const std::wstring& id : ids) all.Append(id);
+    return all;
+}
+
+// The default ones are there, and muted.
+bool DefaultsMuted(const std::vector<audio::Mic>& mics) {
+    return std::any_of(mics.begin(), mics.end(), [](const audio::Mic& m) { return m.main; }) &&
+           std::all_of(mics.begin(), mics.end(), [](const audio::Mic& m) { return !m.main || m.muted; });
+}
 
 const wchar_t* NameOf(Microphone::State state) {
     switch (state) {
@@ -59,8 +74,9 @@ std::shared_ptr<OutputSystem> WindowsInputs() { return std::make_shared<WindowsS
 Microphone::Microphone(Services& services, Parts parts)
     : services_(services), talk_(services.keys, std::move(parts.after), [this](bool open) { Talk(open); }) {
     const json::Value& kept = services_.state.Root()[kSection];
-    const MicHold hold = ReadHold(kept);
+    MicHold hold = ReadHold(kept);
     const bool byKey = kept[L"pushToTalk"].AsBool();
+    if (hold.stage == MicHold::Stage::Muted && !byKey) hold.lent.clear();  // by hand: then the key has opened nothing
     mute_ = std::make_unique<audio::MicMute>(hold, [this](const MicHold& now) { return Write(now); }, std::move(parts.mics));
     if (!hold.Nothing())
         Log(L"microphone: %zu devices are muted by an earlier run%ls", hold.muted.size(), byKey ? L", for push to talk" : L"");
@@ -79,8 +95,16 @@ Microphone::Microphone(Services& services, Parts parts)
         byHand_ = hold.stage == MicHold::Stage::Muted && !byKey;
         Begin();
     } else if (byKey) {
-        // It was muted for a key that is gone, and that Mixbar did not come to its end.
-        mute_->GiveBack();
+        // It was muted for a key that is gone, and that Mixbar did not come to its end. Now it is as it was before push to
+        // talk, and if that changes whether others hear it, whoever sits there hears of that.
+        mute_->GiveBack([this](MicOutcome outcome) {
+            if (outcome == MicOutcome::NoMicrophone) return;
+            if (outcome != MicOutcome::Done) return SayIfNot(false, outcome, nullptr);
+            const bool was = audio::AllMuted(mute_->AsFound()) || DefaultsMuted(mute_->AsFound());
+            if (was == Silent()) return;
+            if (was) Say(Tr(Str::Unmuted), kMicGlyph, Tone::Plain, nullptr);
+            else SayMuted(nullptr);
+        });
     }
     Settle();
 }
@@ -92,11 +116,8 @@ bool Microphone::Write(const MicHold& hold) {
     const json::Value before = section;
     section = json::Value::Object();
     if (hold.stage != MicHold::Stage::Open) section.Set(L"stage", hold.stage == MicHold::Stage::Muted ? kMuted : kBroken);
-    if (!hold.muted.empty()) {
-        json::Value devices = json::Value::Array();
-        for (const std::wstring& id : hold.muted) devices.Append(id);
-        section.Set(L"devices", std::move(devices));
-    }
+    if (!hold.muted.empty()) section.Set(L"devices", AsArray(hold.muted));
+    if (!hold.lent.empty()) section.Set(L"muteAgain", AsArray(hold.lent));
     // Whose mute it is: this one is taken back when push to talk ends, the other stays.
     if (!hold.Nothing() && talk_.Key() && !byHand_) section.Set(L"pushToTalk", true);
     if (services_.state.Save()) return true;
@@ -132,9 +153,7 @@ Microphone::State Microphone::Now() const {
 
 bool Microphone::Silent() const {
     if (closed_ || !mute_->Known()) return false;
-    const std::vector<audio::Mic>& mics = mute_->Mics();
-    return mute_->Muted() || (std::any_of(mics.begin(), mics.end(), [](const audio::Mic& m) { return m.main; }) &&
-                              std::all_of(mics.begin(), mics.end(), [](const audio::Mic& m) { return !m.main || m.muted; }));
+    return mute_->Muted() || DefaultsMuted(mute_->Mics());
 }
 
 std::shared_ptr<void> Microphone::Watch(std::function<void()> changed) {
@@ -342,6 +361,8 @@ void Microphone::Follow() {
         Act([&] { mute_->Talk(true); });
     }
     defaults_ = defaults;
+    // One that was muted before push to talk is not opened unless it is written down that it has to be muted again.
+    if (Silent()) SayIfNot(false, MicOutcome::NotKept, nullptr);
 }
 
 // ---------------------------------------------------------------- the sectors

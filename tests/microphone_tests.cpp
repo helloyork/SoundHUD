@@ -203,26 +203,111 @@ TEST(PushToTalkWithTheKeyHeldWhenMixbarEnds) {
     }
 }
 
-TEST(PushToTalkAfterACrash) {
-    for (const bool held : {false, true})
-        for (const bool keyStays : {false, true}) {
-            Bench b;
-            b.Start(kKey);
-            CHECK(b.at.Until(State::Waiting));
-            if (held) b.keyboard.Press(kKey);
-            b.watch.reset();
-            b.at.Crash();
-            CHECK(b.Heard() == held);
-            if (held) b.keyboard.Release(kKey);
-            if (!keyStays) WriteTalkKey(b.settings, 0);
-            b.Start();
-            if (keyStays) {
-                CHECK(b.at.Until(State::Waiting) && !b.Heard());
-            } else {
-                // It was muted for push to talk only, and nothing would say so.
-                CHECK(b.at.Until(State::Open) && b.Heard());
+// Mixbar is killed, held or not, and starts again: with the same key, with another, or with none, because push to talk has
+// been switched off in settings.json meanwhile or what is written there is no key.
+TEST(PushToTalkAfterMixbarWasKilled) {
+    enum class Next { SameKey, OtherKey, Off, NoKey };
+    for (const bool mutedBefore : {false, true})
+        for (const bool held : {false, true})
+            for (const Next next : {Next::SameKey, Next::OtherKey, Next::Off, Next::NoKey}) {
+                Bench b;
+                (*b.at.mics)[L"headset"].muted = mutedBefore;
+                b.Start(kKey);
+                CHECK(b.at.Until(State::Waiting));
+                if (held) b.keyboard.Press(kKey);
+                b.watch.reset();
+                b.at.Crash();
+                // In between it is as it was at that moment, and nobody says so. What is owed is written down.
+                CHECK(b.Heard() == held && b.at.File().find("pushToTalk") != std::string::npos);
+                CHECK((b.at.File().find("devices") != std::string::npos) == !mutedBefore);
+                CHECK((b.at.File().find("muteAgain") != std::string::npos) == (mutedBefore && held));
+                if (held) b.keyboard.Release(kKey);
+                b.notices.shown.clear();
+
+                if (next == Next::OtherKey) WriteTalkKey(b.settings, 'V');
+                if (next == Next::Off) WriteTalkKey(b.settings, 0);
+                if (next == Next::NoKey) b.settings.Section(L"mic").Set(L"pushToTalk", L"volumeup");
+                b.Start();
+                if (next == Next::SameKey || next == Next::OtherKey) {
+                    const uint32_t key = next == Next::SameKey ? kKey : 'V';
+                    CHECK(b.at.Until(State::Waiting) && !b.Heard() && b.notices.shown.empty());
+                    b.keyboard.Press(key);
+                    CHECK(b.Heard());
+                    b.keyboard.Release(key);
+                    b.Wait(0.21);
+                    CHECK(!b.Heard());
+                    b.watch.reset();
+                    b.at.Exit();
+                } else {
+                    CHECK(b.at.Until(mutedBefore ? State::Muted : State::Open));
+                    HandlePosted();
+                    std::erase_if(b.notices.shown, [](const ui::Notice& n) { return n.title != L"麦克风"; });  // what is no key is said as well
+                    if (held == mutedBefore) CHECK(b.notices.shown.size() == 1 && (mutedBefore ? b.Said(L"已静音", Tone::Off) : b.Said(L"已取消静音", Tone::Plain)));
+                    else CHECK(b.notices.shown.empty());
+                }
+                // As it was before push to talk, with nothing left to do.
+                CHECK(b.Heard() == !mutedBefore && b.at.File().find("headset") == std::string::npos);
             }
-        }
+}
+
+// The first start after the kill mutes it without writing anything, so it does so with a full disk too.
+TEST(PushToTalkMutesAgainAfterAKillWhenNothingCanBeWritten) {
+    Bench b;
+    b.Start(kKey);
+    CHECK(b.at.Until(State::Waiting));
+    b.keyboard.Press(kKey);
+    b.watch.reset();
+    b.at.Crash();
+    b.keyboard.Release(kKey);
+    CHECK(b.Heard());
+    const HANDLE locked = CreateFileW(b.at.Path().c_str(), GENERIC_READ, 0, nullptr, OPEN_EXISTING, 0, nullptr);
+    CHECK(locked != INVALID_HANDLE_VALUE);
+    b.Start();
+    CHECK(b.at.Until(State::Waiting) && !b.Heard() && b.notices.shown.empty());
+    CloseHandle(locked);
+}
+
+// The device is unplugged while the key is held, Mixbar is killed, and the device comes back later.
+TEST(PushToTalkAfterAKillWithTheDeviceGone) {
+    for (const bool keyStays : {false, true}) {
+        Bench b;
+        b.at.mics->Add(L"desk", false, true);
+        b.Start(kKey);
+        CHECK(b.at.Until(State::Waiting));
+        b.keyboard.Press(kKey);
+        b.watch.reset();
+        b.at.Crash();
+        b.keyboard.Release(kKey);
+        b.at.mics->Plug(L"headset", false);
+        if (!keyStays) WriteTalkKey(b.settings, 0);
+        b.Start();
+        b.at.mics->Plug(L"headset", true);
+        if (keyStays) CHECK(b.at.Until(State::Waiting) && LookUntil([&] { return !b.Heard(); }));
+        else CHECK(LookUntil([&] { return b.at.microphone->Now() == State::Open && b.at.File().find("headset") == std::string::npos; }) && b.Heard());
+        CHECK(!b.Heard(L"desk"));
+    }
+}
+
+// One that the user had muted is opened by the key only after it has been written down that it has to be muted again.
+TEST(PushToTalkDoesNotOpenWhatItCouldNotMuteAgain) {
+    Bench b;
+    (*b.at.mics)[L"headset"].muted = true;
+    b.Start(kKey);
+    CHECK(b.at.Until(State::Waiting));
+    b.state.Section(L"x").Set(L"y", 1);
+    b.state.Save();
+    const HANDLE locked = CreateFileW(b.at.Path().c_str(), GENERIC_READ, 0, nullptr, OPEN_EXISTING, 0, nullptr);
+    CHECK(locked != INVALID_HANDLE_VALUE);
+    b.keyboard.Press(kKey);
+    CHECK(!b.Heard() && b.at.Now() == State::Waiting && b.Said(L"取消静音失败", Tone::Quiet));
+    b.keyboard.Release(kKey);
+    b.Wait(0.21);
+    CloseHandle(locked);
+    b.keyboard.Press(kKey);
+    CHECK(b.Heard() && b.at.Now() == State::Talking);
+    b.keyboard.Release(kKey);
+    b.Wait(0.21);
+    CHECK(!b.Heard());
 }
 
 TEST(PushToTalkIsSwitchedOnAndOff) {

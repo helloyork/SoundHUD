@@ -43,7 +43,7 @@ MicPlan PlanMute(const std::vector<Mic>& mics, const MicHold& hold) {
     for (const Mic& m : mics) {
         if (m.muted) continue;
         plan.mute.push_back(m.id);
-        Add(plan.hold.muted, m.id);
+        if (!In(hold.lent, m.id)) Add(plan.hold.muted, m.id);
     }
     return plan;
 }
@@ -52,8 +52,12 @@ MicPlan PlanOpen(const std::vector<Mic>& mics, const MicHold& hold, bool default
     MicPlan plan;
     plan.hold = hold;
     plan.hold.stage = MicHold::Stage::Open;
-    for (const Mic& m : mics)
+    for (const Mic& m : mics) {
         if (m.muted && ((defaults && m.main) || In(hold.muted, m.id))) plan.open.push_back(m.id);
+        if (!In(hold.lent, m.id)) continue;
+        if (defaults) std::erase(plan.hold.lent, m.id);  // whoever opens them by hand wants them open
+        else if (!m.muted) plan.mute.push_back(m.id);
+    }
     return plan;
 }
 
@@ -68,6 +72,8 @@ MicPlan PlanChange(const Ids& before, const std::vector<Mic>& mics, const MicHol
         if (std::any_of(mics.begin(), mics.end(), [&](const Mic& m) { return !m.muted && In(before, m.id); })) {
             plan.hold = AfterOpening(mics, hold);
             plan.hold.stage = MicHold::Stage::Broken;
+            for (const Mic& m : mics)
+                if (!m.muted && In(before, m.id)) std::erase(plan.hold.lent, m.id);
             return plan;
         }
         return PlanMute(mics, hold);
@@ -82,6 +88,10 @@ MicHold AfterOpening(const std::vector<Mic>& mics, MicHold hold) {
     std::erase_if(hold.muted, [&](const std::wstring& id) {
         return std::any_of(mics.begin(), mics.end(), [&](const Mic& m) { return m.id == id && !m.muted; });
     });
+    if (hold.stage != MicHold::Stage::Muted)
+        std::erase_if(hold.lent, [&](const std::wstring& id) {
+            return std::any_of(mics.begin(), mics.end(), [&](const Mic& m) { return m.id == id && m.muted; });
+        });
     if (hold.stage == MicHold::Stage::Broken && hold.muted.empty()) hold.stage = MicHold::Stage::Open;
     return hold;
 }
@@ -223,17 +233,17 @@ struct MicMute::State : std::enable_shared_from_this<State> {
     bool known = false;
     std::vector<MicEndpoint> endpoints;
     std::vector<Mic> mics;      // as they were when last looked at
+    std::vector<Mic> asFound;   // and when looked at for the first time
     std::vector<Order> orders;  // that wait for the devices to be found
     bool gone = false;          // the MicMute has been destroyed, perhaps by one of the calls below
     bool talking = false;
-    Ids borrowed;  // opened by Talk although Mixbar had not muted them
 
     // Begins or stops to listen, as needed.
     void Settle() {
         if (gone) return;
         std::erase_if(watchers, [](const auto& w) { return w.expired(); });
         const bool needed = !watchers.empty() || !orders.empty() || talking || hold.stage == MicHold::Stage::Muted ||
-                            (hold.stage == MicHold::Stage::Open && !hold.muted.empty());
+                            (hold.stage == MicHold::Stage::Open && !hold.Nothing());
         if (needed == (ear != nullptr)) return;
         if (!needed) {
             ear->End();
@@ -290,14 +300,15 @@ struct MicMute::State : std::enable_shared_from_this<State> {
     }
 
     bool Do(const MicPlan& plan) {
-        if (!plan.mute.empty() && !Remember(plan.hold)) return false;
+        // Muting one that was lent leaves less to undo, so it need not be kept first.
+        if (!plan.mute.empty() && plan.hold.stage == MicHold::Stage::Muted && !Remember(plan.hold)) return false;
         Carry(plan.mute, true);
         Carry(plan.open, false);
         if (!plan.mute.empty() || !plan.open.empty()) {
             Read();
             Log(L"microphones: %zu muted, %zu opened; %ls", plan.mute.size(), plan.open.size(), AllMuted(mics) ? L"all of them are muted" : L"not all are muted");
         }
-        // What has been opened is struck off only now: should Mixbar end in between, the next one finds it open.
+        // What is as it was is struck off only now: should Mixbar end in between, the next one sees to the rest.
         const MicHold now = plan.hold.stage == MicHold::Stage::Muted ? plan.hold : AfterOpening(mics, plan.hold);
         if (!Remember(now)) hold = now;  // to have less to undo needs nobody's permission
         return true;
@@ -313,9 +324,13 @@ struct MicMute::State : std::enable_shared_from_this<State> {
         known = true;
         Read();
         // Whether what is open was opened while Mixbar was not looking, or has been plugged in meanwhile, nobody can tell.
-        // Nothing is muted that nobody asked for just now.
-        if (first) before = ThereNow();
-        Follow(before);
+        // Nothing is muted that nobody asked for just now. If somebody did, that decides about all of them, and what was kept
+        // is not forgotten first: the one before may have been killed while the key of push to talk was held.
+        if (first) {
+            asFound = mics;
+            before = ThereNow();
+        }
+        if (!first || orders.empty()) Follow(before);
         for (Order& o : std::exchange(orders, {}))
             if (!gone) Carry(o);
         if (first || mics != last || hold != held) Tell();
@@ -350,33 +365,26 @@ struct MicMute::State : std::enable_shared_from_this<State> {
     // were muted before, so there is nothing new to undo.
     void StopTalking() {
         if (!std::exchange(talking, false)) return;
-        for (const std::wstring& id : hold.muted) Add(borrowed, id);
-        Carry(std::exchange(borrowed, {}), true);
+        Ids opened = hold.muted;
+        for (const std::wstring& id : hold.lent) Add(opened, id);
+        Carry(opened, true);
         Read();
     }
 
     MicOutcome Obey(Order::What what) {
         bool refused = false;
         if (what == Order::What::Mute) {
-            MicPlan plan = PlanMute(mics, hold);
-            std::erase_if(plan.hold.muted, [&](const std::wstring& id) { return talking && In(borrowed, id); });
-            if (!Do(plan)) {
+            if (!Do(PlanMute(mics, hold))) {
                 StopTalking();
                 return MicOutcome::NotKept;
             }
             refused = !mics.empty() && !AllMuted(mics);
         } else {
-            const bool defaults = what == Order::What::Open;
-            if (!defaults && talking) {
-                Carry(borrowed, true);
-                Read();
-            }
-            const MicPlan plan = PlanOpen(mics, hold, defaults);
+            const MicPlan plan = PlanOpen(mics, hold, what == Order::What::Open);
             Do(plan);
-            refused = std::any_of(mics.begin(), mics.end(), [&](const Mic& m) { return m.muted && In(plan.open, m.id); });
+            refused = std::any_of(mics.begin(), mics.end(), [&](const Mic& m) { return In(m.muted ? plan.open : plan.mute, m.id); });
         }
         talking = false;
-        borrowed.clear();
         return mics.empty() ? MicOutcome::NoMicrophone : refused ? MicOutcome::Refused : MicOutcome::Done;
     }
 
@@ -396,12 +404,13 @@ struct MicMute::State : std::enable_shared_from_this<State> {
         if (!known || open == talking || (open && hold.stage == MicHold::Stage::Open)) return;
         const std::shared_ptr<State> alive = shared_from_this();
         if (open) {
-            const MicPlan plan = PlanOpen(mics, hold, true);
-            borrowed.clear();
-            for (const std::wstring& id : plan.open)
-                if (!In(hold.muted, id)) borrowed.push_back(id);
+            Ids ids = PlanOpen(mics, hold, true).open;
+            MicHold now = hold;
+            for (const std::wstring& id : ids)
+                if (!In(hold.muted, id)) Add(now.lent, id);
+            if (!Remember(now)) std::erase_if(ids, [&](const std::wstring& id) { return !In(hold.muted, id) && !In(hold.lent, id); });
             talking = true;
-            Carry(plan.open, false);
+            Carry(ids, false);
             Read();
         } else {
             Obey(Order::What::Mute);
@@ -456,6 +465,7 @@ bool MicMute::Known() const { return state_->known; }
 const std::vector<Mic>& MicMute::Mics() const { return state_->mics; }
 bool MicMute::Talking() const { return state_->talking; }
 const MicHold& MicMute::Hold() const { return state_->hold; }
+const std::vector<Mic>& MicMute::AsFound() const { return state_->asFound; }
 void MicMute::Set(bool muted, std::function<void(MicOutcome)> done) {
     state_->Give({muted ? State::Order::What::Mute : State::Order::What::Open, std::move(done)});
 }

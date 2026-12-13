@@ -6,7 +6,12 @@
 //
 // With a key for push to talk (push_to_talk.h), the microphone is muted except while that is held. Muting by hand goes on
 // top of that: then the key does nothing. When there is no key any more, when Mixbar exits or Windows signs off, the
-// microphone is as it was before, and after a crash at the next start.
+// microphone is as it was before.
+//
+// When Mixbar is killed, or crashes, the microphone stays as it is at that moment, and nothing of Mixbar is there to change
+// it or to say so: muted if the key was not held, and open if it was. state.json has had what is owed since before it was
+// opened. The next start, normally at the next sign-in, mutes it at once until the key is held; or, if push to talk has been
+// switched off meanwhile, makes it what it was before push to talk, and says so if that is a change.
 //
 // Nobody is fought over it. When somebody else opens the microphone, it is open and that is shown and said; the next
 // release of the key mutes it again.
