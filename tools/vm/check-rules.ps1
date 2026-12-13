@@ -214,7 +214,7 @@ function Test-Unplug {
 # ---- notifications, from Windows PowerShell: it is in Start, so it may send them
 
 $Sender = '{1AC14E77-02E7-4E5D-B744-2EB1AE5198B7}\WindowsPowerShell\v1.0\powershell.exe'
-$SenderKey = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Notifications\Settings\$Sender"
+$SenderKey = "Software\Microsoft\Windows\CurrentVersion\Notifications\Settings\$($Sender -replace '\\', '/')"  # as Windows names it
 function Send-Notification([string]$text) {
     $null = [Windows.UI.Notifications.ToastNotificationManager, Windows.UI.Notifications, ContentType = WindowsRuntime]
     $null = [Windows.Data.Xml.Dom.XmlDocument, Windows.Data.Xml.Dom, ContentType = WindowsRuntime]
@@ -224,7 +224,12 @@ function Send-Notification([string]$text) {
 }
 # How loud the device is in the three seconds after one is sent.
 function Hear-Notification([string]$text) { Send-Notification $text; $peak = [Sound]::Peak([Sound]::Defaults()[0], 3000); Start-Sleep -Seconds 4; $peak }
-function Get-SoundFile { $v = (Get-ItemProperty -LiteralPath $SenderKey -ErrorAction SilentlyContinue).PSObject.Properties['SoundFile']; if ($v) { "'$($v.Value)'" } else { 'none' } }
+# Opened by its name: the provider of the shell takes the slashes for a path.
+function Get-SoundFile {
+    $key = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey($SenderKey)
+    if (-not $key) { return 'no key' }
+    try { if ($key.GetValueNames() -contains 'SoundFile') { "'$($key.GetValue('SoundFile'))'" } else { 'none' } } finally { $key.Close() }
+}
 function Test-Sounds {
     Say '-- sounds of notifications'
     Set-Up @{}
@@ -254,12 +259,16 @@ function Test-Sounds {
     Check 'Mixbar ends' (Stop-Mixbar)
 }
 function Watch-Registry {
-    $root = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Notifications'
     $read = {
         $all = @{}
-        foreach ($key in @(Get-Item $root) + @(Get-ChildItem $root -Recurse -ErrorAction SilentlyContinue)) {
-            foreach ($v in $key.GetValueNames()) { $all["$($key.Name -replace '^.*\\Notifications', '')\$v"] = "$($key.GetValueKind($v)) '$($key.GetValue($v))'" }
+        $look = {
+            param($key, $name)
+            foreach ($v in $key.GetValueNames()) { $all["$name\$v"] = "$($key.GetValueKind($v)) '$($key.GetValue($v))'" }
+            foreach ($sub in $key.GetSubKeyNames()) { $next = $key.OpenSubKey($sub); if ($next) { & $look $next "$name\$sub"; $next.Close() } }
         }
+        $root = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey('Software\Microsoft\Windows\CurrentVersion\Notifications')
+        & $look $root ''
+        $root.Close()
         $all
     }
     $before = & $read
