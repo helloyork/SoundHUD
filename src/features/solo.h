@@ -1,13 +1,7 @@
 // The sector that silences everybody but the program in front, and gives it all back: `solo`. The volume panel does the
 // same for any program through SoloStatus.
 //
-// What it mutes and gives back is decided in solo_rules.h. This part carries it out: it keeps what has
-// to be restored in state.json (written before anything is muted), listens to the sessions while Solo is
-// on, and ends Solo when its program or Mixbar does.
-//
-// Windows remembers a mute by program, so a program that was muted and is not running when Solo ends
-// would come back silent some day. Solo goes on listening for just those, also across restarts of
-// Mixbar, until the last of them has been heard again.
+// What it mutes and gives back is decided in solo_rules.h and carried out in silencer.h.
 #pragma once
 
 #include <functional>
@@ -28,7 +22,7 @@ inline constexpr wchar_t kSoloIcon[] = L"S";
 // then Solo is off. UI thread only.
 class SoloStatus {
 public:
-    // What the sector does for it.
+    // What the silencer does for it.
     class Control {
     public:
         virtual void Start(const std::wstring& program, HWND window) = 0;
@@ -63,7 +57,7 @@ public:
     // the result is kept.
     [[nodiscard]] std::shared_ptr<void> Watch(std::function<void()> changed);
 
-    // For the sector.
+    // For the silencer.
     void Set(bool on, const audio::Target& target);
     void SetControl(Control* control) { control_ = control; }
 
