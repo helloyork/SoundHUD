@@ -25,6 +25,7 @@
 #include <cstdint>
 #include <map>
 #include <optional>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -97,6 +98,7 @@ private:
     bool first_ = true;
     std::map<std::wstring, Session> sessions_;  // by instance
     std::map<std::wstring, Told> told_;         // the same
+    std::set<std::wstring> given_;  // the programs that have got back what they had, by the changes that are looked at
 };
 
 }  // namespace mixbar::rules

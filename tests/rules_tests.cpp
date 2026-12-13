@@ -497,6 +497,28 @@ TEST(OnceItIsGivenBackTheProgramIsLikeAnyOther) {
     CHECK(c.AppPercent(11) == 55 && Kept(c) == 55);
 }
 
+// Several sessions of one program are set and given back in one go, perhaps not all to the same volume.
+TEST(AVolumeForNowIsGivenBackToAllSessionsOfAProgram) {
+    for (const char* set : {"{}", kKeeps}) {
+        for (const float second : {1.0f, 0.5f}) {
+            Computer c(set);
+            c.Play(kPlayer, 10);
+            c.Play(kPlayer, 11);
+            c.Settle(10);
+            const std::shared_ptr<audio::Sessions> door = c.at.rules->ForNow();
+            const std::wstring a = c.at.sessions->world[0].instance, b = c.at.sessions->world[1].instance;
+            c.at.sessions->world[1].volume = second;
+            c.Settle(1);
+            door->Apply({{.instance = a, .volume = 0.6f}, {.instance = b, .volume = 0.6f * second}});
+            c.Settle(60);
+            CHECK(ForNow(c) == 1);
+            door->Apply({{.instance = a, .volume = 1.0f}, {.instance = b, .volume = second}});
+            c.Settle(60);
+            CHECK(ForNow(c) == 0 && Kept(c) == (second < 1 && set == kKeeps ? 50 : 0));
+        }
+    }
+}
+
 TEST(WhatSomebodyChangesWhileAVolumeIsForNowIsLearnt) {
     const auto lend = [](Computer& c, float volume) {
         c.at.rules->ForNow()->Apply({{.instance = c.at.sessions->world[0].instance, .volume = volume}});
