@@ -1,0 +1,442 @@
+// A scene comes and goes: in which order, what comes back, and what does not because somebody has changed it.
+#include "features/scenes.h"
+
+#include "scenes_bench.h"
+
+using namespace mixbar;
+using Moment = ScenesAt::Moment;
+
+namespace {
+
+// From which scene to which.
+const std::pair<const wchar_t*, const wchar_t*> kWays[] = {{L"", L"night"},      {L"", L"party"},      {L"", L"quiet"},     {L"night", L""},
+                                                           {L"party", L""},      {L"quiet", L""},      {L"night", L"party"}, {L"party", L"night"},
+                                                           {L"night", L"quiet"}, {L"quiet", L"night"}, {L"party", L"quiet"}};
+
+}  // namespace
+
+TEST(ASceneTakesEverythingAndGivesItBack) {
+    Bench b;
+    const Moment before = b.at.Now();
+    b.Go(L"night");
+    CHECK(b.Said() == L"Night: Scene on" && b.notices.shown.back().window == kWindow && b.notices.shown.back().glyph == 0xF08C);
+    CHECK(b.at.Output() == L"headphones" && b.at.Input() == L"desk");
+    CHECK(Near((*b.at.system)[L"headphones"].volume, 0.4f) && Near((*b.at.system)[L"speakers"].volume, 0.5f));
+    CHECK(b.at.mics->Muted(L"headset") && b.at.mics->Muted(L"desk"));
+    CHECK(Near(b.Of(2).volume, 0.3f) && !b.Of(2).muted);
+    CHECK(Near(b.Of(1).volume, 0.6f) && b.Of(1).muted);
+    CHECK(Near(b.Of(3).volume, 0.8f) && !b.Of(3).muted);
+    b.Off();
+    CHECK(Same(before, b.at.Now()));
+    CHECK(b.OwesNothing());
+}
+
+// Programs are muted and turned down before others are unmuted and turned up, and a device before programs move to it.
+TEST(NothingIsLouderOnTheWayThanBeforeAndAfter) {
+    for (const bool silent : {false, true})  // the chat was muted on the headphones, and so was the microphone
+        for (const auto& [from, to] : kWays) {
+            Bench b;
+            if (silent) {
+                b.at.sessions->remembered[On(L"headphones", kChat)] = true;
+                b.MuteMicrophone(true);
+            }
+            if (*from) b.Go(from);
+            const Moment first = b.at.Now();
+            b.at.noting = true;
+            b.Go(to);
+            const Moment last = b.at.Now();
+            CHECK(b.at.moments.size() > 2);
+            CHECK(NeverLouder(b.at.moments, first, last, Narrow(from) + " to " + Narrow(to)));
+        }
+}
+
+// The same while programs take their time to move, and while none ever does.
+TEST(AProgramThatMovesLateIsNotHeardBeforeItsVolumeIsSet) {
+    Bench b;
+    const Moment first = b.at.Now();
+    b.at.noting = true;
+    b.GoAsFarAsSilence(L"night", L"headphones");
+    // It is said at once, and not when the last of them is there.
+    CHECK(b.Said() == L"Night: Scene on");
+    for (audio::Session& s : b.at.sessions->world) s.active = false;
+    for (const auto& [path, pid] : {std::pair{kGame, 1}, {kMusic, 2}, {kChat, 3}}) {
+        b.at.sessions->Play(path, pid, L"headphones");
+        b.at.moments.push_back(b.at.Now());
+        b.at.Run(0.1);
+    }
+    b.at.silent = false;
+    b.at.Run();
+    CHECK(Near((*b.at.system)[L"headphones"].volume, 0.4f) && Near(b.Of(2).volume, 0.3f));
+    CHECK(NeverLouder(b.at.moments, first, b.at.Now(), "late"));
+    b.Off();
+
+    // Nobody comes: the device does not stay silent.
+    for (audio::Session& s : b.at.sessions->world) s.active = s.device == L"speakers";
+    b.scenes().TurnOn(L"night", kWindow);
+    b.at.Run(2);
+    CHECK(Near((*b.at.system)[L"headphones"].volume, 0.4f) && b.scenes().On() == L"night");
+}
+
+// Whenever Mixbar is killed on the way, the next one finds in state.json what it needs to bring back exactly what there
+// was before the first scene. And nothing is loud in between.
+TEST(KilledAtAnyMomentASceneCanStillBeUndone) {
+    size_t kills = 0;
+    for (const auto& [from, to] : kWays) {
+        std::vector<Moment> moments;
+        Moment before, first, last;
+        {
+            Bench b;
+            before = b.at.Now();
+            if (*from) b.Go(from);
+            first = b.at.Now();
+            b.at.noting = true;
+            b.Go(to);
+            last = b.at.Now();
+            moments = b.at.moments;
+            moments.push_back(last);
+        }
+        size_t n = 0;
+        for (const Moment& m : moments) {
+            const std::string what = Narrow(from) + " to " + Narrow(to) + ", killed at " + std::to_string(++n) + " of " + std::to_string(moments.size());
+            Bench b;
+            b.at.CrashedAt(m);
+            b.at.noting = true;
+            b.at.Start();
+            const Moment started = b.at.Now();
+            bool good = NeverLouder(b.at.moments, first, last, what + " and started");
+            // For none, it had not begun, or was through.
+            if (!b.scenes().On().empty()) {
+                b.at.moments.clear();
+                b.Off();
+                good &= NeverLouder(b.at.moments, started, b.at.Now(), what + " and undone");
+            }
+            const std::string different = Differences(before, b.at.Now());
+            if (!different.empty()) std::printf("    %s: %s\n", what.c_str(), different.c_str());
+            CHECK(good && different.empty());
+            CHECK(b.OwesNothing());
+            ++kills;
+        }
+    }
+    CHECK(kills > 100);
+}
+
+TEST(AfterSeveralScenesWhatComesBackIsFromBeforeTheFirst) {
+    Bench b;
+    const Moment before = b.at.Now();
+    b.Go(L"night");
+    const Moment night = b.at.Now();
+    b.Go(L"party");
+    CHECK(b.at.Output() == L"speakers" && Near((*b.at.system)[L"speakers"].volume, 0.9f) && Near(b.Of(2).volume, 1.0f));
+    // What only the first one had is as before: its device has its own volume, and the game is heard.
+    CHECK(Near((*b.at.system)[L"headphones"].volume, 0.8f) && !b.Of(1).muted && b.at.Input() == L"headset");
+    b.Go(L"night");
+    CHECK(Same(night, b.at.Now()));
+    b.Go(L"quiet");
+    b.Off();
+    CHECK(Same(before, b.at.Now()));
+    CHECK(b.OwesNothing());
+}
+
+// ---------------------------------------------------------------- what somebody changes meanwhile
+
+TEST(WhatSomebodyHasChangedSinceStays) {
+    struct Case {
+        const char* what;
+        std::function<void(Bench&)> change;
+        std::function<bool(Bench&)> stays;
+        std::function<void(Moment&)> otherwise = {};  // how it is after the scene, compared to before
+    };
+    const std::wstring music = On(L"headphones", kMusic), game = On(L"headphones", kGame);
+    const Case cases[] = {
+        {"the output device",
+         [](Bench& b) {
+             b.at.SwitchOutput(L"speakers");
+             b.at.SwitchOutput(L"headphones");
+             b.at.SwitchOutput(L"speakers");
+         },
+         [](Bench& b) { return b.at.Output() == L"speakers"; }},
+        {"the volume of the device",
+         [](Bench& b) {
+             b.at.system->SetVolume(L"headphones", 0.55f);
+             b.at.Run();
+         },
+         [](Bench& b) { return Near((*b.at.system)[L"headphones"].volume, 0.55f); }, [](Moment& m) { m.sounds[L"headphones"].volume = 0.55f; }},
+        {"the volume of a program", [](Bench& b) { b.SetVolume(2, 0.45f); }, [=](Bench& b) { return Near(b.at.sessions->volumes[music], 0.45f); },
+         [=](Moment& m) { m.volumes[music] = 0.45f; }},
+        {"the mute of a program", [](Bench& b) { b.SetMuted(2, true); }, [=](Bench& b) { return b.at.sessions->remembered[music]; },
+         [=](Moment& m) { m.muted[music] = true; }},
+        {"a mute that the scene has made",
+         [](Bench& b) {
+             b.SetMuted(1, false);
+             b.SetMuted(1, true);
+         },
+         [=](Bench& b) { return b.at.sessions->remembered[game]; }, [=](Moment& m) { m.muted[game] = true; }},
+    };
+    for (const bool restarted : {false, true})
+        for (const Case& c : cases) {
+            Bench b;
+            Moment before = b.at.Now();
+            b.Go(L"night");
+            c.change(b);
+            if (restarted) {
+                b.at.CrashedAt(b.at.Now());
+                b.at.Start();
+                CHECK(b.scenes().On() == L"night");
+            }
+            b.Off();
+            const bool stays = c.stays(b);
+            if (c.otherwise) c.otherwise(before);
+            const bool same = Same(before, b.at.Now());
+            if (!stays || !same) std::printf("    %s%s\n", c.what, restarted ? ", and Mixbar has been started again" : "");
+            CHECK(stays && same);
+            CHECK(b.OwesNothing());
+        }
+}
+
+TEST(WhatSomebodyChangedWhileMixbarWasNotThereStays) {
+    Bench b;
+    Moment before = b.at.Now();
+    b.Go(L"night");
+    Moment now = b.at.Now();
+    const std::wstring music = On(L"headphones", kMusic);
+    for (audio::Session& s : now.world)
+        if (s.identifier == music) s.volume = now.volumes[music] = 0.66f;
+    now.sounds[L"headphones"].volume = 0.7f;
+    b.at.CrashedAt(now);
+    b.at.Start();
+    CHECK(Near(b.Of(2).volume, 0.66f));  // and the scene does not take it again
+    b.Off();
+    before.volumes[music] = 0.66f;
+    before.sounds[L"headphones"].volume = 0.7f;
+    CHECK(Same(before, b.at.Now()));
+}
+
+// What was changed by hand while the first one was on is what there was before the second, as far as that changes it.
+TEST(AnotherSceneTakesWhatSomebodyHasChangedAndGivesThatBack) {
+    Bench b;
+    b.Go(L"quiet");
+    b.SetVolume(2, 0.5f);
+    b.Go(L"party");
+    CHECK(Near(b.Of(2).volume, 1.0f));
+    b.Off();
+    CHECK(Near(b.Of(2).volume, 0.5f) && Near(b.Of(3).volume, 0.5f));
+
+    // A scene that has nothing for it leaves it alone.
+    b.Go(L"quiet");
+    b.SetMuted(3, false);
+    b.SetVolume(3, 0.7f);
+    b.Go(L"night");
+    b.Off();
+    CHECK(!b.at.sessions->remembered[On(L"speakers", kChat)] && Near(b.at.sessions->volumes[On(L"speakers", kChat)], 0.7f));
+    CHECK(b.OwesNothing());
+}
+
+// ---------------------------------------------------------------- programs that come and go
+
+TEST(AProgramThatStartsWhileASceneIsOnGetsItsVolumeThen) {
+    Bench b;
+    b.at.sessions->Quit(2);
+    b.at.Run();
+    b.Go(L"quiet");
+    b.at.sessions->Play(kMusic, 20);
+    b.at.Run();
+    CHECK(Near(b.Of(20).volume, 0.2f));
+    // Again: it has what Windows has remembered, which is the scene's. It is set all the same, since a rule may keep the
+    // volumes of programs, and goes by what it is told.
+    b.at.sessions->Quit(20);
+    b.at.sessions->Play(kMusic, 21);
+    int told = 0;
+    b.at.changesSeen = [&](const std::vector<audio::Change>& changes) {
+        for (const audio::Change& c : changes) told += c.volume && Near(*c.volume, 0.2f);
+    };
+    b.at.Run();
+    b.at.changesSeen = nullptr;
+    CHECK(Near(b.Of(21).volume, 0.2f) && told == 1);
+    // A second window of it as well.
+    b.at.sessions->Play(kMusic, 22);
+    b.at.Run();
+    b.Off();
+    CHECK(Near(b.Of(21).volume, 0.9f) && Near(b.Of(22).volume, 0.9f));
+    CHECK(b.OwesNothing());
+}
+
+// A program that is not running cannot be given anything back. Windows would start it as the scene had it, some day.
+TEST(AProgramThatWasClosedWhileASceneWasOnIsAsBeforeWhenItStartsAgain) {
+    for (const bool restarted : {false, true}) {
+        Bench b;
+        b.Go(L"quiet");
+        b.at.sessions->Quit(2);
+        b.at.sessions->Quit(3);
+        b.at.Run();
+        b.Off();
+        CHECK(!b.OwesNothing() && b.at.sessions->Subscribers() == 1);
+        if (restarted) {
+            b.at.CrashedAt(b.at.Now());
+            b.at.Start();
+        }
+        b.at.sessions->Play(kMusic, 20);
+        b.at.Run();
+        CHECK(Near(b.Of(20).volume, 0.9f) && b.at.sessions->Subscribers() == 1);
+        CHECK(b.at.sessions->Play(kChat, 30).muted);
+        b.at.Run();
+        CHECK(!b.Of(30).muted && Near(b.Of(30).volume, 0.5f));
+        CHECK(b.OwesNothing() && b.at.sessions->Subscribers() == 0);
+    }
+}
+
+TEST(WhatASceneOwesToARemovedProgramIsForgotten) {
+    Bench b;
+    b.Go(L"quiet");
+    b.at.sessions->Quit(2);
+    b.Off();
+    CHECK(!b.OwesNothing());
+    b.at.uninstalled = kMusic;
+    b.at.CrashedAt(b.at.Now());
+    b.at.Start();
+    CHECK(b.OwesNothing() && b.at.sessions->Subscribers() == 0);
+}
+
+// Players put their own volume back as they start, and so does a rule that keeps the volumes of programs. For a moment the
+// scene is stronger; and what it is when the scene goes is what they have set.
+TEST(AProgramThatSetsItselfAsItStartsGetsTheVolumeOfTheScene) {
+    Bench b;
+    b.at.sessions->Quit(2);
+    b.Go(L"quiet");
+    b.at.sessions->Play(kMusic, 20);
+    b.at.Run(0.5);
+    b.SetVolume(20, 0.75f);
+    CHECK(Near(b.Of(20).volume, 0.2f));
+    b.at.Run(4);
+    b.Off();
+    CHECK(Near(b.Of(20).volume, 0.75f));
+
+    // Later it is somebody's wish.
+    b.Go(L"quiet");
+    b.at.sessions->Quit(20);
+    b.at.sessions->Play(kMusic, 21);
+    b.at.Run(4);
+    b.SetVolume(21, 0.6f);
+    CHECK(Near(b.Of(21).volume, 0.6f));
+    // And stays that, also when the program starts again.
+    b.at.sessions->Quit(21);
+    b.at.sessions->Play(kMusic, 22);
+    b.at.Run(4);
+    CHECK(Near(b.Of(22).volume, 0.6f));
+    b.Off();
+    CHECK(Near(b.Of(22).volume, 0.6f));
+
+    // One that does not give in has its way.
+    b.Go(L"quiet");
+    b.at.sessions->Quit(22);
+    b.at.sessions->Play(kMusic, 23);
+    for (int i = 0; i < 5; ++i) {
+        b.at.Run(0.1);
+        b.at.sessions->SetVolume(23, 0.8f);
+    }
+    b.at.Run();
+    CHECK(Near(b.Of(23).volume, 0.8f));
+}
+
+TEST(ASceneLeavesOtherProgramsAlone) {
+    Bench b;
+    b.at.sessions->Play(L"C:\\other.exe", 9).volume = 0.35f;
+    b.Go(L"quiet");
+    CHECK(Near(b.Of(9).volume, 0.35f) && Near(b.Of(1).volume, 0.6f));
+    b.at.sessions->Play(L"C:\\another.exe", 10).volume = 0.15f;
+    b.at.Run();
+    CHECK(Near(b.Of(10).volume, 0.15f));
+    b.Off();
+    CHECK(Near(b.Of(9).volume, 0.35f) && Near(b.Of(10).volume, 0.15f));
+}
+
+// ---------------------------------------------------------------- devices that are not there
+
+TEST(ADeviceThatIsNotThereIsLeftOutAndSaid) {
+    Bench b;
+    b.at.Unplug(L"headphones", L"speakers");
+    const Moment before = b.at.Now();
+    b.Go(L"night");
+    CHECK(b.Said() == L"Night: Scene on, WH-1000XM5 disconnected");
+    CHECK(b.at.Output() == L"speakers" && Near((*b.at.system)[L"speakers"].volume, 0.5f));
+    CHECK(Near(b.Of(2).volume, 0.3f) && b.Of(1).muted && b.at.Input() == L"desk");
+    b.Off();
+    CHECK(Same(before, b.at.Now()));
+}
+
+// Windows takes another one when the headphones are pulled out: that is nobody's choice, and what was before comes back.
+TEST(ADeviceThatGoesWhileASceneIsOnIsNobodysChoice) {
+    Bench b;
+    b.at.outputs->devices.push_back({L"display", L"Display", L"Display Audio", audio::DeviceForm::Display});
+    b.at.system->Plug(L"display", 0.6f);
+    b.Go(L"night");
+    b.at.Unplug(L"headphones", L"display");
+    CHECK(b.at.Output() == L"display");
+    b.Off();
+    CHECK(b.at.Output() == L"speakers" && b.at.Input() == L"headset");
+    // What was taken from the headphones waits for them.
+    CHECK(!b.OwesNothing() && b.at.system->Watchers() == 1);
+    CHECK(Near((*b.at.system)[L"headphones"].volume, 0.4f));
+    b.at.PlugIn({L"headphones", L"Headphones", L"WH-1000XM5", audio::DeviceForm::Headphones});
+    CHECK(Near((*b.at.system)[L"headphones"].volume, 0.8f));
+    CHECK(b.at.system->Watchers() == 0);
+}
+
+TEST(TheDeviceFromBeforeTheSceneIsGone) {
+    Bench b;
+    b.Go(L"night");
+    b.at.Unplug(L"speakers", L"headphones");
+    b.Off();
+    CHECK(b.Said() == L"Night: Scene off, microphone unmuted, Realtek(R) Audio disconnected");
+    CHECK(b.at.Output() == L"headphones" && b.at.Input() == L"headset" && Near((*b.at.system)[L"headphones"].volume, 0.8f));
+}
+
+// It could not be turned down, so it would be loud at once.
+TEST(ADeviceThatCannotBeTurnedDownDoesNotGetToPlay) {
+    Bench b;
+    b.at.system->refuses = true;
+    b.Go(L"night");
+    CHECK(b.at.Output() == L"speakers" && b.Said() == L"Night: Scene on, couldn't switch to WH-1000XM5");
+    CHECK(b.at.Input() == L"desk" && Near(b.Of(2).volume, 0.3f));
+    b.at.system->refuses = false;
+    b.Off();
+    CHECK(b.at.Output() == L"speakers" && Near((*b.at.system)[L"headphones"].volume, 0.8f) && Near(b.Of(2).volume, 0.9f));
+    CHECK(b.OwesNothing());
+}
+
+TEST(ASwitchThatWindowsRefusesIsSaid) {
+    Bench b;
+    const Moment before = b.at.Now();
+    b.at.outputs->refuse = true;
+    b.Go(L"night");
+    CHECK(b.at.Output() == L"speakers" && b.Said() == L"Night: Scene on, couldn't switch to WH-1000XM5");
+    CHECK(Near(b.Of(2).volume, 0.3f));
+    b.Off();
+    CHECK(Same(before, b.at.Now()) && b.OwesNothing());
+}
+
+TEST(TheDeviceForCallsIsSwitchedByItself) {
+    Bench b;
+    SoundScene s{.id = L"calls", .icon = &Icon(L"meeting")};
+    s.output = SoundScene::Defaults{{L"speakers", L"Realtek(R) Audio"}, L"headphones"};
+    b.settings.Set(L"scenes", AddScene(b.settings.Root()[L"scenes"], s));
+    b.Go(L"calls");
+    CHECK(DefaultsIn(b.at.outputs->devices) == (Defaults{L"speakers", L"headphones"}));
+    b.Off();
+    CHECK(DefaultsIn(b.at.outputs->devices) == (Defaults{L"speakers", L"speakers"}));
+}
+
+// A rule may keep a device from getting louder than somebody can bear. It is above every scene, and what it has turned down
+// is not taken for somebody's change.
+TEST(ADeviceIsNotSetAboveItsLimit) {
+    Bench b;
+    const Moment before = b.at.Now();
+    b.at.limits[L"speakers"] = 0.7f;
+    b.Go(L"party");
+    CHECK(Near((*b.at.system)[L"speakers"].volume, 0.7f));
+    // It is lowered while the scene is on.
+    b.at.limits[L"speakers"] = 0.6f;
+    b.at.system->SetVolume(L"speakers", 0.6f);
+    b.at.Run();
+    b.Off();
+    CHECK(Same(before, b.at.Now()));
+}

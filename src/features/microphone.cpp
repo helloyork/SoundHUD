@@ -37,7 +37,7 @@ public:
         return std::make_shared<audio::InputWatch>(std::move(changed));
     }
     audio::OutputList List() override { return audio::ListInputs(); }
-    audio::SwitchResult MakeDefault(const std::wstring& id) override { return audio::SetDefaultInput(id); }
+    audio::SwitchResult MakeDefault(const std::wstring& id, unsigned roles) override { return audio::SetDefaultInput(id, roles); }
     void Run(std::function<void()> work) override { audio::RunInBackground(std::move(work)); }
 };
 
@@ -261,6 +261,13 @@ void Microphone::SetMuted(bool muted, std::function<void(MicOutcome)> done) {
         });
     });
     Follow();
+}
+
+void Microphone::GiveBack(std::function<void(MicOutcome)> done) {
+    if (closed_) return;
+    if (Now() == State::Unknown) return WhenKnown([this, done = std::move(done)] { GiveBack(done); });
+    if (talk_.Key()) return SetMuted(false, std::move(done));  // and waits for the key
+    Act([&] { mute_->GiveBack(std::move(done)); });
 }
 
 void Microphone::Toggle(HWND window) {

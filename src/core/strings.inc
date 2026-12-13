@@ -305,6 +305,38 @@ MIXBAR_STR(CannotCaptureOneApp, L"Single app not supported", L"此版本 Windows
 MIXBAR_STR(CouldNotGetAudio, L"Couldn't get audio", L"无法获取音频")
 MIXBAR_STR(CaptureMutedByAnotherApp, L"Capture muted by another app", L"音频采集被其他应用静音")
 
+// ---- Scenes: the panel, the sectors of the wheel, and what is said when one comes or goes
+
+MIXBAR_STR(Scenes, L"Scenes", L"场景")
+MIXBAR_STR(WheelScene, L"Scene", L"场景")
+MIXBAR_STR(SceneMeeting, L"Meeting", L"会议")
+MIXBAR_STR(SceneGame, L"Game", L"游戏")
+MIXBAR_STR(SceneMusic, L"Music", L"音乐")
+MIXBAR_STR(SceneMovie, L"Movie", L"影视")
+MIXBAR_STR(SceneNight, L"Night", L"夜间")
+MIXBAR_STR(SceneWork, L"Work", L"工作")
+MIXBAR_STR(SceneStreaming, L"Streaming", L"直播")
+MIXBAR_STR(AddScene, L"Add scene", L"添加场景")
+MIXBAR_STR(EditScenes, L"Edit", L"编辑")
+MIXBAR_STR(Back, L"Back", L"返回")
+MIXBAR_STR(SceneIcon, L"Icon", L"图标")
+MIXBAR_STR(UpdateToCurrent, L"Update to current", L"更新为当前状态")
+MIXBAR_STR(InputDevice, L"Input device", L"输入设备")
+// What a scene has for the microphone, beside its name.
+MIXBAR_STR(NotMuted, L"Unmuted", L"未静音")
+MIXBAR_STR(OneApp, L"1 app", L"1 个应用")
+MIXBAR_STR(SomeApps, L"{0} apps", L"{0} 个应用")
+// {0} is Microphone, {1} Muted or Unmuted, as above.
+MIXBAR_STR(MicrophoneIs, L"{0}: {1}", L"{0}：{1}")
+MIXBAR_STR(SceneOn, L"Scene on", L"场景已应用")
+MIXBAR_STR(SceneOff, L"Scene off", L"已恢复原状")
+MIXBAR_STR(CouldNotTurnOnScene, L"Couldn't turn on", L"场景应用失败")
+// After SceneOn or SceneOff, in the same line: what is not as it is meant to be, or must not be missed.
+MIXBAR_STR(AndAlso, L"{0}, {1}", L"{0}，{1}")
+MIXBAR_STR(MicrophoneUnmutedInSentence, L"microphone unmuted", L"麦克风已取消静音")
+MIXBAR_STR(DisconnectedInSentence, L"{0} disconnected", L"{0} 已断开")
+MIXBAR_STR(CouldNotSwitchToInSentence, L"couldn't switch to {0}", L"未能切换到 {0}")
+
 // ---- What Windows shows of Mixbar, and what it calls the sounds it makes itself
 
 MIXBAR_STR(OverlayWindow, L"Mixbar overlay", L"Mixbar 叠层")

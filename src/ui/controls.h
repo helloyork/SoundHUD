@@ -359,6 +359,10 @@ private:
     bool faint_ = false;
 };
 
+// The place among tiles where the next one will be, for a button of that size: a dashed outline with a plus. `light` as
+// Pressable::Light, and `fill` what is behind it all.
+void PaintPlace(Canvas& canvas, const Rect& r, float light, bool down, Color fill);
+
 // One of many. The list opens in the same window, on the press: the button can be held, dragged to an
 // entry and let go there, or clicked and an entry clicked after it.
 class DropDown : public Pressable {

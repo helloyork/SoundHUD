@@ -17,6 +17,7 @@ The rail on the left opens and closes panels; the first time the overlay opens, 
 | Media | Play, change tracks, move through the track; the player the wheel controls is chosen on the title bar |
 | Microphone | Mute microphone, for every app; the input volume with the level shown in it; Listen, to hear yourself on the output device, and Test; under them the apps that record now. The microphone is chosen on the title bar. With [push to talk](wheel.md#push-to-talk), the button shows the key, and selecting it mutes the microphone whatever the key does |
 | Timers | Timed mute, and the Sleep timer: choose how long with − and + or by scrolling, then select Start. While one runs, the panel shows the time that is left, and Cancel ends it. What each does is in [the wheel and the hotkeys](wheel.md#timed-mute-and-sleep-timer) |
+| Scenes | A tile for each scene; a click turns it on, and off again. Select + to make one of the sound as it is now; see [Scenes](#scenes) |
 | Sound history | When each app was heard in the last 60 seconds, with a button to mute it. Only loudness and times are kept, no sound |
 | Live sources | The apps playing now, the loudest first; those playing for more than 10 seconds show for how long |
 | Replay buffer | Keeps the last stretch of sound, and writes a WAV file only when you select Save; while it records, the line through the waveform has the accent color. The source (System audio or one app) is chosen on the title bar, the length in the Settings panel. The line under the button has the latest outcome: why saving failed, the sound from before the source changed (which can still be saved for a minute) or the file saved last (a click selects it in File Explorer). It records only while the panel is open, and closing the panel clears it |
@@ -27,6 +28,19 @@ The rail on the left opens and closes panels; the first time the overlay opens, 
 Sound history, Live sources and Replay buffer listen only while their panel is open, and use no processor time once it is closed. The Microphone panel uses the microphone only while it can be seen and the microphone is not muted, and for Listen until the panel is closed; Windows shows its sign in the notification area meanwhile.
 
 **Test** records 5 seconds and plays them back at once, then says Level good, Too quiet, Too loud or Background noise; the tip has the numbers. Nothing is kept. **Listen** begins quietly and comes up, and turns itself down when the microphone hears its own sound from loudspeakers, before it howls.
+
+## Scenes
+
+A scene is the sound as it was at one moment: the output device, the master volume, the input device, the microphone if it is muted, and how loud each app is. Set everything the way you want it for a meeting, a game or the night, open the Scenes panel and select +, then the icon with the name of it. Resting the pointer on a tile shows what the scene has.
+
+Select a tile to turn the scene on. Select it again, and everything is as it was before, except for what you have changed in the meantime: that stays as you left it. When you go from one scene to another, what comes back in the end is still the sound from before the first one. A scene stays on when Mixbar exits, and can be turned off after the next start.
+
+- An app that isn't running gets its volume when it starts while the scene is on, and what it had before when it starts after that.
+- A device that isn't connected is left out, and the notice says so.
+- A microphone that you mute yourself while a scene is on stays muted when the scene goes. When a scene unmutes the microphone, the notice says so.
+- The [volume limit](#rules) is above every scene, and Keep app volumes doesn't take the volume of a scene for one you have chosen.
+
+The pencil on the title bar shows what the scene that is on has, or the one that was on last; choose another one beside it. Each part can be switched off, and the scene then leaves it alone. A part that is switched on is as it is now: switch Microphone on while the microphone isn't muted, and the scene unmutes it. Update to current makes the scene what the sound is now. The buttons beside it change the icon and remove the scene.
 
 ## Rules
 

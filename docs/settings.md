@@ -14,7 +14,7 @@ Most settings are changed in the panels. These are in `%LOCALAPPDATA%\Mixbar\set
 | Key | What it holds | Default |
 | --- | --- | --- |
 | `language` | The language of the interface: `auto` (Chinese when Windows is displayed in Chinese of any kind, English otherwise), `en` or `zh-CN`. Changed in the Settings panel, at once | `auto` |
-| `wheel.sectors` | The sectors of the wheel, clockwise from the top, at most 8: `output`, `media.play_pause`, `media.next`, `media.previous`, `solo`, `mute.foreground`, `widgets`, `replay.save`, `overlay`, `who`, `mic.mute`, `mic.test`, `input`, `memo`, `mute.timed`, `sleep.timer` | The 8 in [the wheel and the hotkeys](wheel.md#sectors) |
+| `wheel.sectors` | The sectors of the wheel, clockwise from the top, at most 8: `output`, `media.play_pause`, `media.next`, `media.previous`, `solo`, `mute.foreground`, `widgets`, `replay.save`, `overlay`, `who`, `mic.mute`, `mic.test`, `input`, `memo`, `mute.timed`, `sleep.timer`, `scene`, and `scene.` with the `id` of [a scene](#scenes) | The 8 in [the wheel and the hotkeys](wheel.md#sectors) |
 | `overlay.hotkey` | The overlay's hotkey: `ctrl`, `alt`, `shift`, `win` and a letter, a digit or F1 to F24; `none` for no hotkey | `win+shift+x` |
 | `mute.hotkey` | The hotkey that mutes the app in front, written like `overlay.hotkey`; with `none` there is no hotkey and Win+Shift+M goes back to Windows (which restores minimized windows with it) | `win+shift+m` |
 | `overlay.background` | The overlay's background: `dim` or `blur`; changed in the Settings panel | `dim` |
@@ -24,6 +24,7 @@ Most settings are changed in the panels. These are in `%LOCALAPPDATA%\Mixbar\set
 | `media.player` | The player the wheel controls; changed in the Media panel | The current player of Windows |
 | `replay.seconds` | How long the replay buffer is, 5 to 300 seconds; the usual lengths are chosen in the Settings panel | 30 |
 | `replay.folder` | Where replays and voice memos are saved. When Mixbar is installed and runs with administrator rights, only a folder on this computer that you can write to without administrator permission, not a network folder | `Mixbar` in Music |
+| `scenes` | The [scenes](#scenes), in the order of the panel | None |
 | `rules.volumeLimits` | For each output device with a limit, its id and the percentage, 5 to 99; changed in the Rules panel, as all that begin with `rules` | None |
 | `rules.volumeKeys` | `true`: the volume keys show a notice of Mixbar's | `false` |
 | `rules.keepAppVolumes` | `true`: an app starts at the volume it was last set to | `false` |
@@ -32,11 +33,38 @@ Most settings are changed in the panels. These are in `%LOCALAPPDATA%\Mixbar\set
 
 Backslashes are written twice. When the file has an error, the settings before it apply, and a notice at the bottom of the screen says on which line it is; an invalid sector or hotkey gets a notice too. Before Mixbar writes the file, a version with an error, or one edited by hand while Mixbar ran, is kept as `settings.json.bak`.
 
+## Scenes
+
+Scenes are made and changed in the Scenes panel; names and the order are changed here. Each has only the parts that it is to change:
+
+```json
+"scenes": [
+  {
+    "id": "night",
+    "icon": "night",
+    "name": "Late at night",
+    "output": { "device": "{0.0.0.00000000}.{...}", "name": "WH-1000XM5" },
+    "volume": { "device": "{0.0.0.00000000}.{...}", "name": "WH-1000XM5", "percent": 25 },
+    "microphone": "muted",
+    "apps": [
+      { "name": "Spotify", "path": "C:\\Program Files\\Spotify\\Spotify.exe", "volume": 40, "muted": false }
+    ]
+  }
+]
+```
+
+- `icon`: `meeting`, `game`, `music`, `movie`, `night`, `work` or `streaming`. Without a `name` the scene is called what the icon is called, in the language of the interface.
+- `output` and `input`: the devices to make the default ones, with `calls` beside them where calls use another one. The `name` of a device is only there to be read.
+- `microphone`: `muted` or `open`.
+- `apps`: either of `volume` and `muted` may be missing; `"system": true` in place of `path` is the system sounds.
+
+A part that isn't understood is left out, and stays in the file as it is.
+
 ## Other files
 
 In the same folder:
 
-- `state.json`: the layout of the overlay, the widgets, the timers, the volumes of the apps that are kept and which apps have been heard, and what Solo, the timers, a muted microphone and push to talk have to put back.
+- `state.json`: the layout of the overlay, the widgets, the timers, the volumes of the apps that are kept and which apps have been heard, the scene that is on, and what it, Solo, the timers, a muted microphone and push to talk have to put back.
 - `mixbar.log`: the log, in English, started anew at the next start once it is over 1 MB.
 
 Delete the whole folder after exiting Mixbar to start from scratch. Saved replays and voice memos are in `replay.folder` and stay where they are.

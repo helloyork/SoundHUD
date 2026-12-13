@@ -58,6 +58,10 @@ private:
 // there already.
 DWORD MakeFolder(const std::wstring& path);
 
+// Whether the file is there or may be again: one on a drive that is not there at the moment may come back with it, and one
+// that cannot be looked at may well be there. Opens a scope of its own, so paths from the user's files are fine.
+bool MayExist(const std::wstring& path);
+
 // The token that scopes put on the thread, made from an elevated one that is open for TOKEN_QUERY, TOKEN_DUPLICATE and
 // TOKEN_ADJUST_DEFAULT: the same user in the same logon session, medium integrity, the administrators' groups only to
 // deny, no privilege but the one everybody has to pass through folders, restricted, so that the network does not take it,

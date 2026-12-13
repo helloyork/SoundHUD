@@ -2,6 +2,7 @@
 
 #include "core/tr.h"
 #include "features/microphone.h"
+#include "features/scene_rules.h"
 #include "features/solo.h"
 #include "features/timers.h"
 
@@ -44,6 +45,7 @@ const Plain kOthers[] = {
     {L"media.next", Str::Next, 0xE893},          // Next
     {L"mute.timed", Str::TimedMute, kTimedMuteGlyph},
     {L"sleep.timer", Str::SleepTimer, kSleepGlyph},
+    {L"scene", Str::WheelScene, kScenesGlyph},
 };
 
 }  // namespace

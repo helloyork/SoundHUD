@@ -154,7 +154,7 @@ public:
         return std::make_shared<audio::OutputWatch>(std::move(changed));
     }
     OutputList List() override { return audio::ListOutputs(); }
-    audio::SwitchResult MakeDefault(const std::wstring& id) override { return audio::SetDefaultOutput(id); }
+    audio::SwitchResult MakeDefault(const std::wstring& id, unsigned roles) override { return audio::SetDefaultOutput(id, roles); }
     void Run(std::function<void()> work) override { audio::RunInBackground(std::move(work)); }
 };
 
@@ -184,6 +184,35 @@ void Outputs::Switch(OutputChoice choice, HWND window, std::function<void(unsign
             notices->Show(notice);
             if (done) done(roles);
         });
+    });
+}
+
+void Outputs::Look(std::function<void(const OutputList&)> done) {
+    system_->Run([done = std::move(done), system = system_, turn = turn_] {
+        std::lock_guard<std::mutex> hold(*turn);
+        ui_thread::Post([done, all = system->List()] { done(all); });
+    });
+}
+
+void Outputs::Set(const std::wstring& device, const std::wstring& calls, std::function<void(const OutputList&)> done) {
+    system_->Run([device, calls, done = std::move(done), system = system_, turn = turn_, words = &words_] {
+        constexpr unsigned kMain = audio::kConsole | audio::kMultimedia;
+        std::lock_guard<std::mutex> hold(*turn);
+        const OutputList before = system->List();
+        const auto make = [&](const std::wstring& id, unsigned roles) {
+            const OutputDevice* d = Find(before, id);
+            if (!d || (d->roles & roles) == roles) return;
+            const audio::SwitchResult result = system->MakeDefault(id, roles);
+            Log(L"%ls: %ls %ls is to be the default for roles %u: now for %u, 0x%08X", words->section, audio::FullName(*d).c_str(), id.c_str(),
+                roles, result.roles, static_cast<unsigned>(result.error));
+        };
+        if (device == calls) {
+            make(device, audio::kAllRoles);
+        } else {
+            make(device, kMain);
+            make(calls, audio::kCommunications);
+        }
+        ui_thread::Post([done, all = system->List()] { done(all); });
     });
 }
 

@@ -27,7 +27,7 @@ The wheel doesn't take the focus: the app in front goes on as before. If a UAC p
 | Left | Mute mic | Mutes the microphone for every app; choose it again to unmute |
 | Up left | Sound history | Opens the Sound history panel |
 
-The centre of the wheel shows the current output device and the master volume; sectors that are on are lit. `wheel.sectors` in `settings.json` changes the sectors, with Overlay, Input, Test mic, Voice memo, Next, Previous, Timed mute and Sleep timer to choose from as well; see [the settings file](settings.md).
+The centre of the wheel shows the current output device and the master volume; sectors that are on are lit. `wheel.sectors` in `settings.json` changes the sectors, with Overlay, Input, Test mic, Voice memo, Next, Previous, Timed mute, Sleep timer and Scene to choose from as well; see [the settings file](settings.md).
 
 ## Solo
 
@@ -62,6 +62,12 @@ These two are not on the wheel at first; add `mute.timed` and `sleep.timer` to `
 **Sleep timer**: when the time is up, the volume falls to nothing in half a minute, the players are paused, and the volume is put back to what it was. Turning the volume up while it falls cancels the timer. If an app still plays after that (a game, say, which can't be paused), the device is muted until you unmute it. The sleep timer goes on when Mixbar is started again before its time is up.
 
 Both go by the clock, also while the computer sleeps. A sleep timer whose time was up long before the computer woke is over, and changes nothing. If Mixbar ends unexpectedly, the next start puts back what is still missing.
+
+## Scene
+
+Scene is not on the wheel at first; add `scene` to `wheel.sectors`. Letting go turns on the [scene](overlay.md#scenes) that was on last, or turns off the one that is on. Scroll on the sector to choose another one. While there are no scenes, the sector opens the Scenes panel.
+
+`scene.` with the `id` of a scene, such as `scene.night`, is a sector for that one; the ids are in [the settings file](settings.md#scenes). A scene made while Mixbar runs can have a sector of its own from the next start.
 
 ## Known limitations
 

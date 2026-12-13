@@ -95,7 +95,7 @@ public:
     virtual std::shared_ptr<void> Watch(std::function<void(const audio::OutputList&)> changed) = 0;
     // See audio::ListOutputs and audio::SetDefaultOutput. Both block, and are called from Run's work only.
     virtual audio::OutputList List() = 0;
-    virtual audio::SwitchResult MakeDefault(const std::wstring& id) = 0;
+    virtual audio::SwitchResult MakeDefault(const std::wstring& id, unsigned roles = audio::kAllRoles) = 0;
     // Runs the work where it may block.
     virtual void Run(std::function<void()> work) = 0;
 };
@@ -122,6 +122,11 @@ public:
     // monitor of `window`. Returns at once. `done` is called on the UI thread when it is over, with the roles the device
     // is the default for then: none if nothing came of it.
     void Switch(OutputChoice choice, HWND window, std::function<void(unsigned roles)> done = {});
+
+    // For whoever changes more than the device (scenes), and says so itself. Both return at once, and `done` gets the devices
+    // on the UI thread: as they are now, or as they are after the switch, which says whether it has worked.
+    void Look(std::function<void(const audio::OutputList&)> done);
+    void Set(const std::wstring& device, const std::wstring& calls, std::function<void(const audio::OutputList&)> done);
 
     // output.skip, or input.skip. Whoever goes through the devices next goes by what it is then.
     std::vector<std::wstring> Skipped() const;

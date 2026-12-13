@@ -57,6 +57,8 @@ bool AppVolumes::IsForNow(const std::wstring& id, float volume) const {
 // had before, and nothing is for now any more.
 bool AppVolumes::Lend(const std::wstring& id, float volume, float was, bool followed) {
     if (id.empty()) return false;
+    // Another session of the same program has just got back what it had, so this one does as well.
+    if (given_.contains(id)) return true;
     float before = was;
     // A wish of somebody's in between would have ended the first one, so what it was before that still holds.
     if (const ForNowVolumes::Entry* lent = forNow.Find(id); lent && (followed || Same(was, lent->volume))) before = lent->before;
@@ -64,6 +66,7 @@ bool AppVolumes::Lend(const std::wstring& id, float volume, float was, bool foll
     else if (Same(was, volume)) before = kept.Find(id).value_or(1.0f);
     if (Same(volume, before)) {
         forNow.Drop(id);
+        given_.insert(id);
         return true;
     }
     forNow.Set({id, volume, before});
@@ -83,6 +86,7 @@ bool AppVolumes::Lend(Session& s, const Told& told, float was, double now) {
 
 AppVolumes::Step AppVolumes::Look(const audio::Listing& list, double now) {
     Step step;
+    given_.clear();
     if (!On()) return step;
     std::set<std::wstring> there;
     for (const audio::Session& s : list.sessions) {
@@ -189,6 +193,7 @@ bool AppVolumes::ByHand(const std::vector<audio::Change>& changes, uint64_t tick
 
 bool AppVolumes::ForNow(const std::vector<audio::Change>& changes, uint64_t ticket, double now) {
     bool news = false;
+    given_.clear();
     for (const audio::Change& c : changes) {
         if (!c.volume) continue;
         const auto it = sessions_.find(c.instance);
@@ -206,15 +211,20 @@ bool AppVolumes::ForNow(const std::vector<audio::Change>& changes, uint64_t tick
 }
 
 bool AppVolumes::ForNow(const std::vector<audio::Change>& changes, const audio::Listing& sessions) {
-    bool news = false;
+    // Of several sessions of one program, the one that is to be the loudest.
+    struct Turned {
+        float volume = -1, was = 0;
+    };
+    std::map<std::wstring, Turned> programs;
     for (const audio::Change& c : changes) {
         const auto s = std::ranges::find(sessions.sessions, c.instance, &audio::Session::instance);
         if (!c.volume || s == sessions.sessions.end() || s->system) continue;
-        const std::wstring id = VolumeId(*s);
-        Lend(id, *c.volume, s->volume, false);
-        news |= !id.empty();
+        if (Turned& t = programs[VolumeId(*s)]; *c.volume > t.volume) t = {*c.volume, s->volume};
     }
-    return news;
+    programs.erase(L"");
+    given_.clear();
+    for (const auto& [id, turned] : programs) Lend(id, turned.volume, turned.was, false);
+    return !programs.empty();
 }
 
 std::optional<float> AppVolumes::AtStart(const audio::Session& s) {

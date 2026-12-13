@@ -77,6 +77,9 @@ public:
     // Mutes it by hand, or takes that back: with a key for push to talk, it waits for that then. Says nothing; `done` hears
     // what came of it, before this returns if Now() is known.
     void SetMuted(bool muted, std::function<void(audio::MicOutcome)> done = {});
+    // Takes back a mute for whoever has asked for it by SetMuted(true) and wants everything as it was before. A device that
+    // somebody had muted earlier stays muted, also the default one, which SetMuted(false) would open.
+    void GiveBack(std::function<void(audio::MicOutcome)> done = {});
     // Whichever of the two it is not, and says what came of it on the monitor of `window`.
     void Toggle(HWND window);
     // Says that it is muted; or why nothing could be muted or opened, if that is so.

@@ -1,5 +1,5 @@
-// panels: draws the control panels of the overlay, Replay buffer, Rules and Settings into PNGs, the sectors of the timers
-// and the microphone as the wheel shows them, and the notice of the volume keys, with made-up data.
+// panels: draws the control panels of the overlay, Replay buffer, Rules and Settings into PNGs, the sectors of the timers,
+// the scenes and the microphone as the wheel shows them, and the notices of the scenes and the volume keys, with made-up data.
 //
 //   panels <folder> [name] [--lang en|zh-CN] [--cover <image file>]
 //
@@ -40,6 +40,7 @@
 #include "features/panels/output_panel.h"
 #include "features/panels/replay_panel.h"
 #include "features/panels/rules_panel.h"
+#include "features/panels/scenes_panel.h"
 #include "features/panels/settings_panel.h"
 #include "features/panels/timers_panel.h"
 #include "features/panels/volume_panel.h"
@@ -47,6 +48,7 @@
 #include "microphone_at.h"
 #include "panel_stage.h"
 #include "rules_at.h"
+#include "scenes_at.h"
 #include "timers_at.h"
 #include "ui/key_picker.h"
 #include "ui/notice_card.h"
@@ -844,6 +846,192 @@ std::vector<Shot> TimersShots() {
     return shots;
 }
 
+// ---- Scenes, as a panel and as sectors of the wheel
+
+json::Value Written(const char* text) { return json::Parse(text).value_or(json::Value()); }
+
+// As Mixbar writes them, and the last ones as somebody might.
+json::Value SomeScenes() {
+    return Written(R"([
+      {"id": "meeting", "icon": "meeting", "output": {"device": "headphones", "name": "WH-1000XM5"}, "input": {"device": "headset", "name": "WH-1000XM5"},
+       "microphone": "open", "apps": [{"name": "Spotify", "path": "C:\\Music\\music.exe", "muted": true}]},
+      {"id": "game", "icon": "game", "output": {"device": "headphones", "name": "WH-1000XM5"}, "volume": {"device": "headphones", "name": "WH-1000XM5", "percent": 62},
+       "input": {"device": "headset", "name": "WH-1000XM5"},
+       "apps": [{"name": "Baldur's Gate 3", "path": "C:\\Games\\game.exe", "volume": 100, "muted": false}, {"name": "Discord", "path": "C:\\Chat\\chat.exe", "volume": 70, "muted": false},
+                {"name": "Spotify", "path": "C:\\Music\\music.exe", "volume": 18, "muted": false}, {"system": true, "volume": 40, "muted": true}]},
+      {"id": "music", "icon": "music", "volume": {"device": "speakers", "name": "Realtek(R) Audio", "percent": 45}},
+      {"id": "night", "icon": "night", "volume": {"device": "speakers", "name": "Realtek(R) Audio", "percent": 12}, "microphone": "muted"}
+    ])");
+}
+json::Value ManyScenes() {
+    json::Value all = SomeScenes();
+    for (const SceneIcon& icon : SceneIcons()) all = AddScene(all, NewScene(ReadScenes(all), icon));
+    const json::Value byHand = Written(R"([
+      {"id": "stream", "icon": "streaming", "name": "Streaming with the second microphone and the monitor speakers",
+       "output": {"device": "dac", "name": "FiiO K7 Desktop Balanced Headphone Amplifier"}, "volume": {"device": "dac", "name": "FiiO K7 Desktop Balanced Headphone Amplifier", "percent": 7.5},
+       "input": {"device": "xlr", "name": "Focusrite Scarlett Solo (3rd Generation) Analogue 1 + 2"}, "microphone": "muted",
+       "apps": [{"name": "A", "path": "C:\\a.exe", "volume": 1}, {"name": "B", "path": "C:\\b.exe", "volume": 2}, {"name": "C", "path": "C:\\c.exe", "volume": 3},
+                {"name": "D", "path": "C:\\d.exe", "volume": 4}, {"name": "E", "path": "C:\\e.exe", "volume": 5}, {"name": "F", "path": "C:\\f.exe", "volume": 6},
+                {"name": "G", "path": "C:\\g.exe", "volume": 7}, {"name": "H", "path": "C:\\h.exe", "volume": 8}, {"name": "I", "path": "C:\\i.exe", "volume": 9},
+                {"name": "J", "path": "C:\\j.exe", "volume": 10}, {"name": "K", "path": "C:\\k.exe", "volume": 11}, {"name": "L", "path": "C:\\l.exe", "volume": 12}]},
+      {"id": "friday", "name": "Friday", "icon": "party", "volume": "loud", "output": 3, "apps": "all"},
+      {"id": "dnd"}, {"name": "Weihnachtsfeier"}
+    ])");
+    for (const json::Value& v : byHand.Items()) all.Append(v);
+    return all;
+}
+
+struct ScenesCase {
+    const wchar_t* name;
+    json::Value scenes;
+    const wchar_t* on = L"";
+    const wchar_t* last = L"";  // whose parts are shown first, where none is on
+    std::function<void(PanelStage&, ScenesAt&)> pose = [](PanelStage&, ScenesAt&) {};
+};
+ui::IconButton& WayOf(PanelStage& stage) { return *FindView<ui::IconButton>(*stage.bar); }
+// Not by the pointer: in the least panel it is out of sight.
+void Plus(PanelStage& stage) {
+    ui::View& tiles = *FindViews<ui::ScrollView>(*stage.content)[0]->Content().Children()[0];
+    dynamic_cast<ui::Pressable&>(*tiles.Children().back()).onClick();
+}
+
+std::vector<ScenesCase> ScenesCases() {
+    const auto edit = [](PanelStage& stage, ScenesAt&) { stage.Click(WayOf(stage)); };
+    return {
+        {L"usual", SomeScenes(), L"game", L"", [](PanelStage& stage, ScenesAt&) { stage.scene.PointerMove(FindViews<ui::Tile>(*stage.content)[2]->WindowBounds().Center()); }},
+        {L"off", SomeScenes()},
+        {L"none", json::Value::Array()},
+        {L"many", ManyScenes(), L"stream"},
+        {L"choose", SomeScenes(), L"game", L"", [](PanelStage& stage, ScenesAt&) { Plus(stage); }},
+        {L"edit", SomeScenes(), L"game", L"", edit},
+        {L"edit-long", ManyScenes(), L"", L"stream", edit},
+        {L"edit-broken", ManyScenes(), L"", L"friday", edit},
+        {L"icon", SomeScenes(), L"game", L"", [edit](PanelStage& stage, ScenesAt& at) {
+             edit(stage, at);
+             stage.Step();
+             dynamic_cast<ui::Pressable&>(*FindView<ui::Button>(*stage.content)->Parent()->Children()[0]).onClick();
+         }},
+        {L"updated", SomeScenes(), L"game", L"", [edit](PanelStage& stage, ScenesAt& at) {
+             edit(stage, at);
+             stage.Step();
+             FindView<ui::Button>(*stage.content)->onClick();
+             at.Run();
+         }},
+    };
+}
+
+// A computer on which this scene is on, if any.
+std::unique_ptr<ScenesAt> SceneWorld(const ScenesCase& c, Services& services, Store& settings, Store& state) {
+    settings.Set(L"scenes", c.scenes);
+    auto world = std::make_unique<ScenesAt>(services, state);
+    if (*c.last) state.Section(L"scenes").Set(L"last", c.last);
+    world->sessions->Play(kGame, 1).name = L"Baldur's Gate 3";
+    world->sessions->Play(kMusic, 2).name = L"Spotify";
+    world->Start();
+    if (*c.on) world->scenes->TurnOn(c.on, nullptr), world->Run();
+    return world;
+}
+
+std::vector<Shot> ScenesShots() {
+    std::vector<Shot> shots;
+    for (const ScenesCase& c : ScenesCases()) {
+        Shot shot;
+        shot.name = std::wstring(L"scenes-") + c.name;
+        shot.large = {620, 440};
+        const auto made = std::make_shared<std::vector<ScenesAt*>>();
+        shot.make = [c, made](Surroundings& around) {
+            struct Both : Panel {
+                Both(Services& services, std::unique_ptr<ScenesAt> w, std::unique_ptr<Panel> p)
+                    : Panel(services, p->Info()), world(std::move(w)), panel(std::move(p)) {}
+                std::unique_ptr<ui::View> CreateView() override { return panel->CreateView(); }
+                std::unique_ptr<ui::View> CreateBar() override { return panel->CreateBar(); }
+                void DestroyView() override { panel->DestroyView(); }
+                void Refresh() override { panel->Refresh(); }
+                std::unique_ptr<ScenesAt> world;
+                std::unique_ptr<Panel> panel;
+            };
+            std::unique_ptr<ScenesAt> world = SceneWorld(c, around.services, around.settings, around.state);
+            made->push_back(world.get());
+            std::unique_ptr<Panel> panel = MakeScenesPanel(around.services, world->scenes);
+            return std::make_unique<Both>(around.services, std::move(world), std::move(panel));
+        };
+        shot.pose = [c, made](PanelStage& stage) { c.pose(stage, *made->back()); };
+        shots.push_back(std::move(shot));
+    }
+    return shots;
+}
+
+// wheel-scenes-<case>-<dpi>.png: the sector of the scenes at the top and at the side, one of its own for some of them, and
+// the one at the top being scrolled on.
+bool DrawSceneSectors(const ScenesCase& c, const std::wstring& folder, int dpi) {
+    Surroundings around;
+    const std::unique_ptr<ScenesAt> world = SceneWorld(c, around.services, around.settings, around.state);
+    SectorAction& scene = world->Sector();
+    const auto one = [&](const wchar_t* id) {
+        SectorAction* sector = world->actions.Find(std::wstring(L"scene.") + id);
+        return sector ? sector->Describe(nullptr) : wheel::Item{Tr(Str::Overlay), 0xE8A9};
+    };
+    wheel::Wheel w;
+    if (!w.Create(GetModuleHandleW(nullptr))) return false;
+    const wheel::Item any = scene.Describe(nullptr);
+    w.SetItems({any, one(L"meeting"), any, one(L"night"), any, one(L"game"), any, one(L"stream")});
+    wheel::Center center;
+    if (scene.Scroll(-1, &center)) w.SetCenter(center);
+    std::wstring error;
+    return w.RenderPng(folder + L"\\wheel-scenes-" + c.name + Fmt(L"-%d.png", dpi), static_cast<UINT>(dpi), 0, 90, true, &error);
+}
+
+// scenes-notice-<dpi>.png: what is said when one comes or goes, one below the other.
+bool DrawSceneNotices(const std::wstring& folder, int dpi) {
+    std::vector<ui::Notice> all;
+    const auto said = [&](const wchar_t* id, const std::function<void(ScenesAt&)>& before) {
+        Surroundings around;
+        const std::unique_ptr<ScenesAt> world = SceneWorld({L"", ManyScenes()}, around.services, around.settings, around.state);
+        before(*world);
+        around.notices.shown.clear();
+        world->scenes->TurnOn(id, nullptr);
+        world->Run();
+        all.insert(all.end(), around.notices.shown.begin(), around.notices.shown.end());
+    };
+    const auto muted = [](ScenesAt& at) {
+        at.microphone.microphone->SetMuted(true);
+        LookUntil([&] { return at.mics->Muted(L"headset"); });
+        at.Run();
+    };
+    said(L"music", [](ScenesAt&) {});
+    said(L"meeting", muted);
+    said(L"stream", [](ScenesAt&) {});
+    said(L"game", [](ScenesAt& at) { at.Unplug(L"headphones", L"speakers"); });
+    said(L"game", [](ScenesAt& at) { at.outputs->refuse = true; });
+    // And one that goes.
+    Surroundings around;
+    const std::unique_ptr<ScenesAt> world = SceneWorld({L"", SomeScenes(), L"night"}, around.services, around.settings, around.state);
+    world->scenes->TurnOff(nullptr);
+    world->Run();
+    all.push_back(around.notices.shown.back());
+
+    constexpr float kLine = 72;
+    const ui::Size sheet{560, kLine * static_cast<float>(all.size()) + 40};
+    const float scale = dpi / 96.0f;
+    ui::Offscreen out(sheet, scale);
+    if (!out.Ok()) return false;
+    out.Backdrop();
+    ui::Scene scene;
+    scene.Resize(sheet, scale);
+    float y = 28;
+    for (const ui::Notice& notice : all) {
+        ui::Layer& layer = scene.AddLayer();
+        layer.SetOutset(ui::theme::kNoticeShadow.Extent());
+        layer.SetRoot<ui::NoticeView>().Set(notice);
+        const ui::Size size = layer.Measure({480, 48});
+        layer.SetBounds({std::round((sheet.w - size.w) / 2), y, size.w, size.h});
+        y += kLine;
+    }
+    scene.Layout();
+    out.Draw(scene, {0, 0});
+    return out.Save(folder + Fmt(L"\\scenes-notice-%d.png", dpi));
+}
+
 // ---- The microphone, as a panel and as sectors of the wheel
 
 struct MicCase {
@@ -1153,7 +1341,7 @@ int Render(const std::wstring& folder, const std::wstring& only) {
     if (!GetFullPathNameW(folder.c_str(), MAX_PATH, full, nullptr)) return 1;
     SHCreateDirectoryExW(nullptr, full, nullptr);
     int failed = 0, drawn = 0;
-    for (const auto& shots : {VolumeShots, OutputShots, MicShots, MediaShots, TimersShots, ReplayShots, RulesShots, SettingsShots}) {
+    for (const auto& shots : {VolumeShots, OutputShots, MicShots, MediaShots, TimersShots, ScenesShots, ReplayShots, RulesShots, SettingsShots}) {
         for (const Shot& shot : shots()) {
             if (!only.empty() && shot.name.find(only) == std::wstring::npos) continue;
             for (const int dpi : {96, 144, 192}) {
@@ -1182,6 +1370,23 @@ int Render(const std::wstring& folder, const std::wstring& only) {
             std::printf("failed: %ls at %d\n", name.c_str(), dpi);
         }
     }
+    for (const ScenesCase& c : ScenesCases()) {
+        const std::wstring name = std::wstring(L"wheel-scenes-") + c.name;
+        if ((!only.empty() && name.find(only) == std::wstring::npos) || wcsncmp(c.name, L"edit", 4) == 0) continue;
+        for (const int dpi : {96, 144, 192}) {
+            ++drawn;
+            if (DrawSceneSectors(c, full, dpi)) continue;
+            ++failed;
+            std::printf("failed: %ls at %d\n", name.c_str(), dpi);
+        }
+    }
+    if (only.empty() || std::wstring(L"scenes-notice").find(only) != std::wstring::npos)
+        for (const int dpi : {96, 144, 192}) {
+            ++drawn;
+            if (DrawSceneNotices(full, dpi)) continue;
+            ++failed;
+            std::printf("failed: scenes-notice at %d\n", dpi);
+        }
     if (only.empty() || std::wstring(L"volume-notice").find(only) != std::wstring::npos)
         for (const int dpi : {96, 144, 192}) {
             ++drawn;
