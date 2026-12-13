@@ -27,9 +27,6 @@ namespace {
 
 using Microsoft::WRL::ComPtr;
 
-// Marks our own changes in the notifications that every change causes.
-constexpr GUID kContext = {0x9c1e7b52, 0x4d0a, 0x4f6b, {0x8e, 0x33, 0x51, 0xc7, 0x20, 0xad, 0x66, 0x0f}};
-
 // ---- timers
 
 constexpr double kUnixEpoch = 11644473600.0;  // in seconds since 1601, where FILETIME begins
@@ -73,13 +70,14 @@ private:
 
 class VolumeCallback : public Microsoft::WRL::RuntimeClass<Microsoft::WRL::RuntimeClassFlags<Microsoft::WRL::ClassicCom>, IAudioEndpointVolumeCallback> {
 public:
-    explicit VolumeCallback(std::function<void()> changed) : changed_(std::move(changed)) {}
+    VolumeCallback(const GUID& ours, std::function<void()> changed) : ours_(ours), changed_(std::move(changed)) {}
     STDMETHODIMP OnNotify(AUDIO_VOLUME_NOTIFICATION_DATA* data) override {
-        if (data && data->guidEventContext != kContext) changed_();
+        if (data && data->guidEventContext != ours_) changed_();
         return S_OK;
     }
 
 private:
+    const GUID ours_;
     const std::function<void()> changed_;
 };
 
@@ -208,7 +206,7 @@ private:
                 if (id.empty() || FAILED(device->Activate(__uuidof(IAudioEndpointVolume), CLSCTX_INPROC_SERVER, nullptr,
                                                           reinterpret_cast<void**>(e.volume.ReleaseAndGetAddressOf()))))
                     continue;
-                auto callback = Microsoft::WRL::Make<VolumeCallback>([weak = weak_from_this()] {
+                auto callback = Microsoft::WRL::Make<VolumeCallback>(context_, [weak = weak_from_this()] {
                     if (const auto self = weak.lock()) self->Look(false);
                 });
                 if (callback && SUCCEEDED(e.volume->RegisterControlChangeNotify(callback.Get()))) e.callback = callback;
@@ -246,11 +244,11 @@ private:
         }
         applied_ = ticket;
     }
-    static HRESULT SetMute(IAudioEndpointVolume& volume, bool muted) {
-        return MayChangeOutput(L"the mute of the output device") ? volume.SetMute(muted, &kContext) : E_ACCESSDENIED;
+    HRESULT SetMute(IAudioEndpointVolume& volume, bool muted) const {
+        return MayChangeOutput(L"the mute of the output device") ? volume.SetMute(muted, &context_) : E_ACCESSDENIED;
     }
-    static HRESULT SetVolume(IAudioEndpointVolume& volume, float to) {
-        return MayChangeOutput(L"the master volume") ? volume.SetMasterVolumeLevelScalar(std::clamp(to, 0.0f, 1.0f), &kContext) : E_ACCESSDENIED;
+    HRESULT SetVolume(IAudioEndpointVolume& volume, float to) const {
+        return MayChangeOutput(L"the master volume") ? volume.SetMasterVolumeLevelScalar(std::clamp(to, 0.0f, 1.0f), &context_) : E_ACCESSDENIED;
     }
     void Note(HRESULT result, const SoundChange& change, const wchar_t* what) {
         if (SUCCEEDED(result)) return;
@@ -276,6 +274,15 @@ private:
         });
     }
 
+    static GUID NewContext() {
+        GUID id{};
+        if (FAILED(CoCreateGuid(&id))) Log(L"timers: no id from Windows");
+        return id;
+    }
+
+    // Marks our own changes in the notifications that every change causes. Another one of these, which has something else in
+    // mind, is told of them like of anybody's.
+    const GUID context_ = NewContext();
     uint64_t tickets_ = 0;  // UI thread
 
     std::mutex lock_;  // for these
