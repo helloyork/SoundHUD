@@ -140,6 +140,7 @@ public:
     };
     explicit Button(std::wstring text, Kind kind = Kind::Normal, wchar_t glyph = 0);
     void SetText(std::wstring text);
+    const std::wstring& Text() const { return text_.Text(); }
 
 protected:
     Size OnMeasure(Size available) override;

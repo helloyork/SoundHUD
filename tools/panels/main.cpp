@@ -1,4 +1,5 @@
-// panels: draws the control panels of the overlay, Replay buffer and Settings into PNGs, with made-up data.
+// panels: draws the control panels of the overlay, Replay buffer and Settings into PNGs, and the sectors of the timers as
+// the wheel shows them, with made-up data.
 //
 //   panels <folder> [name] [--lang en|zh-CN] [--cover <image file>]
 //
@@ -37,10 +38,13 @@
 #include "features/panels/output_panel.h"
 #include "features/panels/replay_panel.h"
 #include "features/panels/settings_panel.h"
+#include "features/panels/timers_panel.h"
 #include "features/panels/volume_panel.h"
 #include "panel_stage.h"
+#include "timers_at.h"
 #include "ui/offscreen.h"
 #include "ui/picture.h"
+#include "wheel/wheel.h"
 
 using namespace mixbar;
 using namespace std::chrono_literals;
@@ -749,12 +753,76 @@ std::vector<Shot> SettingsShots() {
     return shots;
 }
 
+// ---- Timers, as a panel and as sectors of the wheel
+
+struct TimersCase {
+    const wchar_t* name;
+    std::function<void(TimersAt&)> set;
+};
+const TimersCase kTimersCases[] = {
+    {L"usual", [](TimersAt&) {}},
+    {L"running", [](TimersAt& t) { t.Start(TimerKind::Sleep, 45), t.Pass(20 * 60), t.Start(TimerKind::Mute, 15), t.Pass(70); }},
+    {L"ending", [](TimersAt& t) { t.Start(TimerKind::Sleep, 5), t.Start(TimerKind::Mute, 10), t.Pass(5 * 60 + 12), t.Start(TimerKind::Mute, 120); }},
+    // Muted until somebody unmutes it; and the longest time there is, with nothing beyond it to choose.
+    {L"muted", [](TimersAt& t) {
+         t.PlayGame();
+         t.timers->SetMinutes(TimerKind::Mute, 120);
+         t.Start(TimerKind::Sleep, 5), t.Pass(6 * 60);
+     }}};
+
+std::vector<Shot> TimersShots() {
+    std::vector<Shot> shots;
+    for (const TimersCase& c : kTimersCases) {
+        Shot shot;
+        shot.name = std::wstring(L"timers-") + c.name;
+        shot.large = {620, 420};
+        shot.make = [set = c.set](Surroundings& around) {
+            auto world = std::make_unique<TimersAt>(around.services, around.state);
+            set(*world);
+            // Each of the three panels has a computer of its own, which goes with it.
+            struct Both : Panel {
+                Both(Services& services, std::unique_ptr<TimersAt> w, std::unique_ptr<Panel> p)
+                    : Panel(services, p->Info()), world(std::move(w)), panel(std::move(p)) {}
+                std::unique_ptr<ui::View> CreateView() override { return panel->CreateView(); }
+                void DestroyView() override { panel->DestroyView(); }
+                void Refresh() override { panel->Refresh(); }
+                std::unique_ptr<TimersAt> world;
+                std::unique_ptr<Panel> panel;
+            };
+            std::unique_ptr<Panel> panel = MakeTimersPanel(around.services, world->timers);
+            return std::make_unique<Both>(around.services, std::move(world), std::move(panel));
+        };
+        if (c.name == std::wstring(L"usual"))
+            shot.pose = [](PanelStage& stage) { stage.scene.PointerMove(FindViews<ui::IconButton>(*stage.content)[1]->WindowBounds().Center()); };
+        shots.push_back(std::move(shot));
+    }
+    return shots;
+}
+
+// wheel-timers-<case>-<dpi>.png: both sectors at the top and at the side, the one at the side being scrolled on.
+bool DrawSectors(const TimersCase& c, const std::wstring& folder, int dpi) {
+    Surroundings around;
+    TimersAt world(around.services, around.state);
+    c.set(world);
+    SectorAction& mute = *world.actions.Find(L"mute.timed");
+    SectorAction& sleep = *world.actions.Find(L"sleep.timer");
+    const wheel::Item m = mute.Describe(nullptr), s = sleep.Describe(nullptr);
+    wheel::Wheel w;
+    if (!w.Create(GetModuleHandleW(nullptr))) return false;
+    w.SetItems({m, {Tr(Str::PlayPause), 0xE768}, s, {Tr(Str::Overlay), 0xE8A9}, s, {Tr(Str::SaveReplay), 0xE7C8}, m, {Tr(Str::SoundHistory), 0xE81C}});
+    wheel::Center center;
+    sleep.Scroll(1, &center);
+    w.SetCenter(center);
+    std::wstring error;
+    return w.RenderPng(folder + L"\\wheel-timers-" + c.name + Fmt(L"-%d.png", dpi), static_cast<UINT>(dpi), 2, 90, true, &error);
+}
+
 int Render(const std::wstring& folder, const std::wstring& only) {
     wchar_t full[MAX_PATH];
     if (!GetFullPathNameW(folder.c_str(), MAX_PATH, full, nullptr)) return 1;
     SHCreateDirectoryExW(nullptr, full, nullptr);
     int failed = 0, drawn = 0;
-    for (const auto& shots : {VolumeShots, OutputShots, MediaShots, ReplayShots, SettingsShots}) {
+    for (const auto& shots : {VolumeShots, OutputShots, MediaShots, TimersShots, ReplayShots, SettingsShots}) {
         for (const Shot& shot : shots()) {
             if (!only.empty() && shot.name.find(only) == std::wstring::npos) continue;
             for (const int dpi : {96, 144, 192}) {
@@ -763,6 +831,16 @@ int Render(const std::wstring& folder, const std::wstring& only) {
                 ++failed;
                 std::printf("failed: %ls at %d\n", shot.name.c_str(), dpi);
             }
+        }
+    }
+    for (const TimersCase& c : kTimersCases) {
+        const std::wstring name = std::wstring(L"wheel-timers-") + c.name;
+        if (!only.empty() && name.find(only) == std::wstring::npos) continue;
+        for (const int dpi : {96, 144, 192}) {
+            ++drawn;
+            if (DrawSectors(c, full, dpi)) continue;
+            ++failed;
+            std::printf("failed: %ls at %d\n", name.c_str(), dpi);
         }
     }
     std::printf("%d pictures, %d failed\n", drawn, failed);

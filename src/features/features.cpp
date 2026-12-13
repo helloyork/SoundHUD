@@ -12,6 +12,7 @@
 #include "features/panels/output_panel.h"
 #include "features/panels/replay_panel.h"
 #include "features/panels/settings_panel.h"
+#include "features/panels/timers_panel.h"
 #include "features/panels/volume_panel.h"
 #include "features/panels/who_panel.h"
 #include "features/replay.h"
@@ -59,7 +60,7 @@ void RegisterFeatures(Services& services, Actions& actions, Panels& panels, cons
     panels.Add(MakeVolumePanel(services, sessions, solo, outputs, audio::WindowsRoutes()));
     panels.Add(MakeOutputPanel(services, outputs, audio::WindowsFormats()));
     panels.Add(MakeMediaPanel(services, players));
-    RegisterTimers(services, actions, sessions);
+    panels.Add(MakeTimersPanel(services, RegisterTimers(services, actions, sessions)));
     const auto replay = std::make_shared<Replay>(services.settings);
     RegisterReplay(services, actions, replay);
     const auto listening = std::make_shared<Listening>(sessions);
