@@ -185,8 +185,8 @@ public:
                            .title = Str::Rules,
                            .glyph = kRules,
                            .intent = Intent::Settings,
-                           .size = {380, 286},
-                           .least = {372, 206}}),  // the line of the limit with its slider, in either language; four lines
+                           .size = {380, 287},   // the six lines
+                           .least = {372, 205}}),  // the line of the limit with its slider, in either language; four lines
           rules_(std::move(rules)),
           device_(std::move(find)) {}
 

@@ -34,7 +34,7 @@ public:
     std::shared_ptr<FakePlayers> players = std::make_shared<FakePlayers>();
     std::shared_ptr<FakeOutputs> outputs = std::make_shared<FakeOutputs>();
     Microsoft::WRL::ComPtr<FakeVolume> volume = Microsoft::WRL::Make<FakeVolume>();  // of the current device
-    mixbar::audio::VolumeEndpoint endpoint{volume, L"Speakers (Realtek(R) Audio)", mixbar::audio::DeviceForm::Speakers, L"Realtek(R) Audio", L"speakers"};
+    mixbar::audio::VolumeEndpoint endpoint{volume, L"Speakers (Realtek(R) Audio)", mixbar::audio::DeviceForm::Speakers, L"Realtek(R) Audio", L"speakers"};  // until Start
     std::vector<mixbar::rules::AppSound> sounds;
     std::vector<std::pair<std::wstring, bool>> switched;  // by the first id
     bool refusesSounds = false;
@@ -50,7 +50,7 @@ public:
         parts.sessions = sessions;
         parts.players = players;
         parts.outputs = outputs;
-        parts.find = [this] { return endpoint; };
+        parts.find = [endpoint = endpoint] { return endpoint; };  // on another thread, perhaps when the test is over
         parts.sleep = [this](std::function<void(bool)> told) {
             sleep = std::move(told);
             return std::shared_ptr<void>(this, [this](void*) { sleep = nullptr; });

@@ -889,7 +889,11 @@ std::vector<Shot> RulesShots() {
         };
         shot.pose = [open = c.open, point = c.point ? std::wstring(c.point) : std::wstring()](PanelStage& stage) {
             for (ui::Label* l : FindViews<ui::Label>(*stage.content)) {
-                if (open && l->Text() == Tr(Str::AppNotificationSounds)) return stage.Click(*l);
+                if (open && l->Text() == Tr(Str::AppNotificationSounds)) {
+                    FindView<ui::ScrollView>(*stage.content)->ScrollIntoView(*l);
+                    stage.scene.Layout();
+                    return stage.Click(*l);
+                }
                 if (!point.empty() && l->Text() == point) return stage.scene.PointerMove(l->WindowBounds().Center());
             }
         };

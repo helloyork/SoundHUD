@@ -465,13 +465,14 @@ TEST(TheSoundsOfNotificationsAreReadAndSwitchedWhereWindowsKeepsThem) {
 
 namespace {
 
-// Until the rule has found the device.
+// The device is found in the background, and until then the keys do nothing. The first that does something is taken back.
 void FindDevice(Computer& c) {
     CHECK(HandleUntil([&] {
-        ui_thread::Post([] {});
-        return c.at.volume->Listeners() == 1;
+        c.keyboard.Tap(VK_VOLUME_UP);
+        return !c.notices.shown.empty();
     }));
-    c.Settle();
+    c.at.volume->level = 0.5f;
+    c.notices.shown.clear();
 }
 int Level(const Computer& c) { return static_cast<int>(std::lround(c.at.volume->level * 100)); }
 
@@ -524,13 +525,13 @@ TEST(TheRuleIsSwitchedOffWhileAVolumeKeyIsHeld) {
 }
 
 TEST(WithoutAnOutputDeviceTheVolumeKeysSaySo) {
-    Computer c("{}");
+    Computer c;
     c.at.endpoint = {};
+    c.at.Start();
     c.at.rules->TakeVolumeKeys(true);
-    for (int i = 0; i < 200 && c.notices.shown.empty(); ++i) {
-        Sleep(5);
-        c.Settle();
+    CHECK(HandleUntil([&] {
         c.keyboard.Tap(VK_VOLUME_UP);
-    }
+        return !c.notices.shown.empty();
+    }));
     CHECK(c.notices.shown.size() == 1 && c.notices.shown[0].title == Tr(Str::NoOutputDevices) && !c.notices.shown[0].level);
 }

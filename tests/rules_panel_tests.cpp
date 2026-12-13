@@ -28,15 +28,13 @@ struct Bench {
         at.system->Plug(L"speakers", 0.5f, true);
         if (!device) at.endpoint = {};
         at.Start();
-        panel = MakeRulesPanel(around.services, at.rules, [this] { return at.endpoint; });
+        panel = MakeRulesPanel(around.services, at.rules, [endpoint = at.endpoint] { return endpoint; });
         Show();
     }
     void Show() {
         stage = std::make_unique<PanelStage>(*panel, ui::Size{420, 420}, 1.0f);
-        if (at.endpoint.volume) CHECK(HandleUntil([&] {
-            ui_thread::Post([] {});
-            return at.volume->Listeners() > 0;
-        }));
+        // The device is found on another thread.
+        if (at.endpoint.volume) CHECK(HandleUntil([&] { return Limit().Enabled(); }));
         Run();
     }
     void Run() {
@@ -90,6 +88,26 @@ TEST(RulesPanelShowsOneLineForEachRuleAndNoValueForOneThatIsOff) {
                                                                  Tr(Str::PauseWhenUnplugged), Tr(Str::AppNotificationSounds)}));
     CHECK(b.Switches().size() == 5 && b.Sliders().empty());
     for (const ui::Toggle* t : b.Switches()) CHECK(!t->On() && t->Enabled());
+}
+
+TEST(RulesPanelHasRoomForItsLines) {
+    Bench b;
+    for (const ui::Size size : {b.panel->Info().size, b.panel->Info().least}) {
+        PanelStage stage(*b.panel, size, 1.0f);
+        b.at.rules->SetLimit(L"speakers", 70);
+        b.at.rules->SetNewAppVolume(40);
+        stage.Step();
+        b.panel->Refresh();
+        stage.Step();
+        ui::ScrollView& lines = *FindView<ui::ScrollView>(*stage.content);
+        CHECK((lines.MaxOffset() == 0) == (size.h == b.panel->Info().size.h));
+        // Each switch is as wide as ever, and none is cut by the lower edge.
+        const float end = lines.WindowBounds().Bottom();
+        for (ui::Toggle* t : FindViews<ui::Toggle>(*stage.content)) {
+            CHECK(t->Bounds().w == ui::Toggle().Measure({200, 200}).w);
+            CHECK(t->WindowBounds().Bottom() <= end || t->WindowBounds().y >= end);
+        }
+    }
 }
 
 TEST(RulesPanelSwitchesEachRule) {
