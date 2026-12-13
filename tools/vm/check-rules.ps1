@@ -242,6 +242,7 @@ function Test-Sounds {
     Start-Process 'ms-settings:notifications'
     Start-Sleep -Seconds 5
     Look 'sounds-settings' 'Settings: open Windows PowerShell in the list. "Play a sound when a notification arrives" has to be off'
+    Get-Process SystemSettings -ErrorAction SilentlyContinue | Stop-Process -Force  # or it stays in front and gets the keys of what comes next
     Note (& "$Bin\rules.exe" --sound $name on | Select-Object -First 1)
     $loud = Hear-Notification 'With a sound again'
     Check 'switched on, the next one makes a sound' ($loud -gt 0.001 -and (Get-SoundFile) -eq 'none') "peak $($loud.ToString('0.0000')), SoundFile $(Get-SoundFile)"

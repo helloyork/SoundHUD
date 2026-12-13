@@ -148,6 +148,7 @@ function Test-Talk {
     Start-Here
     Wait-Muted $true 'muted until V is held'
     $editor = Start-Program 'editor' '--at 900,300 --title Editor'
+    Check 'the text box is in front' ((Get-Front) -match '^editor ') (Get-Front)
     foreach ($i in 1..4) { [Desk]::Down(0x56); Start-Sleep -Milliseconds 40 }
     Wait-Muted $false 'V opens it'
     Check 'and the text box gets each V too' ((Get-Typed 'editor') -eq 'vvvv') (Get-Typed 'editor')
@@ -252,8 +253,8 @@ function Test-Key {
     $null = Show-Overlay
     Look 'mic-settings' 'the panel Settings with the line Push to talk and a button that says None' @(80, 40, 460, 340)
     $at = (100 + $keyAt[0]), (60 + $keyAt[1])
-    function Choose([int]$key, [string]$name) {
-        Click-At $at[0] $at[1]
+    function Choose([int]$key, [string]$name, [switch]$Asking) {
+        if (-not $Asking) { Click-At $at[0] $at[1] }
         Start-Sleep -Milliseconds 400
         Look "mic-key-$name-asked" 'the button asks for a key' @(80, 40, 460, 340)
         [Desk]::Tap($key)
@@ -267,7 +268,7 @@ function Test-Key {
     Check 'right Ctrl is not held' (-not [Desk]::Held(0xA3))
     Choose 0xAF 'volumeup'
     Check 'a volume key cannot be it' ((Get-Key) -eq 'rctrl') (Get-Key)
-    Choose 0x1B 'esc'
+    Choose 0x1B 'esc' -Asking  # after a key that cannot be it, the button goes on asking
     Check 'Esc leaves it as it was, and the overlay open' ((Get-Key) -eq 'rctrl' -and (Test-Overlay)) (Get-Key)
     Choose 0x14 'capslock'
     Check 'Caps Lock is chosen' ((Get-Key) -eq 'capslock') (Get-Key)
