@@ -16,7 +16,7 @@
 #
 # Windows remembers every program that was ever heard, so the new ones have new names each time: five small files that the
 # next run deletes, and an entry of Windows' for each. Prints a line for each step and ends with the number of steps that
-# went wrong. Takes about three minutes. Pictures are in <Work>\*.png.
+# went wrong. Takes three minutes, or up to five while others make sounds. Pictures are in <Work>\*.png.
 param(
     [Parameter(Mandatory)][string]$Work,
     [string]$Bin = '',  # build\x64\bin\Release of this checkout
