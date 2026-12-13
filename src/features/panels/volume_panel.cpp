@@ -164,7 +164,12 @@ private:
 
 class DeviceStrip : public Strip {
 public:
-    DeviceStrip() { fader_->SetMetered(false); }
+    std::function<void()> onLetGo;
+
+    DeviceStrip() {
+        fader_->SetMetered(false);
+        fader_->onCommit = [this](float) { Call(onLetGo); };
+    }
     void Bind(const std::wstring& device, wchar_t glyph, float volume, bool muted) {
         head_->SetGlyph(glyph);
         Show(Tr(Str::MasterVolume), volume, muted, true);
@@ -260,6 +265,8 @@ public:
             master_.Set(static_cast<int>(std::lround(volume * 100)));
             ReadDevice();
         };
+        // A fader that is held shows the hand. The device may be somewhere else by then: it has a limit, say.
+        device_->onLetGo = [this] { ReadDevice(); };
         device_->onMute = [this](bool muted) {
             master_.SetMuted(muted);
             ReadDevice();

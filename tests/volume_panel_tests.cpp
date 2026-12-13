@@ -574,6 +574,21 @@ TEST(VolumePanelSetsWhatIsDraggedAndDoesNotFallBehind) {
     CHECK(b.sessions->applies == 2 && Near(fader.Value(), 0.5f) && b.Percent(b.Strip(kChat)) == L"50%");
 }
 
+TEST(VolumePanelMasterFaderLetGoOfIsWhereTheDeviceIs) {
+    Bench b;
+    b.Open();
+    ui::Fader& fader = b.Fader(b.Device());
+    b.stage->scene.PointerDown(b.Cap(fader, 0.5f));
+    b.stage->scene.PointerMove(b.Cap(fader, 0.9f));
+    CHECK(Near(b.volume->level, 0.9f));
+    // Somebody does not let it be that loud, and says so while the fader is still held.
+    b.volume->Change(0.7f, GUID{1});
+    HandlePosted();
+    CHECK(Near(fader.Value(), 0.9f, 0.005f));
+    b.stage->scene.PointerUp(b.Cap(fader, 0.9f));
+    CHECK(Near(fader.Value(), 0.7f) && b.Percent(b.Device()) == L"70%" && Near(b.volume->level, 0.7f));
+}
+
 TEST(VolumePanelPutAwayInTheMiddleOfADragSetsTheLastPlace) {
     Bench b;
     b.Play(kChat, 1, 0.8f);
