@@ -11,6 +11,7 @@ add_executable(mixbar WIN32
     app/main.cpp
     app/actions.cpp
     app/hotkeys.cpp
+    app/keys.cpp
     app/tray.cpp
     app/words.cpp
     ${PROJECT_SOURCE_DIR}/res/mixbar.rc

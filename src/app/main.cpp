@@ -21,6 +21,7 @@
 
 #include "app/actions.h"
 #include "app/hotkeys.h"
+#include "app/keys.h"
 #include "app/tray.h"
 #include "app/words.h"
 #include "audio/master_volume.h"
@@ -83,7 +84,9 @@ struct App {
     Store settings, state;
     ui::NoticeCard notices;
     AppShell shell;
-    Services services{settings, state, notices, shell};
+    wheel::KeyboardHook hook;  // before what listens to its keys, so that it goes after it
+    HookKeys keys{hook};
+    Services services{.settings = settings, .state = state, .notices = notices, .shell = shell, .keys = keys};
     widgets::WidgetTypes widgetTypes;
     std::unique_ptr<widgets::Host> widgets;
     Panels panels;
@@ -91,7 +94,6 @@ struct App {
     Actions actions;
     Tray tray;
     wheel::Wheel wheel;
-    wheel::KeyboardHook hook;
     wheel::Chord chord;
     Hotkeys hotkeys;                    // the hook's other hotkeys, and what each does
     std::vector<std::wstring> sectors;  // action ids, clockwise from the top
@@ -249,6 +251,12 @@ void OnHookEvent(App& app, wheel::Event event, int hotkey, LPARAM lp) {
         break;
     case wheel::Event::Escape:
         app.overlay->Escape();
+        break;
+    case wheel::Event::Down:
+    case wheel::Event::Up:
+    case wheel::Event::Taken:
+    case wheel::Event::Picked:
+        app.keys.OnEvent(event, wheel::UnpackKeyNews(lp));
         break;
     case wheel::Event::None:
         break;
