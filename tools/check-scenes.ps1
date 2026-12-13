@@ -5,9 +5,13 @@
 #
 # The programs are copies of tone.exe under different names, 70 dB below full scale. Mixbar runs on a hidden desktop with
 # data of its own and sees no programs but these (--sessions-under). It may touch neither the output device nor the master
-# volume nor a microphone (src\core\reach.h), so scenes that change those are for tools\vm\check-scenes.ps1; here they are
-# made, and asked for a device that is not there. How loud the programs are is read and written down by sessions.exe and
-# rules.exe, with no code of Mixbar's.
+# volume (src\core\reach.h), so scenes that change those are for tools\vm\check-scenes.ps1; here they are made, and asked
+# for a device that is not there. How loud the programs are is read and written down by sessions.exe and rules.exe, with no
+# code of Mixbar's.
+#
+# The only microphone that Mixbar knows is the virtual one of Steam, "Steam Streaming Microphone" (--microphone). It is muted
+# and opened; nothing is recorded, and no other recording device is changed. Where it is not there, or somebody uses it,
+# those steps are left out, and a line says so.
 #
 # Prints a line for each step and ends with the number of steps that went wrong. Takes four minutes, or more while others
 # make sounds. Pictures are in <Work>\*.png. ASCII only, see check-microphone.ps1.
@@ -15,6 +19,7 @@ param(
     [Parameter(Mandatory)][string]$Work,
     [string]$Bin = '',  # build\x64\bin\Release of this checkout
     [ValidateSet('en', 'zh-CN')][string]$Language = 'en',  # what Mixbar speaks: written into its settings.json
+    [string]$Microphone = '',  # found by itself
     [switch]$Inner
 )
 $ErrorActionPreference = 'Stop'
@@ -27,6 +32,13 @@ $data = "$Work\data"
 $result = "$Work\result.txt"
 . "$PSScriptRoot\sound-watch.ps1"
 . "$PSScriptRoot\rail.ps1"
+Add-Type -ReferencedAssemblies System.Drawing -TypeDefinition ([IO.File]::ReadAllText("$PSScriptRoot\vm\desk.cs"))
+# Read with desk.cs: .NET has one wrapper for the list of devices in each process, and it is of the class that asked first.
+function Get-Sound {
+    $ids = [Sound]::Defaults()
+    if (-not $ids[0]) { return 'none' }
+    "$($ids -join ' '); master volume: $('{0:0.0}' -f ([Sound]::Volume($ids[0]) * 100))%$(if ([Sound]::Muted($ids[0])) { ' muted' })"
+}
 $heard = Get-Sound  # both here and on the hidden desktop: what Mixbar must leave alone
 
 $script:wrong = 0
@@ -56,11 +68,18 @@ if (-not $Inner) {
     # Who else has sound: device, process, mute, volume. Not the peak, which is their business.
     function Others { & "$Bin\sessions.exe" | Where-Object { $_ -notlike "*$tones*" } | ForEach-Object { $_ -replace '  (playing|-      )  peak \S+', '' } }
     $before = @(Others)
+    $Microphone = @([Sound]::Inputs() | Where-Object { $_ -match '\|.*\((\d+- )?Steam Streaming Microphone\)$' } | ForEach-Object { ($_ -split '\|')[0] })[0]
+    $used = @(& "$Bin\probe.exe" inputs) -join "`n"
+    if ($Microphone -and ([Sound]::Muted($Microphone) -or [Sound]::InputDefaults() -contains $Microphone -or $used.Substring($used.IndexOf($Microphone)) -match 'recorded by')) { $Microphone = '' }
+    function Microphones { @([Sound]::InputDefaults() -join ' ') + @([Sound]::Inputs() | Where-Object { -not $Microphone -or -not $_.StartsWith($Microphone) } | ForEach-Object { $id = ($_ -split '\|')[0]; "$id $([Sound]::Volume($id)) $([Sound]::Muted($id))" }) }
+    $inputs = @(Microphones)
     & "$PSScriptRoot\run-hidden.ps1" -Exe powershell.exe -Seconds 900 -WorkingDirectory $Work `
-        -Arguments "-NoProfile -ExecutionPolicy Bypass -File `"$PSCommandPath`" -Work `"$Work`" -Bin `"$Bin`" -Language $Language -Inner"
+        -Arguments "-NoProfile -ExecutionPolicy Bypass -File `"$PSCommandPath`" -Work `"$Work`" -Bin `"$Bin`" -Language $Language$(if ($Microphone) { " -Microphone $Microphone" }) -Inner"
     $said = @(Get-Content -LiteralPath $result -Encoding utf8)
     $said
     if ($said[-1] -notmatch '^\d+ wrong$') { 'WRONG it was ended before it was through'; '1 wrong' }
+    if ($Microphone -and [Sound]::Muted($Microphone)) { [Sound]::SetMuted($Microphone, $false); 'WRONG the virtual microphone was still muted at the end' }
+    if (Compare-Object $inputs @(Microphones)) { 'WRONG other microphones have changed' } else { "ok    $($inputs.Count) lines about other microphones, identical" }
     $changed = @(Compare-Object $before @(Others))
     if ($changed) { "`nEverybody else, differences (programs that came or went, or were changed by somebody):"; $changed | ForEach-Object { "$($_.SideIndicator) $($_.InputObject)" } }
     else { "`nEverybody else: $($before.Count) lines, identical." }
@@ -181,7 +200,7 @@ function Say-Changes($all, [double]$from) { ($all | ForEach-Object { '{0} {1:0.0
 
 function Start-Mixbar {
     Assert-Sound $heard
-    $script:mixbar = Start-Guarded "$Bin\mixbar.exe" "--data `"$data`" --sessions-under `"$tones`" --screen 1920x1080@96" "$data\mixbar.log"
+    $script:mixbar = Start-Guarded "$Bin\mixbar.exe" "--data `"$data`" --sessions-under `"$tones`" --screen 1920x1080@96$(if ($Microphone) { " --microphone $Microphone" })" "$data\mixbar.log"
     $found = Wait-For { $script:main = [Win]::Find($script:mixbar.Id, 'Mixbar.Host', 0); $script:main -ne [IntPtr]::Zero } 10000
     if (-not $found) { throw 'Mixbar did not start' }
     Start-Sleep -Milliseconds 1000
@@ -236,7 +255,9 @@ try {
     $settings = @{ language = $Language; wheel = @{ sectors = $none }; scenes = @(
             @{ id = 'night'; icon = 'night'; apps = @((& $app music 20 $false), (& $app chat 40 $true), (& $app later 30 $false)) },
             @{ id = 'game'; icon = 'game'; apps = @((& $app music 100 $false), (& $app game 10 $true)) },
-            @{ id = 'away'; icon = 'movie'; output = $gone; volume = @{ device = $gone.device; name = $gone.name; percent = 50 }; apps = @(, (& $app music 50 $false)) }) }
+            @{ id = 'away'; icon = 'movie'; output = $gone; volume = @{ device = $gone.device; name = $gone.name; percent = 50 }; apps = @(, (& $app music 50 $false)) },
+            @{ id = 'hush'; icon = 'meeting'; microphone = 'muted' },
+            @{ id = 'talk'; icon = 'streaming'; microphone = 'open' }) }
     [IO.File]::WriteAllText("$data\settings.json", ($settings | ConvertTo-Json -Depth 8))
     $panel = @{ id = 'scenes'; x = 100; y = 60; w = 344; h = 274; collapsed = $false }
     $state = @{ overlay = @{ open = @('scenes'); places = @(@{ width = 1920; height = 1080; dpi = 96; panels = @($panel) }) } }
@@ -306,11 +327,47 @@ try {
     Get-Busy 'a scene on'
     Switch-Overlay
 
+    Say 'The microphone'
+    if ($Microphone) {
+        $null = Click $tile[0]
+        Wait-Tones $before 'no scene on'
+        function Wait-Muted([bool]$muted, [string]$what) { Check $what (Wait-For { [Sound]::Muted($Microphone) -eq $muted }) $(if ([Sound]::Muted($Microphone)) { 'muted' } else { 'open' }) }
+        function By-Hand([bool]$muted) { [Sound]::SetMuted($Microphone, $muted); Start-Sleep -Milliseconds 500 }
+        $null = Click $tile[3]; Wait-Muted $true 'a scene mutes it'
+        $null = Click $tile[3]; Wait-Muted $false 'and it is open again after it'
+        $null = Click $tile[3]; Wait-Muted $true 'muted once more'
+        Start-Sleep -Milliseconds 500
+        By-Hand $false; By-Hand $true
+        $null = Click $tile[3]; Start-Sleep -Milliseconds 800
+        Wait-Muted $true 'opened and muted by hand meanwhile, it stays muted'
+        $null = Click $tile[4]; Wait-Muted $false 'a scene opens it'
+        Start-Sleep -Milliseconds 300
+        $null = Click $tile[4]; Wait-Muted $true 'and it is muted again after it'
+        $null = Click $tile[4]; Wait-Muted $false 'open once more'
+        Start-Sleep -Milliseconds 500
+        By-Hand $true
+        $null = Click $tile[4]; Start-Sleep -Milliseconds 800
+        Wait-Muted $true 'muted by hand meanwhile, it stays muted'
+        $null = Click $tile[4]; Wait-Muted $false 'open, and Mixbar is killed'
+        Start-Sleep -Milliseconds 500
+        By-Hand $true
+        Stop-Process -Id $mixbar.Id -Force; $mixbar.WaitForExit()
+        Start-Mixbar
+        Start-Sleep -Milliseconds 1500
+        Wait-Muted $true 'muted by hand before that, it is not opened by the next start'
+        Switch-Overlay
+        $null = Click $tile[4]; Start-Sleep -Milliseconds 800
+        Wait-Muted $true 'nor when the scene goes'
+        By-Hand $false
+        $null = Click $tile[0]
+        Wait-Tones $quiet 'Night'
+    } else { Say '      left out: the virtual microphone is not there, or somebody uses it' }
+
     Say 'Making and changing them'
-    $null = Click $tile[3]; Start-Sleep -Milliseconds 500
+    $null = Click $tile[5]; Start-Sleep -Milliseconds 500
     [Win]::Shot((Overlay), "$Work\scenes-choose.png")
     $null = Click $tile[5]  # Work
-    $made = @((Settings).scenes)[3]
+    $made = @((Settings).scenes)[5]
     $apps = ($made.apps | Where-Object { $_.path } | Sort-Object path | ForEach-Object { "$(Split-Path -Leaf $_.path) $($_.volume)$(if ($_.muted) { ' muted' })" }) -join ', '
     Check 'a new one has the sound as it is' ($made.id -eq 'work' -and $apps -eq 'chat.exe 40 muted, game.exe 60, music.exe 20' -and $made.output.name -and $null -ne $made.volume.percent) "$($made.id): output $([bool]$made.output.name), master volume $($made.volume.percent), microphone $($made.microphone), $apps"
     $null = Click $way; Start-Sleep -Milliseconds 400
