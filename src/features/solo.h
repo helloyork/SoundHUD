@@ -1,13 +1,7 @@
 // The sector that silences everybody but the program in front, and gives it all back: `solo`. The volume panel does the
 // same for any program through SoloStatus.
 //
-// What it mutes and gives back is decided in solo_rules.h. This part carries it out: it keeps what has
-// to be restored in state.json (written before anything is muted), listens to the sessions while Solo is
-// on, and ends Solo when its program or Mixbar does.
-//
-// Windows remembers a mute by program, so a program that was muted and is not running when Solo ends
-// would come back silent some day. Solo goes on listening for just those, also across restarts of
-// Mixbar, until the last of them has been heard again.
+// What it mutes and gives back is decided in solo_rules.h and carried out in silencer.h.
 #pragma once
 
 #include <functional>
@@ -28,7 +22,7 @@ inline constexpr wchar_t kSoloIcon[] = L"S";
 // then Solo is off. UI thread only.
 class SoloStatus {
 public:
-    // What the sector does for it.
+    // What the silencer does for it.
     class Control {
     public:
         virtual void Start(const std::wstring& program, HWND window) = 0;
@@ -43,7 +37,8 @@ public:
     bool On() const { return on_; }
     const audio::Target& Target() const { return target_; }  // while it is on
 
-    // For all of one program (audio::Program::key) and nothing else. If Solo is on, it goes over to that one. As from the
+    // For all of one program (audio::Program::key) and nothing else; or while A/B is on and the program is in one of its
+    // groups, for that group. If Solo is on, it goes over to that one. As from the
     // wheel, what has to be restored is in state.json before anybody is muted, and the card comes up on the monitor of
     // `window`. Nothing happens if the program has gone meanwhile.
     void Start(const std::wstring& program, HWND window) {
@@ -56,14 +51,14 @@ public:
 
     // Whether this session is of the program that Solo is for.
     bool Heard(const audio::Session& session) const { return control_ && control_->Heard(session); }
-    // Whether it is muted because of Solo, and by nobody else. Also for a moment after Solo has ended.
+    // Whether it is muted because of Solo or of A/B (ab.h), and by nobody else. Also for a moment after they have ended.
     bool Silenced(const audio::Session& session) const { return control_ && control_->Silenced(session); }
 
     // Calls `changed` when Solo goes on or off, or over to another program or another process of the same, for as long as
     // the result is kept.
     [[nodiscard]] std::shared_ptr<void> Watch(std::function<void()> changed);
 
-    // For the sector.
+    // For the silencer.
     void Set(bool on, const audio::Target& target);
     void SetControl(Control* control) { control_ = control; }
 
@@ -74,7 +69,11 @@ private:
     std::vector<std::weak_ptr<std::function<void()>>> watchers_;
 };
 
-// `exists` tells whether an executable is still there; tests have executables of their own.
+class Silencer;
+
+std::shared_ptr<SoloStatus> RegisterSolo(Actions& actions, std::shared_ptr<Silencer> silencer);
+// With a silencer of its own, where there is no A/B. `exists` tells whether an executable is still there; tests have
+// executables of their own.
 std::shared_ptr<SoloStatus> RegisterSolo(Services& services, Actions& actions, std::shared_ptr<audio::Sessions> sessions,
                                          std::function<bool(const std::wstring&)> exists = {});
 

@@ -24,8 +24,10 @@
 #include "fake_players.h"
 #include "fake_sessions.h"
 #include "fake_timers.h"
+#include "features/ab.h"
 #include "features/microphone.h"
 #include "features/scenes.h"
+#include "features/silencer.h"
 #include "features/solo.h"
 #include "features/timers.h"
 #include "posted.h"
@@ -120,7 +122,9 @@ public:
         microphone = RegisterMicrophone(services_, actions,
                                         {mics, [clock = system](double seconds, std::function<void()> then) { return clock->After(seconds, std::move(then)); }},
                                         inputs);
-        solo = RegisterSolo(services_, actions, sessions, [this](const std::wstring& p) { return p != uninstalled; });
+        const auto silencer = std::make_shared<Silencer>(services_, sessions, [this](const std::wstring& p) { return p != uninstalled; });
+        solo = RegisterSolo(actions, silencer);
+        ab = RegisterAb(services_, actions, sessions, silencer);
         timers = RegisterTimers(services_, actions, {system, std::make_shared<FakePlayers>(), sessions});
         shared = std::make_shared<Outputs>(services_, outputs);
         rules::Rules::Parts parts;
@@ -134,8 +138,8 @@ public:
         parts.work = [](std::function<void()> work) { work(); };
         rules = std::make_shared<rules::Rules>(services_, std::move(parts));
         scenes = RegisterScenes(services_, actions,
-                                {.sessions = rules->ForNow(),
-                                 .forGood = rules->ByHand(),
+                                {.sessions = Underneath(silencer, rules->ForNow()),
+                                 .forGood = Underneath(silencer, rules->ByHand()),
                                  .system = system,
                                  .outputs = shared,
                                  .microphone = microphone,
@@ -148,7 +152,7 @@ public:
     }
     void Exit() {
         actions = {};
-        scenes = {}, rules = {}, shared = {}, timers = {}, solo = {}, microphone = {};
+        scenes = {}, rules = {}, shared = {}, timers = {}, ab = {}, solo = {}, microphone = {};
     }
     // Mixbar was killed at that moment, and everything is as it was then. Start is the next start.
     void CrashedAt(const Moment& m) {
@@ -239,6 +243,7 @@ public:
 
     mixbar::Actions actions;
     std::shared_ptr<mixbar::SoloStatus> solo;
+    std::shared_ptr<mixbar::AbStatus> ab;
     std::shared_ptr<mixbar::Timers> timers;
     std::shared_ptr<mixbar::Outputs> shared;
     std::shared_ptr<mixbar::rules::Rules> rules;  // none of them is on at first

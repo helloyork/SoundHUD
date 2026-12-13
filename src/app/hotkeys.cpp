@@ -12,7 +12,7 @@ namespace {
 struct Entry {
     Hotkey use;
     const wchar_t* section;  // in settings.json; the key is "hotkey"
-    const wchar_t* fallback;
+    const wchar_t* fallback;  // "none" for one that is only there when somebody asks for it
 };
 
 // In the order they are read: when two have the same keys, the first keeps them.
@@ -20,6 +20,7 @@ constexpr Entry kEntries[] = {
     {Hotkey::Overlay, L"overlay", L"win+shift+x"},
     // Win+Shift+M is also Windows' own "restore minimized windows": Mixbar takes it, and "none" gives it back.
     {Hotkey::Mute, L"mute", L"win+shift+m"},
+    {Hotkey::Ab, L"ab", L"none"},
 };
 
 // A letter or a digit that is also typed could not be typed any more.
@@ -54,7 +55,11 @@ Hotkeys ReadHotkeys(const Store& settings, const wheel::Chord& wheel) {
         if (_wcsicmp(text.c_str(), L"none") == 0) continue;
         wheel::Chord chord;
         const bool valid = wheel::ParseChord(text, &chord) && !Typed(chord);
-        if (!valid) wheel::ParseChord(e.fallback, &chord);
+        if (!valid && !wheel::ParseChord(e.fallback, &chord)) {
+            Log(L"settings: %ls cannot be the %ls hotkey; there is none", text.c_str(), e.section);
+            h.wrong.push_back(words::HotkeyInvalid(e.use, text, L""));
+            continue;
+        }
         const Hotkey holder = Holder(h, wheel, chord, e.use);
         const std::wstring keys = wheel::FormatChord(chord);
         if (!valid && holder == e.use) {

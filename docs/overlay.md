@@ -12,7 +12,7 @@ The rail on the left opens and closes panels; the first time the overlay opens, 
 
 | Panel | What it is for |
 | --- | --- |
-| App volume | A mixer: a fader for the master volume and one for each app, with the level shown in it, and Mute and Solo under it. Scroll on a fader to change it 1% at a time. The button at the bottom gives the app an output device of its own, or Default |
+| App volume | A mixer: a fader for the master volume and one for each app, with the level shown in it, and Mute and Solo under it. Scroll on a fader to change it 1% at a time. The button at the bottom gives the app an output device of its own, or Default. The one beside it, there while the pointer is on the app, puts the app into one of two groups that take turns; see [A/B](wheel.md#ab) |
 | Output devices | A tile for each device; a click switches to it. The button at the top right decides whether the device takes part in the wheel's switching. The line at the bottom is for the current device: its sample rate and bit depth, and whether apps may use it in exclusive mode |
 | Media | Play, change tracks, move through the track; the player the wheel controls is chosen on the title bar |
 | Microphone | Mute microphone, for every app; the input volume with the level shown in it; Listen, to hear yourself on the output device, and Test; under them the apps that record now. The microphone is chosen on the title bar. With [push to talk](wheel.md#push-to-talk), the button shows the key, and selecting it mutes the microphone whatever the key does |

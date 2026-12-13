@@ -68,6 +68,7 @@ TEST(AppTrayTipNamesTheHotkeys) {
     CHECK(words::TrayTip(L"Win+Shift+Z", L"", L"Win+Shift+M") == L"Mixbar\n轮盘  Win+Shift+Z\n静音应用  Win+Shift+M");
     CHECK(words::TrayTip(L"Win+Shift+Z", L"Win+Shift+X", L"") == L"Mixbar\n轮盘  Win+Shift+Z\n叠层  Win+Shift+X");
     CHECK(words::TrayTip(L"Win+Shift+Z", L"", L"") == L"Mixbar\n轮盘  Win+Shift+Z");
+    CHECK(words::TrayTip(L"Win+Shift+Z", L"Win+Shift+X", L"", L"Ctrl+Alt+B") == L"Mixbar\n轮盘  Win+Shift+Z\n叠层  Win+Shift+X\nA/B  Ctrl+Alt+B");
     // The tray cuts a tip at 127 characters; the longest hotkeys there can be fit with room to spare.
     CHECK(words::TrayTip(L"Win+Shift+Z", L"Win+Ctrl+Alt+Shift+F24", L"Win+Ctrl+Alt+Shift+F23").size() < 128);
 }
@@ -115,6 +116,10 @@ TEST(AppSaysItInEnglish) {
     CHECK(Is(words::NoSuchSector(L"output.next"), L"Unknown sector \u201Coutput.next\u201D", L"wheel.sectors in settings.json"));
     CHECK(Is(words::AtLogonNotChanged(), L"Start at sign-in", L"Couldn't change"));
     CHECK(words::TrayTip(L"Win+Shift+Z", L"Win+Shift+X", L"Win+Shift+M") == L"Mixbar\nWheel  Win+Shift+Z\nOverlay  Win+Shift+X\nMute app  Win+Shift+M");
+    // Four of the longest do not fit, and then a line is missing rather than cut.
+    const std::wstring longest = words::TrayTip(L"Win+Ctrl+Alt+Shift+F21", L"Win+Ctrl+Alt+Shift+F24", L"Win+Ctrl+Alt+Shift+F23", L"Win+Ctrl+Alt+Shift+F22");
+    CHECK(longest.size() < 128 && longest.ends_with(L"+F23"));
+    CHECK(words::TrayTip(L"Win+Shift+Z", L"Win+Ctrl+Alt+Shift+F24", L"Win+Ctrl+Alt+Shift+F23", L"Win+Ctrl+Alt+Shift+F22").ends_with(L"+F22"));
     // The tray cuts a tip at 127 characters, in English too.
     CHECK(words::TrayTip(L"Win+Shift+Z", L"Win+Ctrl+Alt+Shift+F24", L"Win+Ctrl+Alt+Shift+F23").size() < 128);
     for (const ui::Notice& n : words::All()) CHECK(!n.title.empty() && !n.text.empty() && n.text.back() != L'.');

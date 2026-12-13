@@ -55,8 +55,8 @@ try {
         Check-Kept '' 'and Windows keeps a device for neither'
     }
 
-    # ---- the panel at 100,60. The strips, 78 apart, are chat and music, by their names; the button is the lowest thing on them
-    function Open-Devices([int]$strip) { Click-At (100 + 101 + 78 * ($strip - 1) + 38) (60 + 399); Start-Sleep -Milliseconds 300 }
+    # ---- the panel at 100,60. The strips, 78 apart, are chat and music, by their names; the button is the lowest thing on them, on the left
+    function Open-Devices([int]$strip) { Click-At (100 + 101 + 78 * ($strip - 1) + 20) (60 + 399); Start-Sleep -Milliseconds 300 }
     # Default is entry 0, then the devices in Mixbar's order. The list opens below the button.
     function Click-Entry([int]$strip, [int]$entry) { Click-At (100 + 101 + 78 * ($strip - 1) + 60) (60 + 413 + 27 + 34 * $entry); Start-Sleep -Milliseconds 300 }
     $part = @(100, 60, 760, 800)

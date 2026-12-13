@@ -58,7 +58,8 @@ namespace {
 
 constexpr wchar_t kHostClass[] = L"Mixbar.Host";
 constexpr wchar_t kDefaultChord[] = L"win+shift+z";
-constexpr wchar_t kMuteAction[] = L"mute.foreground";  // what the mute hotkey runs, as the wheel's sector does
+// What the hotkeys run, as the wheel's sectors do.
+constexpr wchar_t kMuteAction[] = L"mute.foreground", kAbAction[] = L"ab";
 constexpr UINT kMsgHook = WM_APP + 10;  // from the keyboard hook, see hook.h
 constexpr wchar_t kSingleton[] = L"Local\\Mixbar.Singleton";
 
@@ -136,7 +137,7 @@ void RefreshCenter(App& app) {
 void RefreshSectors(App& app) {
     std::vector<wheel::Item> items = DescribeSectors(app.sectors, app.actions, app.foreground);
     const auto same = [](const wheel::Item& a, const wheel::Item& b) {
-        return a.label == b.label && a.glyph == b.glyph && a.on == b.on && a.detail == b.detail;
+        return a.label == b.label && a.glyph == b.glyph && a.on == b.on && a.detail == b.detail && a.iconText == b.iconText;
     };
     if (std::equal(items.begin(), items.end(), app.items.begin(), app.items.end(), same)) return;
     app.items = items;
@@ -193,14 +194,14 @@ void OnSelect(App& app) {
     RefreshCenter(app);
 }
 
-// The mute hotkey: what the sector Mute app does when the wheel is let go on it, at once and without the wheel. For the
-// window that was in front when the keys went down, or the one behind the overlay if that was the overlay, so the same
-// program as the sector's; the same notice when it is done, or when there is nothing to mute.
-void MuteFront(App& app, HWND front) {
+// The hotkeys for Mute app and for A/B: what their sector does when the wheel is let go on it, at once and without the
+// wheel. For the window that was in front when the keys went down, or the one behind the overlay if that was the overlay,
+// so the same program as the sector's; the same notice when it is done, or when there is nothing to do.
+void RunInFront(App& app, const wchar_t* id, HWND front) {
     const HWND meant = app.overlay->Meant(front);
-    SectorAction* mute = app.actions.Find(kMuteAction);
-    Log(L"mute hotkey for %ls%ls", DescribeWindow(meant).c_str(), mute ? L"" : L": there is nothing to run");
-    if (mute) mute->Run(meant);
+    SectorAction* action = app.actions.Find(id);
+    if (action) action->Run(meant);
+    Log(L"hotkey: %ls for %ls%ls", id, DescribeWindow(meant).c_str(), action ? L"" : L": there is nothing to run");
 }
 
 // `hotkey` is the hotkey's place in app.hotkeys, with Event::Hotkey.
@@ -248,7 +249,8 @@ void OnHookEvent(App& app, wheel::Event event, int hotkey, LPARAM lp) {
     case wheel::Event::Hotkey:
         switch (app.hotkeys.Use(hotkey)) {
         case Hotkey::Overlay: app.overlay->Toggle(reinterpret_cast<HWND>(lp)); break;
-        case Hotkey::Mute: MuteFront(app, reinterpret_cast<HWND>(lp)); break;
+        case Hotkey::Mute: RunInFront(app, kMuteAction, reinterpret_cast<HWND>(lp)); break;
+        case Hotkey::Ab: RunInFront(app, kAbAction, reinterpret_cast<HWND>(lp)); break;
         case Hotkey::Wheel: break;  // no such place
         }
         break;
@@ -642,23 +644,24 @@ int Run(HINSTANCE instance, wheel::Renderer renderer, const Checks& checks) {
         const wheel::Chord* chord = app.hotkeys.Of(use);
         return chord ? wheel::FormatChord(*chord) : std::wstring();
     };
-    const std::wstring chordText = wheel::FormatChord(app.chord), overlayText = keysOf(Hotkey::Overlay), muteText = keysOf(Hotkey::Mute);
+    const std::wstring chordText = wheel::FormatChord(app.chord), overlayText = keysOf(Hotkey::Overlay), muteText = keysOf(Hotkey::Mute),
+                       abText = keysOf(Hotkey::Ab);
     if (!app.hook.Start(app.chord, app.host, kMsgHook, {}, app.hotkeys.chords)) {
         Log(L"keyboard hook failed (%u)", GetLastError());
         MessageBoxW(nullptr, words::NoHotkeys().c_str(), L"Mixbar", MB_OK | MB_ICONWARNING);
     }
-    app.tray.Add(app.host, words::TrayTip(chordText, overlayText, muteText));
+    app.tray.Add(app.host, words::TrayTip(chordText, overlayText, muteText, abText));
     // Another language from the settings panel: what is on the screen now says it again at once. The wheel, the notices
     // and the tray's menu ask for their words each time they are shown.
-    app.services.languageChanged = [&app, chordText, overlayText, muteText] {
+    app.services.languageChanged = [&app, chordText, overlayText, muteText, abText] {
         Log(L"language: speaking %ls from now on", CurrentLanguage() == Language::Chinese ? L"Chinese" : L"English");
-        app.tray.SetTip(words::TrayTip(chordText, overlayText, muteText));
+        app.tray.SetTip(words::TrayTip(chordText, overlayText, muteText, abText));
         app.overlay->GetDesk().Retell();
     };
-    Log(L"Mixbar %hs started %ls; wheel on %ls, overlay on %ls, mute on %ls; command line %ls", MIXBAR_VERSION,
+    Log(L"Mixbar %hs started %ls; wheel on %ls, overlay on %ls, mute on %ls, A/B on %ls; command line %ls", MIXBAR_VERSION,
         logon_task::OwnToken() == logon_task::Token::Elevated ? L"with full rights" : L"without full rights", chordText.c_str(),
         overlayText.empty() ? L"no hotkey" : overlayText.c_str(), muteText.empty() ? L"no hotkey" : muteText.c_str(),
-        GetCommandLineW());
+        abText.empty() ? L"no hotkey" : abText.c_str(), GetCommandLineW());
     app.settings.OnLost([&app](unsigned long error) { app.notices.Show(words::NotSaved(words::Kept::Settings, error)); });
     app.state.OnLost([&app](unsigned long error) { app.notices.Show(words::NotSaved(words::Kept::Layout, error)); });
     app.overlay->StartPanels();

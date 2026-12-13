@@ -4,6 +4,10 @@
 //   sessions                     every session with its volume and mute, read without any of Mixbar's code
 //   sessions --programs          the same, as Mixbar groups it
 //   sessions --watch <seconds>   the same again each time something changes
+//   sessions [--under <folder>] --mutes <seconds>  when each session is muted and unmuted, as Windows announces it, without
+//                                any of Mixbar's code: "<ms> pid <n> MUTED|heard", with the milliseconds of
+//                                QueryPerformanceCounter, which is the same clock for every process. First how all are
+//                                now, then "ready", then every change, and a session that comes with how it begins
 //   sessions --cycles <n>        subscribes and unsubscribes n times; what that costs in handles and memory
 //   sessions --describe <n>      how long the sectors take to answer, n times
 //   sessions --routes            the output device each program has of its own, if any, as Windows keeps it
@@ -26,6 +30,7 @@
 #include <psapi.h>
 #include <tlhelp32.h>
 #include <wrl/client.h>
+#include <wrl/implements.h>
 
 #include <fcntl.h>
 #include <io.h>
@@ -33,7 +38,9 @@
 #include <algorithm>
 #include <cstdio>
 #include <map>
+#include <mutex>
 #include <string>
+#include <thread>
 #include <vector>
 
 #include "audio/app_routes.h"
@@ -127,6 +134,114 @@ int PrintRaw() {
         }
     }
     return 0;
+}
+
+// Says when a session is muted. The audio service calls these on its own threads, and takes the next change once this
+// one has returned.
+class MuteWatch : public Microsoft::WRL::RuntimeClass<Microsoft::WRL::RuntimeClassFlags<Microsoft::WRL::ClassicCom>, IAudioSessionEvents> {
+public:
+    MuteWatch(DWORD pid, bool muted) : pid_(pid), muted_(muted) { Say(Ms()); }
+    IFACEMETHODIMP OnSimpleVolumeChanged(float, BOOL muted, LPCGUID) override {
+        const double now = Ms();
+        if (muted_ == (muted != FALSE)) return S_OK;
+        muted_ = muted != FALSE;
+        Say(now);
+        return S_OK;
+    }
+    IFACEMETHODIMP OnDisplayNameChanged(LPCWSTR, LPCGUID) override { return S_OK; }
+    IFACEMETHODIMP OnIconPathChanged(LPCWSTR, LPCGUID) override { return S_OK; }
+    IFACEMETHODIMP OnChannelVolumeChanged(DWORD, float*, DWORD, LPCGUID) override { return S_OK; }
+    IFACEMETHODIMP OnGroupingParamChanged(LPCGUID, LPCGUID) override { return S_OK; }
+    IFACEMETHODIMP OnStateChanged(AudioSessionState) override { return S_OK; }
+    IFACEMETHODIMP OnSessionDisconnected(AudioSessionDisconnectReason) override { return S_OK; }
+
+private:
+    void Say(double at) {
+        wprintf(L"%.3f pid %u %ls\n", at, pid_, muted_ ? L"MUTED" : L"heard");
+        fflush(stdout);
+    }
+    const DWORD pid_;
+    bool muted_;
+};
+
+// The sessions of one device: those that are there, and those that come.
+class NewSessions : public Microsoft::WRL::RuntimeClass<Microsoft::WRL::RuntimeClassFlags<Microsoft::WRL::ClassicCom>, IAudioSessionNotification> {
+public:
+    explicit NewSessions(std::wstring under) : under_(std::move(under)) {}
+    IFACEMETHODIMP OnSessionCreated(IAudioSessionControl* control) override {
+        Take(control);
+        return S_OK;
+    }
+    void Take(IAudioSessionControl* control) {
+        ComPtr<IAudioSessionControl> session(control);
+        ComPtr<IAudioSessionControl2> control2;
+        ComPtr<ISimpleAudioVolume> volume;
+        AudioSessionState state = AudioSessionStateExpired;
+        DWORD pid = 0;
+        BOOL muted = FALSE;
+        if (FAILED(session.As(&control2)) || FAILED(session.As(&volume)) || FAILED(session->GetState(&state)) || state == AudioSessionStateExpired) return;
+        control2->GetProcessId(&pid);
+        if (_wcsnicmp(PathOf(pid).c_str(), under_.c_str(), under_.size()) != 0) return;
+        volume->GetMute(&muted);
+        const ComPtr<MuteWatch> watch = Microsoft::WRL::Make<MuteWatch>(pid, muted != FALSE);
+        if (FAILED(session->RegisterAudioSessionNotification(watch.Get()))) return;
+        std::lock_guard<std::mutex> hold(lock_);
+        kept_.emplace_back(session, watch);
+    }
+    void End() {
+        std::lock_guard<std::mutex> hold(lock_);
+        for (const auto& [session, watch] : kept_) session->UnregisterAudioSessionNotification(watch.Get());
+        kept_.clear();
+    }
+
+private:
+    const std::wstring under_;
+    std::mutex lock_;
+    std::vector<std::pair<ComPtr<IAudioSessionControl>, ComPtr<MuteWatch>>> kept_;
+};
+
+int Mutes(int seconds, const std::wstring& under) {
+    int rc = 1;
+    // Windows announces new sessions only to threads that are in no apartment of their own.
+    std::thread([&] {
+        CoInitializeEx(nullptr, COINIT_MULTITHREADED);
+        {
+            ComPtr<IMMDeviceEnumerator> all;
+            ComPtr<IMMDeviceCollection> devices;
+            UINT count = 0;
+            std::vector<std::pair<ComPtr<IAudioSessionManager2>, ComPtr<NewSessions>>> watched;
+            if (SUCCEEDED(CoCreateInstance(__uuidof(MMDeviceEnumerator), nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&all))) &&
+                SUCCEEDED(all->EnumAudioEndpoints(eRender, DEVICE_STATE_ACTIVE, &devices)))
+                devices->GetCount(&count);
+            for (UINT d = 0; d < count; ++d) {
+                ComPtr<IMMDevice> device;
+                ComPtr<IAudioSessionManager2> manager;
+                ComPtr<IAudioSessionEnumerator> sessions;
+                const ComPtr<NewSessions> watch = Microsoft::WRL::Make<NewSessions>(under);
+                int n = 0;
+                if (FAILED(devices->Item(d, &device)) ||
+                    FAILED(device->Activate(__uuidof(IAudioSessionManager2), CLSCTX_INPROC_SERVER, nullptr, reinterpret_cast<void**>(manager.GetAddressOf()))) ||
+                    FAILED(manager->RegisterSessionNotification(watch.Get())) || FAILED(manager->GetSessionEnumerator(&sessions)) ||
+                    FAILED(sessions->GetCount(&n)))
+                    continue;
+                for (int i = 0; i < n; ++i) {
+                    ComPtr<IAudioSessionControl> control;
+                    if (SUCCEEDED(sessions->GetSession(i, &control))) watch->Take(control.Get());
+                }
+                watched.emplace_back(manager, watch);
+                rc = 0;
+            }
+            wprintf(L"ready\n");
+            fflush(stdout);
+            Sleep(static_cast<DWORD>(seconds) * 1000);
+            for (const auto& [manager, watch] : watched) {
+                manager->UnregisterSessionNotification(watch.Get());
+                watch->End();
+            }
+        }
+        CoUninitialize();
+    }).join();
+    return rc;
 }
 
 void Print(const audio::Listing& l) {
@@ -447,7 +562,9 @@ int Set(DWORD pid, const std::wstring& what) {
 
 int Main(std::vector<std::wstring> args) {
     bool limited = false;
+    std::wstring under;
     if (args.size() >= 2 && args[0] == L"--under") {
+        under = args[1];
         audio::LimitSessionsTo(args[1]);
         limited = args[1].size() > 3;  // a whole drive is no limit
         args.erase(args.begin(), args.begin() + 2);
@@ -473,6 +590,7 @@ int Main(std::vector<std::wstring> args) {
         PumpUntil([] { return false; }, n * 1000);
         return 0;
     }
+    if (args[0] == L"--mutes" && n > 0) return Mutes(n, under);
     if (args[0] == L"--cycles" && n > 0) return Cycles(n);
     if (args[0] == L"--describe" && n > 0) return Describe(n);
     if (args[0] == L"--recording" && n > 0) return Recording(n);

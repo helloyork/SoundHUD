@@ -32,8 +32,8 @@ ui::Notice AtLogonNotChanged();
 // Each of the above, for looking at them.
 std::vector<ui::Notice> All();
 
-// Beside the tray icon. `overlay` and `mute` are empty when there is no such hotkey.
-std::wstring TrayTip(const std::wstring& wheel, const std::wstring& overlay, const std::wstring& mute);
+// Beside the tray icon. `overlay`, `mute` and `ab` are empty when there is no such hotkey.
+std::wstring TrayTip(const std::wstring& wheel, const std::wstring& overlay, const std::wstring& mute, const std::wstring& ab = {});
 
 // In message boxes.
 std::wstring NoHotkeys();
