@@ -244,12 +244,14 @@ TEST(WhatIsGivenBackMayOutliveTheKeyboard) {
 
 TEST(AModifierOfTheWheelsChordCanBeHeldAndBothWork) {
     FakeKeyboard k;
-    Held h(k, VK_LSHIFT);
+    Held h(k, VK_LSHIFT), other(k, VK_RCONTROL);
     k.Press(VK_LWIN);
     CHECK(k.Press(VK_LSHIFT) && h.said == "D");
     CHECK(!k.Press('Z') && k.others == std::vector<Event>{Event::Open});
     k.Wait(300);
     CHECK(h.said == "D" && k.tracker.IsOpen());
+    // So does one that is no part of it, while the wheel is open.
+    CHECK(k.Tap(VK_RCONTROL) && other.said == "DU" && k.tracker.IsOpen());
     // Letting go of it ends the wheel and the hold, in one event.
     CHECK(k.Release(VK_LSHIFT) && h.said == "DU");
     CHECK((k.others == std::vector<Event>{Event::Open, Event::Commit}));
