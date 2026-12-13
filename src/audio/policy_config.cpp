@@ -54,12 +54,19 @@ HRESULT WithPolicy(const F& call) {
     return Guarded([&] { return call(policy.Get()); });
 }
 
+HRESULT SetDefault(const std::wstring& deviceId, ERole role, const std::function<HRESULT(PCWSTR, ERole)>& call) {
+    if (call) return call(deviceId.c_str(), role);
+    return WithPolicy([&](IPolicyConfig* policy) { return policy->SetDefaultEndpoint(deviceId.c_str(), role); });
+}
+
 }  // namespace
 
 HRESULT SetDefaultEndpoint(const std::wstring& deviceId, ERole role, const std::function<HRESULT(PCWSTR, ERole)>& call) {
-    if (!MayChangeOutput(L"the default output device")) return E_ACCESSDENIED;
-    if (call) return call(deviceId.c_str(), role);
-    return WithPolicy([&](IPolicyConfig* policy) { return policy->SetDefaultEndpoint(deviceId.c_str(), role); });
+    return MayChangeOutput(L"the default output device") ? SetDefault(deviceId, role, call) : E_ACCESSDENIED;
+}
+
+HRESULT SetDefaultRecordingEndpoint(const std::wstring& deviceId, ERole role, const std::function<HRESULT(PCWSTR, ERole)>& call) {
+    return MayChangeDefaultMicrophone() ? SetDefault(deviceId, role, call) : E_ACCESSDENIED;
 }
 
 HRESULT SetEndpointFormat(const std::wstring& deviceId, const WAVEFORMATEXTENSIBLE& device, const WAVEFORMATEXTENSIBLE& mix,

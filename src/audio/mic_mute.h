@@ -1,0 +1,135 @@
+// The microphone, muted for everybody.
+//
+// A program may record from any device, whichever is the default. So the microphone counts as muted only while every
+// recording device that is plugged in is, and muting it mutes them all. Windows keeps these mutes: they outlast
+// Mixbar and a restart, and belong to everybody who uses the computer. Therefore:
+//   - What Mixbar mutes is handed to the caller first, to be kept where a crash does not reach it.
+//   - Opening the microphone opens the default devices, which is what was asked for, and the others only where it was
+//     Mixbar that muted them. What somebody had muted before stays muted.
+//   - A device that is plugged in while Mixbar's mute is on is muted as well. One that was muted and has gone by the
+//     time the microphone is opened is opened when it comes back.
+//   - Mixbar never opens or mutes a device because somebody else has opened one. From then on its mute is over: the
+//     other devices stay muted until they are opened from here, and new ones are left alone.
+//
+// Nothing records here, and nothing is registered with Windows unless somebody watches, Mixbar's mute is on, or a
+// device is still to be opened when it comes back. UI thread only. A Mixbar that runs for a check sees and changes
+// only the microphones it was told to use (core/reach.h).
+#pragma once
+
+#include <windows.h>
+#include <endpointvolume.h>
+#include <wrl/client.h>
+
+#include <functional>
+#include <memory>
+#include <string>
+#include <vector>
+
+namespace mixbar::audio {
+
+// A recording device that is plugged in.
+struct Mic {
+    std::wstring id;    // InputDevice::id
+    bool main = false;  // the default one, for recording or for calls
+    bool muted = false;
+    bool operator==(const Mic&) const = default;
+};
+
+// What Mixbar has done to the microphones and has to undo.
+struct MicHold {
+    enum class Stage {
+        Open,    // not muted by Mixbar. Those in `muted` were not plugged in when it opened the others
+        Muted,   // Mixbar's mute is on
+        Broken,  // it was, until somebody else opened a device. Those in `muted` are still muted by Mixbar
+    } stage = Stage::Open;
+    std::vector<std::wstring> muted;  // the devices Mixbar muted and has not opened again
+
+    bool Nothing() const { return stage == Stage::Open && muted.empty(); }  // there is nothing to keep
+    bool operator==(const MicHold&) const = default;
+};
+
+// ---- What is decided, without Windows.
+
+// Every one that is there; false if there is none.
+bool AllMuted(const std::vector<Mic>& mics);
+
+struct MicPlan {
+    std::vector<std::wstring> mute, open;
+    MicHold hold;  // as it has to be kept before `mute` is carried out
+    bool operator==(const MicPlan&) const = default;
+};
+MicPlan PlanMute(const std::vector<Mic>& mics, const MicHold& hold);
+// `defaults`: those too, whoever muted them.
+MicPlan PlanOpen(const std::vector<Mic>& mics, const MicHold& hold, bool defaults);
+// Something has changed without Mixbar's doing. `before`: the ids of those that were there until now.
+MicPlan PlanChange(const std::vector<std::wstring>& before, const std::vector<Mic>& mics, const MicHold& hold);
+// After `open` has been carried out, as far as it went: those that are open now are no longer Mixbar's business.
+MicHold AfterOpening(const std::vector<Mic>& mics, MicHold hold);
+
+// ---- Windows, or what a test makes up in its place.
+
+struct MicEndpoint {
+    std::wstring id;
+    bool main = false;
+    Microsoft::WRL::ComPtr<IAudioEndpointVolume> volume;
+};
+class MicSystem {
+public:
+    virtual ~MicSystem() = default;
+    // Both are called in the background and may take their time.
+    virtual std::vector<MicEndpoint> Find() = 0;
+    // Calls `changed`, on any thread, whenever a device comes or goes or becomes a default one, until what is returned
+    // is destroyed.
+    virtual std::shared_ptr<void> Listen(std::function<void()> changed) = 0;
+};
+std::shared_ptr<MicSystem> WindowsMics();
+
+// ----
+
+enum class MicOutcome {
+    Done,
+    NoMicrophone,  // none is plugged in. Muting is remembered all the same, for one that comes
+    NotKept,       // what would have to be undone could not be kept, so nothing was muted
+    Refused,       // Windows did not do it, or not for every device
+};
+
+class MicMute {
+public:
+    using Keep = std::function<bool(const MicHold&)>;
+
+    // `kept`: what `keep` was last given, by this Mixbar or the one before it. `keep` is called before anything is muted
+    // and whenever there is less to undo. If it returns false, what was about to be muted is not.
+    explicit MicMute(MicHold kept, Keep keep, std::shared_ptr<MicSystem> system = WindowsMics());
+    // The microphones stay as they are. Someone who wants them back calls GiveBack before.
+    ~MicMute();
+    MicMute(const MicMute&) = delete;
+    MicMute& operator=(const MicMute&) = delete;
+
+    // Until what is returned is destroyed, the answers below are kept current. `changed` is called when they are known
+    // for the first time and each time they change, whoever changed them; it may destroy anything. Any number at once.
+    [[nodiscard]] std::shared_ptr<void> Watch(std::function<void()> changed);
+
+    bool Known() const;  // whether the next three mean anything yet
+    const std::vector<Mic>& Mics() const;
+    bool Muted() const { return AllMuted(Mics()); }  // also when it was not Mixbar
+    bool Talking() const;                            // open because of Talk
+    const MicHold& Hold() const;
+
+    // Mutes them all, or opens those described at the top. Done before it returns while somebody watches or the mute is
+    // on; otherwise the devices have to be found first, which takes some milliseconds. `done` is called in either case.
+    void Set(bool muted, std::function<void(MicOutcome)> done = {});
+    // Opens only those that Mixbar muted: everything is as it was before the mute.
+    void GiveBack(std::function<void(MicOutcome)> done = {});
+    // For push to talk: while the mute is on, opens what Set(false) would, and mutes it again, without the mute being over
+    // and without `keep` being called in between (unless a new device has come). Should Mixbar end while it is open, what
+    // was kept still says what to undo. Done before it returns; does nothing before Known, or while nothing is muted from
+    // here.
+    void Talk(bool open);
+
+    struct State;
+
+private:
+    std::shared_ptr<State> state_;
+};
+
+}  // namespace mixbar::audio

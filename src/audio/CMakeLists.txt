@@ -7,5 +7,7 @@ target_link_libraries(mixbar_audio PUBLIC mixbar_core PRIVATE ole32 version)
 target_sources(mixbar_audio PRIVATE app_routes.cpp device_format.cpp)
 target_link_libraries(mixbar_audio PRIVATE runtimeobject user32)
 # Recording.
-target_sources(mixbar_audio PRIVATE capture.cpp ring.cpp wav.cpp)
+target_sources(mixbar_audio PRIVATE capture.cpp ring.cpp streams.cpp wav.cpp)
+# The microphone.
+target_sources(mixbar_audio PRIVATE bridge.cpp file_recorder.cpp mic_listen.cpp mic_mute.cpp play_once.cpp recorders.cpp)
 target_link_libraries(mixbar_audio PRIVATE shell32)

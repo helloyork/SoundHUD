@@ -166,7 +166,7 @@ private:
 // The devices and sessions, as long as they are open. On the sessions' own thread only.
 class Mixer {
 public:
-    explicit Mixer(std::shared_ptr<Signal> signal) : signal_(std::move(signal)) {}
+    Mixer(std::shared_ptr<Signal> signal, EDataFlow flow) : signal_(std::move(signal)), flow_(flow) {}
     ~Mixer() { Close(); }
 
     bool IsOpen() const { return devices_ != nullptr; }
@@ -230,6 +230,7 @@ private:
     void LetGo(Held& h);
 
     std::shared_ptr<Signal> signal_;
+    const EDataFlow flow_;  // the devices that play, or those that record
     ComPtr<IMMDeviceEnumerator> devices_;
     ComPtr<Listener> listener_;
     std::vector<Device> open_;
@@ -255,7 +256,7 @@ void Mixer::Open(bool listen) {
     }
     ComPtr<IMMDeviceCollection> active;
     UINT count = 0;
-    if (FAILED(devices_->EnumAudioEndpoints(eRender, DEVICE_STATE_ACTIVE, &active)) || FAILED(active->GetCount(&count)))
+    if (FAILED(devices_->EnumAudioEndpoints(flow_, DEVICE_STATE_ACTIVE, &active)) || FAILED(active->GetCount(&count)))
         incomplete_ = true;
     for (UINT i = 0; i < count; ++i) {
         ComPtr<IMMDevice> device;
@@ -263,6 +264,7 @@ void Mixer::Open(bool listen) {
         LPWSTR id = nullptr;
         if (FAILED(active->Item(i, &device)) || FAILED(device->GetId(&id))) continue;
         d.id = TakeString(id);
+        if (flow_ == eCapture && !KnowsMicrophone(d.id)) continue;
         const HRESULT hr = device->Activate(__uuidof(IAudioSessionManager2), CLSCTX_INPROC_SERVER, nullptr,
                                             reinterpret_cast<void**>(d.manager.GetAddressOf()));
         if (FAILED(hr)) {
@@ -425,6 +427,7 @@ void Mixer::ReadPeaks() {
 }
 
 void Mixer::Apply(const std::vector<Change>& changes) {
+    if (flow_ == eCapture) return;
     for (const Change& c : changes) {
         const auto it = std::find_if(held_.begin(), held_.end(), [&](const Held& h) { return h.info.instance == c.instance; });
         if (it == held_.end()) continue;
@@ -570,6 +573,8 @@ struct Job {
 
 // What the UI thread and the sessions' thread share.
 struct Shared {
+    explicit Shared(EDataFlow f) : flow(f) {}
+    const EDataFlow flow;
     std::shared_ptr<Signal> signal = std::make_shared<Signal>();
     std::mutex lock;
     // Under the lock:
@@ -614,7 +619,7 @@ bool WaitMetering(Mixer& mixer, HANDLE wake, DWORD ms, const std::vector<std::sh
 
 // Runs until there is nothing left to do and nobody subscribed, then lets go of everything and ends.
 void Work(Shared& shared) {
-    Mixer mixer(shared.signal);
+    Mixer mixer(shared.signal, shared.flow);
     std::vector<Session> reported;  // what the subscribers know
     int retries = 0;
     for (;;) {
@@ -797,6 +802,7 @@ private:
 
 class CoreAudioSessions : public Sessions {
 public:
+    explicit CoreAudioSessions(EDataFlow flow) : shared_(std::make_shared<Shared>(flow)) {}
     ~CoreAudioSessions() override {
         HANDLE thread = nullptr;
         {
@@ -872,14 +878,18 @@ private:
         EnsureRunning(shared_);
     }
 
-    std::shared_ptr<Shared> shared_ = std::make_shared<Shared>();
+    const std::shared_ptr<Shared> shared_;
     uint64_t tickets_ = 0;
 };
 
 }  // namespace
 
 std::shared_ptr<Sessions> OpenSessions() {
-    return std::make_shared<CoreAudioSessions>();
+    return std::make_shared<CoreAudioSessions>(eRender);
+}
+
+std::shared_ptr<Sessions> OpenRecordingSessions() {
+    return std::make_shared<CoreAudioSessions>(eCapture);
 }
 
 HRESULT ChangeSession(ISimpleAudioVolume& session, const Change& change, const std::wstring& name, bool limited) {

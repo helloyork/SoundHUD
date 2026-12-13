@@ -25,6 +25,7 @@ public:
         AUDIO_VOLUME_NOTIFICATION_DATA data{};
         data.guidEventContext = context;
         data.fMasterVolume = level;
+        data.bMuted = muted;
         std::lock_guard<std::mutex> hold(lock_);
         for (IAudioEndpointVolumeCallback* c : callbacks_) c->OnNotify(&data);
     }

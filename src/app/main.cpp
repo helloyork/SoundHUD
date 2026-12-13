@@ -727,6 +727,8 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     // --sessions-under <folder>: for checks on a computer somebody is listening to. Only the sound of
     // programs inside this folder is seen or changed.
     if (const std::wstring* folder = Arg(args, L"--sessions-under")) audio::LimitSessionsTo(*folder);
+    // --microphone <id>: the only recording device a Mixbar that runs for a check knows. Without it there is none.
+    if (!args.empty()) LimitMicrophonesTo(MicrophonesIn(args));
     // --replay <pid>: for checks. The replay buffer runs from the start, on this program; 0 is everything that plays.
     if (const std::wstring* text = Arg(args, L"--replay")) {
         const DWORD pid = wcstoul(text->c_str(), nullptr, 10);

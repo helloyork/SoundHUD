@@ -1,4 +1,4 @@
-// Recording what the computer plays: all of an output device, or one program.
+// Recording what the computer plays, all of an output device or one program, and what a microphone hears.
 //
 // A Capture is somebody's wish to have the last seconds of a source at hand, for as long as it exists. The
 // sound is in its Ring, to be read at any time from any thread. Captures of the same source share one
@@ -8,6 +8,10 @@
 //   - The volume and the mute a program has in the volume mixer are always in it.
 //   - The volume of the device is not in the recording of a program. It is in the recording of a device that
 //     leaves its volume to Windows, and not in that of one that has a volume control in its hardware.
+//
+// A microphone is recorded as its level is set; muted, it is silence. While it is being recorded Windows shows its sign
+// for that, and lists Mixbar among the programs that use the microphone: so only while the user has asked for it. A Mixbar
+// that runs for a check records none but those it was told to use (core/reach.h).
 //
 // Recording goes on by itself through everything that happens to devices: another default, unplugging,
 // another format, a program that takes the device for itself, sleep. What could not be recorded is silence
@@ -29,10 +33,14 @@ struct CaptureSource {
         DefaultOutput,  // whichever device is the default at the time
         Output,         // the one with this id; silence while it is not there
         Program,        // a process and those it started. Windows 10 2004 and later
+        DefaultInput,   // the recording device that is the default at the time
+        Input,          // the one with this id
     } kind = Kind::DefaultOutput;
-    std::wstring device;  // for Output: OutputDevice::id
+    std::wstring device;  // for Output: OutputDevice::id; for Input: InputDevice::id
     DWORD pid = 0;        // for Program: the process that answers for its sound (Session::owner)
 
+    bool FromMicrophone() const { return kind == Kind::DefaultInput || kind == Kind::Input; }
+    bool FollowsDefault() const { return kind == Kind::DefaultOutput || kind == Kind::DefaultInput; }
     bool operator==(const CaptureSource&) const = default;
 };
 
@@ -43,7 +51,8 @@ struct CaptureState {
         NoDevice,     // there is none, or not the one asked for
         InUse,        // another program has the device for itself (exclusive mode), and nobody can record it
         Unsupported,  // a program, on a Windows that cannot do that
-        Failed,       // for the reason in `error`; tried again, as with NoDevice and InUse
+        Failed,       // for the reason in `error`; tried again, as with NoDevice, InUse and NoPermission
+        NoPermission, // Windows' privacy settings keep the microphone from desktop apps (Settings > Privacy > Microphone)
     } kind = Kind::Starting;
     HRESULT error = S_OK;
     std::wstring device;    // the id of the device being recorded; empty for a program
@@ -100,5 +109,10 @@ private:
 
 // How long to wait before opening a source again that could not be opened, or broke, this many times running.
 DWORD RetryDelay(int failures);
+
+// Whether sound is missing before a piece of which a device says so, that came at `at` and not when it was `expected`. An
+// output is right about that. A microphone's driver may say it of sound that goes on without a break, and its times
+// waver by up to 4.5 ms; what it really loses are whole pieces of 10 ms.
+bool IsMissing(Ticks at, Ticks expected, bool microphone);
 
 }  // namespace mixbar::audio

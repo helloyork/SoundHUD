@@ -17,6 +17,9 @@ namespace mixbar::audio {
 // A Mixbar that runs for a check is refused here (core/reach.h), with E_ACCESSDENIED. `call` is for tests, in place
 // of Windows' own.
 HRESULT SetDefaultEndpoint(const std::wstring& deviceId, ERole role, const std::function<HRESULT(PCWSTR, ERole)>& call = {});
+// The same for a recording device. Windows tells by the id which of the two a device is, and takes the id of an output
+// here as well: SetDefaultInput in devices.h looks first.
+HRESULT SetDefaultRecordingEndpoint(const std::wstring& deviceId, ERole role, const std::function<HRESULT(PCWSTR, ERole)>& call = {});
 
 // Sets the format of a device: what it gets from Windows, and what Windows mixes in, which is floating point at the same
 // rate with the same channels. Whatever plays on the device is interrupted. The same goes for this one as for the above.

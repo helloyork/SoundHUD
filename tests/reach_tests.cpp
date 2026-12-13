@@ -7,6 +7,7 @@
 #include <string>
 #include <vector>
 
+#include "audio/devices.h"
 #include "audio/master_volume.h"
 #include "audio/policy_config.h"
 #include "audio/sessions.h"
@@ -21,8 +22,14 @@ namespace {
 
 // As a Mixbar started like this, for the length of a test.
 struct StartedWith {
-    explicit StartedWith(const std::vector<std::wstring>& args) { SetReach(ReachFor(args)); }
-    ~StartedWith() { SetReach(Reach::Everything); }
+    explicit StartedWith(const std::vector<std::wstring>& args) {
+        SetReach(ReachFor(args));
+        if (!args.empty()) LimitMicrophonesTo(MicrophonesIn(args));
+    }
+    ~StartedWith() {
+        SetReach(Reach::Everything);
+        LimitMicrophonesTo(std::nullopt);
+    }
 };
 
 class FakeSession : public Microsoft::WRL::RuntimeClass<Microsoft::WRL::RuntimeClassFlags<Microsoft::WRL::ClassicCom>, ISimpleAudioVolume> {
@@ -111,4 +118,66 @@ TEST(ReachOfACheckIsItsOwnPlayers) {
     const StartedWith check({L"--data", L"D:\\x"});
     for (const wchar_t* id : {L"Spotify.exe", L"MSEdge", L"", L"mixbar.exe", L"Other.Mixbar.Test.A"}) CHECK(!MayCommandPlayer(id));
     CHECK(MayCommandPlayer(L"Mixbar.Test.Overlay"));
+}
+
+TEST(ReachOfACheckIsTheMicrophoneItWasGiven) {
+    CHECK(KnowsAllMicrophones() && KnowsMicrophone(L"anybody's") && MayChangeMicrophone(L"anybody's", L"the mute") && MayChangeDefaultMicrophone());
+    {
+        const StartedWith check({L"--data", L"D:\\x"});  // none
+        CHECK(!KnowsAllMicrophones() && !KnowsMicrophone(L"anybody's") && !KnowsMicrophone(L"") && !MayChangeMicrophone(L"anybody's", L"the mute"));
+    }
+    {
+        const StartedWith check({L"--microphone", L"virtual", L"--data", L"D:\\x"});
+        CHECK(KnowsMicrophone(L"virtual") && MayChangeMicrophone(L"virtual", L"the mute"));
+        CHECK(!KnowsMicrophone(L"anybody's") && !KnowsMicrophone(L"virt") && !MayChangeMicrophone(L"anybody's", L"the mute"));
+        CHECK(!MayChangeDefaultMicrophone());
+    }
+    {
+        // A check that may change the sound of a virtual machine still has to name the microphones.
+        const StartedWith machine({L"--change-sound", L"--microphone", L"one", L"--microphone", L"two"});
+        CHECK(KnowsMicrophone(L"one") && KnowsMicrophone(L"two") && !KnowsMicrophone(L"three") && !KnowsAllMicrophones());
+        CHECK(MayChangeDefaultMicrophone());
+    }
+    {
+        SetReach(Reach::OwnOnly);  // and nobody has said which microphones there are
+        CHECK(!KnowsMicrophone(L"anybody's") && !KnowsAllMicrophones());
+        SetReach(Reach::Everything);
+    }
+    CHECK((MicrophonesIn({L"--microphone"}).empty() && MicrophonesIn({L"--microphone", L""}).empty()));
+}
+
+TEST(ReachOfACheckLeavesTheDefaultMicrophoneAndOthersLevels) {
+    int calls = 0;
+    const auto call = [&](PCWSTR, ERole) { return ++calls, S_OK; };
+    const ComPtr<FakeVolume> device = Microsoft::WRL::Make<FakeVolume>();
+    audio::InputVolume volume([device] { return audio::VolumeEndpoint{device, L"Fake", audio::DeviceForm::Microphone, L"", L"theirs"}; });
+    {
+        const StartedWith check({L"--microphone", L"virtual"});
+        CHECK(audio::SetDefaultRecordingEndpoint(L"virtual", eConsole, call) == E_ACCESSDENIED && calls == 0);
+        CHECK(volume.Acquire() && !volume.Set(70) && !volume.SetMuted(true) && device->level == 0.5f && !device->muted);
+    }
+    {
+        const StartedWith check({L"--microphone", L"theirs"});
+        CHECK(volume.Set(70) && volume.SetMuted(true) && volume.Percent() == 70 && device->muted);
+    }
+    CHECK(audio::SetDefaultRecordingEndpoint(L"virtual", eConsole, call) == S_OK && calls == 1);
+}
+
+TEST(ReachMakesTheMicrophoneOfACheckTheDefaultOne) {
+    const auto two = [](unsigned a, unsigned b) {
+        audio::InputList list = {{L"a", L"a"}, {L"b", L"b"}};
+        list[0].roles = a, list[1].roles = b;
+        audio::StandIn(list);
+        return std::vector{list[0].roles, list[1].roles};
+    };
+    using namespace audio;
+    using Roles = std::vector<unsigned>;
+    CHECK((two(0, 0) == Roles{0, 0}));  // the user's Mixbar: there is none, and it says so
+    const StartedWith check({L"--microphone", L"a", L"--microphone", L"b"});
+    CHECK((two(0, 0) == Roles{kAllRoles, 0}));
+    CHECK((two(0, kCommunications) == Roles{kConsole | kMultimedia, kCommunications}));
+    CHECK((two(0, kAllRoles) == Roles{0, kAllRoles}));
+    InputList none;
+    StandIn(none);
+    CHECK(none.empty());
 }

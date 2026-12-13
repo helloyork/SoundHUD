@@ -1,4 +1,4 @@
-// How far this process may reach into what somebody is listening to.
+// How far this process may reach into what somebody is listening to, and to whom it may listen itself.
 //
 // Checks run Mixbar beside a person who is using the computer. What such a Mixbar may change must not depend on its
 // settings, because it has others than the check meant as soon as it cannot read them, and the default wheel has a
@@ -6,8 +6,13 @@
 // something, and whatever is above them (sectors, panels, scripts that press them) cannot get past.
 //
 // A refusal is logged, and to the caller it looks like a device or a player that refuses.
+//
+// The microphone is not only a setting: whoever opens one hears the person in front of it. So a Mixbar that runs for a
+// check does not even know which recording devices there are, except those that --microphone names, with or without
+// --change-sound. To everything above audio/devices.h it is as if the others were not plugged in.
 #pragma once
 
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -29,6 +34,22 @@ Reach CurrentReach();
 
 // Whether the output device or its volume may be changed. `what` is for the log: "the master volume".
 bool MayChangeOutput(const wchar_t* what);
+// The recording devices named by "--microphone <id>", which may be there several times.
+std::vector<std::wstring> MicrophonesIn(const std::vector<std::wstring>& args);
+// From now on there are no recording devices but these, by their whole ids. Where Reach is OwnOnly there are none at all
+// without this call. Before anything that asks for one; from any thread. Nothing in place of a list takes it back, for tests.
+void LimitMicrophonesTo(std::optional<std::vector<std::wstring>> ids);
+
+// Whether this recording device exists for us. Asked where they are listed and again right where one is opened.
+bool KnowsMicrophone(const std::wstring& id);
+bool KnowsAllMicrophones();  // there is no limit
+// Whether it may be opened and listened to.
+bool MayOpenMicrophone(const std::wstring& id);
+// Whether this recording device may be muted, unmuted or turned up and down; `what` as below: "the mute".
+bool MayChangeMicrophone(const std::wstring& id, const wchar_t* what);
+// Whether another recording device may become the default: for nobody's check on a computer in use.
+bool MayChangeDefaultMicrophone();
+
 // Whether the sound of a program may be changed. `limited`: only programs of the check are visible in the first place.
 bool MayChangeProgram(const std::wstring& name, bool limited);
 // Whether this player may be told something. Those of checks have ids that begin with "Mixbar.Test.".
