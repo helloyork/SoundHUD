@@ -352,6 +352,86 @@ public static class Sound {
         [PreserveSig] int IsFormatSupported(int mode, IntPtr format, IntPtr closest);
         [PreserveSig] int GetMixFormat(out IntPtr format);
         [PreserveSig] int GetDevicePeriod(out long shared, out long least);
+        [PreserveSig] int Start();
+        [PreserveSig] int Stop();
+        [PreserveSig] int Reset();
+        [PreserveSig] int SetEventHandle(IntPtr handle);
+        [PreserveSig] int GetService(ref Guid iid, [MarshalAs(UnmanagedType.IUnknown)] out object o);
+    }
+    [ComImport, Guid("C8ADBD64-E71E-48A0-A4DE-185C395CD317"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    interface ICaptureClient {
+        [PreserveSig] int GetBuffer(out IntPtr data, out uint frames, out int flags, out long position, out long clock);
+        [PreserveSig] int ReleaseBuffer(uint frames);
+        [PreserveSig] int GetNextPacketSize(out uint frames);
+    }
+    // Records a device as any program would, to say when a sound begins in what programs get. One at a time, and nothing is
+    // kept but how loud each piece of 1 ms was. Times are milliseconds of QueryPerformanceCounter.
+    public static class Ear {
+        struct Piece { public double at, got; public float peak; }
+        static List<Piece> all;
+        static Thread thread;
+        static volatile bool stop;
+        public static volatile string Said;
+        public static double Now() { return System.Diagnostics.Stopwatch.GetTimestamp() * 1000.0 / System.Diagnostics.Stopwatch.Frequency; }
+        public static void Open(string id) {
+            all = new List<Piece>();
+            stop = false;
+            Said = null;
+            thread = new Thread(() => Listen(id));
+            thread.SetApartmentState(ApartmentState.MTA);
+            thread.Priority = ThreadPriority.Highest;
+            thread.Start();
+            while (Said == null) Thread.Sleep(5);
+        }
+        public static void Close() { stop = true; thread.Join(); }
+        static void Listen(string id) {
+            var client = Get<IClient>(id);
+            if (client == null) { Said = "no device"; return; }
+            IntPtr format;
+            object o;
+            client.GetMixFormat(out format);  // 32 bit float
+            int e = client.Initialize(0, 0, 10000000, 0, format, IntPtr.Zero);
+            Guid iid = typeof(ICaptureClient).GUID;
+            if (e != 0 || (e = client.GetService(ref iid, out o)) != 0 || (e = client.Start()) != 0) { Said = "0x" + e.ToString("X8"); return; }
+            var capture = (ICaptureClient)o;
+            int rate = Marshal.ReadInt32(format, 4), channels = Marshal.ReadInt16(format, 2), step = rate / 1000;
+            Said = rate + " Hz, " + channels + " channels";
+            while (!stop) {
+                uint next, frames;
+                while (capture.GetNextPacketSize(out next) == 0 && next > 0) {
+                    IntPtr data;
+                    int flags;
+                    long position, clock;
+                    if (capture.GetBuffer(out data, out frames, out flags, out position, out clock) != 0) break;
+                    double got = Now();
+                    var samples = new float[frames * channels];
+                    if ((flags & 2) == 0) Marshal.Copy(data, samples, 0, samples.Length);
+                    capture.ReleaseBuffer(frames);
+                    // What is left over of less than half a piece could be one sample, and that says nothing.
+                    lock (all) for (int from = 0; from + step / 2 < frames; from += step) {
+                        float most = 0;
+                        for (int i = from * channels; i < Math.Min(from + step, (int)frames) * channels; i++) most = Math.Max(most, Math.Abs(samples[i]));
+                        all.Add(new Piece { at = clock / 10000.0 + from * 1000.0 / rate, got = got, peak = most });
+                    }
+                }
+                Thread.Sleep(1);
+            }
+            client.Stop();
+            Marshal.FinalReleaseComObject(client);
+        }
+        // The first piece at or after this moment that is louder than `level` (or not, with `loud` false): when it was recorded
+        // and when a program had it, both counted from that moment; -1 without one.
+        public static double[] First(double after, float level, bool loud) {
+            lock (all) foreach (var p in all) if (p.at >= after - 0.5 && p.peak > level == loud) return new[] { p.at - after, p.got - after };
+            return new[] { -1.0, -1.0 };
+        }
+        // "quiet", "sound" or both, of what was recorded between two moments, and the loudest of it.
+        public static string Between(double from, double to, float level) {
+            int loud = 0, quiet = 0;
+            float most = 0;
+            lock (all) foreach (var p in all) if (p.at >= from && p.at < to) { if (p.peak > level) loud++; else quiet++; most = Math.Max(most, p.peak); }
+            return loud + " ms of sound, " + quiet + " of silence, loudest " + most.ToString("0.00000");
+        }
     }
     // What comes of taking the device for oneself, in the format it has: 0x00000000, or 0x8889000E where that is not
     // allowed. Given back at once.
@@ -366,19 +446,18 @@ public static class Sound {
         Marshal.FinalReleaseComObject(client);
         return "0x" + e.ToString("X8");
     }
-    // A WAVEFORMATEXTENSIBLE with two channels.
-    static IntPtr Extensible(int rate, int container, int bits, string kind) {
+    static IntPtr Extensible(int rate, int container, int bits, string kind, int channels = 2) {
         IntPtr f = Marshal.AllocCoTaskMem(40);
-        int align = 2 * container / 8;
+        int align = channels * container / 8;
         Marshal.WriteInt16(f, 0, unchecked((short)0xFFFE));
-        Marshal.WriteInt16(f, 2, 2);
+        Marshal.WriteInt16(f, 2, (short)channels);
         Marshal.WriteInt32(f, 4, rate);
         Marshal.WriteInt32(f, 8, rate * align);
         Marshal.WriteInt16(f, 12, (short)align);
         Marshal.WriteInt16(f, 14, (short)container);
         Marshal.WriteInt16(f, 16, 22);
         Marshal.WriteInt16(f, 18, (short)bits);
-        Marshal.WriteInt32(f, 20, 3);
+        Marshal.WriteInt32(f, 20, channels == 1 ? 4 : 3);
         Marshal.Copy(new Guid(kind).ToByteArray(), 0, IntPtr.Add(f, 24), 16);
         return f;
     }
@@ -386,6 +465,13 @@ public static class Sound {
     public static string SetFormat(string id, int rate, int bits) {
         int e = ((IPolicy)new PolicyClient()).SetDeviceFormat(id, Extensible(rate, bits == 24 ? 32 : bits, bits, "00000001-0000-0010-8000-00aa00389b71"),
                                                               Extensible(rate, 32, 32, "00000003-0000-0010-8000-00aa00389b71"));
+        return (e == 0 ? "" : "0x" + e.ToString("X8") + ", ") + Format(id);
+    }
+    // The one its driver comes with. ResetDeviceFormat says that it has done that, and has not.
+    public static string ResetFormat(string id) {
+        IntPtr own;
+        int e = ((IPolicy)new PolicyClient()).GetDeviceFormat(id, 1, out own);
+        if (e == 0) e = ((IPolicy)new PolicyClient()).SetDeviceFormat(id, own, Extensible(Marshal.ReadInt32(own, 4), 32, 32, "00000003-0000-0010-8000-00aa00389b71", Marshal.ReadInt16(own, 2)));
         return (e == 0 ? "" : "0x" + e.ToString("X8") + ", ") + Format(id);
     }
 }
