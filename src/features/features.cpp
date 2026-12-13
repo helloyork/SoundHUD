@@ -11,6 +11,7 @@
 #include "features/panels/noise_panel.h"
 #include "features/panels/output_panel.h"
 #include "features/panels/replay_panel.h"
+#include "features/panels/rules_panel.h"
 #include "features/panels/settings_panel.h"
 #include "features/panels/timers_panel.h"
 #include "features/panels/volume_panel.h"
@@ -18,6 +19,7 @@
 #include "features/replay.h"
 #include "features/solo.h"
 #include "features/timers.h"
+#include "rules/rules.h"
 
 namespace mixbar {
 
@@ -46,6 +48,15 @@ private:
     Shell& shell_;
 };
 
+std::shared_ptr<rules::Rules> MakeRules(Services& services, const std::shared_ptr<audio::Sessions>& sessions) {
+    rules::Rules::Parts parts = rules::Rules::WindowsParts();
+    parts.system = WindowsTimersSystem();
+    parts.sessions = sessions;
+    parts.players = WindowsPlayers();
+    parts.outputs = WindowsOutputs();
+    return std::make_shared<rules::Rules>(services, std::move(parts));
+}
+
 }  // namespace
 
 void RegisterFeatures(Services& services, Actions& actions, Panels& panels, const std::shared_ptr<audio::Sessions>& sessions) {
@@ -57,7 +68,8 @@ void RegisterFeatures(Services& services, Actions& actions, Panels& panels, cons
     RegisterMedia(services, actions, players);
     RegisterMute(services, actions, sessions);
     const std::shared_ptr<SoloStatus> solo = RegisterSolo(services, actions, sessions);
-    panels.Add(MakeVolumePanel(services, sessions, solo, outputs, audio::WindowsRoutes()));
+    const std::shared_ptr<rules::Rules> rules = MakeRules(services, sessions);
+    panels.Add(MakeVolumePanel(services, rules->ByHand(), solo, outputs, audio::WindowsRoutes()));
     panels.Add(MakeOutputPanel(services, outputs, audio::WindowsFormats()));
     panels.Add(MakeMediaPanel(services, players));
     panels.Add(MakeTimersPanel(services, RegisterTimers(services, actions, sessions)));
@@ -67,6 +79,7 @@ void RegisterFeatures(Services& services, Actions& actions, Panels& panels, cons
     RegisterWho(services, actions, panels, listening);
     RegisterNoise(services, panels, listening);
     RegisterReplayPanel(services, panels, replay, sessions);
+    panels.Add(MakeRulesPanel(services, rules));
     panels.Add(MakeSettingsPanel(services, panels.ChosenBackground(), replay));
 }
 

@@ -11,5 +11,6 @@ target_sources(mixbar_features PRIVATE panels/listening.cpp panels/noise_panel.c
 target_sources(mixbar_features PRIVATE panels/settings_panel.cpp)
 # What has an end.
 target_sources(mixbar_features PRIVATE panels/timers_panel.cpp timers.cpp timers_system.cpp)
-# What happens by itself is a library of its own.
+# What happens by itself; the rules themselves are a library of their own.
+target_sources(mixbar_features PRIVATE panels/rules_panel.cpp)
 target_link_libraries(mixbar_features PUBLIC mixbar_rules)
