@@ -14,9 +14,11 @@ Most settings are changed in the panels. These are in `%LOCALAPPDATA%\Mixbar\set
 | Key | What it holds | Default |
 | --- | --- | --- |
 | `language` | The language of the interface: `auto` (Chinese when Windows is displayed in Chinese of any kind, English otherwise), `en` or `zh-CN`. Changed in the Settings panel, at once | `auto` |
-| `wheel.sectors` | The sectors of the wheel, clockwise from the top, at most 8: `output`, `media.play_pause`, `media.next`, `media.previous`, `solo`, `mute.foreground`, `widgets`, `replay.save`, `overlay`, `who`, `mic.mute`, `mic.test`, `input`, `memo`, `mute.timed`, `sleep.timer`, `scene`, and `scene.` with the `id` of [a scene](#scenes) | The 8 in [the wheel and the hotkeys](wheel.md#sectors) |
+| `wheel.sectors` | The sectors of the wheel, clockwise from the top, at most 8: `output`, `media.play_pause`, `media.next`, `media.previous`, `solo`, `ab`, `mute.foreground`, `widgets`, `replay.save`, `overlay`, `who`, `mic.mute`, `mic.test`, `input`, `memo`, `mute.timed`, `sleep.timer`, `scene`, and `scene.` with the `id` of [a scene](#scenes) | The 8 in [the wheel and the hotkeys](wheel.md#sectors) |
 | `overlay.hotkey` | The overlay's hotkey: `ctrl`, `alt`, `shift`, `win` and a letter, a digit or F1 to F24; `none` for no hotkey | `win+shift+x` |
 | `mute.hotkey` | The hotkey that mutes the app in front, written like `overlay.hotkey`; with `none` there is no hotkey and Win+Shift+M goes back to Windows (which restores minimized windows with it) | `win+shift+m` |
+| `ab.hotkey` | The hotkey that switches between the two groups of [A/B](wheel.md#ab), written like `overlay.hotkey` | None |
+| `ab.a`, `ab.b` | The apps in the two groups, each with its `name` and `path`, or `"system": true` in place of `path` for the system sounds; changed in the App volume panel | None |
 | `overlay.background` | The overlay's background: `dim` or `blur`; changed in the Settings panel | `dim` |
 | `output.skip` | Output devices left out of the wheel's switching; changed in the Output devices panel | None |
 | `input.skip` | Microphones that the Input sector leaves out, by their ids as in `output.skip` | None |
@@ -64,7 +66,7 @@ A part that isn't understood is left out, and stays in the file as it is.
 
 In the same folder:
 
-- `state.json`: the layout of the overlay, the widgets, the timers, the volumes of the apps that are kept and which apps have been heard, the scene that is on, and what it, Solo, the timers, a muted microphone and push to talk have to put back.
+- `state.json`: the layout of the overlay, the widgets, the timers, the volumes of the apps that are kept and which apps have been heard, the scene that is on, and what it, Solo, A/B, the timers, a muted microphone and push to talk have to put back.
 - `mixbar.log`: the log, in English, started anew at the next start once it is over 1 MB.
 
 Delete the whole folder after exiting Mixbar to start from scratch. Saved replays and voice memos are in `replay.folder` and stay where they are.

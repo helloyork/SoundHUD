@@ -27,13 +27,29 @@ The wheel doesn't take the focus: the app in front goes on as before. If a UAC p
 | Left | Mute mic | Mutes the microphone for every app; choose it again to unmute |
 | Up left | Sound history | Opens the Sound history panel |
 
-The centre of the wheel shows the current output device and the master volume; sectors that are on are lit. `wheel.sectors` in `settings.json` changes the sectors, with Overlay, Input, Test mic, Voice memo, Next, Previous, Timed mute, Sleep timer and Scene to choose from as well; see [the settings file](settings.md).
+The centre of the wheel shows the current output device and the master volume; sectors that are on are lit. `wheel.sectors` in `settings.json` changes the sectors, with A/B, Overlay, Input, Test mic, Voice memo, Next, Previous, Timed mute, Sleep timer and Scene to choose from as well; see [the settings file](settings.md).
 
 ## Solo
 
 While Solo is on, apps that were muted stay muted, and apps that start playing are muted too. When the app heard exits, Mixbar exits or you sign out of Windows, everything is as it was again; if Mixbar ends unexpectedly, the next start puts it back.
 
 Each fader in the App volume panel has a Solo button too, which starts, moves or ends Solo.
+
+## A/B
+
+Two groups of apps take turns: while one is heard, the other is silent. With the music in A and a video in B, one press goes from the one to the other. Both go on playing, and apps in neither group are heard throughout.
+
+Put the apps into their groups in the [App volume panel](overlay.md#panels): rest the pointer on an app, and select A/B below Solo. It is in A then; select the letter to move it to B, and again to take it out. To switch there are
+
+- the letters A and B on the title bar of that panel. The one that is heard is filled; select it to turn A/B off
+- a sector, which is not on the wheel at first: add `ab` to `wheel.sectors`. While a group has no app yet, it adds the app in front to that group. While A/B is on, scroll on the sector to choose Off
+- a hotkey, which there isn't at first: set `ab.hotkey` in [the settings file](settings.md)
+
+An app of the silent group that starts playing is silent from the start. An app that you mute or unmute yourself stays that way until you switch. With Solo as well, only the group that is heard is heard, and Solo goes along when you switch.
+
+When you turn A/B off, when the last app of the group that is heard exits, when Mixbar exits or you sign out of Windows, everything is as it was, and an app that was muted before is muted again; if Mixbar ends unexpectedly, the next start puts it back. The groups are kept for the next time.
+
+To Windows, and so to Mixbar, all tabs and windows of one browser are one app: two tabs can't take turns. Open one of them in another browser.
 
 ## Mute mic
 
