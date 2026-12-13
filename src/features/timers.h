@@ -92,6 +92,13 @@ public:
     // Ends it and gives everything back.
     void Stop(TimerKind kind, HWND window);
 
+    // While the sleep timer takes the volume of a device down, or has not given it back yet: what it will be given back.
+    // For whoever else sets volumes (scenes): the volume of the moment is not the one that anybody has set.
+    std::optional<float> VolumeToCome(const std::wstring& device) const;
+    // Gives it back this volume instead, and is false where there is none to give back: then it is the caller's to set. It
+    // is in the store for state.json and not yet in the file, so call Save on that.
+    bool SetVolumeToCome(const std::wstring& device, float volume);
+
     // Calls `changed` when a timer goes on or off, and while one runs, whenever the time left shows something else or a ring
     // that empties with it has moved. For as long as the result is kept; with nobody there, no time passes here.
     [[nodiscard]] std::shared_ptr<void> Watch(std::function<void()> changed);
@@ -121,6 +128,7 @@ private:
 
     void Load();
     bool Write();
+    void Put();  // into the store, without writing the file
     Owed& OwedOf(const std::wstring& device);
     // In the file before anything is taken from the device. False if it cannot be written, and then nothing is owed.
     bool Owe(const std::wstring& device, bool muted, std::optional<float> volume);

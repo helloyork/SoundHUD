@@ -111,6 +111,11 @@ void Timers::Load() {
 }
 
 bool Timers::Write() {
+    Put();
+    return services_.state.Save();
+}
+
+void Timers::Put() {
     unsaved_ = false;
     json::Value mute = json::Value::Object(), sleep = json::Value::Object();
     mute.Set(L"minutes", minutes_[0]);
@@ -134,7 +139,6 @@ bool Timers::Write() {
         }
         all.Set(L"owed", std::move(owed));
     }
-    return services_.state.Save();
 }
 
 Timers::Owed& Timers::OwedOf(const std::wstring& device) {
@@ -215,6 +219,19 @@ void Timers::Stop(TimerKind kind, HWND window) {
     }
     Log(L"timers: %ls ended by hand", IdOf(kind));
     Changed();
+}
+
+std::optional<float> Timers::VolumeToCome(const std::wstring& device) const {
+    for (const Owed& o : owed_)
+        if (o.device == device && o.louder == Owed::Try::None) return o.volume;
+    return std::nullopt;
+}
+
+bool Timers::SetVolumeToCome(const std::wstring& device, float volume) {
+    if (closed_ || !VolumeToCome(device)) return false;
+    OwedOf(device).volume = volume;
+    Put();
+    return true;
 }
 
 void Timers::Close() {
