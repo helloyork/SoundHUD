@@ -7,6 +7,7 @@
 #include <utility>
 
 #include "core/log.h"
+#include "ui/canvas.h"
 
 namespace mixbar::ui {
 
@@ -38,6 +39,12 @@ NoticeView::NoticeView() : Card(theme::kBody, theme::kRadiusPanel, theme::kNotic
     glyph_->SetMargin({2, 0, 0, 0});  // it is as far from the side as from the top
     words_ = &row.Add<Words>();
     words_->SetGrow(1);
+    bar_ = &row.Add<Bar>();
+    bar_->SetMargin({4, 0, 0, 0});
+    percent_ = &row.Add<Label>(L"", TextStyle::Strong);
+    percent_->SetTextAlign(TextAlign::Far);
+    // So that nothing moves but the bar while the number gets longer.
+    percent_->SetWidth(std::ceil(TextBlock(L"100%", TextStyle::Strong).Measure(kUnbounded).w));
 }
 
 void NoticeView::Set(const Notice& n) {
@@ -52,6 +59,29 @@ void NoticeView::Set(const Notice& n) {
     words_->text->SetText(n.text);
     words_->text->SetVisible(!n.text.empty());
     words_->text->SetColor(off ? theme::kOff : theme::kTextDim);
+    bar_->SetVisible(n.level.has_value());
+    percent_->SetVisible(n.level.has_value());
+    if (!n.level) return;
+    bar_->Set(*n.level, off);
+    percent_->SetText(Fmt(L"%d%%", n.level->percent));
+    percent_->SetColor(off ? theme::kTextDim : theme::kText);
+}
+
+void NoticeView::Bar::Set(const Notice::Level& level, bool muted) {
+    if (level.percent == level_.percent && level.most == level_.most && muted == muted_) return;
+    level_ = level;
+    muted_ = muted;
+    Invalidate();
+}
+
+void NoticeView::Bar::Paint(Canvas& canvas) {
+    const Rect r = LocalBounds();
+    constexpr float kThick = 6, kMark = 2;
+    const Rect track{0, canvas.Snap((r.h - kThick) / 2), r.w, kThick};
+    canvas.Fill(track, kThick / 2, theme::kTrack);
+    const auto at = [&](int percent) { return canvas.Snap(r.w * std::clamp(percent, 0, 100) / 100); };
+    if (level_.percent > 0) canvas.Fill({0, track.y, std::max(kThick, at(level_.percent)), kThick}, kThick / 2, muted_ ? White(0.26f) : theme::Accent().bright);
+    if (level_.most < 100) canvas.Fill({at(level_.most), 0, kMark, r.h}, kMark / 2, theme::kTextDim);
 }
 
 NoticeView::Words::Words() : title(&Add<Label>(L"", TextStyle::Strong)), text(&Add<Label>(L"", TextStyle::Body)) {}
@@ -79,8 +109,10 @@ float NoticeCard::Hold(const Notice& n) {
 }
 
 void NoticeCard::Show(const Notice& n) {
+    // A key that is held changes it thirty times a second.
+    const bool goesOn = n.level && Visible();
     Display(n);
-    Log(L"notice: %ls: %ls", n.title.c_str(), n.text.c_str());
+    if (!goesOn) Log(L"notice: %ls: %ls", n.title.c_str(), n.text.c_str());
 }
 
 void NoticeCard::Display(const Notice& n) {
