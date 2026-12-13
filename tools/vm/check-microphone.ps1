@@ -1,6 +1,6 @@
-# Mixbar's microphone functions while recording devices change, go away and come back, and while Windows keeps them from desktop
-# apps. For a virtual machine with Steam's two virtual devices (see add-device.ps1: SteamStreamingMicrophone.inf and
-# SteamStreamingSpeakers.inf) and with admin.ps1 running there.
+# Mixbar's microphone functions while recording devices change, go away and come back. For a virtual machine with Steam's two
+# virtual devices (see add-device.ps1: SteamStreamingMicrophone.inf and SteamStreamingSpeakers.inf) and with admin.ps1 running
+# there. While Windows keeps them from desktop apps: check-settings.ps1.
 #
 #   check-microphone.ps1 -Bin <programs> -Out <folder> [-Only <parts>]
 #
@@ -60,7 +60,6 @@ function Do-Part([string]$name, [scriptblock]$what) {
     try { . $what } catch { Check "$name came to its end: $_ at line $($_.InvocationInfo.ScriptLineNumber)" $false '' }
     Stop-Mine
 }
-$consent = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\microphone\NonPackaged'
 
 $virtual = @(Find-Devices ([Sound]::Inputs()) 'Steam Streaming Microphone')
 $real = @([Sound]::Inputs() | Where-Object { $_ -notin $virtual })
@@ -73,11 +72,13 @@ if (-not $into -or -not $silent) { throw 'the virtual outputs are not there: see
 $inputs = Get-Inputs
 $others = @($inputs | Where-Object { $_ -ne $microphone })
 $level = [Sound]::Volume($microphone)
+$own = '44100 Hz, 32 bit, 1 channels'  # what the driver of the virtual microphone comes with
 $wasDefault = [Sound]::InputDefaults()
-$allowed = (Get-ItemProperty $consent -ErrorAction SilentlyContinue).Value
 $all = ($inputs | ForEach-Object { "--microphone $_" }) -join ' '
 try {
     foreach ($id in $inputs) { if ([Sound]::Muted($id)) { [Sound]::SetMuted($id, $false) } }
+    # With another format than its own, what goes into the virtual pair comes out as noise at full scale.
+    if ([Sound]::Format($microphone) -ne $own) { Note "the virtual microphone was $([Sound]::Format($microphone)), now $([Sound]::ResetFormat($microphone))" }
     # An output of its own, so that what is played here never comes in at the microphone.
     $ordinary = @([Sound]::Outputs() | ForEach-Object { ($_ -split '\|')[0] } | Where-Object { $_ -ne $into -and $_ -ne $silent })[0]
     if ($ordinary) { [Sound]::SetDefault($ordinary) }
@@ -183,30 +184,6 @@ try {
         Note 'the tool counts the pulses that were lost meanwhile as wrong, which is right'
         Say-Said 'listening'
     }
-    Do-Part 'permission' {
-        # "Let desktop apps access your microphone" in the privacy settings.
-        Start-Voice 40
-        $null = New-Item -Force $consent
-        Set-ItemProperty $consent Value 'Deny'
-        Start-Sleep -Milliseconds 1500
-        $r = Start-Mine 'record' "file input:$microphone 12 `"$Out\permission.wav`"" 'permission'
-        Start-Sleep -Milliseconds 5000
-        $denied = Read-Shared "$Out\permission.txt"
-        Set-ItemProperty $consent Value 'Allow'
-        $null = $r.WaitForExit(25000)
-        Check 'without the permission, it says so' ($denied -match 'no permission')
-        $t = if (Test-Path "$Out\permission.wav") { [Tenths]::Of("$Out\permission.wav") }
-        Check 'and it records as soon as there is one' ($t -match '\.{20,}.*#{20,}') $t
-        Say-Said 'permission'
-        # Windows may also take it away while somebody records.
-        $r = Start-Mine 'record' "file input:$microphone 9 `"$Out\revoked.wav`"" 'revoked'
-        Start-Sleep -Milliseconds 4000
-        Set-ItemProperty $consent Value 'Deny'
-        $null = $r.WaitForExit(25000)
-        Note "taken away after four seconds: $([Tenths]::Of("$Out\revoked.wav"))"
-        Say-Said 'revoked'
-        Set-ItemProperty $consent Value 'Allow'
-    }
     Do-Part 'service' {
         Start-Voice 60
         $r = Start-Mine 'record' "file input:$microphone 25 `"$Out\service.wav`"" 'service'
@@ -233,6 +210,8 @@ try {
         $t = [Tenths]::Of("$Out\format.wav")
         Check 'a recording goes on when the format of the device changes' ($t.Length -ge 118 -and $t.Substring($t.Length - 20) -notmatch '\.{10}') $t
         Say-Said 'format'
+        $now = [Sound]::ResetFormat($microphone)
+        Check 'and the device has its own format again' ($now -eq $own) $now
     }
 } catch {
     Check "the script came to its end: $_ at line $($_.InvocationInfo.ScriptLineNumber)" $false ''
@@ -243,6 +222,5 @@ try {
     foreach ($id in $inputs) { if ((Get-Inputs) -contains $id -and [Sound]::Muted($id)) { [Sound]::SetMuted($id, $false) } }
     [Sound]::SetVolume($microphone, $level)
     if ($wasDefault[0]) { $null = & "$Bin\probe.exe" inputs switch $wasDefault[0] }
-    if ($allowed) { Set-ItemProperty $consent Value $allowed }
     Say "$script:wrong wrong"
 }
