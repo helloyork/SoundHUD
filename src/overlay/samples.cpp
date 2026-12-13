@@ -13,8 +13,10 @@
 #include "core/tr.h"
 #include "core/ui_thread.h"
 #include "ui/controls.h"
+#include "ui/key_picker.h"
 #include "ui/layout.h"
 #include "ui/scroll.h"
+#include "wheel/keys.h"
 
 namespace mixbar {
 
@@ -32,7 +34,7 @@ public:
                            .glyph = 0xE713,  // Settings
                            .intent = Intent::Control,
                            .size = {340, 220},
-                           .least = {260, 180}}) {}
+                           .least = {260, 220}}) {}
 
     std::unique_ptr<View> CreateView() override {
         auto content = std::make_unique<Column>(14.0f);
@@ -61,6 +63,16 @@ public:
         mirror.Add<Label>(Sample(L"Mirror left and right", L"左右镜像")).SetGrow(1);
         mirror.Add<Toggle>(Settings()[L"mirror"].AsBool()).onChange = [this](bool on) {
             Settings().Set(L"mirror", on);
+            SaveSettings();
+        };
+
+        auto& key = content->Add<Row>(12.0f);
+        key.Add<Label>(Sample(L"Key", L"按键")).SetGrow(1);
+        auto& picker = key.Add<KeyPicker>(wheel::ParseKey(Settings()[L"key"].AsString(L"")));
+        picker.pick = [this](auto answer) { return services_.keys.Pick(std::move(answer)); };
+        picker.onChange = [this](uint32_t vk) {
+            Log(L"sample: the key is %ls", vk ? wheel::KeyId(vk).c_str() : L"none");
+            Settings().Set(L"key", wheel::KeyId(vk));
             SaveSettings();
         };
         return content;
