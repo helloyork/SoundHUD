@@ -1,6 +1,6 @@
 # Checks A/B, the two groups of apps that take turns, on the real sound stack with programs of its own.
 #
-#   tools\check-ab.ps1 -Work D:\tmp\mixbar-ab [-Switches 50] [-Language en|zh-CN]
+#   tools\check-ab.ps1 -Work D:\tmp\mixbar-ab [-Switches 50] [-Kills 20] [-Language en|zh-CN]
 #
 # The programs are copies of tone.exe under different names, 60 dB below full scale. Mixbar runs on a hidden desktop with
 # its own data folder and with --sessions-under, so that it neither sees nor changes the sound of anything else. It gets
@@ -17,6 +17,7 @@ param(
     [Parameter(Mandatory)][string]$Work,
     [string]$Bin = '',  # build\x64\bin\Release of this checkout
     [int]$Switches = 50,
+    [int]$Kills = 20,
     [ValidateSet('en', 'zh-CN')][string]$Language = 'en',  # what Mixbar speaks: written into its settings.json
     [switch]$Inner
 )
@@ -37,8 +38,8 @@ if (-not $Inner) {
     # Who else has sound: device, process, mute, volume. Not the peak, which is their business.
     function Others { & "$Bin\sessions.exe" | Where-Object { $_ -notlike "*$tones*" } | ForEach-Object { $_ -replace '  (playing|-      )  peak \S+', '' } }
     $before = @(Others)
-    & "$PSScriptRoot\run-hidden.ps1" -Exe powershell.exe -Seconds (300 + $Switches) -WorkingDirectory $Work `
-        -Arguments "-NoProfile -ExecutionPolicy Bypass -File `"$PSCommandPath`" -Work `"$Work`" -Bin `"$Bin`" -Switches $Switches -Language $Language -Inner"
+    & "$PSScriptRoot\run-hidden.ps1" -Exe powershell.exe -Seconds (300 + $Switches + 5 * $Kills) -WorkingDirectory $Work `
+        -Arguments "-NoProfile -ExecutionPolicy Bypass -File `"$PSCommandPath`" -Work `"$Work`" -Bin `"$Bin`" -Switches $Switches -Kills $Kills -Language $Language -Inner"
     $after = @(Others)
     Get-Content -LiteralPath $result -Encoding utf8
     $changed = @(Compare-Object $before $after)
@@ -89,7 +90,7 @@ function Check([string]$what, [bool]$good, [string]$saw = '') {
 # Starts a tone. Its pid, and its window if it has one, are in $script:tone[$key].
 function Start-Tone([string]$name, [string]$arguments = '', [string]$key = $name) {
     $out = Join-Path $Work "$key.out"
-    $p = Start-Process "$tones\$name.exe" "--seconds 400 $arguments" -PassThru -WindowStyle Hidden -RedirectStandardOutput $out
+    $p = Start-Process "$tones\$name.exe" "--seconds 600 $arguments" -PassThru -WindowStyle Hidden -RedirectStandardOutput $out
     $want = 1 + [int]($arguments -match 'window')
     for ($i = 0; $i -lt 200 -and @(Get-Content $out).Count -lt $want; ++$i) { Start-Sleep -Milliseconds 20 }
     $info = @{}
@@ -141,10 +142,11 @@ function Get-Owed {
     $silence = @($solo.unmuted | Where-Object { $_ } | ForEach-Object { $_.name } | Sort-Object) -join ' '
     "sound to [$sound], silence to [$silence]"
 }
-function Expect-Owed([string]$sound, [string]$silence = '') {
+function Expect-Owed([string]$sound, [string]$silence = '', [switch]$Quickly) {
     $want = "sound to [$sound], silence to [$silence]"
     for ($i = 0; $i -lt 100 -and (Get-Owed) -ne $want; ++$i) { Start-Sleep -Milliseconds 20 }
     $owed = Get-Owed
+    if ($Quickly -and $owed -eq $want) { return }
     Check '      state.json has to give back' ($owed -eq $want) $owed
 }
 
@@ -230,7 +232,7 @@ try {
     foreach ($key in @($script:tone.Keys)) { Set-Tone $key unmute }
     Set-Tone chat mute
     $perMs = [Win]::CyclesPerMs()
-    $watcher = Start-Process "$Bin\sessions.exe" "--under `"$tones`" --mutes 400" -PassThru -WindowStyle Hidden -RedirectStandardOutput "$Work\mutes.out"
+    $watcher = Start-Process "$Bin\sessions.exe" "--under `"$tones`" --mutes 600" -PassThru -WindowStyle Hidden -RedirectStandardOutput "$Work\mutes.out"
     for ($i = 0; $i -lt 200 -and (Read-Shared "$Work\mutes.out") -notmatch 'ready'; ++$i) { Start-Sleep -Milliseconds 20 }
 
     Write-Settings $false
@@ -325,6 +327,19 @@ try {
     Expect 'Mixbar is killed, chat exits and starts again' (Only $b)
     Start-Mixbar; Expect 'Mixbar starts again: chat is silent, as its user wanted it' (Only ($outside + 'late'))
     Expect-Owed ''
+
+    # At any moment of the first switch, which takes some 30 ms: it lists the apps, writes the file and mutes.
+    $caught = 0
+    for ($n = 0; $n -lt $Kills; ++$n) {
+        [void](Press-Ab)
+        $clock = [Diagnostics.Stopwatch]::StartNew(); while ($clock.Elapsed.TotalMilliseconds -lt 3 * $n) { }
+        Kill-Mixbar
+        $caught += [int]((Get-Owed) -ne 'sound to [], silence to []')
+        Start-Mixbar; Expect "killed $(3 * $n) ms after the press, and started again" (Only ($outside + 'late')) -Quickly
+        Expect-Owed '' -Quickly
+    }
+    Expect "killed $Kills times during the first switch, and everybody is as before" (Only ($outside + 'late'))
+    Check '      something had been written down, and nothing yet' ($caught -gt 0 -and $caught -lt $Kills) "$caught of $Kills times"
 
     # ---- the last app of a group exits
     [void](Press-Ab); Expect 'the hotkey: B' (Only $b)
