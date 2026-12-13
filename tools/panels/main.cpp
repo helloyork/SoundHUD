@@ -1,5 +1,5 @@
-// panels: draws the control panels of the overlay, Replay buffer and Settings into PNGs, and the sectors of the timers as
-// the wheel shows them, with made-up data.
+// panels: draws the control panels of the overlay, Replay buffer, Rules and Settings into PNGs, and the sectors of the timers
+// as the wheel shows them and the notice of the volume keys, with made-up data.
 //
 //   panels <folder> [name] [--lang en|zh-CN] [--cover <image file>]
 //
@@ -37,11 +37,14 @@
 #include "features/panels/media_panel.h"
 #include "features/panels/output_panel.h"
 #include "features/panels/replay_panel.h"
+#include "features/panels/rules_panel.h"
 #include "features/panels/settings_panel.h"
 #include "features/panels/timers_panel.h"
 #include "features/panels/volume_panel.h"
 #include "panel_stage.h"
+#include "rules_at.h"
 #include "timers_at.h"
+#include "ui/notice_card.h"
 #include "ui/offscreen.h"
 #include "ui/picture.h"
 #include "wheel/wheel.h"
@@ -817,12 +820,131 @@ bool DrawSectors(const TimersCase& c, const std::wstring& folder, int dpi) {
     return w.RenderPng(folder + L"\\wheel-timers-" + c.name + Fmt(L"-%d.png", dpi), static_cast<UINT>(dpi), 2, 90, true, &error);
 }
 
+// ---- Rules
+
+std::vector<rules::AppSound> AppsThatNotify() {
+    const std::wstring w = Folder(L"%SystemRoot%"), p = Folder(L"%ProgramFiles(x86)%");
+    return {{{L"1"}, Sample(L"Calculator", L"计算器"), w + L"\\System32\\calc.exe", true},
+            {{L"2"}, L"Microsoft Edge", p + L"\\Microsoft\\Edge\\Application\\msedge.exe", true},
+            {{L"3"}, Sample(L"Notepad", L"记事本"), w + L"\\System32\\notepad.exe", false},
+            {{L"4"}, Sample(L"Paint", L"画图"), w + L"\\System32\\mspaint.exe", true},
+            {{L"5"}, Sample(L"Security and maintenance", L"安全和维护"), L"", true},
+            {{L"6"}, Sample(L"Windows Explorer", L"资源管理器"), w + L"\\explorer.exe", false}};
+}
+
+struct RulesCase {
+    const wchar_t* name;
+    int limit;                       // of the current device; 100 for none
+    bool keep;
+    int fresh;                       // 100 for none
+    bool unplug, keys;
+    bool device = true;
+    std::vector<rules::AppSound> sounds;
+    bool open = false;               // the list of them
+    const wchar_t* point = nullptr;  // where the pointer is: on this text
+};
+
+std::vector<Shot> RulesShots() {
+    std::vector<rules::AppSound> many = AppsThatNotify();
+    for (int i = 7; i < 40; ++i)
+        many.push_back({{std::to_wstring(i)}, i % 5 == 0 ? std::wstring(LongName()) + Fmt(L" %d", i) : Fmt(Sample(L"App %d", L"应用 %d"), i), L"", i % 3 != 0});
+    const std::vector<RulesCase> cases = {
+        {L"off", 100, false, 100, false, false},
+        {L"usual", 70, true, 40, true, true},
+        {L"mixed", 100, true, 100, false, true, true, {}, false, Tr(Str::AppNotificationSounds).c_str()},
+        {L"least", 5, false, 5, false, false},
+        {L"no-device", 60, true, 40, true, true, false},
+        {L"sounds", 70, true, 100, true, false, true, AppsThatNotify(), true},
+        {L"sounds-many", 100, false, 100, false, false, true, many, true},
+        {L"sounds-none", 100, false, 100, false, false, true, {}, true},
+    };
+    std::vector<Shot> shots;
+    for (const RulesCase& c : cases) {
+        Shot shot;
+        shot.name = std::wstring(L"rules-") + c.name;
+        shot.large = {600, 460};
+        shot.make = [c](Surroundings& around) {
+            json::Value& set = around.settings.Section(L"rules");
+            if (c.limit < 100) set.At(L"volumeLimits").Set(L"speakers", c.limit);
+            if (c.keep) set.Set(L"keepAppVolumes", true);
+            if (c.fresh < 100) set.Set(L"newAppVolume", c.fresh);
+            if (c.unplug) set.Set(L"pauseOnUnplug", true);
+            if (c.keys) set.Set(L"volumeKeys", true);
+            auto world = std::make_unique<RulesAt>(around.services);
+            world->sounds = c.sounds;
+            world->endpoint.name = Sample(L"Speakers (Realtek(R) Audio)", L"扬声器 (Realtek(R) Audio)");
+            if (!c.device) world->endpoint = {};
+            world->Start();
+            struct Both : Panel {
+                Both(Services& services, std::unique_ptr<RulesAt> w, std::unique_ptr<Panel> p)
+                    : Panel(services, p->Info()), world(std::move(w)), panel(std::move(p)) {}
+                std::unique_ptr<ui::View> CreateView() override { return panel->CreateView(); }
+                void DestroyView() override { panel->DestroyView(); }
+                void Refresh() override { panel->Refresh(); }
+                std::unique_ptr<RulesAt> world;
+                std::unique_ptr<Panel> panel;
+            };
+            std::unique_ptr<Panel> panel = MakeRulesPanel(around.services, world->rules, [endpoint = world->endpoint] { return endpoint; });
+            return std::make_unique<Both>(around.services, std::move(world), std::move(panel));
+        };
+        shot.pose = [open = c.open, point = c.point ? std::wstring(c.point) : std::wstring()](PanelStage& stage) {
+            for (ui::Label* l : FindViews<ui::Label>(*stage.content)) {
+                if (open && l->Text() == Tr(Str::AppNotificationSounds)) return stage.Click(*l);
+                if (!point.empty() && l->Text() == point) return stage.scene.PointerMove(l->WindowBounds().Center());
+            }
+        };
+        shot.steps = 50;
+        shots.push_back(std::move(shot));
+    }
+    return shots;
+}
+
+// The notice of the volume keys, at several volumes one below the other.
+bool DrawLevels(const std::wstring& folder, int dpi) {
+    using Tone = ui::Notice::Tone;
+    struct Example {
+        std::wstring device;
+        wchar_t glyph;
+        int percent, most;
+        Tone tone;
+    };
+    const std::wstring longer = Sample(L"Output device with a name too long for a whole line (S/PDIF)", L"名字很长的输出设备，写满一整行还不够 (S/PDIF)");
+    const std::vector<Example> all = {
+        {L"Realtek(R) Audio", 0xE7F5, 42, 100, Tone::Plain}, {L"WH-1000XM5", 0xE7F6, 100, 100, Tone::Plain},
+        {L"Realtek(R) Audio", 0xE7F5, 34, 60, Tone::Plain},  {L"Realtek(R) Audio", 0xE7F5, 60, 60, Tone::Plain},
+        {L"Realtek(R) Audio", 0xE74F, 42, 100, Tone::Off},   {L"Realtek(R) Audio", 0xE7F5, 0, 100, Tone::Plain},
+        {L"Realtek(R) Audio", 0xE7F5, 2, 60, Tone::Plain},   {longer, 0xE7F4, 8, 100, Tone::Plain},
+    };
+    constexpr float kLine = 72;
+    const float scale = dpi / 96.0f;
+    const ui::Size sheet{560, kLine * static_cast<float>(all.size()) + 40};
+    ui::Offscreen out(sheet, scale);
+    if (!out.Ok()) return false;
+    out.Backdrop();
+    ui::Scene scene;
+    scene.Resize(sheet, scale);
+    float y = 28;
+    for (const Example& e : all) {
+        ui::Layer& layer = scene.AddLayer();
+        layer.SetOutset(ui::theme::kNoticeShadow.Extent());
+        ui::Notice notice{e.device, {}, {}, e.glyph, e.tone};
+        notice.level = ui::Notice::Level{e.percent, e.most};
+        layer.SetRoot<ui::NoticeView>().Set(notice);
+        const ui::Size size = layer.Measure({480, 48});
+        layer.SetBounds({std::round((sheet.w - size.w) / 2), y, size.w, size.h});
+        y += kLine;
+    }
+    scene.Layout();
+    out.Draw(scene, {0, 0});
+    return out.Save(folder + Fmt(L"\\volume-notice-%d.png", dpi));
+}
+
 int Render(const std::wstring& folder, const std::wstring& only) {
     wchar_t full[MAX_PATH];
     if (!GetFullPathNameW(folder.c_str(), MAX_PATH, full, nullptr)) return 1;
     SHCreateDirectoryExW(nullptr, full, nullptr);
     int failed = 0, drawn = 0;
-    for (const auto& shots : {VolumeShots, OutputShots, MediaShots, TimersShots, ReplayShots, SettingsShots}) {
+    for (const auto& shots : {VolumeShots, OutputShots, MediaShots, TimersShots, ReplayShots, RulesShots, SettingsShots}) {
         for (const Shot& shot : shots()) {
             if (!only.empty() && shot.name.find(only) == std::wstring::npos) continue;
             for (const int dpi : {96, 144, 192}) {
@@ -843,6 +965,13 @@ int Render(const std::wstring& folder, const std::wstring& only) {
             std::printf("failed: %ls at %d\n", name.c_str(), dpi);
         }
     }
+    if (only.empty() || std::wstring(L"volume-notice").find(only) != std::wstring::npos)
+        for (const int dpi : {96, 144, 192}) {
+            ++drawn;
+            if (DrawLevels(full, dpi)) continue;
+            ++failed;
+            std::printf("failed: volume-notice at %d\n", dpi);
+        }
     std::printf("%d pictures, %d failed\n", drawn, failed);
     return failed ? 1 : 0;
 }

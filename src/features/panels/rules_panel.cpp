@@ -87,7 +87,7 @@ public:
         if (!sign_) {
             sign_ = &Add<Sign>();
             MoveChild(Children().size() - 1, 1);
-            sign_->SetMargin({-4, 0, 0, 0});
+            sign_->SetMargin({-10, 0, 0, 0});  // its glyph is in the middle of more room
         }
         sign_->SetVisible(glyph != 0);
         sign_->Set(glyph);
@@ -186,7 +186,7 @@ public:
                            .glyph = kRules,
                            .intent = Intent::Settings,
                            .size = {380, 286},
-                           .least = {330, 206}}),  // the longest name with its switch; four lines
+                           .least = {372, 206}}),  // the line of the limit with its slider, in either language; four lines
           rules_(std::move(rules)),
           device_(std::move(find)) {}
 
