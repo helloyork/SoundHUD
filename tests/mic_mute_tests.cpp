@@ -360,6 +360,25 @@ TEST(MicMuteTalk) {
     CHECK(!b.mute->Talking() && b.mics->Muted(L"calls"));
 }
 
+TEST(MicMuteTalkEndsWithTheKeyEvenIfNothingCanBeKept) {
+    Bench b;
+    b.mics->Add(L"headset", true);
+    b.mics->Add(L"calls", true, true);  // the user had muted it
+    b.Start();
+    CHECK(b.Set(true) == MicOutcome::Done);
+    b.mute->Talk(true);
+    b.mics->Add(L"usb");
+    CHECK(b.Until([&] { return b.mute->Mics().size() == 3; }));
+    b.full = true;
+    b.mute->Talk(false);
+    // The new one is open, as it was not muted from here; those that the key had opened are not.
+    CHECK(!b.mute->Talking() && b.mics->Muted(L"headset") && b.mics->Muted(L"calls") && !b.mics->Muted(L"usb"));
+    CHECK((b.kept == MicHold{Stage::Muted, {L"headset"}}));
+    b.full = false;
+    b.mute->GiveBack();
+    CHECK(!b.mics->Muted(L"headset") && b.mics->Muted(L"calls"));
+}
+
 TEST(MicMuteGoesOnAfterARestart) {
     Bench b;
     b.mics->Add(L"headset", true);

@@ -346,12 +346,24 @@ struct MicMute::State : std::enable_shared_from_this<State> {
         if (done) done(outcome);
     }
 
+    // Letting go of the key closes what it has opened, also when a new device could not be added to what is kept: those
+    // were muted before, so there is nothing new to undo.
+    void StopTalking() {
+        if (!std::exchange(talking, false)) return;
+        for (const std::wstring& id : hold.muted) Add(borrowed, id);
+        Carry(std::exchange(borrowed, {}), true);
+        Read();
+    }
+
     MicOutcome Obey(Order::What what) {
         bool refused = false;
         if (what == Order::What::Mute) {
             MicPlan plan = PlanMute(mics, hold);
             std::erase_if(plan.hold.muted, [&](const std::wstring& id) { return talking && In(borrowed, id); });
-            if (!Do(plan)) return MicOutcome::NotKept;
+            if (!Do(plan)) {
+                StopTalking();
+                return MicOutcome::NotKept;
+            }
             refused = !mics.empty() && !AllMuted(mics);
         } else {
             const bool defaults = what == Order::What::Open;
