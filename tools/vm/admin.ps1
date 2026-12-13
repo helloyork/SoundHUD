@@ -6,6 +6,7 @@
 # Requests are files in C:\Users\Public\mixbar-ask (see Ask-Admin in desk.ps1). It knows these and nothing else:
 #   off <endpoint id>        disables an output, as the sound settings do; whoever plays or records there loses it
 #   on <endpoint id>         enables it again
+#   form <endpoint id> <n>   says that it is another kind of output: 1 speakers, 3 headphones
 #   restart-audio            stops and starts the Windows Audio service
 #   stop-audio, start-audio  the two halves
 #   requests                 what keeps the machine awake (powercfg /requests)
@@ -25,6 +26,7 @@ for ($go = $true; $go;) {
         $said = switch ($verb) {
             'off' { [Sound]::Show($rest, $false) }
             'on' { [Sound]::Show($rest, $true) }
+            'form' { $id, $n = $rest -split ' '; [Sound]::SetForm($id, [int]$n) }
             'restart-audio' { Restart-Service audiosrv -Force; (Get-Service audiosrv).Status }
             'stop-audio' { Stop-Service audiosrv -Force; (Get-Service audiosrv).Status }
             'start-audio' { Start-Service audiosrv; (Get-Service audiosrv).Status }

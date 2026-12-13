@@ -136,6 +136,7 @@ struct Held {
     T before{}, set{};
     std::optional<T> last;
     bool theirs = false;  // somebody has changed it since: it stays as it is, unless the scene is updated to what it is now
+    bool wished = false;  // and then it was: `set` is what somebody has wanted since, so `before` has to be wanted anew
 };
 
 // Tells whether somebody has made another device the default one, or Windows has because the device has gone. Windows
@@ -249,13 +250,19 @@ public:
         // What a rule of Mixbar's sets a program to that has just started, if one does: that is what it would be without
         // the scene.
         std::function<std::optional<float>(const audio::Session&)> startsAt;
+        const std::set<DWORD>* moving = nullptr;  // processes that go along to another device just now: they do not start
     };
+    // These are there already. Whatever else comes is new.
+    void Known(const std::vector<audio::Session>& sessions);
     // What to change now, in an order in which nothing is louder in between than before and after. The records are complete
     // when it returns: store them, then carry the changes out.
     //
     // As long as Mixbar keeps programs silent for a while, nobody is unmuted here: it may be one of those that are to be
     // silent. And one that is muted already cannot be muted by a scene as well, so that waits for the end of it too.
     std::vector<audio::Change> Look(const std::vector<audio::Session>& sessions, const Silenced& silenced, const Around& around);
+    // Those among the changes of the last Look that give back what somebody has wanted before he wanted something else. The
+    // rules of Mixbar that keep the volumes of programs have to be told that it counts again.
+    bool ForGood(const audio::Change& change) const { return change.volume && forGood_.count(change.instance); }
     // The scene that is on has been made anew out of these sessions: that is what it has set them to.
     void Renew(const std::vector<SoundScene::App>& apps, const std::vector<audio::Session>& sessions, const Silenced& silenced);
     // The records could not be stored, so the changes that Look has returned are not carried out.
@@ -275,6 +282,8 @@ private:
     struct There {  // a session that is there
         double since = 0;
         bool young = false;  // it has started while the scene was on
+        bool back = false;   // it has run before, and what is on record of it then holds
+        std::optional<float> own;     // what a rule sets it to as it starts
         std::optional<float> volume;  // what it is to have: anything else is somebody's doing
         std::optional<bool> muted;
         int undone = 0, tries = 0, triesToMute = 0;
@@ -293,6 +302,8 @@ private:
     bool on_ = false;
     bool first_ = true;    // no list has been looked at since Want
     bool loaded_ = false;  // nor since Load: what is not as it was set has been changed while nobody was looking
+    std::optional<std::set<std::wstring>> seen_;  // the sessions of the last list; none at the start of Mixbar
+    std::set<std::wstring> forGood_;
     // For TakeBack: the sessions that the last Look wanted to change, and what there was before it.
     std::set<std::wstring> changing_;
     std::vector<Record> before_;

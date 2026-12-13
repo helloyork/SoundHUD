@@ -90,6 +90,7 @@ public:
         else if (!tracker.Pick(time, std::exchange(clicked_, false))) Report(wheel::Event::Picked, 0);
     }
     uint32_t Asked() const override { return static_cast<uint32_t>(requests); }
+    void TakenWasHeard() override { tracker.TakenWasHeard(); }
 
 private:
     bool Send(uint32_t key, bool down, uint32_t scan, bool keptByAnother = false) {

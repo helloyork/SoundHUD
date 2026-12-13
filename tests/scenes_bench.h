@@ -129,9 +129,11 @@ struct Bench {
         LookUntil([&] { return at.mics->Muted(L"headset") == muted; });
         at.Run();
     }
-    // Nothing is on record that would have to be given back.
+    // Nothing is on record that would have to be given back by a scene.
     bool OwesNothing() const {
-        const std::string file = at.File();
+        const std::optional<mixbar::json::Value> all = mixbar::json::Parse(at.File());
+        const mixbar::json::Value* scenes = all ? all->Find(L"scenes") : nullptr;
+        const std::string file = scenes ? mixbar::json::Dump(*scenes) : "";
         for (const char* what : {"\"before\"", "\"on\"", "\"turning\"", "\"low\"", "\"changedByHand\""})
             if (file.find(what) != std::string::npos) return false;
         return true;

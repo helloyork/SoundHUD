@@ -116,6 +116,7 @@ void HookKeys::OnEvent(wheel::Event event, const wheel::KeyNews& news) {
         break;
     }
     case wheel::Event::Taken: {
+        book->hook.TakenWasHeard();
         const auto last = std::find_if(book->taking.rbegin(), book->taking.rend(), [&](const auto& t) { return t->Has(news.key); });
         if (last == book->taking.rend()) break;
         const std::shared_ptr<Taking> t = *last;

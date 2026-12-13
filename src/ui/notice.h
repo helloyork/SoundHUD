@@ -28,6 +28,15 @@ struct Notice {
     Tone tone = Tone::Plain;
     HWND window = nullptr;   // shown on this window's monitor; null for the cursor's
     std::wstring iconText;   // a letter or two in place of the glyph (Solo's S); empty for the glyph
+
+    // How loud something is now, in percent: a bar with the number behind it, in place of `text`. `most` is how loud it can
+    // get; 100 when there is no limit. With Tone::Off it is muted. Shown again and again while a key is held, as one notice
+    // that moves.
+    struct Level {
+        int percent = 0;
+        int most = 100;
+    };
+    std::optional<Level> level;
 };
 
 // "Voice memo  0:45", with a red dot before it.

@@ -47,7 +47,7 @@ public:
         return watcher;  // the first list comes with the next Tell, as it comes later in the real one
     }
     List_ List() override { return devices; }
-    mixbar::audio::SwitchResult MakeDefault(const std::wstring& id, unsigned roles) override {
+    mixbar::audio::SwitchResult MakeDefault(const std::wstring& id, unsigned roles = mixbar::audio::kAllRoles) override {
         switchedTo.push_back(id);
         if (refuse) return {0, E_FAIL};
         if (beforeSwitch) beforeSwitch(id, roles);

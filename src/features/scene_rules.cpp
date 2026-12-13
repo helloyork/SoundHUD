@@ -655,6 +655,7 @@ void Put(json::Value* to, const Held<T>& held) {
     to->Set(L"set", ToJson(held.set));
     if (held.last) to->Set(L"last", ToJson(*held.last));
     if (held.theirs) to->Set(L"changedByHand", true);
+    if (held.wished) to->Set(L"updated", true);
 }
 template <class T>
 std::optional<Held<T>> Get(const json::Value& from) {
@@ -662,6 +663,7 @@ std::optional<Held<T>> Get(const json::Value& from) {
     if (!FromJson(from[L"before"], &held.before) || !FromJson(from[L"set"], &held.set)) return std::nullopt;
     if (T last; from.Find(L"last") && FromJson(from[L"last"], &last)) held.last = last;
     held.theirs = from[L"changedByHand"].AsBool();
+    held.wished = from[L"updated"].AsBool();
     return held;
 }
 
@@ -739,13 +741,22 @@ void SceneApps::Renew(const std::vector<SoundScene::App>& apps, const std::vecto
         const auto t = there_.find(s.instance);
         if (!r || t == there_.end() || !wanted_.count(KeyOf(s))) continue;
         const bool muted = MutedBySomebody(s, silenced);
-        if (r->volume) r->volume = Held<float>{r->volume->before, s.volume}, t->second.volume = s.volume;
+        if (r->volume) {
+            const bool wished = r->volume->wished || r->volume->theirs || !Same(s.volume, r->volume->set);
+            r->volume = Held<float>{r->volume->before, s.volume, {}, false, wished};
+            t->second.volume = s.volume;
+        }
         if (r->muted) r->muted = Held<bool>{r->muted->before, muted}, t->second.muted = muted;
     }
 }
 
 bool SceneApps::Owes() const {
     return std::any_of(records_.begin(), records_.end(), [](const Record& r) { return Owed(r.volume) || Owed(r.muted); });
+}
+
+void SceneApps::Known(const std::vector<Session>& sessions) {
+    seen_.emplace();
+    for (const Session& s : sessions) seen_->insert(s.instance);
 }
 
 SceneApps::Record* SceneApps::RecordOf(const std::wstring& instance) {
@@ -769,6 +780,7 @@ struct Thing {
     T is;
     std::optional<T> wanted;  // by the scene
     T start;                  // what it was without the scene, if there is no record of it
+    std::optional<T> own;     // and what a rule of Mixbar's holds it to as it starts
     bool& theirs;             // somebody has changed it for this program
     bool returned = false;    // a program that has started again, whose record this is
     bool unseen = false;      // nobody has been looking for a while: Mixbar has started
@@ -787,8 +799,8 @@ std::optional<T> Decide(Thing<T> t) {
         }
         if (t.held && t.held->last && Same(t.is, *t.held->last) && t.tries < SceneApps::kTimes) return ++t.tries, t.expected;  // not done yet
         if (t.mayUndo && !t.theirs && t.undone < SceneApps::kTimes) {
-            // The program itself, or a rule of Mixbar's for programs that start. Without the scene it would be this.
-            if (t.held) t.held->before = t.is;
+            // The program itself. Without the scene it would be this, unless a rule did the same as this.
+            if (t.held && !t.returned) t.held->before = t.own.value_or(t.is);
             return ++t.undone, t.expected;
         }
         t.expected.reset();
@@ -807,8 +819,8 @@ std::optional<T> Decide(Thing<T> t) {
             if (ours) t.expected = t.is;
             return std::nullopt;
         }
-        const T before = t.held && (ours || t.returned) ? t.held->before : t.start;
-        t.held = Held<T>{before, *t.wanted, {}};
+        const bool known = t.held && (ours || t.returned);
+        t.held = Held<T>{known ? t.held->before : t.start, *t.wanted, {}, false, known && t.held->wished};
         t.expected = t.wanted;
         if (Same(t.is, *t.wanted) && !t.tell) return std::nullopt;
         t.held->last = t.is;
@@ -829,9 +841,12 @@ std::vector<Change> SceneApps::Look(const std::vector<Session>& sessions, const 
     before_ = records_;
     thereBefore_ = there_;
     changing_.clear();
+    forGood_.clear();
 
     std::set<std::wstring> live;
     for (const Session& s : sessions) live.insert(s.instance);
+    const std::set<std::wstring> seen = seen_.value_or(live);
+    seen_ = live;
     std::erase_if(there_, [&](const auto& t) { return !live.count(t.first); });
 
     // A program that has started again: what is on record for the one before is on record for it, since Windows has given
@@ -878,15 +893,17 @@ std::vector<Change> SceneApps::Look(const std::vector<Session>& sessions, const 
         if (!app && !r) continue;
         const auto [at, isNew] = there_.try_emplace(s.instance);
         There& there = at->second;
-        if (isNew) {
-            there.since = around.now;
-            there.young = on_ && !first_;
+        const bool appears = isNew && on_ && !seen.count(s.instance);
+        if (isNew) there.since = around.now;
+        if (appears) {
+            there.young = !around.moving || !around.moving->count(s.pid);
+            if (around.startsAt) there.own = around.startsAt(s);
         }
         // A second session that starts beside one that the scene has changed was given the same by Windows.
         float startVolume = s.volume;
         bool startMuted = MutedBySomebody(s, silenced);
         if (!r) {
-            if (there.young && around.startsAt) startVolume = around.startsAt(s).value_or(s.volume);
+            startVolume = there.own.value_or(s.volume);
             for (const Record& other : records_) {
                 if (other.identifier != s.identifier) continue;
                 if (other.volume && (Same(startVolume, other.volume->set) || Same(s.volume, other.volume->set))) startVolume = other.volume->before;
@@ -896,22 +913,27 @@ std::vector<Change> SceneApps::Look(const std::vector<Session>& sessions, const 
         }
         Theirs& theirs = theirs_[key];
         const bool mayUndo = there.young && around.now - there.since < kStarts;
+        there.back |= returned.count(s.instance) != 0;
+        const bool back = there.back;
 
         std::optional<float> volume;
         if (app && app->volume) {
             const float most = loudest[{key, s.device}];
             volume = most > kNothing ? *app->volume * s.volume / most : *app->volume;
         }
-        if (const std::optional<float> to = Decide<float>({r->volume, there.volume, s.volume, volume, startVolume, theirs.volume,
-                                                           returned.count(s.instance) != 0, loaded_, mayUndo, isNew && there.young, there.undone, there.tries}))
+        if (const std::optional<float> to = Decide<float>({r->volume, there.volume, s.volume, volume, startVolume, there.own, theirs.volume,
+                                                           back, loaded_, mayUndo, appears, there.undone, there.tries})) {
+            if (!volume && r->volume && r->volume->wished) forGood_.insert(s.instance);
             changes.emplace_back(Turn({.volume = to}, s.volume), Change{s.instance, {}, to});
+
+        }
 
         const bool forAWhile = s.muted && silenced(s);
         if (forAWhile) there.muted.reset();
         std::optional<bool> muted;
         if (app && app->muted) muted = *app->muted || (MutedBySomebody(s, silenced) && !silent[key]);
-        if (const std::optional<bool> to = Decide<bool>({r->muted, there.muted, MutedBySomebody(s, silenced), muted, startMuted, theirs.muted,
-                                                         returned.count(s.instance) != 0, loaded_, mayUndo, false, there.undone, there.triesToMute})) {
+        if (const std::optional<bool> to = Decide<bool>({r->muted, there.muted, MutedBySomebody(s, silenced), muted, startMuted, {}, theirs.muted,
+                                                         back, loaded_, mayUndo, false, there.undone, there.triesToMute})) {
             if (*to ? forAWhile : anybody) {
                 there.muted.reset();  // asked for again with each list, until it can be done
                 there.triesToMute = 0;

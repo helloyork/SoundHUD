@@ -13,6 +13,9 @@
 
 namespace mixbar::start {
 
+// Before an id, this is the path the shell has for the program: where a picture is wanted of one whose file is not known.
+inline constexpr wchar_t kApps[] = L"shell:AppsFolder\\";
+
 // The package an executable lies in, by its full name; empty when it did not come as a package.
 std::wstring PackageOf(const std::wstring& path);
 

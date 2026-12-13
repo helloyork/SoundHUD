@@ -118,6 +118,10 @@ public:
     // round, the rest of a press that was taken is swallowed also after this has ended, and not reported. Not for
     // modifiers, which the system has to see.
     void Take(uint32_t vk, bool on);
+    // Whoever takes keys has to say so each time it has got to one. When the last one has not been heard of for half a
+    // second, the program hangs, and keys that do nothing would be worse than none taken: they pass, the repeats of one
+    // that is held included, until this is called again.
+    void TakenWasHeard() { unheard_ = false; }
 
     // The next key that goes down is reported (Event::Picked) and swallowed up to its release, whatever it would have
     // done otherwise, and a modifier too. Esc means none. Returns false while the wheel is open. `now` is on the clock of
@@ -182,6 +186,9 @@ private:
     bool picking_ = false;
     uint32_t pickFrom_ = 0;  // when it began
     bool mouse_ = false;     // whether a button was down when the pick last looked
+    bool unheard_ = false;   // a key was reported as Taken, and nobody has said that it arrived
+    uint32_t unheardFrom_ = 0;  // since when
+    bool nobodyHears_ = false;  // which is too long ago at the key of the moment
     uint8_t state_[256] = {};       // KeyState bits
     uint32_t downAt_[256] = {};     // when each key was last reported down
     uint8_t wentDownAs_[512] = {};  // by scan code: the key it was when it went down

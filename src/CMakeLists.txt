@@ -4,6 +4,7 @@ add_subdirectory(audio)
 add_subdirectory(media)
 add_subdirectory(ui)
 add_subdirectory(overlay)
+add_subdirectory(rules)
 add_subdirectory(features)
 add_subdirectory(widgets)
 

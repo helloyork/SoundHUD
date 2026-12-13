@@ -216,7 +216,8 @@ public static class Sound {
     [StructLayout(LayoutKind.Sequential)] struct PROPERTYKEY { public Guid fmtid; public int pid; }
     [StructLayout(LayoutKind.Sequential)] struct PROPVARIANT { public short vt, r1, r2, r3; public IntPtr p, q; }
     [ComImport, Guid("886D8EEB-8CF2-4446-8D02-CDBA1DBDCF99"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
-    interface IStore { void GetCount(out int n); void GetAt(int i, out PROPERTYKEY k); void GetValue(ref PROPERTYKEY k, out PROPVARIANT v); }
+    interface IStore { void GetCount(out int n); void GetAt(int i, out PROPERTYKEY k); void GetValue(ref PROPERTYKEY k, out PROPVARIANT v);
+        [PreserveSig] int SetValue(ref PROPERTYKEY k, ref PROPVARIANT v); [PreserveSig] int Commit(); }
     [ComImport, Guid("5CDF2C82-841E-4546-9722-0CF74078229A"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
     interface IVolume {
         void Register(IntPtr c); void Unregister(IntPtr c); void GetChannelCount(out uint n);
@@ -307,6 +308,25 @@ public static class Sound {
         int e = ((IPolicy)new PolicyClient()).GetDeviceFormat(id, 0, out f);
         if (e != 0 || f == IntPtr.Zero) return "0x" + e.ToString("X8");
         return Marshal.ReadInt32(f, 4) + "/" + Marshal.ReadInt16(f, Marshal.ReadInt16(f, 16) >= 22 ? 18 : 14);
+    }
+    // What kind of device it is (EndpointFormFactor): 1 speakers, 3 headphones, 5 a headset.
+    static PROPERTYKEY formKey = new PROPERTYKEY { fmtid = new Guid("1da5d803-d492-4edd-8c23-e0c0ffee7f0e"), pid = 0 };
+    public static int Form(string id) {
+        IDevice d; IStore s; PROPVARIANT v;
+        if (All().GetDevice(id, out d) != 0) return -1;
+        d.OpenPropertyStore(0, out s);
+        s.GetValue(ref formKey, out v);
+        return v.vt == 0 ? -1 : (int)((long)v.p & 0xFFFFFFFF);
+    }
+    // Says that it is another kind. Needs an administrator. Returns what it is afterwards.
+    public static string SetForm(string id, int form) {
+        IDevice d; IStore s;
+        if (All().GetDevice(id, out d) != 0) return "no device";
+        d.OpenPropertyStore(2, out s);  // STGM_READWRITE
+        var v = new PROPVARIANT { vt = 19, p = (IntPtr)form };  // VT_UI4
+        int e = s.SetValue(ref formKey, ref v);
+        if (e == 0) e = s.Commit();
+        return (e == 0 ? "" : "0x" + e.ToString("X8") + ", ") + Form(id);
     }
     // The two boxes under "Exclusive Mode" in the properties of a device, "1 1" where both are ticked: that a program may
     // take it for itself, and that it goes before the others then. "-" for one that nobody has touched yet.

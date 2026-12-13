@@ -15,6 +15,7 @@
 #include "features/panels/noise_panel.h"
 #include "features/panels/output_panel.h"
 #include "features/panels/replay_panel.h"
+#include "features/panels/rules_panel.h"
 #include "features/panels/scenes_panel.h"
 #include "features/panels/settings_panel.h"
 #include "features/panels/timers_panel.h"
@@ -25,6 +26,7 @@
 #include "features/solo.h"
 #include "features/timers.h"
 #include "features/timers_system.h"
+#include "rules/rules.h"
 
 namespace mixbar {
 
@@ -53,6 +55,15 @@ private:
     Shell& shell_;
 };
 
+std::shared_ptr<rules::Rules> MakeRules(Services& services, const std::shared_ptr<audio::Sessions>& sessions) {
+    rules::Rules::Parts parts = rules::Rules::WindowsParts();
+    parts.system = WindowsTimersSystem();
+    parts.sessions = sessions;
+    parts.players = WindowsPlayers();
+    parts.outputs = WindowsOutputs();
+    return std::make_shared<rules::Rules>(services, std::move(parts));
+}
+
 }  // namespace
 
 void RegisterFeatures(Services& services, Actions& actions, Panels& panels, const std::shared_ptr<audio::Sessions>& sessions) {
@@ -67,21 +78,23 @@ void RegisterFeatures(Services& services, Actions& actions, Panels& panels, cons
     const std::shared_ptr<MicTest> test = RegisterMicTest(services, actions, microphone.microphone);
     RegisterMemo(services, actions, microphone.microphone);
     const std::shared_ptr<SoloStatus> solo = RegisterSolo(services, actions, sessions);
-    panels.Add(MakeVolumePanel(services, sessions, solo, outputs, audio::WindowsRoutes()));
+    const std::shared_ptr<rules::Rules> rules = MakeRules(services, sessions);
+    panels.Add(MakeVolumePanel(services, rules->ByHand(), solo, outputs, audio::WindowsRoutes()));
     panels.Add(MakeOutputPanel(services, outputs, audio::WindowsFormats()));
     panels.Add(MakeMediaPanel(services, players));
     panels.Add(MakeMicPanel(services, microphone, test));
     const std::shared_ptr<Timers> timers = RegisterTimers(services, actions, sessions);
     panels.Add(MakeTimersPanel(services, timers));
     panels.Add(MakeScenesPanel(services, RegisterScenes(services, actions,
-                                                        {.sessions = sessions,
+                                                        {.sessions = rules->ForNow(),
+                                                         .forGood = rules->ByHand(),
                                                          .system = WindowsTimersSystem(),
                                                          .outputs = outputs,
                                                          .microphone = microphone,
                                                          .solo = solo,
                                                          .timers = timers,
-                                                         .limit = {},
-                                                         .startsAt = {},
+                                                         .limit = [rules](const std::wstring& device) { return rules->Limit(device) / 100.0f; },
+                                                         .startsAt = [rules](const audio::Session& s) { return rules->AtStart(s); },
                                                          .exists = {}})));
     const auto replay = std::make_shared<Replay>(services.settings);
     RegisterReplay(services, actions, replay);
@@ -89,6 +102,7 @@ void RegisterFeatures(Services& services, Actions& actions, Panels& panels, cons
     RegisterWho(services, actions, panels, listening);
     RegisterNoise(services, panels, listening);
     RegisterReplayPanel(services, panels, replay, sessions);
+    panels.Add(MakeRulesPanel(services, rules));
     panels.Add(MakeSettingsPanel(services, panels.ChosenBackground(), replay, microphone.microphone));
 }
 

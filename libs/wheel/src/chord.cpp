@@ -17,6 +17,9 @@ constexpr uint32_t kLongestRepeatMs = 2500;
 // How long "press a key" waits.
 constexpr uint32_t kPickMs = 10000;
 
+// A program that takes keys and has not got to one after this long hangs.
+constexpr uint32_t kHeardWithin = 500;
+
 // The scan code of the left Ctrl that Windows makes up in front of the right Alt where that is AltGr. Nobody pressed it.
 constexpr uint32_t kAltGrCtrl = 0x21D;
 
@@ -234,7 +237,9 @@ Verdict ChordTracker::OnKey(uint32_t vk, bool down, uint32_t time, uint32_t scan
         Clear(vk, kDown);
     }
 
+    nobodyHears_ = unheard_ && time - unheardFrom_ > kHeardWithin;
     Verdict v = Decide(vk, down, fresh, scan);
+    if (v.event == Event::Taken && !std::exchange(unheard_, true)) unheardFrom_ = time;
     if (fresh && !v.swallow && Is(vk, kWatched) && !Is(vk, kWatchedDown) && scan != kAltGrCtrl) {
         Set(vk, kWatchedDown);
         ++watchedDown_;
@@ -340,6 +345,10 @@ Verdict ChordTracker::OnKeyWhileOpen(uint32_t vk, bool down, bool fresh) {
 
 Verdict ChordTracker::TakeOrPass(uint32_t vk, bool down, bool fresh) {
     Verdict v;
+    if (down && nobodyHears_ && Is(vk, kTaken)) {
+        Clear(vk, kOurs | kTakenDown);
+        return v;
+    }
     if (fresh && Is(vk, kTaken)) Set(vk, kOurs | kTakenDown);
     if (!Is(vk, kOurs)) return v;
     // A key whose press was swallowed, whatever it was for: its repeats and its release are ours too.

@@ -164,6 +164,7 @@ void Scenes::Begin(const Present& now) {
     going_->plan = devices_.Turn(
         to, now, {.limit = [this](const std::wstring& id) { return Limit(id); }, .now = Now(), .hold = others && !going_->moving.empty()});
     apps_.Want(to ? to->apps : std::nullopt);
+    apps_.Known(now.sessions.sessions);
     unfinished_ = false;
     if (to) on_ = *to;
     Log(L"scenes: %ls%ls", to ? (to->id + L" comes on;").c_str() : (on_->id + L" goes;").c_str(), Describe(going_->plan).c_str());
@@ -476,7 +477,8 @@ void Scenes::OnSessions(const Listing& list) {
 // Returns whether something is being changed; a list follows then.
 bool Scenes::Act(const Listing& list) {
     std::vector<audio::Change> changes =
-        apps_.Look(list.sessions, silenced_, {DefaultsIn(going_ ? going_->now.outputs : outputs_).device, Now(), parts_.startsAt});
+        apps_.Look(list.sessions, silenced_,
+                   {.output = DefaultsIn(going_ ? going_->now.outputs : outputs_).device, .now = Now(), .startsAt = parts_.startsAt, .moving = going_ ? &going_->moving : nullptr});
     if (!Write()) {
         Log(L"scenes: %zu apps are left as they are, because state.json could not be written", changes.size());
         apps_.TakeBack();
@@ -490,7 +492,16 @@ bool Scenes::Act(const Listing& list) {
                 what += L" " + s.name + L" (" + std::to_wstring(s.pid) + L") " +
                         (c.volume ? Percent(*c.volume) : std::wstring(*c.muted ? L"muted" : L"unmuted")) + L";";
     Log(L"scenes:%ls", what.c_str());
-    applied_ = parts_.sessions->Apply(std::move(changes));
+    // In this order, though not all through the same door.
+    for (auto next = changes.begin(); next != changes.end();) {
+        const bool forGood = parts_.forGood && apps_.ForGood(*next);
+        const auto end = std::find_if(next, changes.end(), [&](const audio::Change& c) { return (parts_.forGood && apps_.ForGood(c)) != forGood; });
+        applied_ = (forGood ? parts_.forGood : parts_.sessions)->Apply({next, end});
+        next = end;
+    }
+    // The rules have put down now what is for now and nobody's wish. If that were missing after a crash, they would take a
+    // volume of the scene's for one.
+    services_.state.Save();
     return true;
 }
 

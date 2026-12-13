@@ -70,6 +70,7 @@ LRESULT CALLBACK KeyboardHook::Proc(int code, WPARAM wp, LPARAM lp) {
                 // reported; the modifiers pressed before it are already current.
                 g_active->SyncModifiers();
             }
+            if (g_active->takenHeard_.exchange(false)) g_active->tracker_.TakenWasHeard();
             const DWORD scan = k->scanCode ? k->scanCode | (k->flags & LLKHF_EXTENDED ? 0x100 : 0) : 0;
             const Verdict v = g_active->tracker_.OnKey(k->vkCode, down, k->time, scan);
             if (v.event != Event::None) g_active->Dispatch(v);

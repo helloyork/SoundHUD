@@ -17,7 +17,8 @@
 
 namespace mixbar::ui {
 
-// The card itself, in one line: the icon of a program, or else the glyph; what it is about; what happened to it.
+// The card itself, in one line: the icon of a program, or else the glyph; what it is about; what happened to it, or how loud
+// it is.
 class NoticeView : public Card {
 public:
     static constexpr float kPicture = 28;  // the icon's size
@@ -38,9 +39,25 @@ private:
         void OnLayout() override;
     };
 
+    // As full as it is loud, with a mark where it can get no louder.
+    class Bar : public View {
+    public:
+        void Set(const Notice::Level& level, bool muted);
+
+    protected:
+        Size OnMeasure(Size) override { return {144, 14}; }
+        void Paint(Canvas& canvas) override;
+
+    private:
+        Notice::Level level_;
+        bool muted_ = false;
+    };
+
     Picture* icon_;
     Icon* glyph_;
     Words* words_;
+    Bar* bar_;
+    Label* percent_;
 };
 
 // "0:45", "12:05", "1:02:33". Whole seconds that have passed.

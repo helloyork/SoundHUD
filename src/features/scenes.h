@@ -51,7 +51,8 @@ namespace mixbar {
 class Scenes {
 public:
     struct Parts {
-        std::shared_ptr<audio::Sessions> sessions;  // for somebody who sets volumes, where the rules make a difference
+        std::shared_ptr<audio::Sessions> sessions;  // for whoever sets volumes for now, where the rules make a difference
+        std::shared_ptr<audio::Sessions> forGood;   // and for a volume that somebody wants; none: the same
         std::shared_ptr<TimersSystem> system;       // one of its own: it has one listener
         std::shared_ptr<Outputs> outputs;
         MicrophoneParts microphone;

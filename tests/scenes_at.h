@@ -29,6 +29,7 @@
 #include "features/solo.h"
 #include "features/timers.h"
 #include "posted.h"
+#include "rules/rules.h"
 
 inline constexpr wchar_t kGame[] = L"C:\\Games\\game.exe", kMusic[] = L"C:\\Music\\music.exe", kChat[] = L"C:\\Chat\\chat.exe";
 
@@ -122,21 +123,32 @@ public:
         solo = RegisterSolo(services_, actions, sessions, [this](const std::wstring& p) { return p != uninstalled; });
         timers = RegisterTimers(services_, actions, {system, std::make_shared<FakePlayers>(), sessions});
         shared = std::make_shared<Outputs>(services_, outputs);
+        rules::Rules::Parts parts;
+        parts.system = system;
+        parts.sessions = sessions;
+        parts.players = std::make_shared<FakePlayers>();
+        parts.outputs = outputs;
+        parts.sleep = [](std::function<void(bool)>) { return nullptr; };
+        parts.shift = [] { return false; };
+        parts.heard = [] { return std::vector<std::wstring>(); };
+        parts.work = [](std::function<void()> work) { work(); };
+        rules = std::make_shared<rules::Rules>(services_, std::move(parts));
         scenes = RegisterScenes(services_, actions,
-                                {.sessions = sessions,
+                                {.sessions = rules->ForNow(),
+                                 .forGood = rules->ByHand(),
                                  .system = system,
                                  .outputs = shared,
                                  .microphone = microphone,
                                  .solo = solo,
                                  .timers = timers,
-                                 .limit = [this](const std::wstring& id) { return limits.count(id) ? limits[id] : 1.0f; },
-                                 .startsAt = {},
+                                 .limit = [this](const std::wstring& id) { return limits.count(id) ? limits[id] : rules->Limit(id) / 100.0f; },
+                                 .startsAt = [this](const audio::Session& s) { return rules->AtStart(s); },
                                  .exists = [this](const std::wstring& p) { return p != uninstalled; }});
         Run();
     }
     void Exit() {
         actions = {};
-        scenes = {}, shared = {}, timers = {}, solo = {}, microphone = {};
+        scenes = {}, rules = {}, shared = {}, timers = {}, solo = {}, microphone = {};
     }
     // Mixbar was killed at that moment, and everything is as it was then. Start is the next start.
     void CrashedAt(const Moment& m) {
@@ -229,6 +241,7 @@ public:
     std::shared_ptr<mixbar::SoloStatus> solo;
     std::shared_ptr<mixbar::Timers> timers;
     std::shared_ptr<mixbar::Outputs> shared;
+    std::shared_ptr<mixbar::rules::Rules> rules;  // none of them is on at first
     mixbar::MicrophoneParts microphone;
     std::shared_ptr<mixbar::Scenes> scenes;
 
