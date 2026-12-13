@@ -15,13 +15,16 @@
 #include "features/panels/noise_panel.h"
 #include "features/panels/output_panel.h"
 #include "features/panels/replay_panel.h"
+#include "features/panels/scenes_panel.h"
 #include "features/panels/settings_panel.h"
 #include "features/panels/timers_panel.h"
 #include "features/panels/volume_panel.h"
 #include "features/panels/who_panel.h"
 #include "features/replay.h"
+#include "features/scenes.h"
 #include "features/solo.h"
 #include "features/timers.h"
+#include "features/timers_system.h"
 
 namespace mixbar {
 
@@ -68,7 +71,18 @@ void RegisterFeatures(Services& services, Actions& actions, Panels& panels, cons
     panels.Add(MakeOutputPanel(services, outputs, audio::WindowsFormats()));
     panels.Add(MakeMediaPanel(services, players));
     panels.Add(MakeMicPanel(services, microphone, test));
-    panels.Add(MakeTimersPanel(services, RegisterTimers(services, actions, sessions)));
+    const std::shared_ptr<Timers> timers = RegisterTimers(services, actions, sessions);
+    panels.Add(MakeTimersPanel(services, timers));
+    panels.Add(MakeScenesPanel(services, RegisterScenes(services, actions,
+                                                        {.sessions = sessions,
+                                                         .system = WindowsTimersSystem(),
+                                                         .outputs = outputs,
+                                                         .microphone = microphone,
+                                                         .solo = solo,
+                                                         .timers = timers,
+                                                         .limit = {},
+                                                         .startsAt = {},
+                                                         .exists = {}})));
     const auto replay = std::make_shared<Replay>(services.settings);
     RegisterReplay(services, actions, replay);
     const auto listening = std::make_shared<Listening>(sessions);
