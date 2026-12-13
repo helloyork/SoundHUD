@@ -38,7 +38,7 @@ public:
     virtual void Read(std::vector<DWORD> pids, std::function<void(const RoutesNow&)> done) = 0;
     // Gives each of these processes the device, or with an empty id none, so that it follows the default. `done` gets
     // what Windows says of them afterwards, and whether that is what was asked for: at least one has taken it, and
-    // none that Windows knows has another.
+    // none that Windows knows has another. What is asked for first is done first.
     virtual void Set(std::vector<DWORD> pids, std::wstring device, std::function<void(bool ok, const RoutesNow&)> done) = 0;
 };
 std::shared_ptr<AppRoutes> WindowsRoutes();

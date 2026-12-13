@@ -7,7 +7,9 @@
 #include <wrl/wrappers/corewrappers.h>
 
 #include <algorithm>
+#include <deque>
 #include <mutex>
+#include <utility>
 
 #include "audio/background.h"
 #include "audio/programs.h"
@@ -198,11 +200,42 @@ public:
         });
     }
     void Set(std::vector<DWORD> pids, std::wstring device, std::function<void(bool, const RoutesNow&)> done) override {
-        RunInBackground([pids = std::move(pids), device = std::move(device), done = std::move(done)]() mutable {
+        InTurn([pids = std::move(pids), device = std::move(device), done = std::move(done)] {
             const bool ok = SetRoutes(pids, device);
-            ui_thread::Post([ok, done = std::move(done), now = ReadRoutes(pids)] { done(ok, now); });
+            ui_thread::Post([ok, done, now = ReadRoutes(pids)] { done(ok, now); });
         });
     }
+
+private:
+    // In the order in which it was asked for, one piece at a time: of two devices for the same program, the later one
+    // has to be the one it ends up with. Holds no thread once everything is done.
+    void InTurn(std::function<void()> work) {
+        {
+            const std::lock_guard lock(line_->mutex);
+            line_->waiting.push_back(std::move(work));
+            if (std::exchange(line_->busy, true)) return;
+        }
+        RunInBackground([line = line_] {
+            for (;;) {
+                std::function<void()> next;
+                {
+                    const std::lock_guard lock(line->mutex);
+                    line->busy = !line->waiting.empty();
+                    if (!line->busy) return;
+                    next = std::move(line->waiting.front());
+                    line->waiting.pop_front();
+                }
+                next();
+            }
+        });
+    }
+
+    struct Line {
+        std::mutex mutex;
+        std::deque<std::function<void()>> waiting;
+        bool busy = false;
+    };
+    const std::shared_ptr<Line> line_ = std::make_shared<Line>();
 };
 
 }  // namespace
