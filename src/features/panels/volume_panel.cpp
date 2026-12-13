@@ -1,10 +1,13 @@
 #include "features/panels/volume_panel.h"
 
+#include <algorithm>
 #include <cmath>
 #include <map>
+#include <utility>
 
 #include "core/log.h"
 #include "core/tr.h"
+#include "features/panels/app_devices.h"
 #include "features/panels/volume_rows.h"
 #include "ui/canvas.h"
 #include "ui/controls.h"
@@ -26,6 +29,7 @@ constexpr wchar_t kSounds = 0xE995, kMuted = 0xE74F;
 // ---- strips
 
 constexpr float kStrip = 76, kStripGap = 2, kEdge = 8;
+constexpr float kDeviceHeight = 28;  // of the button below the others
 constexpr int kNameLines = 2;
 
 // Whose strip it is: a picture with the name under it, which has room for two lines whether it needs them or not, so that
@@ -89,6 +93,10 @@ public:
     std::function<void(float volume)> onVolume;  // in whole percents, which is what the strip says
     std::function<void(bool muted)> onMute;
 
+    // Whether there is room for the button of the output device. All strips have it or none, also those without a
+    // button, so that the faders are the same height.
+    void SetRoomBelow(bool room) { below_->SetVisible(room); }
+
 protected:
     Strip() : ListRow(0, Direction::Down) {
         SetWidth(kStrip);
@@ -110,6 +118,9 @@ protected:
         buttons_->SetMargin({0, 6, 0, 0});
         mute_ = &AddButton();
         mute_->onClick = [this] { Call(onMute, !muted_); };
+        below_ = &Add<View>();
+        below_->SetHeight(kDeviceHeight);
+        below_->SetMargin({0, 2, 0, 0});
     }
 
     IconButton& AddButton() {
@@ -145,6 +156,7 @@ protected:
     Label* percent_;
     Row* buttons_;
     IconButton* mute_;
+    View* below_;
 
 private:
     bool muted_ = false;
@@ -163,14 +175,24 @@ public:
 class ProgramStrip : public Strip {
 public:
     std::function<void(bool on)> onSolo;
+    void SetDevices(std::function<MenuButton::Menu()> menu) { device_->menu = std::move(menu); }
 
     ProgramStrip() {
         solo_ = &AddButton();
         solo_->SetIconText(kSoloIcon);
         solo_->onClick = [this] { Call(onSolo, !solo_->Filled()); };
+        device_ = &below_->Add<MenuButton>();
+        device_->SetQuiet(true);
     }
 
-    void Bind(const VolumeRow& row) {
+    void Bind(const VolumeRow& row, const DeviceFace& face) {
+        device_->SetVisible(row.device.known);
+        device_->SetGlyph(face.glyph);
+        device_->SetTip(face.tip);
+        // Faint at the default, which is nothing to look at; and not in the accent colour where no sound goes.
+        device_->SetInk(face.state == DeviceFace::State::Own    ? std::optional<Color>(theme::Accent().bright)
+                        : face.state == DeviceFace::State::Away ? std::optional<Color>(theme::kTextDim)
+                                                                : std::nullopt);
         if (row.system) head_->SetGlyph(kBell);
         else head_->SetProgram(row.path);
         Show(row.name, row.volume, row.muted, !row.silenced);
@@ -187,6 +209,7 @@ public:
 
 private:
     IconButton* solo_;
+    MenuButton* device_;
 };
 
 // Between the device and the programs.
@@ -211,18 +234,21 @@ protected:
 class VolumePanel : public Panel {
 public:
     VolumePanel(Services& services, std::shared_ptr<audio::Sessions> sessions, std::shared_ptr<SoloStatus> solo,
+                std::shared_ptr<Outputs> outputs, std::shared_ptr<audio::AppRoutes> routes,
                 std::function<audio::VolumeEndpoint()> find)
         : Panel(services, {.id = L"volume",
                            .title = Str::AppVolume,
                            .railName = Str::RailAppVolume,
                            .glyph = kEqualizer,
                            .intent = Intent::Control,
-                           .size = {Width(6), 400},
-                           .least = {Width(2), 280},
+                           .size = {Width(6), 430},
+                           .least = {Width(2), 300},
                            .refresh = 0.033f,
                            .openAtFirst = true}),
           sessions_(std::move(sessions)),
           solo_(std::move(solo)),
+          outputs_(std::move(outputs)),
+          routes_(std::move(routes)),
           master_(std::move(find)) {}
 
     std::unique_ptr<View> CreateView() override {
@@ -254,8 +280,18 @@ public:
         rows_.Reopen();
         asked_ = false;
         reading_ = 0;
+        where_.clear();
+        askingRoutes_ = routing_ = false;
         alive_ = std::make_shared<int>(0);
-        listening_ = sessions_->Subscribe(Alive([this](const audio::Listing& l) { Take(l, false); }));
+        listening_ = sessions_->Subscribe(Alive([this](const audio::Listing& l) {
+            Take(l, false);
+            FollowRoutes(l);
+        }));
+        outputsWatch_ = outputs_->Watch([this](const audio::OutputList& devices) {
+            devices_ = devices;
+            devicesKnown_ = true;
+            ShowPrograms();
+        });
         master_.Watch([this] { ReadDevice(); });
         soloWatch_ = solo_->Watch([this] { Read(false); });
         ShowDevice();
@@ -267,10 +303,12 @@ public:
         soloWatch_.reset();
         master_.Release();
         listening_.reset();
+        outputsWatch_.reset();
         alive_.reset();
         // Put away in the middle of a drag: what was set last still counts.
         if (!waiting_.empty()) Send({});
         sending_ = false;
+        while (!toRoute_.empty()) SendRoute();
         device_ = nullptr;
         divider_ = nullptr;
         list_ = nullptr;
@@ -308,8 +346,12 @@ private:
 
     // ---- the programs
 
-    // Someone is pointing at the strips or dragging one of their faders: they stay where they are.
-    bool Held() const { return list_->Hovered() || (list_->GetScene() && list_->GetScene()->Captured()); }
+    // Someone is pointing at the strips, dragging one of their faders or choosing from the list of one: they stay where
+    // they are.
+    bool Held() const {
+        const Scene* scene = list_->GetScene();
+        return list_->Hovered() || (scene && (scene->Captured() || scene->Popup()));
+    }
 
     void Read(bool front) {
         ++reading_;
@@ -335,9 +377,11 @@ private:
         divider_->SetVisible(!noDevice);
         if (noDevice) nothing_->Set(Tr(Str::NoOutputDevices));
         else if (none) nothing_->Set(Tr(Str::NoAppsUsingAudio));
+        device_->SetRoomBelow(routesPossible_);
         list_->Sync<ProgramStrip>(rows_.Rows(), [](const VolumeRow& r) { return r.key; },
                                   [this](ProgramStrip& strip, const VolumeRow& r) {
-                                      strip.Bind(r);
+                                      strip.SetRoomBelow(routesPossible_);
+                                      strip.Bind(r, FaceOf(devicesKnown_ ? r.device : AppDevice(), devices_, named_));
                                       if (strip.onVolume) return;  // it is for the same program as long as it lives
                                       strip.onVolume = [this, key = r.key](float volume) { Change(rows_.SetVolume(key, volume)); };
                                       strip.onMute = [this, key = r.key](bool muted) { Change(rows_.SetMuted(key, muted)); };
@@ -346,6 +390,7 @@ private:
                                           if (on) solo_->Start(key, window);
                                           else solo_->End(window);
                                       };
+                                      strip.SetDevices([this, key = r.key] { return Devices(key); });
                                   });
     }
 
@@ -375,6 +420,76 @@ private:
         rows_.Sent(sessions_->Apply(std::move(changes), std::move(done)));
     }
 
+    // ---- the output devices of the programs
+
+    // Windows is asked again when a program has come or gone, or one plays somewhere else than before. There is nothing
+    // that tells when somebody changes it elsewhere; while the program plays, that moves its session.
+    void FollowRoutes(const audio::Listing& l) {
+        std::vector<std::pair<DWORD, std::wstring>> where;
+        for (const audio::Session& s : l.sessions)
+            if (!s.system) where.emplace_back(s.pid, s.device);
+        std::sort(where.begin(), where.end());
+        if (where == where_) return;
+        where_ = std::move(where);
+        AskRoutes();
+    }
+
+    // One question at a time. What was asked before something changed is asked again, and not shown.
+    void AskRoutes() {
+        askAgain_ = askingRoutes_;
+        if (std::exchange(askingRoutes_, true)) return;
+        std::vector<DWORD> pids;
+        for (const auto& [pid, device] : where_)
+            if (pids.empty() || pids.back() != pid) pids.push_back(pid);
+        routes_->Read(std::move(pids), [this, alive = std::weak_ptr<int>(alive_)](const audio::RoutesNow& now) {
+            if (alive.expired()) return;
+            askingRoutes_ = false;
+            if (askAgain_) return AskRoutes();
+            routesPossible_ = now.possible;
+            named_ = now.named;
+            rows_.SetRoutes(now.routes);
+            ShowPrograms();
+        });
+    }
+
+    MenuButton::Menu Devices(const std::wstring& key) {
+        for (const VolumeRow& r : rows_.Rows()) {
+            if (r.key != key) continue;
+            DeviceMenu menu = MenuOf(r.device, devices_, named_);
+            return {std::move(menu.choices), menu.selected, [this, key, ids = std::move(menu.ids)](int i) { SetDevice(key, ids[i]); }};
+        }
+        return {};
+    }
+
+    // Shown at once; it stays unless nothing comes of it.
+    void SetDevice(const std::wstring& key, const std::wstring& id) {
+        const std::vector<DWORD> pids = rows_.SetDevice(key, id);
+        if (pids.empty()) return;
+        Moving& m = toRoute_[key];
+        m = {id, pids};
+        for (const VolumeRow& r : rows_.Rows())
+            if (r.key == key) m.name = r.name, m.path = r.path;
+        ShowPrograms();
+        if (!routing_) SendRoute();
+    }
+
+    void SendRoute() {
+        const auto first = toRoute_.begin();
+        const std::wstring key = first->first;
+        const Moving m = std::move(first->second);
+        toRoute_.erase(first);
+        routing_ = true;
+        ui::Notice failed{m.name, Tr(Str::CouldNotSwitch), m.path, kSpeakers, ui::Notice::Tone::Quiet, services_.shell.Foreground()};
+        routes_->Set(m.pids, m.device, [this, key, failed, notices = &services_.notices, alive = std::weak_ptr<int>(alive_)](bool ok, const audio::RoutesNow&) {
+            if (!ok) notices->Show(failed);
+            if (alive.expired()) return;
+            routing_ = false;
+            if (!toRoute_.contains(key)) rows_.DeviceSet(key);  // else another has been chosen meanwhile
+            AskRoutes();
+            if (!toRoute_.empty()) SendRoute();
+        });
+    }
+
     // ---- the device
 
     void ReadDevice() {
@@ -399,6 +514,8 @@ private:
 
     const std::shared_ptr<audio::Sessions> sessions_;
     const std::shared_ptr<SoloStatus> solo_;
+    const std::shared_ptr<Outputs> outputs_;
+    const std::shared_ptr<audio::AppRoutes> routes_;
     audio::MasterVolume master_;
 
     // What was last known stays from one view to the next, and is corrected a moment after it is shown: better than
@@ -412,6 +529,9 @@ private:
         float volume = 0;
         bool muted = false;
     } shown_;
+    audio::OutputList devices_, named_;  // those that are there, and those that programs have
+    bool devicesKnown_ = false;
+    bool routesPossible_ = true;  // until Windows says that it is not
 
     // Only with a view.
     DeviceStrip* device_ = nullptr;
@@ -426,13 +546,25 @@ private:
     int reading_ = 0;       // answers on their way
     bool sending_ = false;  // a change is on its way
     std::map<std::wstring, audio::Change> waiting_;  // by session
+    std::shared_ptr<void> outputsWatch_;
+    std::vector<std::pair<DWORD, std::wstring>> where_;  // which process plays on which device, as Windows was last asked about them
+    bool askingRoutes_ = false, askAgain_ = false;
+    struct Moving {
+        std::wstring device;
+        std::vector<DWORD> pids;
+        std::wstring name, path;  // of the program, to say that it did not work
+    };
+    std::map<std::wstring, Moving> toRoute_;  // by program: what has been chosen and not sent yet
+    bool routing_ = false;                    // one is on its way
 };
 
 }  // namespace
 
 std::unique_ptr<Panel> MakeVolumePanel(Services& services, std::shared_ptr<audio::Sessions> sessions,
-                                       std::shared_ptr<SoloStatus> solo, std::function<audio::VolumeEndpoint()> find) {
-    return std::make_unique<VolumePanel>(services, std::move(sessions), std::move(solo), std::move(find));
+                                       std::shared_ptr<SoloStatus> solo, std::shared_ptr<Outputs> outputs,
+                                       std::shared_ptr<audio::AppRoutes> routes, std::function<audio::VolumeEndpoint()> find) {
+    return std::make_unique<VolumePanel>(services, std::move(sessions), std::move(solo), std::move(outputs), std::move(routes),
+                                         std::move(find));
 }
 
 }  // namespace mixbar

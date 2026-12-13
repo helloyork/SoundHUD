@@ -77,6 +77,11 @@ void VolumeRows::Update(const audio::Listing& list, double now, bool peaks, cons
 
         std::vector<const audio::Session*> sessions;
         for (const size_t i : p.sessions) sessions.push_back(&list.sessions[i]);
+        row->pids.clear();
+        for (const bool active : {true, false})
+            for (const audio::Session* s : sessions)
+                if (s->active == active && !s->system && std::find(row->pids.begin(), row->pids.end(), s->pid) == row->pids.end())
+                    row->pids.push_back(s->pid);
         const auto any = [&](auto is) { return solo && std::any_of(sessions.begin(), sessions.end(), [&](auto* s) { return is(*s); }); };
         row->solo = soloOn && any([&](const audio::Session& s) { return solo->Heard(s); });
         soloShown |= row->solo;
@@ -110,6 +115,7 @@ void VolumeRows::Update(const audio::Listing& list, double now, bool peaks, cons
             changed_ |= row.gone || !row.soundless;
             row.solo = row.soundless = true;
             row.gone = row.muted = row.silenced = false;
+            row.device = {};  // nothing is known about a program that has no sound
         } else {
             changed_ |= !row.gone;
             row.gone = true;
@@ -117,6 +123,7 @@ void VolumeRows::Update(const audio::Listing& list, double now, bool peaks, cons
         }
         row.active = false;
         row.level = 0;
+        row.pids.clear();
     }
     if (soloOn && !soloShown) {
         Entry& row = rows_.emplace_back();
@@ -157,7 +164,7 @@ void VolumeRows::Reopen() {
     frontKnown_ = peaksKnown_ = arranged_ = false;
     for (Entry& row : rows_) {
         row.level = 0;
-        row.active = false;
+        row.active = row.choosing = false;
     }
     std::erase_if(rows_, [](const Entry& r) { return r.gone; });
 }
@@ -202,6 +209,23 @@ void VolumeRows::Sent(uint64_t ticket) {
         row.unsent = false;
         row.ticket = ticket;
     }
+}
+
+void VolumeRows::SetRoutes(const audio::Routes& routes) {
+    for (Entry& row : rows_)
+        if (!row.choosing && !row.gone) row.device = DeviceOf(row.pids, routes);
+}
+
+std::vector<DWORD> VolumeRows::SetDevice(const std::wstring& key, const std::wstring& id) {
+    Entry* row = Find(key);
+    if (!row || !row->device.known || row->pids.empty() || (row->device.id == id && !row->device.mixed)) return {};
+    row->device = {true, id};
+    row->choosing = true;
+    return row->pids;
+}
+
+void VolumeRows::DeviceSet(const std::wstring& key) {
+    if (Entry* row = Find(key)) row->choosing = false;
 }
 
 }  // namespace mixbar

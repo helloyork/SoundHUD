@@ -28,6 +28,7 @@
 #include "core/tr.h"
 #include "core/ui_thread.h"
 #include "fake_outputs.h"
+#include "fake_routes.h"
 #include "fake_players.h"
 #include "fake_replay.h"
 #include "fake_volume.h"
@@ -103,6 +104,14 @@ bool Draw(const Shot& shot, const std::wstring& folder, int dpi) {
 
 // ---- App volume
 
+audio::OutputList UsualDevices() {
+    using audio::DeviceForm;
+    return {{L"1", Sample(L"Speakers", L"扬声器"), L"Realtek(R) Audio", DeviceForm::Speakers},
+            {L"2", Sample(L"Headphones", L"头戴式耳机"), L"3- WH-1000XM5", DeviceForm::Headphones},
+            {L"3", L"UHD Monitor", L"NVIDIA High Definition Audio", DeviceForm::Display},
+            {L"4", Sample(L"Digital Output", L"数字输出"), L"Realtek(R) Audio", DeviceForm::Digital}};
+}
+
 // Says about Solo what the picture needs.
 struct PaintedSolo : SoloStatus::Control {
     void Start(const std::wstring&, HWND) override {}
@@ -118,7 +127,22 @@ struct World {
     std::shared_ptr<SoloStatus> solo = std::make_shared<SoloStatus>();
     Microsoft::WRL::ComPtr<FakeVolume> volume = Microsoft::WRL::Make<FakeVolume>();
     audio::VolumeEndpoint device{volume, Sample(L"Speakers (Realtek(R) Audio)", L"扬声器 (Realtek(R) Audio)"), audio::DeviceForm::Speakers};
+    std::shared_ptr<FakeOutputs> system = std::make_shared<FakeOutputs>();
+    std::shared_ptr<FakeRoutes> routes = std::make_shared<FakeRoutes>();
 
+    World() {
+        system->Set(UsualDevices(), L"1");
+        routes->devices = UsualDevices();
+        // A device that apps can have and that is not there.
+        routes->devices.push_back({L"away", Sample(L"Headphones", L"耳机"), L"AirPods Pro", audio::DeviceForm::Headphones});
+    }
+    // The device of its own that the app with this number has.
+    void Give(int app, const std::wstring& id) { routes->kept[sessions->world[app].path] = id; }
+    std::unique_ptr<Panel> MakePanel(Surroundings& around) const {
+        for (const FakeSessions::Session& s : sessions->world) routes->programs[s.pid] = s.path;
+        return MakeVolumePanel(around.services, sessions, solo, std::make_shared<Outputs>(around.services, system), routes,
+                               [device = device] { return device; });
+    }
     void Add(const std::wstring& name, const std::wstring& path, float volume_, float peak, bool muted = false) {
         FakeSessions::Session& s = sessions->Play(path, static_cast<DWORD>(sessions->world.size() + 100));
         s.name = name;
@@ -146,10 +170,11 @@ struct World {
         Shot shot;
         shot.name = L"volume-" + name;
         shot.large = {900, 560};
-        shot.make = [w = *this](Surroundings& around) {
-            return MakeVolumePanel(around.services, w.sessions, w.solo, [device = w.device] { return device; });
+        shot.make = [w = *this](Surroundings& around) { return w.MakePanel(around); };
+        shot.run = [s = sessions, d = system] {
+            s->Pump();
+            d->Tell();
         };
-        shot.run = [s = sessions] { s->Pump(); };
         return shot;
     }
 };
@@ -209,9 +234,24 @@ ui::View* SecondStrip(PanelStage& stage) {
     return list && list->Content().Children().size() > 1 ? list->Content().Children()[1].get() : nullptr;
 }
 
+// A press on the button of the output device of this strip.
+void OpenDevices(PanelStage& stage, ui::View* strip) {
+    if (!strip) return;
+    const auto* button = FindView<ui::MenuButton>(*strip);
+    if (!button) return;
+    stage.Click(*button);
+    // And the pointer on an entry that is not the one that holds.
+    if (const ui::Layer* popup = stage.scene.Popup()) {
+        const ui::Rect r = popup->Bounds();
+        stage.scene.PointerMove({r.x + 40, r.y + 26 + 34});
+    }
+}
+
 std::vector<Shot> VolumeShots() {
     std::vector<Shot> shots;
-    shots.push_back(Programs(5).Make(L"usual"));
+    World usual = Programs(5);
+    usual.Give(1, L"2");
+    shots.push_back(usual.Make(L"usual"));
     shots.push_back(Programs(1).Make(L"one"));
     shots.push_back(ManyPrograms().Make(L"many"));
     // In the middle of them, with the pointer there: the bar, and a strip that lights up.
@@ -221,6 +261,42 @@ std::vector<Shot> VolumeShots() {
         stage.scene.PointerMove({list->WindowBounds().x + 40, list->WindowBounds().Center().y});
         list->ScrollTo(78 * 4);
     };
+    {
+        // Devices of their own for most, one of them unplugged, and one that Windows no longer knows.
+        World own = Programs(5);
+        own.Give(0, L"3");
+        own.Give(1, L"2");
+        own.Give(3, L"away");
+        own.Give(4, L"unknown");
+        shots.push_back(own.Make(L"devices"));
+        shots.push_back(own.Make(L"devices-hover"));
+        shots.back().pose = [](PanelStage& stage) {
+            if (ui::View* strip = SecondStrip(stage)) stage.scene.PointerMove(FindView<ui::MenuButton>(*strip)->WindowBounds().Center());
+        };
+        shots.push_back(own.Make(L"devices-list"));
+        shots.back().pose = [](PanelStage& stage) { OpenDevices(stage, SecondStrip(stage)); };
+        // The list of one whose device is not there.
+        World away = Programs(5);
+        away.Give(3, L"away");
+        shots.push_back(away.Make(L"devices-list-away"));
+        shots.back().pose = [](PanelStage& stage) { OpenDevices(stage, SecondStrip(stage)); };
+        World many = ManyPrograms();
+        audio::OutputList list;
+        for (int i = 0; i < 14; ++i)
+            list.push_back({std::to_wstring(i + 10), i % 3 == 0 ? Fmt(Sample(L"Output device with a name too long for a whole line %d (S/PDIF)", L"名字很长的输出设备，写满一整行还不够 %d (S/PDIF)"), i + 10)
+                                                                : Fmt(L"Line %d", i + 10),
+                            L"Focusrite Scarlett 18i20 USB Audio Interface (3rd Generation)", static_cast<audio::DeviceForm>(i % 7)});
+        many.system->Set(list, L"12");
+        many.routes->devices = list;
+        for (int i = 0; i < 20; ++i)
+            if (i % 2) many.Give(i, std::to_wstring(10 + i % 14));
+        shots.push_back(many.Make(L"devices-many"));
+        shots.back().pose = [](PanelStage& stage) { OpenDevices(stage, SecondStrip(stage)); };
+        // A Windows that keeps no device for an app.
+        World none = Programs(5);
+        none.routes->possible = false;
+        shots.push_back(none.Make(L"devices-impossible"));
+    }
     World muted = ManyPrograms();
     for (auto& s : muted.sessions->world) s.muted = true;
     muted.volume->muted = true;
@@ -243,7 +319,7 @@ std::vector<Shot> VolumeShots() {
         Shot shot = world.Make(L"held");
         shot.make = [world](Surroundings& around) {
             *world.sessions = *Programs(5).sessions;
-            return MakeVolumePanel(around.services, world.sessions, world.solo, [device = world.device] { return device; });
+            return world.MakePanel(around);
         };
         shot.pose = [world](PanelStage& stage) {
             const ui::Fader& fader = *FindView<ui::Fader>(*SecondStrip(stage));
@@ -286,10 +362,7 @@ struct Devices {
 
 std::vector<Shot> OutputShots() {
     using audio::DeviceForm;
-    const audio::OutputList usual = {{L"1", Sample(L"Speakers", L"扬声器"), L"Realtek(R) Audio", DeviceForm::Speakers},
-                                     {L"2", Sample(L"Headphones", L"头戴式耳机"), L"3- WH-1000XM5", DeviceForm::Headphones},
-                                     {L"3", L"UHD Monitor", L"NVIDIA High Definition Audio", DeviceForm::Display},
-                                     {L"4", Sample(L"Digital Output", L"数字输出"), L"Realtek(R) Audio", DeviceForm::Digital}};
+    const audio::OutputList usual = UsualDevices();
     const auto tile = [](PanelStage& stage, const wchar_t* id) -> ui::View* {
         const auto* tiles = FindView<ui::TileList>(*stage.content);
         return tiles ? tiles->RowFor(id) : nullptr;

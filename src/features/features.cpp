@@ -1,5 +1,6 @@
 #include "features/features.h"
 
+#include "audio/app_routes.h"
 #include "audio/sessions.h"
 #include "core/tr.h"
 #include "features/media.h"
@@ -53,7 +54,7 @@ void RegisterFeatures(Services& services, Actions& actions, Panels& panels, cons
     RegisterMedia(services, actions, players);
     RegisterMute(services, actions, sessions);
     const std::shared_ptr<SoloStatus> solo = RegisterSolo(services, actions, sessions);
-    panels.Add(MakeVolumePanel(services, sessions, solo));
+    panels.Add(MakeVolumePanel(services, sessions, solo, outputs, audio::WindowsRoutes()));
     panels.Add(MakeOutputPanel(services, outputs));
     panels.Add(MakeMediaPanel(services, players));
     const auto replay = std::make_shared<Replay>(services.settings);

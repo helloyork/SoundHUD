@@ -12,7 +12,7 @@ The rail on the left opens and closes panels; the first time the overlay opens, 
 
 | Panel | What it is for |
 | --- | --- |
-| App volume | A mixer: a fader for the master volume and one for each app, with the level shown in it, and Mute and Solo under it. Scroll on a fader to change it 1% at a time |
+| App volume | A mixer: a fader for the master volume and one for each app, with the level shown in it, and Mute and Solo under it. Scroll on a fader to change it 1% at a time. The button at the bottom gives the app an output device of its own, or Default |
 | Output devices | A tile for each device; a click switches to it. The button at the top right decides whether the device takes part in the wheel's switching |
 | Media | Play, change tracks, move through the track; the player the wheel controls is chosen on the title bar |
 | Sound history | When each app was heard in the last 60 seconds, with a button to mute it. Only loudness and times are kept, no sound |
