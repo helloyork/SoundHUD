@@ -278,7 +278,8 @@ function StripPoint([int]$strip, [string]$part, [double]$value = 0) {
         'fader' { return @(($left + 38), [int][Math]::Round($py + $faderBottom - 6 - ($faderHeight - 12) * $value)) }  # with a cap of 12
         'mute' { return @(($left + 20), ($py + 368)) }
         'solo' { return @(($left + 56), ($py + 368)) }
-        'device' { return @(($left + 38), ($py + 399)) }
+        'device' { return @(($left + 20), ($py + 399)) }
+        'group' { return @(($left + 56), ($py + 399)) }  # only there while the pointer is on the strip, or with a letter
         'entry' { return @(($left + 60), [int]($py + 413 + 27 + 34 * $value)) }  # of the list below that button
     }
 }
@@ -319,6 +320,15 @@ function Wait-OtherIcon($was) {
 }
 function Click-Mute([int]$strip) { $at = StripPoint $strip 'mute'; Click $at[0] $at[1] }
 function Click-Solo([int]$strip) { $at = StripPoint $strip 'solo'; Click $at[0] $at[1] }
+function Click-Group([int]$strip) { $at = StripPoint $strip 'group'; Click $at[0] $at[1] }
+# A or B on the title bar of the volume panel, once an app is in a group.
+function Click-Letter([string]$letter) { [void](StripPoint 1 'name'); Click ($px + $(if ($letter -eq 'A') { 460 } else { 490 })) ($py + 20) }
+# The groups as settings.json keeps them.
+function Check-Groups([string]$want) {
+    $read = { $ab = ([IO.File]::ReadAllText("$data\settings.json") | ConvertFrom-Json).ab; (@('a', 'b') | ForEach-Object { "$($_): $((@($ab.$_) | Where-Object { $_ } | ForEach-Object { $_.name }) -join ' ')" }) -join ', ' }
+    for ($i = 0; $i -lt 100 -and (& $read) -ne $want; ++$i) { Start-Sleep -Milliseconds 20 }
+    Check '      settings.json keeps the groups' ((& $read) -eq $want) (& $read)
+}
 
 try {
     # The wheel has the overlay and Solo; other sectors would reach what the user is listening to.
@@ -396,6 +406,26 @@ try {
     Check-Owed ''
     [void](LogSince)
     Hook 5 (GameWindow); Check 'the overlay is shown' (Seen)
+    Leave
+
+    Say '-- A/B: chat in A, music in B'
+    [Win]::Shot((Overlay), "$Work\4a-no-groups.png")
+    Say 'look  4a-no-groups.png must show: nothing of A/B, neither below the faders nor on the title bar'
+    Click-Group 1; Check-Groups 'a: chat, b: '
+    Click-Group 3; Click-Group 3; Check-Groups 'a: chat, b: music'
+    Expect 'putting them into groups mutes nobody' $all
+    Click-Letter A; Expect 'A on the title bar' @{ game = '1.000'; chat = '0.490'; music = '0.400 MUTED'; music2 = '0.200 MUTED' }
+    Leave; [Win]::Shot((Overlay), "$Work\4b-ab.png")
+    Say 'look  4b-ab.png must show: A filled on the title bar, A below chat in the accent color, B below music, and music dim'
+    Click-Letter B; Expect 'B' @{ game = '1.000'; chat = '0.490 MUTED'; music = '0.400'; music2 = '0.200' }
+    Click-Solo 3; Expect 'Solo on the strip of music' @{ game = '1.000 MUTED'; chat = '0.490 MUTED'; music = '0.400'; music2 = '0.200' }
+    Click-Letter A; Expect 'A: Solo goes along' @{ game = '1.000 MUTED'; chat = '0.490'; music = '0.400 MUTED'; music2 = '0.200 MUTED' }
+    Click-Solo 1; Expect 'Solo ends' @{ game = '1.000'; chat = '0.490'; music = '0.400 MUTED'; music2 = '0.200 MUTED' }
+    Click-Letter A; Expect 'A once more: everything back' $all
+    Check-Owed ''
+    Click-Letter B; Expect 'B' @{ game = '1.000'; chat = '0.490 MUTED'; music = '0.400'; music2 = '0.200' }
+    Click-Group 3; Expect 'music is taken out of B, which is empty then: everything back' $all
+    Click-Group 1; Click-Group 1; Check-Groups 'a: , b: '
     Leave
 
     Say '-- programs that come and go'
