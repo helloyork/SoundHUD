@@ -1,14 +1,14 @@
 # Windows logs off while Solo is on: nobody may stay muted, and what was open is open again. For a virtual machine (see
 # desk.ps1). In two parts, because the first one ends with the session:
 #
-#   check-logoff.ps1 -Bin <programs> -Out <folder>          turns Solo on and logs off
+#   check-logoff.ps1 -Bin <programs> -Out <folder>          turns Solo on and logs off; -Restart restarts the machine
 #   check-logoff.ps1 -Bin <programs> -Out <other> -After    in the next session of the same user
 #
 # Windows remembers a mute for each program by the path of its file, so both parts use the same copies of tone.exe. The
 # second one listens to them before Mixbar runs again: what is muted then was left so at the log-off. It mutes one itself
 # first, to see that Windows does remember.
 # ASCII only: Windows PowerShell reads a file without a byte order mark in the code page of the machine.
-param([Parameter(Mandatory)][string]$Bin, [Parameter(Mandatory)][string]$Out, [switch]$After)
+param([Parameter(Mandatory)][string]$Bin, [Parameter(Mandatory)][string]$Out, [switch]$After, [switch]$Restart)
 . "$PSScriptRoot\desk.ps1" -Bin $Bin -Out $Out
 $Tones = 'C:\Users\Public\mixbar-logoff'
 function Get-Tones { "music $(Get-Session $music.Id), chat $(Get-Session $chat.Id)" }
@@ -21,7 +21,7 @@ try {
     if (-not $After) {
         $null = Stop-Mixbar
         Set-Panels @('volume', 'who') @{ volume = 100, 60, 560, 400; who = 680, 60, 440, 420 }
-        Remove-Item "$MixbarData\mixbar.log" -ErrorAction SilentlyContinue
+        Remove-Item "$MixbarData\settings.json", "$MixbarData\mixbar.log" -ErrorAction SilentlyContinue
 
         # What Windows does without Mixbar: a program that was muted when it ended is muted when it runs again.
         $known = Start-Tone 'known' '--seconds 600 --hz 1100'
@@ -37,10 +37,7 @@ try {
         Use-Sector 2
         Wait-Tones 'music 1.000 MUTED, chat 1.000 MUTED' 'Solo mutes them'
         Say "$wrong wrong"
-        shutdown /l
-        Start-Sleep -Seconds 60
-        Say 'WRONG the session did not end'
-        return
+        Leave-Session -Restart:$Restart
     }
     Check 'Mixbar does not run yet' (-not (Get-Process mixbar -ErrorAction SilentlyContinue)) ''
     $known = Start-Tone 'known' '--seconds 600 --hz 1100'
