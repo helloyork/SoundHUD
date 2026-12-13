@@ -87,7 +87,7 @@ TEST(AppWheelHasEightSectorsWithShortNames) {
     const std::vector<std::wstring> ids = SectorIds(settings);
     const Actions none;
     const std::vector<wheel::Item> items = DescribeSectors(ids, none, nullptr);
-    const std::vector<std::wstring> names{L"输出设备", L"播放/暂停", L"Solo", L"静音应用", L"隐藏挂件", L"保存回放", L"叠层", L"发声记录"};
+    const std::vector<std::wstring> names{L"输出设备", L"播放/暂停", L"Solo", L"静音应用", L"隐藏挂件", L"保存回放", L"静音麦克风", L"发声记录"};
     CHECK(items.size() == names.size());
     for (size_t i = 0; i < items.size(); ++i)
         CHECK(items[i].label == names[i] && (items[i].glyph || !items[i].iconText.empty()) && InTheHouseStyle(names[i]));
@@ -121,7 +121,7 @@ TEST(AppSaysItInEnglish) {
     CHECK(words::CannotStart(L"D:\\x\\mixbar.log").find(L"D:\\x\\mixbar.log") != std::wstring::npos);
 
     const std::vector<wheel::Item> items = DescribeSectors(SectorIds(Store()), Actions(), nullptr);
-    const std::vector<std::wstring> names{L"Output", L"Play/pause", L"Solo", L"Mute app", L"Hide widgets", L"Save replay", L"Overlay", L"Sound history"};
+    const std::vector<std::wstring> names{L"Output", L"Play/pause", L"Solo", L"Mute app", L"Hide widgets", L"Save replay", L"Mute mic", L"Sound history"};
     CHECK(items.size() == names.size());
     for (size_t i = 0; i < items.size() && i < names.size(); ++i) CHECK(items[i].label == names[i]);
 }

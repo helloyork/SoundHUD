@@ -4,7 +4,6 @@
 
 #include "audio/background.h"
 #include "core/log.h"
-#include "core/tr.h"
 #include "core/ui_thread.h"
 
 namespace mixbar {
@@ -13,8 +12,6 @@ using audio::OutputDevice;
 using audio::OutputList;
 
 namespace {
-
-constexpr wchar_t kSpeakers = 0xE7F5;
 
 const OutputDevice* Find(const OutputList& list, const std::wstring& id) {
     for (const OutputDevice& d : list)
@@ -87,7 +84,7 @@ bool OutputChoice::Center(wheel::Center* center) const {
     if (!known_) return true;
     const OutputList list = Rotation();
     if (!pick_) {
-        *center = {L"—", Tr(devices_.empty() ? Str::NoDevices : Str::NoOtherDevices)};
+        *center = {L"—", Tr(devices_.empty() ? words_->noneShort : Str::NoOtherDevices)};
         return true;
     }
     const OutputDevice* d = Find(devices_, pick_->id);
@@ -117,7 +114,8 @@ OutputChoice::Decision OutputChoice::Release() const {
     return {Kind::Switch, Move(list, current, 1)};
 }
 
-ui::Notice OutputNotice(const OutputChoice::Decision& decision, const audio::SwitchResult& result, const OutputList& all) {
+ui::Notice OutputNotice(const OutputChoice::Decision& decision, const audio::SwitchResult& result, const OutputList& all,
+                        const DeviceWords& words) {
     using Kind = OutputChoice::Decision::Kind;
     ui::Notice n;
     n.title = OutputName(decision.device, all);
@@ -135,8 +133,8 @@ ui::Notice OutputNotice(const OutputChoice::Decision& decision, const audio::Swi
         }
         break;
     case Kind::NoDevices:
-        n.title = Tr(Str::NoOutputDevices);
-        n.glyph = kSpeakers;
+        n.title = Tr(words.none);
+        n.glyph = words.glyph;
         break;
     case Kind::OnlyOne: n.text = Tr(Str::NoOtherDevices); break;
     case Kind::AllSkipped: n.text = Tr(Str::OtherDevicesExcluded); break;
@@ -168,7 +166,7 @@ std::shared_ptr<OutputSystem> WindowsOutputs() {
 
 void Outputs::Switch(OutputChoice choice, HWND window, std::function<void(unsigned roles)> done) {
     system_->Run([choice = std::move(choice), window, done = std::move(done), system = system_, turn = turn_,
-                  notices = &services_.notices]() mutable {
+                  words = &words_, notices = &services_.notices]() mutable {
         std::lock_guard<std::mutex> hold(*turn);
         const OutputList all = system->List();
         choice.SetDevices(all);
@@ -177,10 +175,10 @@ void Outputs::Switch(OutputChoice choice, HWND window, std::function<void(unsign
         if (decision.kind == OutputChoice::Decision::Kind::Already) result.roles = decision.device.roles;
         if (decision.kind == OutputChoice::Decision::Kind::Switch) {
             result = system->MakeDefault(decision.device.id);
-            Log(L"output: switching to %ls %ls: default for roles %u, 0x%08X", audio::FullName(decision.device).c_str(),
-                decision.device.id.c_str(), result.roles, static_cast<unsigned>(result.error));
+            Log(L"%ls: switching to %ls %ls: default for roles %u, 0x%08X", words->section,
+                audio::FullName(decision.device).c_str(), decision.device.id.c_str(), result.roles, static_cast<unsigned>(result.error));
         }
-        ui::Notice notice = OutputNotice(decision, result, all);
+        ui::Notice notice = OutputNotice(decision, result, all, *words);
         notice.window = window;
         ui_thread::Post([notices, notice = std::move(notice), done = std::move(done), roles = result.roles] {
             notices->Show(notice);
@@ -191,7 +189,7 @@ void Outputs::Switch(OutputChoice choice, HWND window, std::function<void(unsign
 
 std::vector<std::wstring> Outputs::Skipped() const {
     std::vector<std::wstring> ids;
-    for (const json::Value& v : services_.settings.Root()[L"output"][L"skip"].Items())
+    for (const json::Value& v : services_.settings.Root()[words_.section][L"skip"].Items())
         if (std::wstring id = v.AsString(); !id.empty()) ids.push_back(std::move(id));
     return ids;
 }
@@ -208,7 +206,7 @@ void Outputs::SetSkipped(const std::wstring& id, bool skipped) {
     for (const std::wstring& other : Skipped())
         if (other != id) list.Append(other);
     if (skipped) list.Append(id);
-    services_.settings.Section(L"output").Set(L"skip", std::move(list));
+    services_.settings.Section(words_.section).Set(L"skip", std::move(list));
     services_.settings.SaveSoon();
 }
 
@@ -221,13 +219,13 @@ public:
     SwitchOutput(Services& services, std::shared_ptr<Outputs> outputs)
         : services_(services), outputs_(std::move(outputs)) {}
 
-    wheel::Item Describe(HWND) override { return {Tr(Str::WheelOutput), kSpeakers}; }
+    wheel::Item Describe(HWND) override { return {Tr(outputs_->Words().sector), outputs_->Words().glyph}; }
 
     // The devices are only looked up once there is scrolling, and then followed until the sector is left.
     // The first notch does not wait for them: the candidate appears when they are there.
     bool Scroll(int steps, wheel::Center* center) override {
         if (steps && !watch_) {
-            choice_ = OutputChoice(outputs_->Skipped());
+            choice_ = outputs_->Choice();
             watch_ = outputs_->Watch([this](const OutputList& devices) {
                 choice_.SetDevices(devices);
                 services_.sectorsChanged();
@@ -243,7 +241,7 @@ public:
     }
 
     void Run(HWND foreground) override {
-        OutputChoice choice = watch_ ? choice_ : OutputChoice(outputs_->Skipped());
+        OutputChoice choice = watch_ ? choice_ : outputs_->Choice();
         Dismiss();
         outputs_->Switch(std::move(choice), foreground);
     }
@@ -257,8 +255,12 @@ private:
 
 }  // namespace
 
+std::unique_ptr<SectorAction> MakeSwitchSector(Services& services, std::shared_ptr<Outputs> devices) {
+    return std::make_unique<SwitchOutput>(services, std::move(devices));
+}
+
 void RegisterOutput(Services& services, Actions& actions, std::shared_ptr<Outputs> outputs) {
-    actions.Add(L"output", std::make_unique<SwitchOutput>(services, std::move(outputs)));
+    actions.Add(L"output", MakeSwitchSector(services, std::move(outputs)));
 }
 
 }  // namespace mixbar

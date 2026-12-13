@@ -2,7 +2,7 @@
 
 ## Overlay
 
-Open the overlay with Win+Shift+X, the Overlay sector of the wheel or a click on the tray icon; press it again, press Esc or click an empty spot to put it away, and the focus goes back to the app it came from.
+Open the overlay with Win+Shift+X or a click on the tray icon, or with the Overlay sector, which can be put on [the wheel](wheel.md#sectors); press it again, press Esc or click an empty spot to put it away, and the focus goes back to the app it came from.
 
 The rail on the left opens and closes panels; the first time the overlay opens, the first three are open. Panels can be moved, resized and collapsed, and snap to the edges of the screen and to each other. Which panels are open, and where, is kept across restarts, separately for each size of screen. Buttons with only an icon, and the shorter names on the rail, show the whole name when the pointer rests on them.
 

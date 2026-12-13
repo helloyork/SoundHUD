@@ -5,6 +5,7 @@
 #include "audio/sessions.h"
 #include "core/tr.h"
 #include "features/media.h"
+#include "features/microphone.h"
 #include "features/mute.h"
 #include "features/output.h"
 #include "features/panels/media_panel.h"
@@ -56,6 +57,7 @@ void RegisterFeatures(Services& services, Actions& actions, Panels& panels, cons
     const auto players = std::make_shared<PlayerControl>(services);
     RegisterMedia(services, actions, players);
     RegisterMute(services, actions, sessions);
+    const MicrophoneParts microphone = RegisterMicrophone(services, actions);
     const std::shared_ptr<SoloStatus> solo = RegisterSolo(services, actions, sessions);
     panels.Add(MakeVolumePanel(services, sessions, solo, outputs, audio::WindowsRoutes()));
     panels.Add(MakeOutputPanel(services, outputs, audio::WindowsFormats()));

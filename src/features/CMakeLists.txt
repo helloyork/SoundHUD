@@ -11,3 +11,5 @@ target_sources(mixbar_features PRIVATE panels/listening.cpp panels/noise_panel.c
 target_sources(mixbar_features PRIVATE panels/settings_panel.cpp)
 # What has an end.
 target_sources(mixbar_features PRIVATE panels/timers_panel.cpp timers.cpp timers_system.cpp)
+# The microphone.
+target_sources(mixbar_features PRIVATE microphone.cpp push_to_talk.cpp)

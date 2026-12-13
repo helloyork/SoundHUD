@@ -1,6 +1,7 @@
 #include "app/actions.h"
 
 #include "core/tr.h"
+#include "features/microphone.h"
 #include "features/solo.h"
 #include "features/timers.h"
 
@@ -19,8 +20,8 @@ struct Plain {
     wheel::Item Item() const { return {.label = Tr(label), .glyph = glyph, .iconText = iconText}; }
 };
 
-// Clockwise from the top: the most used controls, one diagnostic entry, and the way to the overlay
-// and to getting the widgets out of sight. Glyphs are Segoe Fluent Icons code points that the Segoe MDL2 Assets of
+// Clockwise from the top: the most used controls, one diagnostic entry, and getting the widgets out of sight. The
+// overlay has a hotkey and the icon in the tray. Glyphs are Segoe Fluent Icons code points that the Segoe MDL2 Assets of
 // Windows 10 has as well. The one that comes with Windows 11 is newer and says nothing about that.
 const Plain kDefaults[] = {
     {L"output", Str::WheelOutput, 0xE7F5},         // Speakers
@@ -29,12 +30,14 @@ const Plain kDefaults[] = {
     {L"mute.foreground", Str::MuteApp, 0xE74F},  // Mute
     {L"widgets", Str::HideWidgets, 0xE77A},      // Unpin
     {L"replay.save", Str::SaveReplay, 0xE7C8},   // Record
-    {L"overlay", Str::Overlay, 0xE8A9},          // ViewAll
+    {L"mic.mute", Str::WheelMuteMicrophone, kMicOffGlyph},
     {L"who", Str::SoundHistory, 0xE81C},         // History
 };
 
 // Those that are only there when settings.json asks for them.
 const Plain kOthers[] = {
+    {L"overlay", Str::Overlay, 0xE8A9},          // ViewAll
+    {L"input", Str::WheelInput, kMicGlyph},
     {L"media.previous", Str::Previous, 0xE892},  // Previous
     {L"media.next", Str::Next, 0xE893},          // Next
     {L"mute.timed", Str::TimedMute, kTimedMuteGlyph},

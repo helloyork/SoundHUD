@@ -204,6 +204,15 @@ MIXBAR_STR(BeforeSwitching, L"{0} before switching", L"切换前的 {0}")
 MIXBAR_STR(FileNotThere, L"File not found", L"文件不存在")
 MIXBAR_STR(Silent, L"Silent", L"无声")
 MIXBAR_STR(Saved, L"Saved", L"已保存")
+// Microphone: the panel, the sectors of the wheel, what is said about it, and the widget
+MIXBAR_STR(Microphone, L"Microphone", L"麦克风")
+MIXBAR_STR(RailMicrophone, L"Mic", L"麦克风")
+MIXBAR_STR(NoMicrophone, L"No microphone", L"无麦克风")
+MIXBAR_STR(PushToTalk, L"Push to talk", L"按住说话")
+// The wheel's sectors, 84 DIPs wide.
+MIXBAR_STR(WheelMuteMicrophone, L"Mute mic", L"静音麦克风")
+MIXBAR_STR(WheelUnmuteMicrophone, L"Unmute mic", L"取消静音")
+MIXBAR_STR(WheelInput, L"Input", L"输入设备")
 // Settings
 MIXBAR_STR(OverlayBackground, L"Overlay background", L"叠层背景")
 MIXBAR_STR(Dim, L"Dim", L"变暗")
