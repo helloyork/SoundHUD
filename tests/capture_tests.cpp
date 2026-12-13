@@ -36,3 +36,9 @@ TEST(CaptureGivesInToWhoeverInsists) {
     while (times < 100 && patience.Take(now)) ++times;
     CHECK(times == 5);
 }
+TEST(CaptureKeepsTheSoundOfAMicrophoneWhole) {
+    const Ticks at = 1000 * kSecond, ms = kSecond / 1000;
+    CHECK(!IsMissing(at + 4 * ms + ms / 2, at, true) && !IsMissing(at - 5 * ms, at, true));  // as measured, without any loss
+    CHECK(IsMissing(at + 10 * ms - 4 * ms, at, true) && IsMissing(at + 10 * ms, at, true));  // a piece has been lost
+    CHECK(IsMissing(at + 3 * ms, at, false));  // an output says so itself; how much it is, the ring finds out
+}

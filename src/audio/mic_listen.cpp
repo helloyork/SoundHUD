@@ -314,11 +314,16 @@ void MicListen::Engine::Run() {
         }
         if (!capture || !render) {
             if (stop) break;
+            // The output first: a microphone is not opened, which Windows shows, while nobody can hear it. But that there is none
+            // is said before anything else.
             bool microphoneFailed = false;
             HRESULT hr = S_OK;
-            if (!capture && FAILED(hr = OpenIn())) CloseIn(), microphoneFailed = true;
-            if (SUCCEEDED(hr) && !render && FAILED(hr = OpenOut())) CloseOut();
-            // Nothing is recorded that cannot be heard, and nothing played that is not there.
+            if (ComPtr<IMMDevice> device; !capture) {
+                std::wstring id;
+                microphoneFailed = FAILED(hr = FindInput(microphone, eConsole, &device, &id));
+            }
+            if (SUCCEEDED(hr) && !render) hr = OpenOut();
+            if (SUCCEEDED(hr) && !capture) microphoneFailed = FAILED(hr = OpenIn());
             if (FAILED(hr)) CloseIn(), CloseOut(), ++failures;
             now.kind = SUCCEEDED(hr) ? ListenState::Kind::Running : Describe(hr, microphoneFailed);
             now.error = SUCCEEDED(hr) ? S_OK : hr;

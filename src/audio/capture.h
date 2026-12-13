@@ -110,4 +110,9 @@ private:
 // How long to wait before opening a source again that could not be opened, or broke, this many times running.
 DWORD RetryDelay(int failures);
 
+// Whether sound is missing before a piece of which a device says so, that came at `at` and not when it was `expected`. An
+// output is right about that. A microphone's driver may say it of sound that goes on without a break, and its times
+// waver by up to 4.5 ms; what it really loses are whole pieces of 10 ms.
+bool IsMissing(Ticks at, Ticks expected, bool microphone);
+
 }  // namespace mixbar::audio

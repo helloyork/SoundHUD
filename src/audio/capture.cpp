@@ -138,7 +138,7 @@ private:
     ComPtr<ISimpleAudioVolume> volume_;  // of our session; null for a program, which makes none, and for a microphone
     ComPtr<IAudioSessionControl> control_;
     ComPtr<VolumeListener> listener_;
-    bool program_ = false;
+    bool program_ = false, microphone_ = false;
     bool first_ = true;   // nothing has come yet since it was opened
     Ticks expected_ = 0;  // when the next piece should begin
 };
@@ -192,6 +192,7 @@ HRESULT Stream::OpenDevice(const CaptureSource& source) {
 HRESULT Stream::Open(const CaptureSource& source, std::function<void()> volumeChanged) {
     Close();
     program_ = source.kind == CaptureSource::Kind::Program;
+    microphone_ = source.FromMicrophone();
     HRESULT hr = S_OK;
     if (program_) {
         hr = ActivateProgram(source.pid, &client_);
@@ -254,7 +255,7 @@ HRESULT Stream::Drain(const Rings& rings) {
         if (flags & AUDCLNT_BUFFERFLAGS_TIMESTAMP_ERROR) at = first_ ? Now() : expected_;
         // The recording of a program has holes that nothing but the times of the pieces tells about, whenever it
         // begins or stops playing something; these times are exact to the tick otherwise.
-        const bool broken = first_ || program_ || (flags & AUDCLNT_BUFFERFLAGS_DATA_DISCONTINUITY);
+        const bool broken = first_ || program_ || ((flags & AUDCLNT_BUFFERFLAGS_DATA_DISCONTINUITY) && IsMissing(at, expected_, microphone_));
         const Frame* frames = flags & AUDCLNT_BUFFERFLAGS_SILENT ? nullptr : reinterpret_cast<const Frame*>(data);
         for (const std::shared_ptr<Ring>& ring : rings) ring->Append(at, frames, count, broken);
         if (FAILED(hr = capture_->ReleaseBuffer(count))) return hr;
@@ -298,6 +299,8 @@ DWORD RetryDelay(int failures) {
     if (failures <= 1) return 0;  // another device or format: what was there before is simply no longer right
     return std::min<DWORD>(100u << std::min(failures - 2, 5), 2000);
 }
+
+bool IsMissing(Ticks at, Ticks expected, bool microphone) { return !microphone || at - expected > kSecond / 200; }
 
 // ---------------------------------------------------------------- one source and its thread
 
