@@ -12,6 +12,7 @@
 
 #include <functional>
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -72,6 +73,9 @@ bool ComesBefore(const OutputDevice& a, const OutputDevice& b);
 // The devices that are plugged in and enabled, in that order. Empty when there are none or the audio
 // service does not answer. Blocks for a few milliseconds; COM must be initialised.
 OutputList ListOutputs();
+// One device by its id, also while it is unplugged or disabled, with no roles. Nothing if Windows does not know it any more.
+// Blocks like the above.
+std::optional<OutputDevice> FindOutput(const std::wstring& id);
 
 struct SwitchResult {
     unsigned roles = 0;  // the roles the device is the default for now, read back from the system
