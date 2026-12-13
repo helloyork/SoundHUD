@@ -97,6 +97,25 @@ TEST(OnlyTheSoundIsWrittenAndOnlyWhereThereIsAKey) {
     CHECK(!WriteSound(h.root, L"", false) && !WriteSound(h.root, L"..\\Settings", false));
 }
 
+// A program without an id of its own is known by its path: in the name of one key, with slashes, or in keys below each other.
+TEST(AProgramThatIsKnownByItsPathIsThereTooAndCanBeSwitched) {
+    Hive h;
+    const std::wstring shell = L"{1AC14E77-02E7-4E5D-B744-2EB1AE5198B7}\\WindowsPowerShell\\v1.0\\powershell.exe", notes = L"D:\\Notes\\notes.exe";
+    h.Text(kSettings + shell, L"SoundFile", L"");
+    RegCloseKey(h.Key(kSettings + notes));  // one that nothing has been changed for
+    h.Number(kSettings + L"D:\\Notes\\old.exe", L"Enabled", 0);
+    h.Number(kSettings + L"C:/Apps/chat.exe", L"Enabled", 1);
+    h.Number(kSettings + L"Suite", L"Enabled", 1);  // one that is both: a sender, and a part of the path of another
+    h.Number(kSettings + L"Suite\\mail.exe", L"Enabled", 1);
+    std::wstring all;
+    for (const Sender& s : ReadSenders(h.root)) all += s.id + (s.sound ? L" on;" : L" off;");
+    CHECK(all == L"C:/Apps/chat.exe on;" + notes + L" on;Suite on;Suite\\mail.exe on;" + shell + L" off;");
+    CHECK(WriteSound(h.root, shell, true) && h.All(kSettings + shell) == L"");
+    CHECK(WriteSound(h.root, notes, false) && h.All(kSettings + notes) == L"SoundFile=;");
+    CHECK(!WriteSound(h.root, L"D:\\Notes\\nobody.exe", false) && h.All(kSettings + L"D:\\Notes\\nobody.exe") == L"no key");
+    CHECK(!WriteSound(h.root, L"\\" + notes, false) && !WriteSound(h.root, notes + L"\\", false));
+}
+
 TEST(AnAppThatIsThereTwiceIsOneLineAndOneWithoutANameIsNone) {
     const std::vector<AppSound> apps = ToShow({
         {{L"zoom", true}, {L"Zoom", L"z.exe"}},

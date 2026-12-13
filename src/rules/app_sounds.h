@@ -2,9 +2,12 @@
 // under Settings > System > Notifications. Windows keeps it and obeys it; this only reads and flips it.
 //
 // It is in the user's registry, under Software\Microsoft\Windows\CurrentVersion\Notifications\Settings, in a key for each
-// sender that has ever been there. The text `SoundFile` is what is played: without it the usual sound, and when it is
-// empty, none. So Windows writes an empty one to switch the sound off and deletes it to switch it on, and so does this. It
-// is read anew for each notification. Nothing else is ever written, and no key is made.
+// sender that has ever been there. A program without an id is known by its path. That is the name of one key, with slashes,
+// or there is a key for each folder of it, below each other. Windows 10 does the second; on Windows 11 there are both.
+//
+// The text `SoundFile` is what is played: without it the usual sound, and when it is empty, none. So Windows writes an
+// empty one to switch the sound off and deletes it to switch it on, and so does this. It is read anew for each
+// notification. Nothing else is ever written, and no key is made.
 #pragma once
 
 #include <windows.h>
@@ -24,7 +27,7 @@ struct AppSound {
 
 // One sender as it is in the registry.
 struct Sender {
-    std::wstring id;
+    std::wstring id;  // the key, from Settings on
     bool sound = true;
 };
 // Those whose notifications are on at all. `user` is the user's registry, HKEY_CURRENT_USER outside of tests.

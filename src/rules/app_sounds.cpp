@@ -105,33 +105,45 @@ SenderFace FaceOf(const std::wstring& id) {
     return known.emplace(id, std::move(face)).first->second;
 }
 
+// The senders below a key; `path` is how to get there from the first one, and ends in a backslash.
+void AddSenders(HKEY key, const std::wstring& path, std::vector<Sender>& senders) {
+    wchar_t name[256];
+    for (DWORD i = 0;; ++i) {
+        DWORD length = ARRAYSIZE(name);
+        const LSTATUS result = RegEnumKeyExW(key, i, name, &length, nullptr, nullptr, nullptr, nullptr);
+        if (result == ERROR_NO_MORE_ITEMS) break;
+        Key one;
+        DWORD below = 0, values = 0;
+        if (result != ERROR_SUCCESS || RegOpenKeyExW(key, name, 0, KEY_READ, &one) != ERROR_SUCCESS ||
+            RegQueryInfoKeyW(one, nullptr, nullptr, nullptr, &below, nullptr, nullptr, &values, nullptr, nullptr, nullptr, nullptr) != ERROR_SUCCESS)
+            continue;
+        const std::wstring id = path + name;
+        // One without values that has others below it is a folder of their path, and nobody's.
+        if (values || !below) {
+            DWORD on = 1, size = sizeof(on);
+            wchar_t sound[2] = L"";
+            if (RegGetValueW(one, nullptr, L"Enabled", RRF_RT_REG_DWORD, nullptr, &on, &size) != ERROR_SUCCESS || on) {
+                size = sizeof(sound);
+                const LSTATUS read = RegGetValueW(one, nullptr, kSound, RRF_RT_REG_SZ, nullptr, sound, &size);
+                senders.push_back({id, read != ERROR_SUCCESS || *sound});  // one that does not fit is not empty
+            }
+        }
+        if (below && id.size() < MAX_PATH) AddSenders(one, id + L"\\", senders);
+    }
+}
+
 }  // namespace
 
 std::vector<Sender> ReadSenders(HKEY user) {
     std::vector<Sender> senders;
     Key all;
-    {
-        const as_user::Scope scope;
-        if (!scope || RegOpenKeyExW(user, kSettings, 0, KEY_READ, &all) != ERROR_SUCCESS) return senders;
-    }
-    wchar_t name[256];
-    for (DWORD i = 0;; ++i) {
-        DWORD length = ARRAYSIZE(name);
-        const LSTATUS result = RegEnumKeyExW(all, i, name, &length, nullptr, nullptr, nullptr, nullptr);
-        if (result == ERROR_NO_MORE_ITEMS) break;
-        if (result != ERROR_SUCCESS) continue;
-        DWORD on = 1, size = sizeof(on);
-        if (RegGetValueW(all, name, L"Enabled", RRF_RT_REG_DWORD, nullptr, &on, &size) == ERROR_SUCCESS && !on) continue;
-        wchar_t sound[2] = L"";
-        size = sizeof(sound);
-        const LSTATUS read = RegGetValueW(all, name, kSound, RRF_RT_REG_SZ, nullptr, sound, &size);
-        senders.push_back({name, read != ERROR_SUCCESS || *sound});  // one that does not fit is not empty
-    }
+    const as_user::Scope scope;
+    if (scope && RegOpenKeyExW(user, kSettings, 0, KEY_READ, &all) == ERROR_SUCCESS) AddSenders(all, L"", senders);
     return senders;
 }
 
 bool WriteSound(HKEY user, const std::wstring& id, bool on) {
-    if (id.empty() || id.find(L'\\') != std::wstring::npos) return false;
+    if (id.empty() || id.front() == L'\\' || id.back() == L'\\') return false;
     Key key;
     {
         const as_user::Scope scope;
