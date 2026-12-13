@@ -27,13 +27,23 @@ The wheel doesn't take the focus: the app in front goes on as before. If a UAC p
 | Left | Overlay | Opens or puts away the overlay |
 | Up left | Sound history | Opens the Sound history panel |
 
-The centre of the wheel shows the current output device and the master volume; sectors that are on are lit. `wheel.sectors` in `settings.json` changes the sectors, with Next and Previous to choose from as well; see [the settings file](settings.md).
+The centre of the wheel shows the current output device and the master volume; sectors that are on are lit. `wheel.sectors` in `settings.json` changes the sectors, with Next, Previous, Timed mute and Sleep timer to choose from as well; see [the settings file](settings.md).
 
 ## Solo
 
 While Solo is on, apps that were muted stay muted, and apps that start playing are muted too. When the app heard exits, Mixbar exits or you sign out of Windows, everything is as it was again; if Mixbar ends unexpectedly, the next start puts it back.
 
 Each fader in the App volume panel has a Solo button too, which starts, moves or ends Solo.
+
+## Timed mute and Sleep timer
+
+These two are not on the wheel at first; add `mute.timed` and `sleep.timer` to `wheel.sectors`. Letting go starts the timer with the time under its name, or cancels the one that runs. Scroll on the sector to choose another time, from 5 minutes to 2 hours; letting go then starts the timer with it, also when one runs already.
+
+**Timed mute** mutes the output device and unmutes it when the time is up. If another device becomes the default, that one is muted and the first gets its sound back. Unmuting the device anywhere else ends the timer. Nothing happens if the device is muted already. When Mixbar exits or you sign out of Windows, the device is unmuted.
+
+**Sleep timer**: when the time is up, the volume falls to nothing in half a minute, the players are paused, and the volume is put back to what it was. Turning the volume up while it falls cancels the timer. If an app still plays after that (a game, say, which can't be paused), the device is muted until you unmute it. The sleep timer goes on when Mixbar is started again before its time is up.
+
+Both go by the clock, also while the computer sleeps. A sleep timer whose time was up long before the computer woke is over, and changes nothing. If Mixbar ends unexpectedly, the next start puts back what is still missing.
 
 ## Known limitations
 

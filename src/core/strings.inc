@@ -152,6 +152,22 @@ MIXBAR_STR(ExclusiveMode, L"Exclusive mode", L"独占模式")
 MIXBAR_STR(CouldNotChangeFormat, L"Couldn't change the format", L"格式更改失败")
 // Media
 MIXBAR_STR(Auto, L"Auto", L"自动")
+// Timers: the panel, its two halves, which are sectors of the wheel as well, and the widget
+MIXBAR_STR(Timers, L"Timers", L"定时")
+MIXBAR_STR(MuteForAWhile, L"Mute for a while", L"临时静音")
+// The same on the wheel, where 84 DIPs are all there is.
+MIXBAR_STR(WheelMuteForAWhile, L"Timed mute", L"临时静音")
+MIXBAR_STR(SleepTimer, L"Sleep timer", L"睡眠定时")
+MIXBAR_STR(Countdown, L"Countdown", L"倒计时")
+MIXBAR_STR(Start, L"Start", L"开始")
+// {0} is a time with its unit: 14 min left, 45 s left.
+MIXBAR_STR(TimeLeft, L"{0} left", L"剩余 {0}")
+MIXBAR_STR(Shorter, L"Shorter", L"缩短")
+MIXBAR_STR(Longer, L"Longer", L"延长")
+MIXBAR_STR(AlreadyMuted, L"Already muted", L"已处于静音")
+MIXBAR_STR(PlaybackPaused, L"Playback paused", L"已暂停播放")
+// Somebody ended it before its time; Off above is for what is not on.
+MIXBAR_STR(TurnedOff, L"Off", L"已关闭")
 // Sound history and live sources
 MIXBAR_STR(PlayingNow, L"Playing now", L"正在发声")
 MIXBAR_STR(Since, L"Since {0}", L"自 {0} 起")

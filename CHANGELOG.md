@@ -18,6 +18,8 @@ Nothing has been released yet; everything below is new.
 - Hide widgets: hides all widgets, and shows them the next time. Hidden widgets stop completely, and stay hidden after a restart. While there are no widgets the sector says Add widget and opens the Widgets panel.
 - Save replay: while the replay buffer is on, saves the last 30 seconds of sound as a WAV file in the `Mixbar` folder in Music. While it is off nothing is recorded, the sector says Off, and letting go opens its panel.
 - Overlay and Sound history: open the overlay, or that panel directly.
+- Timed mute: mutes the output device for 5 minutes to 2 hours, then unmutes it; scroll on the sector to choose how long, and choose it again to cancel. If another device becomes the default, that one is muted and the first gets its sound back. If you unmute the device elsewhere, the timer is over. When Mixbar exits or you sign out of Windows, the device is unmuted; if Mixbar ends unexpectedly, the next start unmutes it. Not on the wheel at first: add `mute.timed` to `wheel.sectors`.
+- Sleep timer: after 5 minutes to 2 hours the volume falls to nothing in half a minute, what plays is paused, and the volume is put back to what it was. If something still plays after that, the device is muted until you unmute it. Turning the volume up while it falls cancels the timer. It goes by the clock, also while the computer sleeps, and goes on when Mixbar is started again. Not on the wheel at first: add `sleep.timer` to `wheel.sectors`.
 - `wheel.sectors` in `settings.json` changes the sectors; Next and Previous (`media.next`, `media.previous`) can be chosen as well.
 
 ### Overlay and panels

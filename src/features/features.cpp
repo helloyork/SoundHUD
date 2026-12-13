@@ -16,6 +16,7 @@
 #include "features/panels/who_panel.h"
 #include "features/replay.h"
 #include "features/solo.h"
+#include "features/timers.h"
 
 namespace mixbar {
 
@@ -58,6 +59,7 @@ void RegisterFeatures(Services& services, Actions& actions, Panels& panels, cons
     panels.Add(MakeVolumePanel(services, sessions, solo, outputs, audio::WindowsRoutes()));
     panels.Add(MakeOutputPanel(services, outputs, audio::WindowsFormats()));
     panels.Add(MakeMediaPanel(services, players));
+    RegisterTimers(services, actions, sessions);
     const auto replay = std::make_shared<Replay>(services.settings);
     RegisterReplay(services, actions, replay);
     const auto listening = std::make_shared<Listening>(sessions);

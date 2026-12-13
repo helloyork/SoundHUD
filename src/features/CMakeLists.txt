@@ -9,3 +9,5 @@ target_sources(mixbar_features PRIVATE panels/listening.cpp panels/noise_panel.c
     panels/time_words.cpp panels/who_panel.cpp)
 # How Mixbar itself is set up.
 target_sources(mixbar_features PRIVATE panels/settings_panel.cpp)
+# What has an end.
+target_sources(mixbar_features PRIVATE timers.cpp timers_system.cpp)
