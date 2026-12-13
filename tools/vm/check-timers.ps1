@@ -1,4 +1,4 @@
-# Mute for a while and the sleep timer, with real devices: what is muted and how loud it is at each moment, and that all of
+# Timed mute and the sleep timer, with real devices: what is muted and how loud it is at each moment, and that all of
 # it is given back at every end there is. For a virtual machine with two outputs or more (see desk.ps1), and with admin.ps1
 # running there. Mute and volume are read from Core Audio by desk.cs, which has none of Mixbar's code.
 #

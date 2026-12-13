@@ -398,7 +398,7 @@ function Test-Widgets {
 # ---- the countdown and the timers
 
 $timers = @{ x = 100; y = 300; w = 360; h = 268 }
-# 0 is Mute for a while, on the left, 1 the sleep timer.
+# 0 is Timed mute, on the left, 1 the sleep timer.
 function Click-Timer([int]$half, [string]$what) {
     $middle = $timers.x + 90 + 180 * $half
     switch ($what) {

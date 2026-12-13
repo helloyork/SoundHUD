@@ -37,7 +37,7 @@ const Plain kDefaults[] = {
 const Plain kOthers[] = {
     {L"media.previous", Str::Previous, 0xE892},  // Previous
     {L"media.next", Str::Next, 0xE893},          // Next
-    {L"mute.timed", Str::WheelMuteForAWhile, kTimedMuteGlyph},
+    {L"mute.timed", Str::TimedMute, kTimedMuteGlyph},
     {L"sleep.timer", Str::SleepTimer, kSleepGlyph},
 };
 

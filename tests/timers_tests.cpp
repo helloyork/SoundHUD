@@ -189,7 +189,7 @@ TEST(TimedMuteIsTakenBackWhenTheTimeIsUp) {
     b.CheckRecords();
     b.Start(kMute, 15);
     CHECK(b.Muted() && b.On(kMute) && b.mutes == 1);
-    CHECK(b.notices.shown.size() == 1 && b.notices.shown[0].title == Tr(Str::MuteForAWhile) && b.Said() == Tr(Str::Minutes, 15));
+    CHECK(b.notices.shown.size() == 1 && b.notices.shown[0].title == Tr(Str::TimedMute) && b.Said() == Tr(Str::Minutes, 15));
     CHECK(b.notices.shown[0].window == kWindow && b.notices.shown[0].tone == ui::Notice::Tone::Off);
     CHECK(!b.OwesNothing());
     b.Minutes(14.9);

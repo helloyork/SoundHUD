@@ -1,7 +1,7 @@
 // Two things with an end: the output device muted for a while, and a sleep timer. One object runs both, for the sectors
 // (`mute.timed`, `sleep.timer`), the panel (panels/timers_panel.h) and the widget (widgets/countdown.h) alike.
 //
-// Mute for a while mutes the default output device and unmutes it when the time is up. When another device becomes the
+// Timed mute mutes the default output device and unmutes it when the time is up. When another device becomes the
 // default one, that one is muted and the first gets its sound back. Whoever unmutes the device by other means ends the
 // timer, without a word. Nothing starts when the device is muted already: there would be nothing to give back.
 //

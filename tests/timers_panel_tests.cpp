@@ -37,7 +37,7 @@ struct Bench {
 
 TEST(TimersPanelChoosesTheMinutesOfEachTimer) {
     Bench b;
-    CHECK(b.Says(TimerKind::Mute) == (std::vector<std::wstring>{L"Mute for a while", L"15 min"}));
+    CHECK(b.Says(TimerKind::Mute) == (std::vector<std::wstring>{L"Timed mute", L"15 min"}));
     CHECK(b.Says(TimerKind::Sleep) == (std::vector<std::wstring>{L"Sleep timer", L"30 min"}));
     CHECK(b.Steps(TimerKind::Mute).size() == 2 && b.Steps(TimerKind::Mute)[0]->Tip() == L"Shorter" && b.Steps(TimerKind::Mute)[1]->Tip() == L"Longer");
 

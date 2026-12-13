@@ -47,7 +47,7 @@ bool PlaysOn(const std::wstring& device, const audio::Listing& list) {
 
 }  // namespace
 
-const std::wstring& NameOf(TimerKind kind) { return Tr(kind == TimerKind::Mute ? Str::MuteForAWhile : Str::SleepTimer); }
+const std::wstring& NameOf(TimerKind kind) { return Tr(kind == TimerKind::Mute ? Str::TimedMute : Str::SleepTimer); }
 
 // ---- the time, as it is shown
 
@@ -630,7 +630,7 @@ public:
     }
 
 private:
-    const std::wstring& Label() const { return Tr(kind_ == TimerKind::Mute ? Str::WheelMuteForAWhile : Str::SleepTimer); }
+    const std::wstring& Label() const { return NameOf(kind_); }
 
     Services& services_;
     const std::shared_ptr<Open> open_;
