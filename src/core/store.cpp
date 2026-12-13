@@ -6,6 +6,7 @@
 #include <optional>
 #include <utility>
 
+#include "core/as_user.h"
 #include "core/log.h"
 #include "core/ui_thread.h"
 
@@ -23,8 +24,11 @@ constexpr DWORD kBetweenTriesMs = 20;
 
 constexpr int kMostAside = 99;
 
-// On failure GetLastError says why.
+// All of these touch the file as the user (core/as_user.h). On failure GetLastError says why.
+
 bool ReadAll(const std::wstring& path, std::string* out) {
+    const as_user::Scope user;
+    if (!user) return false;
     HANDLE f = CreateFileW(path.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr,
                            OPEN_EXISTING, 0, nullptr);
     if (f == INVALID_HANDLE_VALUE) return false;
@@ -41,6 +45,8 @@ bool ReadAll(const std::wstring& path, std::string* out) {
 }
 
 bool WriteAll(const std::wstring& path, const std::string& data) {
+    const as_user::Scope user;
+    if (!user) return false;
     HANDLE f = CreateFileW(path.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, 0, nullptr);
     if (f == INVALID_HANDLE_VALUE) return false;
     DWORD wrote = 0;
@@ -53,12 +59,24 @@ bool WriteAll(const std::wstring& path, const std::string& data) {
 }
 
 bool Replace(const std::wstring& from, const std::wstring& to) {
+    const as_user::Scope user;
+    if (!user) return false;
     for (int i = 1;; ++i) {
         if (MoveFileExW(from.c_str(), to.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)) return true;
         const DWORD error = GetLastError();
         if (i == kTries || (error != ERROR_ACCESS_DENIED && error != ERROR_SHARING_VIOLATION)) return false;
         Sleep(kBetweenTriesMs);
     }
+}
+
+// Never over one that is there.
+bool Copy(const std::wstring& from, const std::wstring& to) {
+    const as_user::Scope user;
+    return user && CopyFileW(from.c_str(), to.c_str(), TRUE);
+}
+
+void Remove(const std::wstring& path) {
+    if (const as_user::Scope user; user) DeleteFileW(path.c_str());
 }
 
 }  // namespace
@@ -83,7 +101,7 @@ struct Store::Writer {
     bool PutAside() {
         for (int i = 1; i <= kMostAside; ++i) {
             const std::wstring aside = path + L".bak" + (i > 1 ? std::to_wstring(i) : L"");
-            if (CopyFileW(path.c_str(), aside.c_str(), TRUE)) {
+            if (Copy(path, aside)) {
                 Log(L"%ls holds what Mixbar has not written; kept as %ls", path.c_str(), aside.c_str());
                 return true;
             }
@@ -105,7 +123,7 @@ struct Store::Writer {
         if (!WriteAll(temp, text) || (ReadAll(path, &there) && there != written && !PutAside()) || !Replace(temp, path)) {
             const DWORD error = GetLastError();
             Log(L"could not write %ls (%u)", path.c_str(), error);
-            DeleteFileW(temp.c_str());
+            Remove(temp);
             SetLastError(error);
             return false;
         }

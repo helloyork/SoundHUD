@@ -18,6 +18,8 @@ add_executable(mixbar WIN32
 target_link_libraries(mixbar PRIVATE wheel mixbar_core mixbar_audio mixbar_ui mixbar_overlay mixbar_features mixbar_widgets
     d2d1 dwrite imm32 shell32 user32 gdi32)
 target_include_directories(mixbar PRIVATE ${PROJECT_SOURCE_DIR}/res)  # for the icon
+# The DLLs it imports come from System32 as well as those it loads later (see wWinMain): LOAD_LIBRARY_SEARCH_SYSTEM32.
+target_link_options(mixbar PRIVATE /DEPENDENTLOADFLAG:0x800)
 
 # The installer, which carries the mixbar.exe above.
 add_subdirectory(setup)

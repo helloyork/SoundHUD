@@ -681,6 +681,10 @@ int Run(HINSTANCE instance, wheel::Renderer renderer, const Checks& checks) {
 int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     using namespace mixbar;
 
+    // DLLs come from System32. By default Windows goes on to look in the folders of PATH, which the user's programs can add
+    // to, also for the elevated Mixbar that the task starts: a DLL found there would run with full rights.
+    SetDefaultDllDirectories(LOAD_LIBRARY_SEARCH_SYSTEM32);
+
     int argc = 0;
     wchar_t** argv = CommandLineToArgvW(GetCommandLineW(), &argc);
     std::vector<std::wstring> args;

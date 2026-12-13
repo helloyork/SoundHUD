@@ -178,6 +178,21 @@ TEST(SetupStopsWhenMixbarWillNotEnd) {
     CHECK(Uninstall(w.machine, w.tasks, kPlaces).failed == Outcome::Step::EndMixbar && w.tasks.task);
 }
 
+TEST(SetupDoesNothingWithoutAPlaceToPutIt) {
+    World w;
+    const setup::Request request{Request::What::Install, kUser, true};
+    const Outcome noMenu = setup::Install(w.machine, w.tasks, {kPlaces.folder, L""}, request, L"0.2.0");
+    CHECK(noMenu.failed == Outcome::Step::Shortcut && noMenu.error == HRESULT_FROM_WIN32(ERROR_PATH_NOT_FOUND));
+    CHECK(setup::Install(w.machine, w.tasks, {L"", kPlaces.shortcut}, request, L"0.2.0").failed == Outcome::Step::Folder);
+    CHECK(w.NothingInstalled() && w.machine.log.empty());
+
+    // Uninstalling takes away what can be found, and says that the entry in the Start menu stays.
+    CHECK(w.Install().Ok());
+    CHECK(Uninstall(w.machine, w.tasks, {L"", kPlaces.shortcut}).failed == Outcome::Step::Remove && w.tasks.task);
+    CHECK(Uninstall(w.machine, w.tasks, {kPlaces.folder, L""}).failed == Outcome::Step::Shortcut);
+    CHECK(!w.machine.Exists(kPlaces.folder) && !w.tasks.task && !w.machine.entry);
+}
+
 TEST(SetupUninstallTakesAwayAllOfIt) {
     World w;
     CHECK(w.Install().Ok());
