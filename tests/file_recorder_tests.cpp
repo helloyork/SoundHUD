@@ -1,6 +1,8 @@
 // A WAV file that grows: whole at every moment, also when the disk is full. Written to a folder of the tests' own.
 #include "audio/file_recorder.h"
 
+#include <algorithm>
+#include <cmath>
 #include <cstring>
 
 #include "audio/wav.h"
@@ -142,6 +144,46 @@ TEST(AGrowingFileIsNeverLongerThanItCanSay) {
     std::memcpy(&riff, &header[4], 4);
     std::memcpy(&data, &header[kWavHeaderBytes - 4], 4);
     CHECK(riff == bytes - 8 && data == bytes - kWavHeaderBytes);
+}
+
+TEST(HolesInARecordingDoNotClick) {
+    // A tone with what a microphone does when it wakes up: 23 ms of sound, 9 ms of nothing, and it goes on.
+    std::vector<Frame> tone(kRate / 5);
+    for (size_t i = 0; i < tone.size(); ++i) tone[i].left = tone[i].right = 0.5f * std::cos(static_cast<float>(i) * 2 * 3.14159265f * 1000 / kRate);
+    std::vector<Frame> holed = tone;
+    const size_t from = 23 * 48, to = 32 * 48, edge = 5 * 48;
+    std::fill(holed.begin() + from, holed.begin() + to, Frame{});
+    const auto steepest = [](const std::vector<Frame>& s) {
+        float most = std::fabs(s[0].left);
+        for (size_t i = 1; i < s.size(); ++i) most = std::max(most, std::fabs(s[i].left - s[i - 1].left));
+        return most;
+    };
+    CHECK(steepest(holed) > 0.4f);
+    std::vector<Frame> soft = holed;
+    SoftenHoles(soft.data(), soft.size());
+    CHECK(steepest(soft) < 0.07f);  // as steep as the tone itself
+    // Everything else is what it was: no word is cut off.
+    CHECK(std::equal(soft.begin() + edge, soft.begin() + from - edge, tone.begin() + edge));
+    CHECK(std::equal(soft.begin() + to + edge, soft.end(), tone.begin() + to + edge));
+    CHECK(std::fabs(soft[edge / 2].left - tone[edge / 2].left / 2) < 0.01f);
+
+    // Sound that passes through zero has no holes, and silence stays what it is.
+    std::vector<Frame> zeros(1000, Frame{0.25f, 0.25f});
+    for (size_t i = 300; i < 1000; i += 100) zeros[i] = {};
+    const std::vector<Frame> same = zeros;
+    SoftenHoles(zeros.data(), zeros.size());
+    CHECK(std::equal(zeros.begin() + edge, zeros.end(), same.begin() + edge) && zeros[0] == Frame{});
+    std::vector<Frame> nothing(1000);
+    SoftenHoles(nothing.data(), nothing.size());
+    CHECK(nothing == std::vector<Frame>(1000));
+    SoftenHoles(nullptr, 0);
+    // Two holes so close to each other that the sound in between is all edge; and one at the end.
+    std::vector<Frame> close(1000, Frame{0.5f, 0.5f});
+    std::fill(close.begin() + 400, close.begin() + 500, Frame{});
+    std::fill(close.begin() + 600, close.begin() + 700, Frame{});
+    std::fill(close.begin() + 900, close.end(), Frame{});
+    SoftenHoles(close.data(), close.size());
+    CHECK(steepest(close) < 0.01f);
 }
 
 TEST(AFileIsWrittenUpToWhatHasCome) {

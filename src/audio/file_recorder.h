@@ -2,8 +2,9 @@
 //
 // The file is a WAV file like those of replays (wav.h), and a whole one at any moment: what its header says is in it is
 // brought up to date twice a second, after the sound has been written. Should Mixbar be ended by force, the last half
-// second is missing and nothing else is wrong. A second on the clock is a second in the file; while nothing can be recorded,
-// because the device is unplugged for example, that second is silence.
+// second is missing (in the first two seconds: all there is) and nothing else is wrong. A second on the clock is a second in the file; while nothing can be recorded,
+// because the device is unplugged for example, that second is silence. Holes that are there while the device wakes up do not
+// click (SoftenHoles).
 #pragma once
 
 #include <windows.h>
@@ -53,6 +54,14 @@ private:
     uint32_t frames_ = 0;
     std::vector<uint8_t> bytes_;
 };
+
+// While a device wakes up, some of what it sends is missing, and in its place there is silence of some milliseconds. Sound
+// that stops dead and starts again clicks. This lets it go and come within 5 ms at each such place, and come at the beginning:
+// nothing is cut off and nothing is moved. Pure.
+void SoftenHoles(Frame* sound, size_t count);
+// Seconds after the first sound in which that happens. Most of it is over after 0.1 s, but in one of four awakenings of a
+// virtual microphone there was another hole later, the last one after 1.6 s. A file is written from then on.
+constexpr double kWaking = 2;
 
 // Up to which position of a recording a file may be written at this moment: to its end, or, where nothing has come for
 // longer, up to a second ago. With `stop`, when it has been stopped at that time: up to then. Pure.

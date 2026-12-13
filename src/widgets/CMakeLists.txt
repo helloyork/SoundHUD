@@ -8,6 +8,8 @@ add_library(mixbar_widgets STATIC
     wave_view.cpp wave_miniature.cpp waveform.cpp setting_lines.cpp
     # What is left of the timers.
     outlines.cpp countdown.cpp
+    # Whether others can hear the microphone.
+    microphone.cpp
     # All of them on the screen: in windows of their own, and on the overlay to be moved and set up.
     outside.cpp frame.cpp card.cpp host.cpp panel.cpp)
 target_link_libraries(mixbar_widgets PUBLIC mixbar_core mixbar_audio mixbar_ui mixbar_overlay mixbar_features)

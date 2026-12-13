@@ -35,6 +35,7 @@
 #include "features/panels/settings_panel.h"
 #include "features/panels/volume_panel.h"
 #include "features/panels/who_panel.h"
+#include "microphone_at.h"
 #include "panel_stage.h"
 #include "ui/notice_card.h"
 #include "ui/panel_frame.h"
@@ -438,7 +439,7 @@ float DrawSettings(Sheet& sheet, Point at, Size size, float scale) {
         static std::deque<overlay::BackgroundChoice> chosen;  // for as long as the panels that tell them
         around.settings.Section(L"overlay").Set(L"background", L"blur");
         return MakeSettingsPanel(around.services, chosen.emplace_back(), std::make_shared<FakeReplay>(around.settings),
-                                 {.hasDiscreteGpu = [] { return true; }, .displayLanguage = [] { return std::wstring(L"en-US"); }});
+                                 IdleMicrophone(around.services), {.hasDiscreteGpu = [] { return true; }, .displayLanguage = [] { return std::wstring(L"en-US"); }});
     });
 }
 

@@ -3,92 +3,22 @@
 #include "audio/mic_mute.h"
 
 #include <algorithm>
-#include <atomic>
-#include <map>
-#include <mutex>
 #include <optional>
 
 #include "audio/devices.h"
 #include "audio/master_volume.h"
 #include "check.h"
-#include "fake_volume.h"
+#include "fake_mics.h"
 #include "posted.h"
 
 using namespace mixbar;
 using namespace mixbar::audio;
-using Microsoft::WRL::ComPtr;
 using Stage = MicHold::Stage;
 using Ids = std::vector<std::wstring>;
 
 namespace {
 
-constexpr GUID kSomebodyElse = {1, 2, 3, {4}};
-
 Mic Is(const wchar_t* id, bool muted, bool main = false) { return {id, main, muted}; }
-
-// Recording devices that can be plugged in and out. Each remembers its mute while it is away, as Windows does.
-class FakeMics : public MicSystem {
-public:
-    struct One {
-        ComPtr<FakeVolume> volume = Microsoft::WRL::Make<FakeVolume>();
-        bool main = false, there = true;
-    };
-    std::map<std::wstring, One> all;
-    std::atomic<int> listening = 0, finds = 0;
-
-    FakeVolume& operator[](const std::wstring& id) { return *all.at(id).volume.Get(); }
-    void Add(const wchar_t* id, bool main = false, bool muted = false) {
-        {
-            std::lock_guard<std::mutex> hold(lock_);
-            all[id].main = main;
-            all[id].volume->muted = muted;
-        }
-        Tell();
-    }
-    void Plug(const wchar_t* id, bool there) {
-        {
-            std::lock_guard<std::mutex> hold(lock_);
-            all.at(id).there = there;
-        }
-        Tell();
-    }
-    void ByHand(const wchar_t* id, bool muted) { (*this)[id].SetMute(muted, &kSomebodyElse); }
-    bool Muted(const wchar_t* id) { return (*this)[id].muted; }
-    size_t Registered() {
-        size_t n = static_cast<size_t>(listening.load());
-        for (auto& [id, one] : all) n += one.volume->Listeners();
-        return n;
-    }
-
-    std::vector<MicEndpoint> Find() override {
-        ++finds;
-        std::lock_guard<std::mutex> hold(lock_);
-        std::vector<MicEndpoint> found;
-        for (const auto& [id, one] : all)
-            if (one.there) found.push_back({id, one.main, one.volume});
-        return found;
-    }
-    std::shared_ptr<void> Listen(std::function<void()> changed) override {
-        {
-            std::lock_guard<std::mutex> hold(lock_);
-            changed_ = std::move(changed);
-        }
-        ++listening;
-        return std::shared_ptr<void>(this, [](void* self) { --static_cast<FakeMics*>(self)->listening; });
-    }
-
-private:
-    void Tell() {
-        std::function<void()> changed;
-        {
-            std::lock_guard<std::mutex> hold(lock_);
-            if (listening) changed = changed_;
-        }
-        if (changed) changed();
-    }
-    std::mutex lock_;
-    std::function<void()> changed_;
-};
 
 // A MicMute over made-up devices, and the record somebody keeps for it.
 struct Bench {
@@ -334,19 +264,20 @@ TEST(MicMuteTalk) {
         b.mute->Talk(false);
         CHECK(!b.mute->Talking() && b.mute->Muted());
     }
-    CHECK(b.writes == writes && (b.kept == MicHold{Stage::Muted, {L"headset"}}));
+    // Written once: that the one somebody had muted is to be muted again.
+    CHECK(b.writes == writes + 1 && (b.kept == MicHold{Stage::Muted, {L"headset"}, {L"calls"}}));
     // Muted by hand while the key is held; letting go of it then changes nothing.
     b.mute->Talk(true);
     CHECK(b.Set(true) == MicOutcome::Done && b.mute->Muted() && !b.mute->Talking());
     b.mute->Talk(false);
-    CHECK(b.mute->Muted() && (b.kept == MicHold{Stage::Muted, {L"headset"}}));
+    CHECK(b.mute->Muted() && (b.kept == MicHold{Stage::Muted, {L"headset"}, {L"calls"}}));
     // One plugged in while the key is held is muted with the others.
     b.mute->Talk(true);
     b.mics->Add(L"usb");
     CHECK(b.Until([&] { return b.mute->Mics().size() == 4; }));
     CHECK(!b.mics->Muted(L"usb"));
     b.mute->Talk(false);
-    CHECK(b.mics->Muted(L"usb") && (b.kept == MicHold{Stage::Muted, {L"headset", L"usb"}}));
+    CHECK(b.mics->Muted(L"usb") && (b.kept == MicHold{Stage::Muted, {L"headset", L"usb"}, {L"calls"}}));
     // The end of it, with the key held: everything as it was at the beginning.
     b.mute->Talk(true);
     b.mute->GiveBack();
@@ -373,10 +304,79 @@ TEST(MicMuteTalkEndsWithTheKeyEvenIfNothingCanBeKept) {
     b.mute->Talk(false);
     // The new one is open, as it was not muted from here; those that the key had opened are not.
     CHECK(!b.mute->Talking() && b.mics->Muted(L"headset") && b.mics->Muted(L"calls") && !b.mics->Muted(L"usb"));
-    CHECK((b.kept == MicHold{Stage::Muted, {L"headset"}}));
+    CHECK((b.kept == MicHold{Stage::Muted, {L"headset"}, {L"calls"}}));
     b.full = false;
     b.mute->GiveBack();
     CHECK(!b.mics->Muted(L"headset") && b.mics->Muted(L"calls"));
+}
+
+TEST(MicMuteKeepsWhatTheKeyOpensBeforeItIsOpen) {
+    Bench b;
+    b.mics->Add(L"headset", true);
+    b.mics->Add(L"calls", true, true);  // the user had muted it
+    b.Start();
+    CHECK(b.Set(true) == MicOutcome::Done);
+    b.full = true;
+    b.mute->Talk(true);  // what was muted from here is in what is kept, the other one is not
+    CHECK(!b.mics->Muted(L"headset") && b.mics->Muted(L"calls"));
+    b.mute->Talk(false);
+    CHECK(b.mics->Muted(L"headset"));
+    b.full = false;
+    int asked = 0;
+    b.onKeep = [&] {
+        ++asked;
+        CHECK(b.mics->Muted(L"calls") && b.mics->Muted(L"headset"));
+    };
+    b.mute->Talk(true);
+    CHECK(asked == 1 && !b.mics->Muted(L"calls") && !b.mics->Muted(L"headset"));
+    b.onKeep = {};
+    // Opened by hand as well, while it waits for the key: then that is how the user wants it.
+    b.mute->Talk(false);
+    b.mics->ByHand(L"calls", false);
+    CHECK(b.Until([&] { return b.kept.stage == Stage::Broken; }) && b.kept.lent.empty());
+    b.mute->GiveBack();
+    CHECK(b.Until([&] { return b.kept.Nothing(); }) && !b.mics->Muted(L"calls") && !b.mics->Muted(L"headset"));
+}
+
+TEST(MicMuteAfterMixbarWasKilledWhileTheKeyWasHeld) {
+    enum class Next { MutesAgain, MutesAgainAndCannotWrite, GivesBack, GivesBackAndCannotWrite, GivesBackLater };
+    for (const Next next : {Next::MutesAgain, Next::MutesAgainAndCannotWrite, Next::GivesBack, Next::GivesBackAndCannotWrite, Next::GivesBackLater}) {
+        Bench b;
+        b.mics->Add(L"headset", true);
+        b.mics->Add(L"calls", true, true);  // the user had muted it
+        b.mics->Add(L"webcam", false, true);
+        b.Start();
+        CHECK(b.Set(true) == MicOutcome::Done);
+        b.mute->Talk(true);
+        b.mute.reset();
+        CHECK(HandleUntil([&] { return b.Quiet(); }));
+        // Open, and nobody there to say so. But this is written down:
+        CHECK(!b.mics->Muted(L"headset") && !b.mics->Muted(L"calls") && (b.kept == MicHold{Stage::Muted, {L"headset"}, {L"calls"}}));
+
+        if (next == Next::GivesBackLater) b.mics->Plug(L"calls", false);
+        b.full = next == Next::MutesAgainAndCannotWrite || next == Next::GivesBackAndCannotWrite;
+        b.Start();
+        const auto watch = b.mute->Watch([] {});
+        if (next == Next::MutesAgain || next == Next::MutesAgainAndCannotWrite) {
+            // Nothing has to be written for that, so it does not matter whether that can be.
+            CHECK(b.Set(true) == MicOutcome::Done && b.mute->Muted() && b.mics->Muted(L"headset") && b.mics->Muted(L"calls"));
+            CHECK((b.kept == MicHold{Stage::Muted, {L"headset"}, {L"calls"}}));
+            b.full = false;
+            b.mute->GiveBack();
+        } else {
+            std::optional<MicOutcome> said;
+            b.mute->GiveBack([&](MicOutcome o) { said = o; });
+            CHECK(b.Until([&] { return said.has_value(); }) && said == MicOutcome::Done);
+            CHECK(!AllMuted(b.mute->AsFound()));
+        }
+        if (next == Next::GivesBackLater) {
+            CHECK((b.kept == MicHold{Stage::Open, {}, {L"calls"}}));
+            b.mics->Plug(L"calls", true);
+            CHECK(b.Until([&] { return b.mics->Muted(L"calls"); }));
+        }
+        CHECK(!b.mics->Muted(L"headset") && b.mics->Muted(L"calls") && b.mics->Muted(L"webcam"));  // as before it all
+        CHECK(b.mute->Hold().Nothing() && (b.full || b.kept.Nothing()));
+    }
 }
 
 TEST(MicMuteGoesOnAfterARestart) {
@@ -458,14 +458,16 @@ TEST(MicMuteMayBeDestroyedByWhatItCalls) {
 // ---------------------------------------------------------------- one device
 
 TEST(InputVolumeNeverOpensAMutedMicrophone) {
-    const ComPtr<FakeVolume> device = Microsoft::WRL::Make<FakeVolume>();
+    const Microsoft::WRL::ComPtr<FakeVolume> device = Microsoft::WRL::Make<FakeVolume>();
     device->muted = true;
     InputVolume volume([device] { return VolumeEndpoint{device, L"Fake"}; });
     CHECK(volume.Acquire() && volume.Percent() == 50 && volume.Muted());
     CHECK(volume.Step(5) && volume.Set(80) && volume.Percent() == 80);
     CHECK(volume.Muted());
     CHECK(volume.SetMuted(false) && !volume.Muted());
-    CHECK(!volume.Adjustable());  // this one does not say how far it goes
+    CHECK(volume.Adjustable());
+    device->fixed = true;
+    CHECK(!volume.Adjustable());
 }
 
 TEST(DevicesForRecordingHaveNamesAndFormsOfTheirOwn) {

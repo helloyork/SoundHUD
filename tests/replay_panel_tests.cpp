@@ -6,6 +6,7 @@
 #include "features/panels/replay_panel.h"
 #include "features/panels/settings_panel.h"
 #include "features/panels/time_words.h"
+#include "microphone_at.h"
 #include "panel_bench.h"
 
 using namespace mixbar;
@@ -436,7 +437,7 @@ TEST(ALengthChosenInTheSettingsIsFollowedByTheOpenPanel) {
     b.stage->Run(0.15);
     CHECK(b.Offers(L"保存最近 30 秒") && b.Records());
     overlay::BackgroundChoice background;
-    const std::unique_ptr<Panel> settings = MakeSettingsPanel(b.services, background, b.replay, {.hasDiscreteGpu = [] { return true; }});
+    const std::unique_ptr<Panel> settings = MakeSettingsPanel(b.services, background, b.replay, IdleMicrophone(b.services), {.hasDiscreteGpu = [] { return true; }});
     PanelBench shown(*settings);
     shown.Look();
     CHECK(shown.Get<ui::DropDown>()->Text() == L"30 秒");

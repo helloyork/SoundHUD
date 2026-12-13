@@ -48,6 +48,7 @@
 #include "wheel/wheel.h"
 #include "widgets/countdown.h"
 #include "widgets/host.h"
+#include "widgets/microphone.h"
 #include "widgets/panel.h"
 #include "widgets/waveform.h"
 
@@ -515,7 +516,7 @@ int RenderUi(const std::vector<std::wstring>& args) {
     const std::wstring& folder = *Arg(args, L"--render-ui");
     const std::wstring* text = Arg(args, L"--dpi");
     const int dpi = text ? _wtoi(text->c_str()) : 96;
-    return ui::RenderGallery(folder, dpi) && ui::RenderNotices(folder, dpi, words::All()) ? 0 : 3;
+    return ui::RenderGallery(folder, dpi) && ui::RenderNotices(folder, dpi, words::All()) && ui::RenderOngoing(folder, dpi) ? 0 : 3;
 }
 
 // --render-overlay <folder> [--screen WxH@DPI] [--lang en|zh-CN]: paints the whole overlay with the sample panels into PNGs, for this
@@ -603,6 +604,7 @@ int Run(HINSTANCE instance, wheel::Renderer renderer, const Checks& checks) {
     RegisterFeatures(app.services, app.actions, app.panels, sessions);
     app.widgetTypes.Add(widgets::MakeWaveform(sessions));
     app.widgetTypes.Add(widgets::MakeCountdown(TimersOf(app.actions)));
+    app.widgetTypes.Add(widgets::MakeMicrophone(MicrophoneOf(app.actions).microphone));
     app.widgets = std::make_unique<widgets::Host>(app.state, app.widgetTypes, widgets::Outside::Real(checks.screen));
     app.panels.Add(widgets::MakeWidgetsPanel(app.services, *app.widgets));
     if (checks.samplePanels) RegisterSamplePanels(app.services, app.panels);

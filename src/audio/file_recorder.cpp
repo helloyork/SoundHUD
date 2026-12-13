@@ -102,6 +102,28 @@ void GrowingWav::Close() {
 
 // ---------------------------------------------------------------- the recording
 
+void SoftenHoles(Frame* sound, size_t count) {
+    constexpr size_t kEdge = kRate / 200, kHole = kRate / 1000;
+    const auto silent = [&](size_t i) { return sound[i] == Frame{}; };
+    const auto fade = [&](size_t i, size_t from) {
+        const float gain = static_cast<float>(from) / static_cast<float>(kEdge);
+        sound[i] = {sound[i].left * gain, sound[i].right * gain};
+    };
+    size_t heard = 0;  // where the sound began that goes on at the moment
+    for (size_t i = 0; i < count;) {
+        size_t end = i;
+        while (end < count && silent(end)) ++end;
+        if (i && end - i < kHole) {  // a sample or two that happen to be nothing
+            i = std::max(end, i + 1);
+            continue;
+        }
+        for (size_t k = 0; i && k < kEdge && i - k > heard; ++k) fade(i - 1 - k, k);
+        for (size_t k = 0; k < kEdge && end + k < count; ++k) fade(end + k, k);
+        heard = end;
+        i = end + 1;
+    }
+}
+
 int64_t MayBeWritten(const Ring& sound, Ticks now, Ticks stop) {
     if (stop) return std::min(sound.EdgeAt(stop), sound.PositionAt(stop));  // the last few milliseconds have not come, and will not
     // While nothing comes, time passes all the same. But what belongs to this second may still be on its way.
@@ -133,14 +155,28 @@ struct FileRecorder::Job {
             self->Tell();
         });
         int64_t at = 0, lost = 0;
-        std::vector<Frame> part(kRate / 2);
+        bool awake = false;
+        constexpr int64_t kWakes = static_cast<int64_t>(kWaking * kRate);
+        std::vector<Frame> part(static_cast<size_t>(std::max<int64_t>(kWakes, kRate / 2)));
         for (Ticks end = 0; wrong == ERROR_SUCCESS && !end;) {
             WaitForSingleObject(wake, kEveryMs);
             end = stop;
             const int64_t to = MayBeWritten(*sound, Now(), end);
             while (at < to && wrong == ERROR_SUCCESS) {
-                const size_t count = static_cast<size_t>(std::min<int64_t>(to - at, static_cast<int64_t>(part.size())));
+                size_t count = static_cast<size_t>(std::min<int64_t>(to - at, static_cast<int64_t>(part.size())));
                 lost += static_cast<int64_t>(sound->Read(at, part.data(), count));
+                if (!awake) {
+                    // The silence before the first sound as it is. Then so much at once that the holes can be seen in it.
+                    const auto first = std::find_if(part.begin(), part.begin() + static_cast<ptrdiff_t>(count), [](const Frame& f) { return f != Frame{}; });
+                    if (const size_t before = static_cast<size_t>(first - part.begin())) {
+                        count = before;
+                    } else {
+                        if (to - at < kWakes && !end) break;
+                        count = std::min(count, static_cast<size_t>(kWakes));
+                        SoftenHoles(part.data(), count);
+                        awake = true;
+                    }
+                }
                 wrong = file.Append(part.data(), count);
                 at += static_cast<int64_t>(count);
                 frames = file.Frames();

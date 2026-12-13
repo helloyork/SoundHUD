@@ -24,6 +24,7 @@ constexpr float kHeight = 48;
 constexpr float kMaxWidth = 480;
 constexpr float kGlyphSize = 20;
 constexpr float kBetween = 10;  // the title and the text
+constexpr float kLowHeight = 36, kLowWidth = 360;  // of what stays
 
 }  // namespace
 
@@ -115,6 +116,49 @@ void NoticeCard::Show(const Notice& n) {
     if (!goesOn) Log(L"notice: %ls: %ls", n.title.c_str(), n.text.c_str());
 }
 
+// Where a card of `card` may be: in the middle, so far above the taskbar, with room round it for the shadow and below it
+// for the way it comes. The window has room for the widest card and stays put: a wider or narrower one only moves the
+// layer in it, together with its new picture, where a window that changed size would flicker.
+static bool Put(Window& window, HMONITOR monitor, float widest, float high, float above) {
+    MONITORINFO info{sizeof(info)};
+    if (!GetMonitorInfoW(monitor, &info)) return false;
+    const float scale = MonitorScale(monitor);
+    const auto px = [&](float dips) { return static_cast<int>(std::lround(dips * scale)); };
+    const float room = std::ceil(theme::kNoticeShadow.Extent());
+    const RECT& work = info.rcWork;
+    const int width = px(widest + 2 * room), height = px(high + 2 * room + kRise);
+    const int left = (work.left + work.right - width) / 2, top = work.bottom - px(above) + px(room) - height;
+    window.SetBounds({left, top, left + width, top + height});
+    return true;
+}
+
+// The card in the middle of such a window, at the end of its way.
+static Rect InTheMiddle(const Scene& scene, Size card) {
+    return {(scene.GetSize().w - card.w) / 2, scene.GetSize().h - std::ceil(theme::kNoticeShadow.Extent()) - card.h, card.w, card.h};
+}
+
+static void ComeIn(Layer& layer, const Rect& place) {
+    layer.SetBounds(place.Offset({0, kRise}));
+    layer.SetScaleOrigin({place.w / 2, place.h});
+    layer.FadeTo(0, 0);
+    layer.ScaleTo(0.96f, 0);
+    const float seconds = theme::Seconds(kIn);
+    layer.MoveTo(place.Origin(), seconds);
+    layer.FadeTo(1, seconds);
+    layer.ScaleTo(1, seconds);
+}
+
+static HMONITOR MonitorOf(HWND window) {
+    if (window && IsWindow(window)) return MonitorFromWindow(window, MONITOR_DEFAULTTONEAREST);
+    POINT cursor{};
+    GetCursorPos(&cursor);
+    return MonitorFromPoint(cursor, MONITOR_DEFAULTTOPRIMARY);
+}
+
+bool NoticeCard::Place(HMONITOR monitor) {
+    return Put(*window_, monitor, kMaxWidth, kHeight, kAboveTaskbar + (ongoing_ && monitor == lowMonitor_ ? kLowHeight + theme::kGap : 0));
+}
+
 void NoticeCard::Display(const Notice& n) {
     if (!window_) {
         window_ = std::make_unique<Window>();
@@ -127,43 +171,21 @@ void NoticeCard::Display(const Notice& n) {
         view_ = &layer_->SetRoot<NoticeView>();
     }
 
-    HMONITOR monitor = nullptr;
-    if (n.window && IsWindow(n.window)) {
-        monitor = MonitorFromWindow(n.window, MONITOR_DEFAULTTONEAREST);
-    } else {
-        POINT cursor{};
-        GetCursorPos(&cursor);
-        monitor = MonitorFromPoint(cursor, MONITOR_DEFAULTTOPRIMARY);
-    }
-    MONITORINFO info{sizeof(info)};
-    if (!GetMonitorInfoW(monitor, &info)) return;
-    const float scale = MonitorScale(monitor);
-
-    // The window has room for the widest card and stays put: a wider or narrower one only moves the layer
-    // in it, together with its new picture, where a window that changed size would flicker.
-    const auto px = [&](float dips) { return static_cast<int>(std::lround(dips * scale)); };
-    const float room = std::ceil(theme::kNoticeShadow.Extent());
-    const RECT& work = info.rcWork;
-    const int width = px(kMaxWidth + 2 * room), height = px(kHeight + 2 * room + kRise);
-    const int left = (work.left + work.right - width) / 2, top = work.bottom - px(kAboveTaskbar) + px(room) - height;
+    const HMONITOR monitor = MonitorOf(n.window);
+    if (!Place(monitor)) return;
     Scene& scene = window_->GetScene();
-    window_->SetBounds({left, top, left + width, top + height});
-
     view_->Set(n);
-    const Size size = layer_->Measure({std::min(kMaxWidth, (work.right - work.left) / scale - 2 * theme::kGap), kHeight});
-    const Rect place{(scene.GetSize().w - size.w) / 2, scene.GetSize().h - room - size.h, size.w, size.h};
+    const float room = scene.GetSize().w - 2 * std::ceil(theme::kNoticeShadow.Extent());
+    MONITORINFO info{sizeof(info)};
+    GetMonitorInfoW(monitor, &info);
+    const float work = static_cast<float>(info.rcWork.right - info.rcWork.left) / scene.Scale();
+    const Size size = layer_->Measure({std::min(room, work - 2 * theme::kGap), kHeight});
+    const Rect place = InTheMiddle(scene, size);
 
     const bool fresh = !window_->Shown() || monitor != monitor_;
     monitor_ = monitor;
     if (fresh) {
-        layer_->SetBounds(place.Offset({0, kRise}));
-        layer_->SetScaleOrigin({size.w / 2, size.h});
-        layer_->FadeTo(0, 0);
-        layer_->ScaleTo(0.96f, 0);
-        const float seconds = theme::Seconds(kIn);
-        layer_->MoveTo(place.Origin(), seconds);
-        layer_->FadeTo(1, seconds);
-        layer_->ScaleTo(1, seconds);
+        ComeIn(*layer_, place);
     } else if (const Cubic rising = layer_->Y().Rest(scene.Now()); rising.seconds > 0) {
         // Another one before this one has arrived: what is left of the way, with the new card.
         layer_->SetBounds({place.x, rising.c0, place.w, place.h});
@@ -181,6 +203,123 @@ void NoticeCard::Leave() {
     const float seconds = theme::Seconds(kOut);
     layer_->FadeTo(0, seconds, kEaseIn);
     timer_ = window_->GetScene().After(seconds + 0.02, [this] { window_->Hide(); });
+}
+
+// ---------------------------------------------------------------- what stays
+
+std::wstring RunningTime(double seconds) {
+    const int all = static_cast<int>(std::max(0.0, std::floor(seconds + 1e-6)));
+    const int hours = all / 3600, minutes = all / 60 % 60;
+    return hours ? Fmt(L"%d:%02d:%02d", hours, minutes, all % 60) : Fmt(L"%d:%02d", minutes, all % 60);
+}
+
+void OngoingView::Dot::SetLit(bool lit) {
+    if (std::exchange(lit_, lit) != lit) Invalidate();
+}
+
+void OngoingView::Dot::Paint(Canvas& canvas) {
+    const Rect r = LocalBounds();
+    canvas.Circle(r.Center(), r.w / 2, lit_ ? theme::kOff : theme::kTextFaint);
+}
+
+OngoingView::OngoingView() : Card(theme::kBody, theme::kRadiusPanel, theme::kNoticeShadow) {
+    SetHeight(kLowHeight);
+    SetMaxWidth(kLowWidth);
+    auto& row = Add<Row>(theme::kGap);
+    row.SetPadding({13, 0, 14, 0});
+    row.SetGrow(1);
+    dot_ = &row.Add<Dot>();
+    title_ = &row.Add<Label>(L"", TextStyle::Body);
+    time_ = &row.Add<Label>(L"", TextStyle::Strong);
+    trouble_ = &row.Add<Label>(L"", TextStyle::Body);
+    trouble_->SetColor(theme::kOff);
+}
+
+void OngoingView::Set(const Ongoing& o) {
+    dot_->SetLit(!o.trouble);
+    title_->SetText(Tr(o.title));
+    const std::wstring time = RunningTime(o.seconds ? o.seconds() : 0);
+    if (time.size() != time_->Text().size()) {
+        // As wide as the widest digits would be, so that the card does not change its width every second.
+        float widest = 0;
+        for (wchar_t digit = L'0'; digit <= L'9'; ++digit) {
+            std::wstring all = time;
+            for (wchar_t& c : all)
+                if (c != L':') c = digit;
+            widest = std::max(widest, TextBlock(all, TextStyle::Strong).Measure(kUnbounded).w);
+        }
+        time_->SetWidth(std::ceil(widest) + 1);  // and one where pairs of them stand further apart
+    }
+    time_->SetText(time);
+    trouble_->SetText(o.trouble ? Tr(*o.trouble) : L"");
+    trouble_->SetVisible(o.trouble.has_value());
+}
+
+void NoticeCard::Stay(const std::optional<Ongoing>& ongoing) {
+    const bool was = ongoing_.has_value();
+    ongoing_ = ongoing;
+    if (!ongoing_) {
+        if (!was || !low_) return;
+        Log(L"notice: what stayed goes");
+        const float seconds = theme::Seconds(kOut);
+        lowLayer_->FadeTo(0, seconds, kEaseIn);
+        low_->GetScene().Cancel(lowTimer_);
+        lowTimer_ = low_->GetScene().After(seconds + 0.02, [this] { low_->Hide(); });
+        return;
+    }
+    if (!low_) {
+        low_ = std::make_unique<Window>();
+        if (!low_->Create({.mouseThrough = true, .title = L"Mixbar recording"})) {
+            low_.reset();
+            return;
+        }
+        low_->onMonitorsChanged = [this] {
+            if (ongoing_) PlaceLow();
+        };
+        lowLayer_ = &low_->GetScene().AddLayer();
+        lowLayer_->SetOutset(theme::kNoticeShadow.Extent());
+        lowView_ = &lowLayer_->SetRoot<OngoingView>();
+    }
+    if (!was) {
+        Log(L"notice: %ls stays", Tr(ongoing_->title).c_str());
+        lowMonitor_ = MonitorOf(ongoing_->window);
+        lowView_->Set(*ongoing_);
+        PlaceLow();
+        ComeIn(*lowLayer_, lowLayer_->Bounds());
+        low_->Show();
+        // One that is there already makes room.
+        if (Visible() && monitor_ == lowMonitor_) Place(monitor_);
+    }
+    Tick();
+}
+
+void NoticeCard::PlaceLow() {
+    if (!Put(*low_, lowMonitor_, kLowWidth, kLowHeight, kAboveTaskbar)) {  // the monitor has gone
+        lowMonitor_ = MonitorOf(ongoing_->window);
+        if (!Put(*low_, lowMonitor_, kLowWidth, kLowHeight, kAboveTaskbar)) return;
+    }
+    lowLayer_->SetBounds(InTheMiddle(low_->GetScene(), lowLayer_->Measure({kLowWidth, kLowHeight})));
+}
+
+// Says the next second, and sees to it that it can be seen: the overlay comes up over everything, over this too.
+void NoticeCard::Tick() {
+    Scene& scene = low_->GetScene();
+    scene.Cancel(lowTimer_);
+    if (!ongoing_) return;
+    lowView_->Set(*ongoing_);
+    const Rect place = InTheMiddle(scene, lowLayer_->Measure({kLowWidth, kLowHeight}));
+    if (place.w != lowLayer_->Bounds().w) lowLayer_->SetBounds(place);
+    RECT own{}, other{}, both{};
+    GetWindowRect(low_->Handle(), &own);
+    for (HWND h = GetWindow(low_->Handle(), GW_HWNDPREV); h; h = GetWindow(h, GW_HWNDPREV)) {
+        DWORD process = 0;
+        GetWindowThreadProcessId(h, &process);
+        if (process != GetCurrentProcessId() || !IsWindowVisible(h) || !GetWindowRect(h, &other) || !IntersectRect(&both, &own, &other)) continue;
+        SetWindowPos(low_->Handle(), HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+        break;
+    }
+    const double now = ongoing_->seconds ? std::max(0.0, ongoing_->seconds()) : 0;
+    lowTimer_ = scene.After(std::floor(now) + 1 - now + 0.01, [this] { Tick(); });
 }
 
 }  // namespace mixbar::ui

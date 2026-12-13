@@ -11,6 +11,8 @@
 //   widgets countdown <folder> [--lang en|zh-CN]
 //        the countdown in all its states and several sizes, on dark, on white, on a page full of text and on a picture
 //        (countdown-96.png, ...); with the others in "screens"
+//   widgets microphone <folder> [--lang en|zh-CN]
+//        the same of the microphone (microphone-96.png, ...)
 //   widgets cost [--width 360] [--height 96] [--dpi 144]
 //        how long one picture of the waveform takes to work out, in every style
 //   widgets live <file> --pid N [--count 1] [--drive]
@@ -220,6 +222,7 @@ int Screens(const std::wstring& folder) {
     good &= DrawPanels(folder, sound.ring, sound.end);
     good &= DrawCards(folder);
     good &= DrawCountdowns(folder);
+    good &= DrawMicrophones(folder);
     if (good) return 0;
     std::printf("a picture could not be made: is the folder there?\n");
     return 1;
@@ -227,6 +230,12 @@ int Screens(const std::wstring& folder) {
 
 int Countdowns(const std::wstring& folder) {
     if (DrawCountdowns(folder)) return 0;
+    std::printf("a picture could not be made: is the folder there?\n");
+    return 1;
+}
+
+int Microphones(const std::wstring& folder) {
+    if (DrawMicrophones(folder)) return 0;
     std::printf("a picture could not be made: is the folder there?\n");
     return 1;
 }
@@ -361,6 +370,7 @@ int wmain(int argc, wchar_t** argv) {
     if (g_args.size() >= 2 && g_args[0] == L"wave") result = Draw(g_args[1]);
     else if (g_args.size() >= 2 && g_args[0] == L"screens") result = Screens(g_args[1]);
     else if (g_args.size() >= 2 && g_args[0] == L"countdown") result = Countdowns(g_args[1]);
+    else if (g_args.size() >= 2 && g_args[0] == L"microphone") result = Microphones(g_args[1]);
     else if (!g_args.empty() && g_args[0] == L"cost") result = Cost();
     else if (g_args.size() >= 2 && g_args[0] == L"live") result = Live(g_args[1]);
     else std::printf("see the top of tools/widgets/widgets.cpp\n");

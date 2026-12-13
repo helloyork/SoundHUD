@@ -5,8 +5,11 @@
 #include <sstream>
 
 #include "check.h"
+#include "fake_keyboard.h"
 #include "fake_replay.h"
+#include "microphone_at.h"
 #include "panel_stage.h"
+#include "ui/key_picker.h"
 
 using namespace mixbar;
 using overlay::Background;
@@ -30,7 +33,7 @@ struct Bench {
             return discrete;
         };
         outside.displayLanguage = [this] { return display; };
-        panel = MakeSettingsPanel(around.services, background, replay, outside);
+        panel = MakeSettingsPanel(around.services, background, replay, microphone = IdleMicrophone(around.services), outside);
         told = 0;  // what it read from the file is not a change the overlay has to follow
     }
     ~Bench() {
@@ -92,6 +95,7 @@ struct Bench {
     Surroundings around;
     overlay::BackgroundChoice background;
     std::shared_ptr<FakeReplay> replay;
+    std::shared_ptr<mixbar::Microphone> microphone;
     std::unique_ptr<Panel> panel;
     std::unique_ptr<PanelStage> stage;
     std::wstring path;
@@ -405,5 +409,33 @@ TEST(SettingsPanelOpensLargeEnoughForEverything) {
         b.Choose(Background::Blur);
         const ui::Rect panel = b.stage->content->WindowBounds();
         CHECK(b.Asking() && LanguageLine(b).WindowBounds().Bottom() <= panel.Bottom() - ui::theme::kPadding + 0.5f);
+    }
+}
+
+TEST(SettingsPanelChoosesTheKeyOfPushToTalk) {
+    const UiThread ui;
+    FakeKeyboard keyboard;
+    Surroundings around;
+    Services services{.settings = around.settings, .state = around.state, .notices = around.notices, .shell = around.shell, .keys = keyboard.keys};
+    overlay::BackgroundChoice background;
+    {
+        MicrophoneAt at(services, around.state);
+        at.Start();
+        const auto panel = MakeSettingsPanel(services, background, std::make_shared<FakeReplay>(around.settings), at.microphone);
+        PanelStage stage(*panel);
+        auto* key = FindView<ui::KeyPicker>(*stage.content);
+        CHECK(key && Says(*stage.content, L"按住说话") && key->Text() == L"无" && keyboard.requests == 0);
+        stage.Click(*key);
+        keyboard.Tap(VK_VOLUME_DOWN);
+        CHECK(key->Text() == L"不可用" && at.microphone->TalkKey() == 0);
+        keyboard.Tap(VK_RCONTROL);
+        CHECK(key->Text() == L"右 Ctrl" && at.microphone->TalkKey() == VK_RCONTROL);
+        CHECK(at.Until(MicrophoneAt::State::Waiting) && !at.Heard(L"headset"));
+        CHECK(around.settings.Root()[L"mic"][L"pushToTalk"].AsString() == L"rctrl");
+        // Taken away: as it was.
+        const ui::Rect r = key->WindowBounds();
+        stage.Click({r.Right() - 16, r.Center().y});
+        CHECK(key->Text() == L"无" && at.microphone->TalkKey() == 0 && at.Heard(L"headset"));
+        CHECK(around.settings.Root()[L"mic"][L"pushToTalk"].AsString().empty());
     }
 }

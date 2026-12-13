@@ -557,7 +557,7 @@ try {
     # The choice is at the right end of the first line: dim the left half, blur the right one, each 54 wide.
     $right = $s.x + $s.w - 14; $line = $s.y + 40 + 16
     Leave; [Win]::Shot((Overlay), "$Work\13-settings.png")
-    Say 'look  13-settings.png must show: the gear filled at the bottom of the rail, below a line; the settings with three lines (in English; in Chinese with -Language zh-CN), Overlay background with the left half of its choice taken, Replay buffer length 30 s, Language with Auto'
+    Say 'look  13-settings.png must show: the gear filled at the bottom of the rail, below a line; the settings with four lines (in English; in Chinese with -Language zh-CN), Overlay background with the left half of its choice taken, Replay buffer length 30 s, Push to talk with None, Language with Auto'
     Click ($right - 28) $line
     $log = LogSince
     Check 'blur is taken at once on this computer, which has a discrete GPU' (($log -match 'gpu: .*there is a discrete one') -and ($log -match 'overlay background now blur, blurred')) (($log -split "`n" | Where-Object { $_ -match 'gpu:|background' }) -join ' / ')
@@ -583,12 +583,12 @@ try {
     Check 'dim while it is shown: at once, and kept' (((LogSince) -match 'overlay background now dim') -and $settings.overlay.background -eq 'dim')
 
     Say '-- the language, chosen in the settings'
-    # Its list is at the right end of the third line; the list opens below it: Auto, English, Chinese, 34 apart.
-    $list = @(($s.x + $s.w - 58), ($s.y + 136)); $entry = $s.x + $s.w - 72
-    $other = if ($Language -eq 'en') { @('zh-CN', 247, 'Chinese') } else { @('en', 213, 'English') }
+    # Its list is at the right end of the fourth line; the list opens below it: Auto, English, Chinese, 34 apart.
+    $list = @(($s.x + $s.w - 58), ($s.y + 176)); $entry = $s.x + $s.w - 72
+    $other = if ($Language -eq 'en') { @('zh-CN', 287, 'Chinese') } else { @('en', 253, 'English') }
     Click $list[0] $list[1]
     Leave; [Win]::Shot((Overlay), "$Work\15-languages.png")
-    Say 'look  15-languages.png must show: the list open under the third line, Auto taken, then English and Chinese'
+    Say 'look  15-languages.png must show: the list open under the fourth line, Auto taken, then English and Chinese'
     Click $entry ($s.y + $other[1])
     $settings = [IO.File]::ReadAllText("$data\settings.json") | ConvertFrom-Json
     $log = LogSince
@@ -596,7 +596,7 @@ try {
     Leave; [Win]::Shot((Overlay), "$Work\16-switched.png")
     Say "look  16-switched.png must show: the rail and the settings in $($other[2]), the gear still taken, the list closed"
     Click $list[0] $list[1]
-    Click $entry ($s.y + 179)
+    Click $entry ($s.y + 219)
     $settings = [IO.File]::ReadAllText("$data\settings.json") | ConvertFrom-Json
     # Which language that is, Mixbar wrote when it started, as Windows told it (GetUserPreferredUILanguages). This shell's
     # own culture may say something else: on a Chinese Windows a program can be given English.

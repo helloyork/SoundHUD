@@ -1,7 +1,7 @@
 # One or two files for each feature; features.cpp wires them up.
 add_library(mixbar_features STATIC features.cpp media.cpp mute.cpp output.cpp solo.cpp solo_rules.cpp)
 target_sources(mixbar_features PRIVATE
-    panels/app_devices.cpp panels/device_line.cpp panels/media_panel.cpp panels/output_panel.cpp panels/volume_panel.cpp panels/volume_rows.cpp)
+    panels/app_devices.cpp panels/device_line.cpp panels/media_panel.cpp panels/mic_panel.cpp panels/output_panel.cpp panels/volume_panel.cpp panels/volume_rows.cpp)
 target_link_libraries(mixbar_features PUBLIC mixbar_core mixbar_audio mixbar_media mixbar_ui wheel)
 target_sources(mixbar_features PRIVATE replay.cpp)
 # The panels that listen and record.
@@ -11,6 +11,8 @@ target_sources(mixbar_features PRIVATE panels/listening.cpp panels/noise_panel.c
 target_sources(mixbar_features PRIVATE panels/settings_panel.cpp)
 # What has an end.
 target_sources(mixbar_features PRIVATE panels/timers_panel.cpp timers.cpp timers_system.cpp)
+# The microphone.
+target_sources(mixbar_features PRIVATE hearing.cpp memo.cpp mic_monitor.cpp mic_test.cpp microphone.cpp push_to_talk.cpp)
 # What happens by itself; the rules themselves are a library of their own.
 target_sources(mixbar_features PRIVATE panels/rules_panel.cpp)
 target_link_libraries(mixbar_features PUBLIC mixbar_rules)

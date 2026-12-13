@@ -14,6 +14,7 @@
 #include "features/panels/replay_panel.h"
 #include "features/panels/time_words.h"
 #include "ui/controls.h"
+#include "ui/key_picker.h"
 #include "ui/layout.h"
 #include "ui/scroll.h"
 
@@ -26,7 +27,7 @@ using overlay::Background;
 
 constexpr wchar_t kGear = 0xE713;  // Settings
 
-constexpr Str kNames[] = {Str::OverlayBackground, Str::ReplayBufferLength, Str::LanguageBoth};
+constexpr Str kNames[] = {Str::OverlayBackground, Str::ReplayBufferLength, Str::PushToTalk, Str::LanguageBoth};
 
 // The choices of the language, in the order of LanguageChoice.
 constexpr LanguageChoice kLanguages[] = {LanguageChoice::Auto, LanguageChoice::English, LanguageChoice::Chinese};
@@ -70,15 +71,17 @@ bool AskDxgi() {
 
 class SettingsPanel : public Panel {
 public:
-    SettingsPanel(Services& services, overlay::BackgroundChoice& background, std::shared_ptr<Replay> replay, SettingsOutside outside)
+    SettingsPanel(Services& services, overlay::BackgroundChoice& background, std::shared_ptr<Replay> replay,
+                  std::shared_ptr<Microphone> microphone, SettingsOutside outside)
         : Panel(services, {.id = L"settings",
                            .title = Str::Settings,
                            .glyph = kGear,
                            .intent = Intent::Settings,
-                           .size = {380, 280},
-                           .least = {280, 276}}),  // the three lines and the question, with its line wrapped, in either language
+                           .size = {380, 320},
+                           .least = {280, 316}}),  // the four lines and the question, with its line wrapped, in either language
           background_(background),
           replay_(std::move(replay)),
+          microphone_(std::move(microphone)),
           outside_(std::move(outside)) {
         if (!outside_.hasDiscreteGpu) outside_.hasDiscreteGpu = AskDxgi;
         if (!outside_.displayLanguage) outside_.displayLanguage = DisplayLanguage;
@@ -115,6 +118,11 @@ public:
         length_->onSelect = [this](int selected) { ChooseLength(lengths_[static_cast<size_t>(selected)]); };
         lengths_.clear();
 
+        key_ = &AddLine<KeyPicker>(lines, Str::PushToTalk, names);
+        key_->pick = [this](auto answer) { return services_.keys.Pick(std::move(answer)); };
+        key_->accepts = PushToTalk::CanBe;
+        key_->onChange = [this](uint32_t key) { microphone_->SetTalkKey(key); };
+
         // English and 中文 in their own words, whatever the language of the moment: that is how they are found.
         language_ = &AddLine<DropDown>(lines, Str::LanguageBoth, names);
         language_->SetChoices({{Tr(Str::Auto)}, {TrIn(Language::English, Str::English)}, {TrIn(Language::Chinese, Str::Chinese)}});
@@ -128,6 +136,7 @@ public:
         choice_ = nullptr;
         question_ = nullptr;
         length_ = nullptr;
+        key_ = nullptr;
         language_ = nullptr;
     }
 
@@ -136,6 +145,7 @@ public:
         choice_->SetSelected(asking_ || background_.Get() == Background::Blur ? 1 : 0);
         question_->SetVisible(asking_);
         ShowLength();
+        key_->SetKey(microphone_->TalkKey());
         const LanguageChoice language = ReadLanguageChoice(services_.settings.Root());
         language_->SetSelected(static_cast<int>(std::ranges::find(kLanguages, language) - std::begin(kLanguages)));
     }
@@ -199,6 +209,7 @@ private:
 
     overlay::BackgroundChoice& background_;
     const std::shared_ptr<Replay> replay_;
+    const std::shared_ptr<Microphone> microphone_;
     SettingsOutside outside_;
 
     // Only with a view.
@@ -207,14 +218,15 @@ private:
     Column* question_ = nullptr;
     DropDown* length_ = nullptr;
     std::vector<int> lengths_;  // what length_ offers, in seconds
+    KeyPicker* key_ = nullptr;
     DropDown* language_ = nullptr;
 };
 
 }  // namespace
 
 std::unique_ptr<Panel> MakeSettingsPanel(Services& services, overlay::BackgroundChoice& background, std::shared_ptr<Replay> replay,
-                                         SettingsOutside outside) {
-    return std::make_unique<SettingsPanel>(services, background, std::move(replay), std::move(outside));
+                                         std::shared_ptr<Microphone> microphone, SettingsOutside outside) {
+    return std::make_unique<SettingsPanel>(services, background, std::move(replay), std::move(microphone), std::move(outside));
 }
 
 }  // namespace mixbar

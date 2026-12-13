@@ -40,6 +40,8 @@ public:
     void SetImage(std::shared_ptr<const Pixels> pixels);  // instead of a program's icon
     void SetGlyph(wchar_t glyph);    // the neutral tile with this on it, for what is not a program
     void SetOpacity(float opacity);  // for what is there but silent
+    // It is not on a dark surface but on a picture that nobody knows: the neutral tile, which is light, gets a dark ground.
+    void SetOnPicture(bool on);
 
 protected:
     Size OnMeasure(Size) override { return {24, 24}; }
@@ -56,6 +58,7 @@ private:
     bool known_ = false;  // pixels_ is the answer, also when it is null
     int asked_ = 0;       // the size in pixels last asked for
     float opacity_ = 1;
+    bool onPicture_ = false;
     Transition fade_{1};
     // Goes when the picture does, or when it wants another program: answers on their way then find nobody.
     std::shared_ptr<int> alive_;

@@ -2,7 +2,7 @@
 
 ## Overlay
 
-Open the overlay with Win+Shift+X, the Overlay sector of the wheel or a click on the tray icon; press it again, press Esc or click an empty spot to put it away, and the focus goes back to the app it came from.
+Open the overlay with Win+Shift+X or a click on the tray icon, or with the Overlay sector, which can be put on [the wheel](wheel.md#sectors); press it again, press Esc or click an empty spot to put it away, and the focus goes back to the app it came from.
 
 The rail on the left opens and closes panels; the first time the overlay opens, the first three are open. Panels can be moved, resized and collapsed, and snap to the edges of the screen and to each other. Which panels are open, and where, is kept across restarts, separately for each size of screen. Buttons with only an icon, and the shorter names on the rail, show the whole name when the pointer rests on them.
 
@@ -15,15 +15,18 @@ The rail on the left opens and closes panels; the first time the overlay opens, 
 | App volume | A mixer: a fader for the master volume and one for each app, with the level shown in it, and Mute and Solo under it. Scroll on a fader to change it 1% at a time. The button at the bottom gives the app an output device of its own, or Default |
 | Output devices | A tile for each device; a click switches to it. The button at the top right decides whether the device takes part in the wheel's switching. The line at the bottom is for the current device: its sample rate and bit depth, and whether apps may use it in exclusive mode |
 | Media | Play, change tracks, move through the track; the player the wheel controls is chosen on the title bar |
+| Microphone | Mute microphone, for every app; the input volume with the level shown in it; Listen, to hear yourself on the output device, and Test; under them the apps that record now. The microphone is chosen on the title bar. With [push to talk](wheel.md#push-to-talk), the button shows the key, and selecting it mutes the microphone whatever the key does |
 | Timers | Timed mute, and the Sleep timer: choose how long with − and + or by scrolling, then select Start. While one runs, the panel shows the time that is left, and Cancel ends it. What each does is in [the wheel and the hotkeys](wheel.md#timed-mute-and-sleep-timer) |
 | Sound history | When each app was heard in the last 60 seconds, with a button to mute it. Only loudness and times are kept, no sound |
 | Live sources | The apps playing now, the loudest first; those playing for more than 10 seconds show for how long |
 | Replay buffer | Keeps the last stretch of sound, and writes a WAV file only when you select Save; while it records, the line through the waveform has the accent color. The source (System audio or one app) is chosen on the title bar, the length in the Settings panel. The line under the button has the latest outcome: why saving failed, the sound from before the source changed (which can still be saved for a minute) or the file saved last (a click selects it in File Explorer). It records only while the panel is open, and closing the panel clears it |
-| Widgets | Select + to add a waveform or a countdown, a tile to open its settings; the switch on the title bar shows or hides all widgets |
+| Widgets | Select + to add a waveform, a countdown or the microphone, a tile to open its settings; the switch on the title bar shows or hides all widgets |
 | Rules | What Mixbar does by itself, such as keeping an output device below a volume; see [Rules](#rules) |
-| Settings | The gear at the bottom of the rail. Overlay background: Dim or Blur; blur keeps the GPU busy while the overlay is shown, and without a discrete GPU you are asked first. Replay buffer length: 15 seconds to 2 minutes, at once while it records. Language / 语言: Auto (the Windows display language), English or 中文, at once |
+| Settings | The gear at the bottom of the rail. Overlay background: Dim or Blur; blur keeps the GPU busy while the overlay is shown, and without a discrete GPU you are asked first. Replay buffer length: 15 seconds to 2 minutes, at once while it records. Push to talk: the key that opens the microphone, or None. Language / 语言: Auto (the Windows display language), English or 中文, at once |
 
-Sound history, Live sources and Replay buffer listen only while their panel is open, and use no processor time once it is closed.
+Sound history, Live sources and Replay buffer listen only while their panel is open, and use no processor time once it is closed. The Microphone panel uses the microphone only while it can be seen and the microphone is not muted, and for Listen until the panel is closed; Windows shows its sign in the notification area meanwhile.
+
+**Test** records 5 seconds and plays them back at once, then says Level good, Too quiet, Too loud or Background noise; the tip has the numbers. Nothing is kept. **Listen** begins quietly and comes up, and turns itself down when the microphone hears its own sound from loudspeakers, before it howls.
 
 ## Rules
 
@@ -42,11 +45,13 @@ Every rule is off at first, and can be switched on and off at any time; what it 
 
 **Countdown** shows how long the device stays muted, and how long it is to the end of the sleep timer. It is there while a timer runs; while the overlay is open it shows an example, so it can be moved. Make it larger to read it from further away.
 
+**Microphone** shows whether others can hear you: a disc in the accent color while they can, with a ring round it while the key for push to talk is held; a dark one with a red microphone while it is muted, and with a grey one while push to talk waits for the key. Make it wider to see the apps that record beside it. It can be there always, or only while the microphone is in use or muted, and never uses the microphone itself.
+
 Widgets are above other windows, out of the way of the mouse, and never take the focus. While the overlay is open they can be dragged, and their edges resize them; where they are is kept for each arrangement of displays. Each widget can be set to Hide in full screen or Hide from screen capture (screenshots don't show it either). Hide widgets on the wheel hides them all, and hidden widgets stop completely.
 
 ## Notices
 
-After muting, Solo, switching the output device or saving a replay, and with the rule Volume key notice after pressing a volume key, a line at the bottom of the screen says what happened, then goes away. Notices never take the focus and are out of the way of the mouse.
+After muting, Solo, switching a device, muting the microphone or saving a recording, and with the rule Volume key notice after pressing a volume key, a line at the bottom of the screen says what happened, then goes away. While a voice memo is recorded, its line stays. Notices never take the focus and are out of the way of the mouse.
 
 ## Known limitations
 

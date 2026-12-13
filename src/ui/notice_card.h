@@ -4,6 +4,9 @@
 // fades. A new notice while it is there changes what it says and starts the moment again, without another
 // entrance; of several in quick succession, the last stays. The mouse goes through it. DWM runs its
 // movements; the process draws it once.
+//
+// What stays while something goes on (Notices::Stay) is in a window of its own at the same place, lower and as wide as it
+// has to be; notices come above it. It is drawn once a second, and looks then whether it is still where it can be seen.
 #pragma once
 
 #include "ui/controls.h"
@@ -57,11 +60,40 @@ private:
     Label* percent_;
 };
 
+// "0:45", "12:05", "1:02:33". Whole seconds that have passed.
+std::wstring RunningTime(double seconds);
+
+// What stays: a red dot, what goes on, for how long, and what is the matter with it.
+class OngoingView : public Card {
+public:
+    OngoingView();
+    void Set(const Ongoing& ongoing);
+
+private:
+    class Dot : public View {
+    public:
+        void SetLit(bool lit);
+
+    protected:
+        Size OnMeasure(Size) override { return {10, 10}; }
+        void Paint(Canvas& canvas) override;
+
+    private:
+        bool lit_ = true;
+    };
+
+    Dot* dot_;
+    Label* title_;
+    Label* time_;
+    Label* trouble_;
+};
+
 class NoticeCard : public Notices {
 public:
     // Nothing is made before the first notice. After a notice has gone there is no timer, no frame and no
     // surface; the window and the software device stay, so that the next one is there at once.
     void Show(const Notice& notice) override;
+    void Stay(const std::optional<Ongoing>& ongoing) override;
     bool Visible() const { return window_ && window_->Shown(); }
     // How long a notice stays once it has arrived, in seconds: longer when there is more to read.
     static float Hold(const Notice& notice);
@@ -69,12 +101,23 @@ public:
 private:
     void Display(const Notice& notice);
     void Leave();
+    bool Place(HMONITOR monitor);
+    void PlaceLow();
+    void Tick();
 
     std::unique_ptr<Window> window_;
     Layer* layer_ = nullptr;
     NoticeView* view_ = nullptr;
     Scene::Timer timer_ = 0;
     HMONITOR monitor_ = nullptr;
+
+    // What stays.
+    std::optional<Ongoing> ongoing_;
+    std::unique_ptr<Window> low_;
+    Layer* lowLayer_ = nullptr;
+    OngoingView* lowView_ = nullptr;
+    Scene::Timer lowTimer_ = 0;
+    HMONITOR lowMonitor_ = nullptr;
 };
 
 }  // namespace mixbar::ui

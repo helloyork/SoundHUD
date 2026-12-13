@@ -24,16 +24,34 @@ The wheel doesn't take the focus: the app in front goes on as before. If a UAC p
 | Down right | Mute app | Mutes the app in front; choose it again to unmute |
 | Down | Hide widgets | Hides all widgets; choose it again to show them. Add widget while there are none |
 | Down left | Save replay | Saves the last 30 seconds as WAV; opens the replay buffer's panel while it is off |
-| Left | Overlay | Opens or puts away the overlay |
+| Left | Mute mic | Mutes the microphone for every app; choose it again to unmute |
 | Up left | Sound history | Opens the Sound history panel |
 
-The centre of the wheel shows the current output device and the master volume; sectors that are on are lit. `wheel.sectors` in `settings.json` changes the sectors, with Next, Previous, Timed mute and Sleep timer to choose from as well; see [the settings file](settings.md).
+The centre of the wheel shows the current output device and the master volume; sectors that are on are lit. `wheel.sectors` in `settings.json` changes the sectors, with Overlay, Input, Test mic, Voice memo, Next, Previous, Timed mute and Sleep timer to choose from as well; see [the settings file](settings.md).
 
 ## Solo
 
 While Solo is on, apps that were muted stay muted, and apps that start playing are muted too. When the app heard exits, Mixbar exits or you sign out of Windows, everything is as it was again; if Mixbar ends unexpectedly, the next start puts it back.
 
 Each fader in the App volume panel has a Solo button too, which starts, moves or ends Solo.
+
+## Mute mic
+
+Apps can record from any microphone, so Mute mic mutes every one that is plugged in, and one that is plugged in while the mute is on as well. Choosing it again opens the default microphone, and the others only if Mixbar muted them: one that was muted before stays muted. The mute stays when Mixbar exits, and Windows shows it. If the microphone is unmuted in Windows or by another app, the mute is over, and a notice says so.
+
+Input is not on the wheel at first; add `input` to `wheel.sectors`. It switches to the next microphone as Output does for the outputs, and scrolling on the sector picks one. Test mic (`mic.test`) opens the [Microphone panel](overlay.md#panels) and starts its test.
+
+## Push to talk
+
+Choose a key in the Settings panel, in the line Push to talk; any key can be it but the volume keys. The microphone is then muted except while the key is held, and for 0.2 seconds after. The key still reaches the app in front. Mute mic works on top of it: muted by hand, the microphone stays muted whatever the key does, and choosing the sector again goes back to push to talk.
+
+Select the × beside the key to turn push to talk off. Then, when Mixbar exits and when you sign out of Windows, the microphone is as it was before.
+
+If Mixbar is ended by force or crashes, the microphone stays as it is at that moment: open if the key was held. As soon as Mixbar runs again it is muted until the key is held, or, if push to talk has been turned off meanwhile, as it was before push to talk; a notice says so if that mutes or unmutes it.
+
+## Voice memo
+
+Voice memo is not on the wheel at first; add `memo` to `wheel.sectors`. Letting go starts recording the microphone, and choosing the sector again saves the recording as a WAV file where replays are saved, with Memo, the date and the time in its name. While it records, a line with a red dot and the time stays at the bottom of the screen. A recording ends by itself after 2 hours, when the disk is full and when Mixbar exits, and what there is by then is saved. While the microphone is muted, nothing is recorded, and a notice says so.
 
 ## Timed mute and Sleep timer
 

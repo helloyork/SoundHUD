@@ -159,8 +159,8 @@ function LogSince {
 # ---- Mixbar
 
 # In the places the default wheel has them, so that a number means the same should these settings not be read. The first
-# is never chosen here: there it is the output devices.
-$sectors = 'media.next', 'media.play_pause', 'solo', 'mute.foreground', 'widgets', 'replay.save', 'overlay', 'who'
+# is never chosen here: there it is the output devices. The last has the sound history there, which opens the overlay too.
+$sectors = 'media.next', 'media.play_pause', 'solo', 'mute.foreground', 'widgets', 'replay.save', 'mic.mute', 'overlay'
 function Start-Mixbar {
     Assert-Sound $heard
     $script:mixbar = Start-Guarded "$Bin\mixbar.exe" "--data `"$data`" --sessions-under `"$tones`" --screen $Screen" "$data\mixbar.log"

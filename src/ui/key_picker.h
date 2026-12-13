@@ -2,6 +2,7 @@
 //
 //   auto& key = line.Add<KeyPicker>();
 //   key.pick = [this](auto answer) { return services_.keys.Pick(std::move(answer)); };
+//   key.accepts = [](uint32_t vk) { return vk != VK_VOLUME_UP; };  // for those that cannot be it
 //   key.onChange = [this](uint32_t vk) { ... };  // 0: the user took it away
 //   key.SetKey(vk);
 #pragma once
@@ -12,6 +13,7 @@
 #include <string>
 
 #include "ui/controls.h"
+#include "ui/scene.h"
 
 namespace mixbar::ui {
 
@@ -32,6 +34,9 @@ public:
     // not any more once what comes back has been let go of. Null comes back when nobody can be asked.
     std::function<std::shared_ptr<void>(std::function<void(uint32_t key)> answer)> pick;
     std::function<void(uint32_t key)> onChange;
+    // Which keys can be chosen; without it, all of them. After another one it says "Not available" for a moment and goes on
+    // asking.
+    std::function<bool(uint32_t key)> accepts;
 
     void Ask();  // what a click does
     bool Asking() const { return asking_ != nullptr; }
@@ -48,11 +53,13 @@ private:
     void Answer(uint32_t key);
     void Choose(uint32_t key);
     void Show();
+    void Forget();
 
     uint32_t key_;
     TextBlock text_;
     IconButton* clear_;
     std::shared_ptr<void> asking_;
+    Scene::Timer refused_ = 0;  // while it says that the last key cannot be it
     double answered_ = -1;    // when it was last told that there is no key
     bool endsAsking_ = false;  // the press that is going on was made while it asked
 };

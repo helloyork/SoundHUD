@@ -1,9 +1,11 @@
-// The playback devices as Mixbar switches between them, for the `output` sector and the panel alike.
+// The playback devices as Mixbar switches between them, for the `output` sector and the panel alike. The recording
+// devices are switched between in the same way: see Inputs in microphone.h.
 //
 // The sector: releasing on it makes the next playback device the default one; the mouse wheel goes through
 // the devices first. The panel (panels/output_panel.h) lists them all, and a click takes one.
 //
-// settings.json: output.skip is a list of device ids (OutputDevice::id) that the sector leaves out of both.
+// settings.json: output.skip is a list of device ids (OutputDevice::id) that the sector leaves out of both; input.skip
+// is the same for recording devices.
 #pragma once
 
 #include <functional>
@@ -14,15 +16,26 @@
 #include <vector>
 
 #include "audio/devices.h"
+#include "core/tr.h"
 #include "features/feature.h"
 
 namespace mixbar {
+
+// What is different between playback and recording devices here: words, and where settings.json has those to skip.
+struct DeviceWords {
+    const wchar_t* section;  // <section>.skip
+    Str sector;              // on the wheel
+    Str none, noneShort;     // there is no device: in a notice, and in the centre of the wheel
+    wchar_t glyph;
+};
+inline constexpr DeviceWords kOutputWords{L"output", Str::WheelOutput, Str::NoOutputDevices, Str::NoDevices, 0xE7F5};  // Speakers
 
 // Which device is about to be switched to. It decides and words everything and does nothing, so
 // that it can be tested without devices. Devices may come and go between any two calls.
 class OutputChoice {
 public:
-    explicit OutputChoice(std::vector<std::wstring> skip = {}) : skip_(std::move(skip)) {}
+    explicit OutputChoice(std::vector<std::wstring> skip = {}, const DeviceWords& words = kOutputWords)
+        : words_(&words), skip_(std::move(skip)) {}
 
     // The devices as they are now, in the order of audio::ComesBefore. Until this has been called once,
     // Scroll only counts; what it counted is applied then.
@@ -60,6 +73,7 @@ private:
     audio::OutputList Rotation() const;
     bool Skipped(const std::wstring& id) const;
 
+    const DeviceWords* words_;
     std::vector<std::wstring> skip_;
     audio::OutputList devices_;
     bool known_ = false;
@@ -70,7 +84,7 @@ private:
 
 // The card that says what came of a decision among these devices. `result` is for Kind::Switch.
 ui::Notice OutputNotice(const OutputChoice::Decision& decision, const audio::SwitchResult& result,
-                        const audio::OutputList& all);
+                        const audio::OutputList& all, const DeviceWords& words = kOutputWords);
 
 // Where the devices are, and where a switch happens. An interface, so that what is shown and decided can be
 // tested on devices made up for the purpose.
@@ -91,8 +105,13 @@ std::shared_ptr<OutputSystem> WindowsOutputs();
 // Shared by the sector and the panel. UI thread only.
 class Outputs {
 public:
-    explicit Outputs(Services& services, std::shared_ptr<OutputSystem> system = WindowsOutputs())
-        : services_(services), system_(std::move(system)) {}
+    explicit Outputs(Services& services, std::shared_ptr<OutputSystem> system = WindowsOutputs(),
+                     const DeviceWords& words = kOutputWords)
+        : services_(services), system_(std::move(system)), words_(words) {}
+
+    const DeviceWords& Words() const { return words_; }
+    // To go through them with, without those to skip.
+    OutputChoice Choice() const { return OutputChoice(Skipped(), words_); }
 
     // The list, now and whenever it changes, for as long as the result is kept.
     [[nodiscard]] std::shared_ptr<void> Watch(std::function<void(const audio::OutputList&)> changed) {
@@ -104,7 +123,7 @@ public:
     // is the default for then: none if nothing came of it.
     void Switch(OutputChoice choice, HWND window, std::function<void(unsigned roles)> done = {});
 
-    // output.skip. Whoever goes through the devices next goes by what it is then.
+    // output.skip, or input.skip. Whoever goes through the devices next goes by what it is then.
     std::vector<std::wstring> Skipped() const;
     bool IsSkipped(const std::wstring& id) const;
     void SetSkipped(const std::wstring& id, bool skipped);
@@ -112,10 +131,13 @@ public:
 private:
     Services& services_;
     const std::shared_ptr<OutputSystem> system_;
+    const DeviceWords& words_;
     // Switches take turns: the second has to find the device that the first one switched to.
     const std::shared_ptr<std::mutex> turn_ = std::make_shared<std::mutex>();
 };
 
+// The sector that goes through them.
+std::unique_ptr<SectorAction> MakeSwitchSector(Services& services, std::shared_ptr<Outputs> devices);
 void RegisterOutput(Services& services, Actions& actions, std::shared_ptr<Outputs> outputs);
 
 }  // namespace mixbar
