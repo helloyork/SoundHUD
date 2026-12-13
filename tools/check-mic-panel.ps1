@@ -13,7 +13,7 @@
 # other recording device is opened or changed, and the levels, the mutes and the default devices of all others are compared
 # at the end. If somebody uses the virtual pair, this stops at once and has changed nothing.
 #
-# Takes about five minutes. Prints a line for each step and ends with the number of those that went wrong. Pictures of the
+# Takes five to six minutes. Prints a line for each step and ends with the number of those that went wrong. Pictures of the
 # overlay and the notices are in <Work>\*.png. ASCII only, see check-microphone.ps1.
 param(
     [Parameter(Mandatory)][string]$Work,
@@ -58,7 +58,7 @@ if (-not $Inner) {
     $level = [Sound]::Volume($Microphone)
     foreach ($old in 'result.txt', 'data\state.json', 'data\mixbar.log', 'memos', 'played') { if (Test-Path "$Work\$old") { Remove-Item "$Work\$old" -Recurse } }
     foreach ($name in 'record', 'tone') { Copy-Item "$Bin\$name.exe" "$Work\programs\$name.exe" -Force }
-    & "$PSScriptRoot\run-hidden.ps1" -Exe powershell.exe -Seconds 560 -WorkingDirectory $Work `
+    & "$PSScriptRoot\run-hidden.ps1" -Exe powershell.exe -Seconds 600 -WorkingDirectory $Work `
         -Arguments "-NoProfile -ExecutionPolicy Bypass -File `"$PSCommandPath`" -Work `"$Work`" -Bin `"$Bin`" -Language $Language -Microphone `"$Microphone`" -Into `"$Into`" -Inner"
     # Whatever has happened, the virtual microphone is as it was.
     $left = [Sound]::Muted($Microphone)
@@ -290,15 +290,22 @@ try {
     Say '-- Test, from the wheel'
     Stop-Mine 'tone'
     $null = Start-Voice 60 '--hz 1000 --on 300 --off 200 --db -50'
-    $null = LogSince
-    $catcher = Start-Catching 16
-    Start-Sleep -Milliseconds 1000
-    Choose 'mic.test'
-    Check 'it opens the panel and records' ((Wait-For { Seen }) -and (Wait-For { By-Mixbar }))
-    Start-Sleep -Milliseconds 2000; [Picture]::Save((Overlay), "$Work\4-recording.png")
-    Start-Sleep -Milliseconds 5000; [Picture]::Save((Overlay), "$Work\5-playing.png")
-    $said = Caught $catcher '--hz', '1000', '--on', '300', '--off', '200', '--mixed'
-    Check 'the tone and its pauses are played back' ((Is-Voice $said) -and $said -match '(9|10|11) pulses') $said
+    # The virtual pair itself skips some milliseconds now and then, which splits a pulse (see "beside" in record.cpp). What
+    # Mixbar did wrong would be there each time, so it has three attempts, and each one is in the result.
+    foreach ($attempt in 1..3) {
+        $null = LogSince
+        $catcher = Start-Catching 16
+        Start-Sleep -Milliseconds 1000
+        Choose 'mic.test'
+        Check 'it opens the panel and records' ((Wait-For { Seen }) -and (Wait-For { By-Mixbar }))
+        Start-Sleep -Milliseconds 2000; [Picture]::Save((Overlay), "$Work\4-recording.png")
+        Start-Sleep -Milliseconds 5000; [Picture]::Save((Overlay), "$Work\5-playing.png")
+        $said = Caught $catcher '--hz', '1000', '--on', '300', '--off', '200', '--mixed'
+        if (($whole = (Is-Voice $said) -and $said -match '\b(9|10|11) pulses')) { break }
+        Say "note  attempt $attempt is not whole: $said"
+        if ($attempt -lt 3) { Hook 5; $null = Wait-For { -not (Seen) } }
+    }
+    Check 'the tone and its pauses are played back' $whole $said
     Check 'and it says how it was' (Wait-For { (LogSince) -match 'microphone test: voice' } 1000) ([regex]::Match((Read-Shared "$data\mixbar.log"), 'microphone test: .*').Value)
     Start-Sleep -Milliseconds 400; [Picture]::Save((Overlay), "$Work\6-tested.png")
     Hook 5; $null = Wait-For { -not (Seen) }
