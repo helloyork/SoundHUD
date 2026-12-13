@@ -220,6 +220,7 @@ function Test-Unplug {
 function Test-Sounds {
     Say '-- sounds of notifications'
     Set-Up @{}
+    if (-not (Test-Kept)) { Check 'Windows can keep what is set for a sender' $false 'not in this session: sign in again, then -Step sounds'; return }
     Use-QuietSound
     [Sound]::SetVolume([Sound]::Defaults()[0], 1); [Sound]::SetMuted([Sound]::Defaults()[0], $false)
     $null = Hear-Notification 'The first one'  # from now on Windows knows the sender
@@ -237,13 +238,14 @@ function Test-Sounds {
     Check 'PowerShell is in the list' ([bool]$name) $name
     Note (& "$Bin\rules.exe" --sound $name off | Select-Object -First 1)
     $quiet = Hear-Notification 'Without a sound'
-    Check 'switched off, the next one is silent' ($quiet -lt 0.0005 -and (Get-SoundFile) -eq "''") "peak $($quiet.ToString('0.0000')), SoundFile $(Get-SoundFile)"
+    Check 'switched off, the next one is silent' ($loud -gt 0.001 -and $quiet -lt 0.0005 -and (Get-SoundFile) -eq "''") "peak $($quiet.ToString('0.0000')), SoundFile $(Get-SoundFile)"
     Start-Process 'ms-settings:notifications'
     Start-Sleep -Seconds 5
     Look 'sounds-settings' 'Settings: open Windows PowerShell in the list. "Play a sound when a notification arrives" has to be off'
     Note (& "$Bin\rules.exe" --sound $name on | Select-Object -First 1)
     $loud = Hear-Notification 'With a sound again'
     Check 'switched on, the next one makes a sound' ($loud -gt 0.001 -and (Get-SoundFile) -eq 'none') "peak $($loud.ToString('0.0000')), SoundFile $(Get-SoundFile)"
+    Use-NoSound
     Check 'Mixbar ends' (Stop-Mixbar)
 }
 try {

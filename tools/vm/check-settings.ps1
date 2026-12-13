@@ -30,10 +30,12 @@ function Say-Changes([string]$when, [hashtable]$before, [hashtable]$now) {
 function Get-Listed { @(& "$Bin\rules.exe" --sounds | Where-Object { $_ -match '^(on|off)\s+.*PowerShell' })[0] }
 function Test-Sounds {
     Say '-- the sound of notifications'
+    if (-not (Test-Kept)) { Check 'Windows can keep what is set for a sender' $false 'not in this session: sign in again, then -Step sounds'; return }
     Use-QuietSound
     [Sound]::SetVolume([Sound]::Defaults()[0], 1); [Sound]::SetMuted([Sound]::Defaults()[0], $false)
     $null = Hear-Notification 'The first one'
-    $null = Hear-Notification 'The second one'
+    $loud = Hear-Notification 'The second one'
+    Check 'a notification is heard' ($loud -gt 0.001) $loud.ToString('0.0000')
     $listed = Get-Listed
     Check 'Mixbar lists the program, with its sound on' ($listed -match '^on') $listed
     $name = $listed -replace '^(on|off)\s+', ''
@@ -56,7 +58,7 @@ function Test-Sounds {
     Check 'switched off in Settings: Mixbar has it off' ((Get-Switch $switch) -eq 'Off' -and $listed -match '^off') "$(Get-Switch $switch), $listed"
     Look 'settings-sound-off' 'Settings with the sound of Windows PowerShell off'
     $quiet = Hear-Notification 'Without a sound'
-    Check 'and the next notification is silent' ($quiet -lt 0.0005) $quiet.ToString('0.0000')
+    Check 'and the next notification is silent' ($loud -gt 0.001 -and $quiet -lt 0.0005) $quiet.ToString('0.0000')
     $before = $now
     Press-Switch $switch
     $now = Read-Tree $tree
@@ -75,7 +77,12 @@ function Test-Sounds {
     $switch = Find-Switch '^Play a sound when a notification arrives'
     Check 'switched off in Mixbar: Settings shows it off' ($switch -and (Get-Switch $switch) -eq 'Off') $(if ($switch) { Get-Switch $switch })
     Look 'settings-sound-by-mixbar' 'Settings with the sound of Windows PowerShell off again'
+    $quiet = Hear-Notification 'Without a sound again'
+    Check 'and the next notification is silent too' ($loud -gt 0.001 -and $quiet -lt 0.0005) $quiet.ToString('0.0000')
     Note (& "$Bin\rules.exe" --sound $name on | Select-Object -First 1)
+    $loud = Hear-Notification 'With a sound again'
+    Check 'switched on in Mixbar: the next one is heard' ($loud -gt 0.001) $loud.ToString('0.0000')
+    Use-NoSound
     Close-Settings
 }
 
