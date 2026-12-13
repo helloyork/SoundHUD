@@ -1,13 +1,13 @@
 #include "audio/wav.h"
 
 #include <mmreg.h>
-#include <shlobj.h>
 
 #include <algorithm>
 #include <cmath>
 #include <cstring>
 #include <cwchar>
 
+#include "core/as_user.h"
 #include "core/log.h"
 
 namespace mixbar::audio {
@@ -96,13 +96,14 @@ std::wstring RecordingName(const std::wstring& what, const SYSTEMTIME& at, int a
 }
 
 WavFile WriteWav(const std::wstring& folder, const std::wstring& what, const SYSTEMTIME& at, const std::vector<uint8_t>& pcm) {
-    const int made = SHCreateDirectoryExW(nullptr, folder.c_str(), nullptr);
-    if (made != ERROR_SUCCESS && made != ERROR_ALREADY_EXISTS && made != ERROR_FILE_EXISTS) return {{}, static_cast<DWORD>(made)};
+    if (const DWORD error = as_user::MakeFolder(folder); error != ERROR_SUCCESS) return {{}, error};
 
     HANDLE file = INVALID_HANDLE_VALUE;
     std::wstring path;
     for (int attempt = 1; attempt <= kAttempts && file == INVALID_HANDLE_VALUE; ++attempt) {
         path = folder + (folder.ends_with(L'\\') ? L"" : L"\\") + RecordingName(what, at, attempt);
+        const as_user::Scope user;
+        if (!user) return {{}, GetLastError()};
         // DELETE, so that a file that could not be completed can be removed through this handle.
         file = CreateFileW(path.c_str(), GENERIC_WRITE | DELETE, 0, nullptr, CREATE_NEW, FILE_ATTRIBUTE_NORMAL, nullptr);
         if (file != INVALID_HANDLE_VALUE) break;

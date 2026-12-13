@@ -90,8 +90,13 @@ Outcome FromExitCode(DWORD code) {
     return o;
 }
 
+// For a place that is empty (see Places).
+constexpr HRESULT kNoPlace = HRESULT_FROM_WIN32(ERROR_PATH_NOT_FOUND);
+
 Outcome Install(Machine& m, logon_task::Scheduler& tasks, const Places& p, const Request& r, const std::wstring& version) {
     Outcome o;
+    if (p.folder.empty()) return Failed(o, Outcome::Step::Folder, kNoPlace);
+    if (p.shortcut.empty()) return Failed(o, Outcome::Step::Shortcut, kNoPlace);
     const bool fresh = !m.ReadEntry() && !m.Exists(p.Exe());
     Log(L"setup: %ls %ls for %ls, %ls at sign-in", fresh ? L"installing" : L"updating to", version.c_str(), r.user.c_str(),
         r.atLogon ? L"starting" : L"not starting");
@@ -128,13 +133,14 @@ Outcome Install(Machine& m, logon_task::Scheduler& tasks, const Places& p, const
 Outcome Uninstall(Machine& m, logon_task::Scheduler& tasks, const Places& p) {
     Outcome o, first;
     Log(L"setup: uninstalling");
+    if (p.folder.empty()) return Failed(o, Outcome::Step::Remove, kNoPlace);
     if (!m.EndMixbar(p.Exe(), &o.wasRunning)) return Failed(o, Outcome::Step::EndMixbar, E_FAIL);
     o.wasRunning = false;  // never started again
     const auto attempt = [&](Outcome::Step step, HRESULT hr) {
         if (FAILED(hr) && first.Ok()) first = Failed(o, step, hr);
     };
     attempt(Outcome::Step::Task, tasks.Remove());
-    attempt(Outcome::Step::Shortcut, m.RemoveFile(p.shortcut));
+    attempt(Outcome::Step::Shortcut, p.shortcut.empty() ? kNoPlace : m.RemoveFile(p.shortcut));
     attempt(Outcome::Step::Entry, m.RemoveEntry());
     attempt(Outcome::Step::Remove, m.RemoveFolder(p.folder));
     if (first.Ok()) Log(L"setup: uninstalled");

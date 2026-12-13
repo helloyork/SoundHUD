@@ -10,6 +10,7 @@
 #include <utility>
 
 #include "audio/background.h"
+#include "core/as_user.h"
 #include "core/log.h"
 #include "core/tr.h"
 #include "core/ui_thread.h"
@@ -118,7 +119,8 @@ private:
 void FindFile(const std::wstring& path, std::function<void(bool)> done) {
     // A disk that sleeps or a network share takes seconds.
     audio::RunInBackground([path, done = std::move(done)] {
-        const bool there = GetFileAttributesW(path.c_str()) != INVALID_FILE_ATTRIBUTES;
+        bool there = false;
+        if (const as_user::Scope user; user) there = GetFileAttributesW(path.c_str()) != INVALID_FILE_ATTRIBUTES;
         ui_thread::Post([done, there] { done(there); });
     });
 }

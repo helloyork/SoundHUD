@@ -1,5 +1,6 @@
 #include "features/solo.h"
 
+#include "core/as_user.h"
 #include "core/log.h"
 #include "core/tr.h"
 #include "features/solo_rules.h"
@@ -31,8 +32,11 @@ constexpr wchar_t kSection[] = L"solo";  // in state.json
 // hangs, and then the next start does it.
 constexpr DWORD kExitMs = 2000;
 
-// A file on a drive that is not there at the moment may come back with it.
+// A file on a drive that is not there at the moment may come back with it, and so may one that cannot be looked at. The
+// path is from state.json, which is the user's (core/as_user.h).
 bool MayExist(const std::wstring& path) {
+    const as_user::Scope user;
+    if (!user) return true;
     if (GetFileAttributesW(path.c_str()) != INVALID_FILE_ATTRIBUTES) return true;
     const DWORD error = GetLastError();
     if (error != ERROR_FILE_NOT_FOUND && error != ERROR_PATH_NOT_FOUND) return true;

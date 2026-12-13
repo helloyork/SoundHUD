@@ -42,7 +42,7 @@ Nothing has been released yet; everything below is new.
 ### Installation
 
 - The installer `MixbarSetup.exe`: one file, one for x64 and one for ARM64. Select Install and answer Yes when Windows asks for administrator permission; if you don't, the window stays and says Administrator permission required. It installs to `%ProgramFiles%\Mixbar`, Mixbar appears in the Start menu and in Settings > Apps, and Start Mixbar starts it at the end.
-- Once installed, Mixbar runs with administrator rights and without a prompt: at sign-in, and when started from the Start menu too. Its hotkeys work while an app that runs as administrator is in front.
+- Once installed, Mixbar runs with administrator rights and without a prompt: at sign-in, and when started from the Start menu too. Its hotkeys work while an app that runs as administrator is in front. It reads and writes its settings, its log and saved replays without those rights, so only on this computer and where you can without administrator permission.
 - Start at sign-in: changed in the setup window or in the tray icon's menu; on by default.
 - Update: run the installer of the new version and select Update. A running Mixbar exits and starts again; settings, layouts and Start at sign-in stay as they are.
 - Uninstall: in Settings > Apps, which asks for administrator permission first; after Yes, select Uninstall in the setup window. No files are left behind. `%LOCALAPPDATA%\Mixbar` is removed only with Also remove settings and layouts selected, and saved replays are never removed.
