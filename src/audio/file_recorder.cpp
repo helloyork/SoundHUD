@@ -1,12 +1,11 @@
 #include "audio/file_recorder.h"
 
-#include <shlobj.h>
-
 #include <algorithm>
 #include <atomic>
 
 #include "audio/streams.h"
 #include "audio/wav.h"
+#include "core/as_user.h"
 #include "core/log.h"
 #include "core/ui_thread.h"
 
@@ -32,16 +31,17 @@ DWORD GrowingWav::Create(const std::function<std::wstring(int)>& name) {
     frames_ = 0;
     for (int attempt = 1; attempt <= kAttempts; ++attempt) {
         const std::wstring path = name(attempt);
-        if (attempt == 1) {
-            const std::wstring folder = path.substr(0, path.find_last_of(L'\\') + 1);
-            const int made = SHCreateDirectoryExW(nullptr, folder.c_str(), nullptr);
-            if (made != ERROR_SUCCESS && made != ERROR_ALREADY_EXISTS && made != ERROR_FILE_EXISTS) return static_cast<DWORD>(made);
-        }
-        // DELETE, so that a file without any sound can be removed through this handle.
-        file_ = CreateFileW(path.c_str(), GENERIC_WRITE | DELETE, FILE_SHARE_READ, nullptr, CREATE_NEW, FILE_ATTRIBUTE_NORMAL, nullptr);
-        if (file_ == INVALID_HANDLE_VALUE) {
-            if (const DWORD error = GetLastError(); error != ERROR_FILE_EXISTS) return error;
-            continue;
+        if (attempt == 1)
+            if (const DWORD error = as_user::MakeFolder(path.substr(0, path.find_last_of(L'\\') + 1)); error != ERROR_SUCCESS) return error;
+        {
+            const as_user::Scope user;  // for opening it; the rest goes through the handle
+            if (!user) return GetLastError();
+            // DELETE, so that a file without any sound can be removed through this handle.
+            file_ = CreateFileW(path.c_str(), GENERIC_WRITE | DELETE, FILE_SHARE_READ, nullptr, CREATE_NEW, FILE_ATTRIBUTE_NORMAL, nullptr);
+            if (file_ == INVALID_HANDLE_VALUE) {
+                if (const DWORD error = GetLastError(); error != ERROR_FILE_EXISTS) return error;
+                continue;
+            }
         }
         path_ = path;
         const auto header = WavHeader(0);

@@ -28,7 +28,8 @@ public:
     GrowingWav& operator=(const GrowingWav&) = delete;
 
     // Makes a new file, under the first of `name(1)`, `name(2)` ... that nobody has yet, and the folder it is in if that is
-    // not there. Others may read it meanwhile.
+    // not there. Others may read it meanwhile. It goes where the user may write without being elevated, whatever Mixbar may
+    // (core/as_user.h).
     DWORD Create(const std::function<std::wstring(int attempt)>& name);
     const std::wstring& Path() const { return path_; }
 

@@ -5,6 +5,7 @@
 
 #include "audio/wav.h"
 #include "check.h"
+#include "core/as_user.h"
 
 using namespace mixbar::audio;
 
@@ -87,6 +88,22 @@ TEST(AGrowingFileTakesNobodysPlace) {
     CHECK(Holds(Contents(folder.Name(1)), 10));
     GrowingWav inside;  // a folder that is a file
     CHECK(inside.Create([&](int) { return folder.Name(1) + L"\\x.wav"; }) != ERROR_SUCCESS && inside.Path().empty());
+}
+
+TEST(AGrowingFileIsMadeWithTheRightsOfTheUserOnly) {
+    const Folder folder;
+    GrowingWav file;
+    {
+        const mixbar::as_user::Pretend none(nullptr);  // which cannot be had: then there is no file, rather than one with more
+        CHECK(file.Create(folder.Names()) == ERROR_ACCESS_DENIED && file.Path().empty());
+        CHECK(GetFileAttributesW(folder.path.c_str()) == INVALID_FILE_ATTRIBUTES);
+    }
+    CHECK(CreateDirectoryW(folder.path.c_str(), nullptr));
+    {
+        const mixbar::as_user::Pretend none(nullptr);
+        CHECK(file.Create(folder.Names()) == ERROR_ACCESS_DENIED && GetFileAttributesW(folder.Name(1).c_str()) == INVALID_FILE_ATTRIBUTES);
+    }
+    CHECK(file.Create(folder.Names()) == ERROR_SUCCESS);
 }
 
 TEST(AGrowingFileEndsInOrderWhenTheDiskIsFull) {
