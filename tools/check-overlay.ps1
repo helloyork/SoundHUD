@@ -459,7 +459,9 @@ try {
             } while ($now -ne $right -and $clock.ElapsedMilliseconds -lt 4000)
             Check $what ($now -eq $right) $now
         }
-        # What Windows remembers about the copies of tone.exe, by the name of the copy: the devices, or nothing.
+        # What Windows remembers about the copies of tone.exe, by the name of the copy: the devices, or nothing. Once
+        # cleared, a key with nothing but the path stays behind. Leave it there: if it is removed while the audio service
+        # runs, the service uses a device chosen for that path later, but does not write it down any more.
         function Kept {
             $all = foreach ($key in Get-ChildItem 'HKCU:\Software\Microsoft\Multimedia\Audio\DefaultEndpoint' -ErrorAction SilentlyContinue) {
                 $path = [string]$key.GetValue('')
@@ -469,19 +471,25 @@ try {
             }
             @($all | Sort-Object) -join '; '
         }
+        # The service writes it down some 50 ms after it has been told.
+        function Expect-Kept([string]$what, [string]$want) {
+            for ($i = 0; $i -lt 100 -and (Kept) -ne $want; ++$i) { Start-Sleep -Milliseconds 30 }
+            $now = Kept
+            Check $what ($now -eq $want) $now
+        }
         Start-Tone apart '--follow --hz 700'
         Set-Tone apart 'unmute'; Set-Tone apart '1'
         Start-Mixbar
         Hook 5 (GameWindow)
         Leave  # by their names: apart is the first
         Expect-Device 'everybody plays on the default device' @{ apart = $default; game = $default; music = $default }
-        Check 'and Windows keeps a device for nobody' (-not (Kept)) (Kept)
+        Expect-Kept 'and Windows keeps a device for nobody' ''
         $at = StripPoint 1 'device'; Click $at[0] $at[1]
         [Win]::Shot((Overlay), "$Work\9a-devices.png")
         Say "look  9a-devices.png must show: the list open below the first strip, Default taken, then $($devices.Count) devices"
         $at = StripPoint 1 'entry' $entry; Click $at[0] $at[1]
         Expect-Device "the device with $Elsewhere chosen for apart: it goes there as it plays, and nobody else" @{ apart = $target; game = $default; music = $default }
-        Check 'Windows keeps it, for the console and for multimedia' ((Kept) -eq "apart: 000_000 $(Start-Of $target), 001_000 $(Start-Of $target)") (Kept)
+        Expect-Kept 'Windows keeps it, for the console and for multimedia' "apart: 000_000 $(Start-Of $target), 001_000 $(Start-Of $target)"
         Leave; [Win]::Shot((Overlay), "$Work\9b-apart.png")
         Say 'look  9b-apart.png must show: the button of the first strip in the accent color, with the icon of its device; the others faint'
         Start-Tone apart '--hz 750' 'apart2'
@@ -496,7 +504,7 @@ try {
         $at = StripPoint 1 'device'; Click $at[0] $at[1]
         $at = StripPoint 1 'entry' 0; Click $at[0] $at[1]
         Expect-Device 'Default chosen: it is back' @{ apart = $default; game = $default; music = $default }
-        Check 'and Windows keeps a device for nobody' (-not (Kept)) (Kept)
+        Expect-Kept 'and Windows keeps a device for nobody' ''
         Check 'Mixbar ends' (Stop-Mixbar)
         foreach ($key in 'apart', 'apart2') { Stop-Process -Id $script:tone[$key].pid -Force }
     }

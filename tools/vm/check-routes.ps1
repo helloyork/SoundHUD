@@ -29,6 +29,8 @@ try {
             if ($values) { "$([IO.Path]::GetFileNameWithoutExtension($path)): $($values -join ', ')" }
         }) | Sort-Object) -join '; '
     }
+    # Windows writes it down some 50 ms after it has been told.
+    function Check-Kept([string]$wanted, [string]$what) { $null = Wait-For { "$(Get-Kept)" -eq $wanted } 3000; $now = "$(Get-Kept)"; Check $what ($now -eq $wanted) $now }
     Set-Panels @('volume') @{ volume = 100, 60, 575, 430 }
     Remove-Item "$MixbarData\mixbar.log" -ErrorAction SilentlyContinue
     Start-Mixbar
@@ -38,7 +40,7 @@ try {
     function Get-Both { "music $(Get-Where $music.Id), chat $(Get-Where $chat.Id)" }
     function Wait-Both([string]$wanted, [string]$what) { $null = Wait-For { (Get-Both) -eq $wanted } 5000; $now = Get-Both; Check $what ($now -eq $wanted) $now }
     Wait-Both "music $here, chat $here" 'both play on the default device'
-    Check 'and Windows keeps a device for neither' (-not (Get-Kept)) (Get-Kept)
+    Check-Kept '' 'and Windows keeps a device for neither'
 
     # ---- the panel at 100,60. The strips, 78 apart, are chat and music, by their names; the button is the lowest thing on them
     function Open-Devices([int]$strip) { Click-At (100 + 101 + 78 * ($strip - 1) + 38) (60 + 399); Start-Sleep -Milliseconds 300 }
@@ -51,7 +53,7 @@ try {
     Look 'routes-list' "the list below music: Default taken, then $($devices.Count) devices" $part
     Click-Entry 2 2
     Wait-Both "music $there, chat $here" 'the second device chosen for music: it goes there while it plays, and chat does not'
-    Check 'Windows keeps it, for the console and for multimedia' ((Get-Kept) -eq "music: 000_000 $there, 001_000 $there") (Get-Kept)
+    Check-Kept "music: 000_000 $there, 001_000 $there" 'Windows keeps it, for the console and for multimedia'
     Check 'the device hears it' ([Sound]::Peak($other, 600) -gt 0.0002) "$([Sound]::Peak($other, 300))"
     Check 'the default device is what it was' ("$([Sound]::Defaults())" -eq "$default $default $default") "$([Sound]::Defaults())"
     [Desk]::MoveTo(900, 900); Start-Sleep -Milliseconds 400
@@ -75,7 +77,7 @@ try {
     Note "off: $(Ask-Admin "off $other")"
     Start-Sleep -Milliseconds 2000
     Note "without its device: $(Get-Both)"
-    Check 'Windows keeps it all the same' ((Get-Kept) -eq "music: 000_000 $there, 001_000 $there") (Get-Kept)
+    Check-Kept "music: 000_000 $there, 001_000 $there" 'Windows keeps it all the same'
     $null = Show-Overlay
     Look 'routes-away' 'the button of music grey, with the icon of the device' $part
     Open-Devices 2
@@ -91,7 +93,7 @@ try {
     Open-Devices 2
     Click-Entry 2 0
     Wait-Both "music $here, chat $here" 'Default chosen for music: it is back on the default device'
-    Check 'and Windows keeps a device for neither' (-not (Get-Kept)) (Get-Kept)
+    Check-Kept '' 'and Windows keeps a device for neither'
     $null = Hide-Overlay
     $log = Get-NewLog
     Check 'nothing in the log is a failure' ($log -notmatch 'fail|could not|cannot|0x8') (($log -split "`n" | Where-Object { $_ -match 'fail|could not|cannot|0x8' }) -join ' / ')
