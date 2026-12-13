@@ -3,6 +3,8 @@
 #
 #   . "$PSScriptRoot\desk.ps1" -Bin <folder with the programs> -Out <folder for pictures and results>
 #
+# It needs rail.ps1 from the folder above this one: in the same place, or next to it where only this folder was copied.
+#
 # It presses keys, moves the mouse, switches devices and changes volumes of the machine it runs on. NEVER on a computer
 # that somebody is using: it refuses to load anywhere but in a virtual machine.
 #
@@ -22,6 +24,7 @@ if ($model -notmatch 'Virtual|VMware|KVM|QEMU') { throw "this is $model, not a v
 
 Add-Type -ReferencedAssemblies System.Drawing -TypeDefinition ([IO.File]::ReadAllText("$PSScriptRoot\desk.cs"))
 [Desk]::Aware()
+. $(if (Test-Path -LiteralPath "$PSScriptRoot\rail.ps1") { "$PSScriptRoot\rail.ps1" } else { "$PSScriptRoot\..\rail.ps1" })
 $VK = @{ Win = 0x5B; Shift = 0xA0; Ctrl = 0xA2; Esc = 0x1B; Enter = 0x0D; I = 0x49; J = 0x4A; K = 0x4B; L = 0x4C; X = 0x58; Z = 0x5A }
 $Elevated = [Desk]::Elevation($PID) -match '^elevated'
 

@@ -32,6 +32,7 @@ $data = "$Work\data"
 $names = 'browser', 'chat', 'editor', 'game', 'mail', 'meeting', 'music', 'notes', 'radio', 'video'
 
 . "$PSScriptRoot\sound-watch.ps1"
+. "$PSScriptRoot\rail.ps1"
 $heard = Get-Sound  # both here and on the hidden desktop: what Mixbar must leave alone
 
 if (-not $Inner) {
@@ -128,21 +129,6 @@ public static class Win {
 '@
 [Win]::Aware()
 
-# The rail is 12 from the left edge and 76 wide, in the middle of the height: from that middle, down to the middle of each
-# button. Between two groups of panels there is a line. The numbers are those of src\overlay\rail.cpp.
-function Get-Rail([string[][]]$groups) {
-    $padding = 6; $button = 58; $gap = 2; $line = 9
-    $at = [ordered]@{}
-    $y = $padding
-    foreach ($group in $groups) {
-        if ($at.Count) { $y += $line + $gap }
-        foreach ($id in $group) { $at[$id] = $y + $button / 2; $y += $button + $gap }
-    }
-    $half = ($y - $gap + $padding) / 2
-    foreach ($id in @($at.Keys)) { $at[$id] -= $half }
-    $at
-}
-$rail = Get-Rail @(@('volume', 'output', 'media'), @('who', 'noise'), @('replay'), @('widgets'), @('settings'))
 # On a title bar, from the right edge of the panel and from its top.
 $chevron = 50; $bar = 20
 
@@ -236,7 +222,9 @@ function Drag([double[]]$from, [double[]]$to) {
     [Win]::Up($h, (Px $to[0]), (Px $to[1])); Start-Sleep -Milliseconds 300
 }
 function Leave { [Win]::Move((Overlay), ($width - 4), ($height - 4), $false); Start-Sleep -Milliseconds 500 }
-function Click-Rail([string]$id, [int]$wait = 300) { Click 50 ($height / $scale / 2 + $rail[$id]) $wait }
+# Every panel, from the top of the rail. The screen stays the same, so once the log has said where the buttons are, that holds.
+function Rail { if (-not $script:rail) { $script:rail = Get-Rail "$data\mixbar.log" }; $script:rail }
+function Click-Rail([string]$id, [int]$wait = 300) { $x, $y = (Rail)[$id]; Click ($x / $scale) ($y / $scale) $wait }
 
 # ---- the programs
 
@@ -309,9 +297,9 @@ function Test-Day {
     Choose 'overlay' $game
     Check 'its sector shows it' (Seen)
     Leave; Picture '7-overlay-empty'
-    foreach ($id in $rail.Keys) { Click-Rail $id }
+    foreach ($id in @((Rail).Keys)) { Click-Rail $id }
     $open = @((State).overlay.open)
-    Check 'the rail opens every panel' ($open.Count -eq $rail.Count) ($open -join ' ')
+    Check 'the rail opens every panel' ($open.Count -eq (Rail).Count) ($open -join ' ')
     Start-Sleep -Seconds 4
     Leave; Picture '8-everything'
     Choose 'replay.save' $game 900
@@ -343,7 +331,7 @@ function Test-Day {
     [void](LogSince)
     Start-Mixbar
     $log = LogSince
-    Check 'it starts again, and every panel goes on before anybody looks' ([regex]::Matches($log, 'panel \S+ starts; it was open').Count -eq $rail.Count -and -not (Seen))
+    Check 'it starts again, and every panel goes on before anybody looks' ([regex]::Matches($log, 'panel \S+ starts; it was open').Count -eq (Rail).Count -and -not (Seen))
     Check 'the widget is still hidden' ($log -match '1 widgets, hidden')
     Hook 5 $game
     Check 'the hotkey shows the overlay' (Seen)
@@ -355,7 +343,7 @@ function Test-Day {
         [void][Win]::SendMessageW($script:main, 0x8001, [IntPtr]::Zero, [IntPtr]0x400); Start-Sleep -Milliseconds 400
         Check "a click on the icon in the tray $(if ($seen) { 'shows it' } else { 'puts it away' })" ((Seen) -eq $seen)
     }
-    foreach ($id in $rail.Keys) { Click-Rail $id; if (@((State).overlay.open) -contains $id) { Click-Rail $id } }  # one behind others comes forward first
+    foreach ($id in @((Rail).Keys)) { Click-Rail $id; if (@((State).overlay.open) -contains $id) { Click-Rail $id } }  # one behind others comes forward first
     Check 'the rail closes every panel' (@((State).overlay.open | Where-Object { $_ }).Count -eq 0)
     Hook 5 $game
     Choose 'widgets' $game
@@ -384,7 +372,7 @@ function Test-Day {
 function Test-Openings([IntPtr]$game) {
     Say '-- each panel alone'
     Hook 5 $game
-    foreach ($id in $rail.Keys) { Click-Rail $id; Leave; Say-Held "$id on the screen" 10; Click-Rail $id }
+    foreach ($id in @((Rail).Keys)) { Click-Rail $id; Leave; Say-Held "$id on the screen" 10; Click-Rail $id }
     Hook 5 $game
     Say "-- everything, $Openings times"
     $step = [Math]::Max(1, [int]($Openings / 8))
@@ -393,9 +381,9 @@ function Test-Openings([IntPtr]$game) {
         Choose 'mute.foreground' $game 20  # a notice each time; after an even number the program is heard
         Choose 'widgets' $game 20
         Hook 5 $game 40
-        foreach ($id in $rail.Keys) { Click-Rail $id 0 }
+        foreach ($id in @((Rail).Keys)) { Click-Rail $id 0 }
         Start-Sleep -Milliseconds 60
-        foreach ($id in $rail.Keys) { Click-Rail $id 0 }
+        foreach ($id in @((Rail).Keys)) { Click-Rail $id 0 }
         Hook 5 $game 40
         if ($i % $step -eq 0) { Say-Held "after $i" }
     }

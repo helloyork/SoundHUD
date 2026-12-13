@@ -53,11 +53,11 @@ function Check-Runs {
 
 # ---- changes that make it write
 
-# The last button of the rail is for the settings: the rail is in the middle of the left edge and 76 wide, its buttons 58
-# high with 2 between them, a line of 9 between its five groups (src\overlay\rail.cpp).
+# Where the gear of the settings is on the rail, the log says the first time, before any of the cases: in some of them there
+# is no log to be read. The screen stays the same.
 function Click-SettingsButton {
-    $inside = 8 * 58 + 11 * 2 + 4 * 9
-    Click-At 50 (540 + [int]($inside / 2) - 29)
+    if (-not $script:gear) { $script:gear = Get-RailButton "$MixbarData\mixbar.log" 'settings' }
+    Click-At $script:gear[0] $script:gear[1]
     Start-Sleep -Milliseconds 700
 }
 # Settings: the overlay's background from Dim to Blur. Without a discrete GPU the panel asks first, and "Use blur" is its answer.

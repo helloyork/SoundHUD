@@ -28,6 +28,7 @@ $data = "$Work\data"
 $tones = "$Work\tones"
 
 . "$PSScriptRoot\sound-watch.ps1"
+. "$PSScriptRoot\rail.ps1"
 $heard = Get-Sound  # both here and on the hidden desktop: what Mixbar must leave alone
 
 if (-not $Inner) {
@@ -180,13 +181,7 @@ function Get-Heard($tone, [string]$name) {
 # The mute of a tone in the volume mixer, read without Mixbar.
 function Test-Muted([int]$id) { [bool](@(& "$Bin\sessions.exe") | Where-Object { $_ -match "\b$id\b" -and $_ -match 'muted' }) }
 
-# Where the button of a panel is on the rail: eight of them in groups of 3, 2, 1, 1 and 1 (the gear of the settings), in
-# the middle of the height of this screen. Each is 60 high, and a line between two groups takes 11.
-function Get-RailButton([string]$id) {
-    $nth, $lines = switch ($id) { 'who' { 3, 1 } 'noise' { 4, 1 } 'replay' { 5, 2 } }
-    @(50, [int]((1080 - 534) / 2 + 35 + 60 * $nth + 11 * $lines))
-}
-function Click-Rail([string]$id) { Assert-Sound $heard; $x, $y = Get-RailButton $id; [Win]::Click((Get-Overlay), $x, $y); Start-Sleep -Milliseconds 300 }
+function Click-Rail([string]$id) { Assert-Sound $heard; $x, $y = Get-RailButton "$data\mixbar.log" $id; [Win]::Click((Get-Overlay), $x, $y); Start-Sleep -Milliseconds 300 }
 function Click-In($place, [double]$x, [double]$y) { Assert-Sound $heard; [Win]::Click((Get-Overlay), $place.x + $x, $place.y + $y) }
 # The button at the right end of the title bar.
 function Close-Panel([string]$id) { $p = Get-Place $id; Click-In $p ($p.w - 20) 20; Start-Sleep -Milliseconds 600 }

@@ -38,6 +38,7 @@ $ErrorActionPreference = 'Stop'
 if (-not $Bin) { $Bin = Join-Path $PSScriptRoot '..\build\x64\bin\Release' }
 $Bin = (Resolve-Path -LiteralPath $Bin).Path
 . "$PSScriptRoot\sound-watch.ps1"
+. "$PSScriptRoot\rail.ps1"
 $heard = Get-Sound  # both here and on the hidden desktop: what Mixbar must leave alone
 
 if (-not $Inner) {
@@ -130,6 +131,22 @@ public static class Win {
             bmp.Save(path, ImageFormat.Png);
         }
     }
+    // How bright each pixel of a part of it is, and how many of them are clearly not the same in two of these.
+    public static int[] Grey(IntPtr h, int x, int y, int w, int high) {
+        Aware();
+        RECT r; GetWindowRect(h, out r);
+        var grey = new int[w * high];
+        using (var bmp = new Bitmap(r.r - r.l, r.b - r.t, PixelFormat.Format32bppRgb)) {
+            using (var g = Graphics.FromImage(bmp)) {
+                IntPtr dc = g.GetHdc();
+                PrintWindow(h, dc, 2);
+                g.ReleaseHdc(dc);
+            }
+            for (int i = 0; i < grey.Length; ++i) { Color c = bmp.GetPixel(x + i % w, y + i / w); grey[i] = (c.R + c.G + c.B) / 3; }
+        }
+        return grey;
+    }
+    public static int Apart(int[] a, int[] b) { int n = 0; for (int i = 0; i < a.Length; ++i) if (Math.Abs(a[i] - b[i]) > 60) ++n; return n; }
     static IntPtr At(int x, int y) { return (IntPtr)((y << 16) | (x & 0xFFFF)); }
     // Client pixels. The answer comes back when the window has dealt with it.
     public static void Move(IntPtr h, int x, int y, bool held) { SendMessageW(h, 0x200, (IntPtr)(held ? 1 : 0), At(x, y)); }
@@ -237,14 +254,8 @@ function Place([string]$id) {
 $px = 100; $py = 12  # where panels are
 $volumeAt = "$px,$py 575x430"
 $panelAt = "$volumeAt open"
-# The middle of the n-th button of the rail, from 0. It is in the middle of the left edge: eight buttons of 58 with 2
-# between them, and a line of 9 (and 2 more) after the third, the fifth, the sixth and the seventh; the eighth is the gear
-# of the settings. It moves when a panel is added.
-function RailPoint([int]$i) {
-    $lines = @(3, 5, 6, 7 | Where-Object { $i -ge $_ }).Count
-    @(50, [int](1080 / 2 - 534 / 2 + 35 + 60 * $i + 11 * $lines))
-}
 function Click([int]$x, [int]$y) { Assert-Sound $heard; $h = Overlay; [Win]::Move($h, $x, $y, $false); [Win]::Down($h, $x, $y); [Win]::Up($h, $x, $y); Start-Sleep -Milliseconds 500 }
+function Click-Rail([string]$id) { $x, $y = Get-RailButton "$data\mixbar.log" $id; Click $x $y }
 # The pointer beside everything, so that the strips may move.
 function Leave { [Win]::Move((Overlay), 1500, 900, $false); Start-Sleep -Milliseconds 600 }
 # The pointer on a strip, to stay there. After a move Windows says at once that the pointer has left, because the real one
@@ -298,6 +309,13 @@ function Expect-Told([string]$what, [int]$x, [int]$y, [scriptblock]$right) {
     Start-Sleep -Milliseconds 700
     $new = @(@(Told) | Select-Object -Skip $before)
     Check $what ($new.Count -eq 1 -and (& $right $new[0])) ($new -join ', ')
+}
+# The icon of the button in the middle of the media panel. The panel hears of what the player does a little later than the
+# player's log, and until then a click says once more what the last one said.
+function Icon { [Win]::Grey((Overlay), $px + 204, $py + 114, 20, 20) }
+function Wait-OtherIcon($was) {
+    for ($i = 0; $i -lt 60; ++$i) { if ([Win]::Apart($was, (Icon)) -gt 20) { return $true }; Start-Sleep -Milliseconds 50 }
+    $false
 }
 function Click-Mute([int]$strip) { $at = StripPoint $strip 'mute'; Click $at[0] $at[1] }
 function Click-Solo([int]$strip) { $at = StripPoint $strip 'solo'; Click $at[0] $at[1] }
@@ -415,7 +433,7 @@ try {
     $open = (State).open
     Check 'its cross closes the panel' (((LogSince) -match 'panel volume stops') -and @($open) -notcontains 'volume')
     [Win]::Shot((Overlay), "$Work\8-closed.png")
-    $at = RailPoint 0; Click $at[0] $at[1]
+    Click-Rail 'volume'
     $open = (State).open
     Check 'its button on the rail opens it' (((LogSince) -match 'panel volume starts') -and (@($open) -join ' ') -eq 'volume') (@($open) -join ' ')
     Check 'where it was' ((Place 'volume') -eq $panelAt) (Place 'volume')
@@ -517,7 +535,9 @@ try {
     Check 'its panel is there' ((Seen) -and (LogSince) -match 'panel media starts; it was open')
     Start-Sleep -Milliseconds 800
     [Win]::Shot((Overlay), "$Work\10-media.png")
+    $icon = Icon
     Expect-Told 'pause' 214 124 { param($c) $c -eq 'pause' }
+    Check 'the button is Play now' (Wait-OtherIcon $icon)
     [Win]::Shot((Overlay), "$Work\11-paused.png")
     Expect-Told 'play' 214 124 { param($c) $c -eq 'play' }
     Expect-Told 'next' 272 124 { param($c) $c -eq 'next' }
@@ -531,7 +551,7 @@ try {
     Start-Mixbar
     Hook 5 (GameWindow)
     Check 'the overlay is dimmed' ((LogSince) -match 'overlay shown on 1920x1080 at 96 dpi, over')
-    $at = RailPoint 7; Click $at[0] $at[1]
+    Click-Rail 'settings'
     Check 'the gear at the bottom of the rail opens the settings' (((LogSince) -match 'panel settings starts') -and @((State).open) -contains 'settings')
     $s = (State).places[0].panels | Where-Object { $_.id -eq 'settings' }
     # The choice is at the right end of the first line: dim the left half, blur the right one, each 54 wide.
