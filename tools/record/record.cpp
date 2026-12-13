@@ -25,6 +25,10 @@
 //        whether each file goes on where the one before it was: the same sound, only later
 //   record file <source> <seconds> <path>
 //        records straight into this file. Says how long it is twice a second
+//   record beside <recording device> <seconds> <path>
+//        the same, with a reader beside it that has none of Mixbar's code. The device has to carry a steady 1000 Hz tone.
+//        Virtual cables skip a part of a millisecond now and then; such a place may be in the file only if it is in what
+//        the other reader got as well
 //   record listen <recording device> <part of an output's id> <seconds>
 //        lets the microphone be heard on that output, which may not be the default one, and records both. They have to carry a
 //        1000 Hz tone in pulses, 900 ms on and 100 off: how much later each comes out than it went in, and whether the
@@ -49,6 +53,7 @@
 #include <wrl/client.h>
 
 #include <algorithm>
+#include <atomic>
 #include <cmath>
 #include <complex>
 #include <cstdio>
@@ -58,6 +63,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <thread>
 #include <vector>
 
 #include "audio/capture.h"
@@ -633,6 +639,119 @@ int RecordFile() {
     return recorder->Ended() && recorder->Error() == ERROR_SUCCESS ? 0 : 1;
 }
 
+// Reads a recording device as any program does, with nothing but what Windows has. Its left channel at kRate.
+class PlainReader {
+public:
+    explicit PlainReader(const std::wstring& id) : id_(id), thread_([this] { Read(); }) {}
+    ~PlainReader() { End(); }
+    std::vector<float> End() {
+        stop_ = true;
+        if (thread_.joinable()) thread_.join();
+        return std::move(sound_);
+    }
+
+private:
+    void Read() {
+        if (FAILED(CoInitializeEx(nullptr, COINIT_MULTITHREADED))) return;
+        {
+            ComPtr<IMMDeviceEnumerator> devices;
+            ComPtr<IMMDevice> device;
+            ComPtr<IAudioClient> client;
+            ComPtr<IAudioCaptureClient> capture;
+            const HANDLE ready = CreateEventW(nullptr, FALSE, FALSE, nullptr);
+            const WAVEFORMATEX format = {WAVE_FORMAT_IEEE_FLOAT, 2, audio::kRate, audio::kRate * 8, 8, 32, 0};
+            constexpr DWORD kFlags = AUDCLNT_STREAMFLAGS_EVENTCALLBACK | AUDCLNT_STREAMFLAGS_AUTOCONVERTPCM | AUDCLNT_STREAMFLAGS_SRC_DEFAULT_QUALITY;
+            if (SUCCEEDED(CoCreateInstance(__uuidof(MMDeviceEnumerator), nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&devices))) &&
+                SUCCEEDED(devices->GetDevice(id_.c_str(), &device)) &&
+                SUCCEEDED(device->Activate(__uuidof(IAudioClient), CLSCTX_INPROC_SERVER, nullptr, reinterpret_cast<void**>(client.GetAddressOf()))) &&
+                SUCCEEDED(client->Initialize(AUDCLNT_SHAREMODE_SHARED, kFlags, 10'000'000, 0, &format, nullptr)) && SUCCEEDED(client->SetEventHandle(ready)) &&
+                SUCCEEDED(client->GetService(IID_PPV_ARGS(&capture))) && SUCCEEDED(client->Start())) {
+                UINT32 count = 0;
+                while (!stop_ && SUCCEEDED(capture->GetNextPacketSize(&count))) {
+                    BYTE* data = nullptr;
+                    DWORD flags = 0;
+                    if (!count) WaitForSingleObject(ready, 100);
+                    else if (FAILED(capture->GetBuffer(&data, &count, &flags, nullptr, nullptr))) break;
+                    else {
+                        for (UINT32 i = 0; i < count; ++i) sound_.push_back(flags & AUDCLNT_BUFFERFLAGS_SILENT ? 0 : reinterpret_cast<const float*>(data)[2 * i]);
+                        if (FAILED(capture->ReleaseBuffer(count))) break;
+                    }
+                }
+                client->Stop();
+            }
+            CloseHandle(ready);
+        }
+        CoUninitialize();
+    }
+    const std::wstring id_;
+    std::atomic<bool> stop_ = false;
+    std::vector<float> sound_;
+    std::thread thread_;  // last: it uses the others
+};
+
+// Where a steady tone of 1000 Hz is interrupted or goes on at another place of its wave, from the moment it begins.
+struct Slip {
+    int at, lasts;  // ms
+    double turns;   // degrees
+};
+template <class Sample>
+std::vector<Slip> FindSlips(const std::vector<Sample>& sound) {
+    constexpr size_t kMs = audio::kRate / 1000;
+    std::vector<std::complex<double>> tone(sound.size() / kMs);
+    std::vector<double> levels;
+    for (size_t m = 0; m < tone.size(); ++m) {
+        for (size_t i = 0; i < kMs; ++i) tone[m] += static_cast<double>(sound[m * kMs + i]) * std::polar(2.0 / kMs, -2 * kPi * static_cast<double>(i) / kMs);
+        levels.push_back(std::abs(tone[m]));
+    }
+    std::vector<Slip> slips;
+    if (levels.empty()) return slips;
+    std::nth_element(levels.begin(), levels.begin() + static_cast<ptrdiff_t>(levels.size() * 4 / 5), levels.end());
+    const double full = levels[levels.size() * 4 / 5];
+    int last = -1, first = 0;
+    for (int m = 0; m < static_cast<int>(tone.size()) && full > 0; ++m) {
+        if (std::abs(std::abs(tone[static_cast<size_t>(m)]) / full - 1) > 0.005) continue;
+        if (last < 0) first = m;
+        else {
+            const double turns = std::arg(tone[static_cast<size_t>(m)] / tone[static_cast<size_t>(last)]) * 180 / kPi;
+            if (m - last > 1 || std::abs(turns) > 1) slips.push_back({last - first, m - last, turns});
+        }
+        last = m;
+    }
+    return slips;
+}
+
+int Beside() {
+    audio::CaptureSource source;
+    if (!ReadSource(L"input:" + Arg(1), &source) || source.device.empty() || Arg(3).empty()) return 2;
+    const double seconds = _wtof(Arg(2).c_str());
+    PlainReader other(source.device);
+    auto recorder = std::make_unique<audio::FileRecorder>(source, [](int) { return Arg(3); });
+    PumpUntil(seconds * 1000, [&] { return recorder->Ended(); });
+    recorder->Stop();
+    PumpUntil(5000, [&] { return recorder->Ended(); });
+    const std::vector<float> heard = other.End();
+    Wav wav;
+    if (recorder->Error() != ERROR_SUCCESS || !ReadWav(Arg(3), &wav)) {
+        Print(Fmt(L"WRONG there is no file: %u", recorder->Error()));
+        return 1;
+    }
+    const std::vector<Slip> in = FindSlips(wav.left), there = FindSlips(heard);
+    const double length = static_cast<double>(wav.left.size()) / audio::kRate;
+    int bad = length < seconds - 0.1 || heard.empty();
+    Print(Fmt(L"%-5ls %.2f s in the file, %.2f s at the other reader", bad ? L"WRONG" : L"ok", length, static_cast<double>(heard.size()) / audio::kRate));
+    int own = 0, same = 0;
+    for (const Slip& s : in) {
+        // The two began some milliseconds apart, in what the device crackles at first.
+        const bool known = std::any_of(there.begin(), there.end(), [&](const Slip& t) {
+            return std::abs(t.at - s.at) < 60 && std::abs(std::remainder(t.turns - s.turns, 360)) < 5;
+        });
+        if (known) ++same;
+        else if (s.at > 1000) Print(Fmt(L"WRONG at %d ms the tone is gone for %d ms and turns by %.0f degrees, only in the file", s.at, s.lasts, s.turns)), ++own;
+    }
+    Print(Fmt(L"%-5ls %d interruptions that only the file has; %d are in the device itself", own ? L"WRONG" : L"ok", own, same));
+    return bad || own ? 1 : 0;
+}
+
 int Play() {
     Wav wav;
     const std::wstring output = SilentOutput(Arg(2));
@@ -682,7 +801,9 @@ public:
                 least = std::min(least, level);
                 // The edges take 5 ms: the moment at which it passes half of its level.
                 const double middle = static_cast<double>(at_ + m * kMs + kMs / 2);
-                if (last_ < kHalf && level >= kHalf) rises.push_back(when(middle - kMs * (level - kHalf) / (level - last_)));
+                // After a pause only: where a virtual cable skips half a period, the tone is gone for a moment as well.
+                if (last_ < kHalf && level >= kHalf && quiet_ > 50) rises.push_back(when(middle - kMs * (level - kHalf) / (level - last_)));
+                quiet_ = level < kHalf ? quiet_ + 1 : 0;
                 last_ = level;
             }
             // Between pulses and at their edges it is not steady. The pieces before and after have to be as loud.
@@ -713,6 +834,7 @@ private:
     const audio::Ring& ring_;
     int64_t at_;
     double last_ = 1;
+    int quiet_ = 0;  // for so many ms
     std::vector<audio::Frame> pending_;
     std::complex<double> pendingTone_;
     double pendingTurn_ = 0;  // a sample
@@ -921,6 +1043,7 @@ int wmain(int argc, wchar_t** argv) {
     else if (Arg(0) == L"overlap") rc = Overlap();
     else if (Arg(0) == L"exclusive") rc = Exclusive();
     else if (Arg(0) == L"file") rc = RecordFile();
+    else if (Arg(0) == L"beside") rc = Beside();
     else if (Arg(0) == L"play") rc = Play();
     else if (Arg(0) == L"listen") rc = Listen();
     else if (Arg(0) == L"costs") rc = Costs();

@@ -11,7 +11,7 @@
 #
 # The computer may be streaming to somebody through the same devices. Then this stops at once and has changed nothing.
 #
-# Takes four minutes, or six, and as many seconds more as -Listen is above 60. Opens no window. Prints each step and ends with the
+# Takes three minutes, and as many seconds more as -Listen is above 60. Opens no window. Prints each step and ends with the
 # number of those that went wrong. ASCII only: Windows PowerShell reads a file without a byte order mark in the code
 # page of the machine.
 param(
@@ -31,17 +31,6 @@ Add-Type -TypeDefinition @'
 using System;
 public static class Tenths {
     public const int Header = 80;  // kWavHeaderBytes in src\audio\wav.h
-    // A copy without the beginning, the first `seconds`.
-    public static void Cut(string path, double seconds, string to) {
-        byte[] b = System.IO.File.ReadAllBytes(path);
-        int away = (int)(seconds * 48000) * 6, left = b.Length - Header - away;
-        var c = new byte[Header + left];
-        Array.Copy(b, c, Header);
-        Array.Copy(b, Header + away, c, Header, left);
-        Array.Copy(BitConverter.GetBytes(c.Length - 8), 0, c, 4, 4);
-        Array.Copy(BitConverter.GetBytes(left), 0, c, Header - 4, 4);
-        System.IO.File.WriteAllBytes(to, c);
-    }
     public static double[] Of(string path) {
         byte[] b = System.IO.File.ReadAllBytes(path);
         var all = new double[(b.Length - Header) / 6 / 4800];
@@ -75,19 +64,19 @@ if ([Sound]::Muted($microphone)) { throw 'the virtual microphone is muted: someb
 $used = @(& "$Bin\probe.exe" inputs) -join "`n"
 if ($used.Substring($used.IndexOf($microphone)) -match 'recorded by') { throw "somebody records the virtual microphone`n$used" }
 
-# The level, the mute and the roles of every device but the virtual microphone, which is allowed to change.
+# The level and the mute of every device but the virtual microphone, which is allowed to change, and the default devices.
 function Get-Others {
-    $levels = foreach ($d in [Sound]::Inputs() + [Sound]::Outputs()) {
+    $all = @{ 'default recording' = [Sound]::InputDefaults() -join ' '; 'default output' = [Sound]::Defaults() -join ' ' }
+    foreach ($d in [Sound]::Inputs() + [Sound]::Outputs()) {
         $id, $name = $d -split '\|'
-        if ($id -ne $microphone) { '{0} {1:0.0000}{2}' -f $name, [Sound]::Volume($id), $(if ([Sound]::Muted($id)) { ' muted' }) }
+        if ($id -ne $microphone) { $all["$name $id"] = '{0:0.0000}{1}' -f [Sound]::Volume($id), $(if ([Sound]::Muted($id)) { ' muted' }) }
     }
-    "$($levels -join '; ') | $([Sound]::InputDefaults() -join ' ') | $([Sound]::Defaults() -join ' ')"
+    $all
 }
 $others = Get-Others
-function Assert-Others {
-    $now = Get-Others
-    if ($now -cne $others) { throw "a device that is none of ours has changed, so this stops here. It was`n$others`nand is`n$now" }
-}
+# What is another now. Not a device that has come or gone: somebody switches on a screen with loudspeakers.
+function Compare-Others { $now = Get-Others; foreach ($k in $others.Keys) { if ($now.ContainsKey($k) -and $now[$k] -cne $others[$k]) { "${k}: was $($others[$k]), is $($now[$k])" } } }
+function Assert-Others { $changed = @(Compare-Others); if ($changed) { throw "something that is none of ours has changed, so this stops here. $($changed -join '; ')" } }
 $level = [Sound]::Volume($microphone)
 
 $script:mine = @()
@@ -104,15 +93,6 @@ function Start-Voice([int]$seconds, [string]$more) {
     $p
 }
 function Stop-Mine { foreach ($p in $script:mine) { if (-not $p.HasExited) { Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue } }; $script:mine = @(); Start-Sleep -Milliseconds 300 }
-# What is in a file after its first seconds: until then this pair crackles, also for a program that has nothing to do with
-# Mixbar. record.exe measures the rest, without Mixbar's code.
-function Measure-File([string]$what, [string]$path, [string[]]$how) {
-    [Tenths]::Cut($path, 2.5, "$Work\cut.wav")
-    $said = @(& "$Bin\record.exe" analyse "$Work\cut.wav" @how)
-    Check $what ($LASTEXITCODE -eq 0)
-    Show $said
-}
-
 try {
     foreach ($old in 'saves', 'memo.wav', 'muted.wav', 'killed.wav', 'played') { if (Test-Path "$Work\$old") { Remove-Item "$Work\$old" -Recurse } }
 
@@ -120,22 +100,25 @@ try {
     Show (& "$Bin\probe.exe" inputs)
 
     '--- recording'
-    $null = Start-Voice 215 '--hz 1000 --on 300 --off 200 --db -55'
-    $null = & "$Bin\record.exe" save "input:$microphone" 10 "$Work\saves" --keep 8
-    Measure-File 'the last 8 s of the microphone' @(Get-ChildItem "$Work\saves" -Filter *.wav)[0].FullName @('--hz', '1000', '--on', '300', '--off', '200', '--db', '-55')
-    # In one minute out of three the driver of the pair leaves out or repeats part of a millisecond, for every program that
-    # records it at that moment. Then another minute has to show that it was not Mixbar.
-    for ($try = 1; ; ++$try) {
-        if (Test-Path "$Work\memo.wav") { Remove-Item "$Work\memo.wav" }
-        $ended = @(& "$Bin\record.exe" file "input:$microphone" 61 "$Work\memo.wav")
-        $good = $LASTEXITCODE -eq 0
-        [Tenths]::Cut("$Work\memo.wav", 2.5, "$Work\cut.wav")
-        $said = @(& "$Bin\record.exe" analyse "$Work\cut.wav" --hz 1000 --on 300 --off 200 --db -55)
-        if ($LASTEXITCODE -eq 0 -or $try -eq 3) { break }
-        "note  not steady in minute $try"
+    # The driver of the pair skips a part of a millisecond now and then, above all in the first seconds, for every program that
+    # records it at that moment. What is measured here to the last bit may therefore take another try; whether Mixbar loses
+    # anything is the next step's.
+    $pulses = '--hz', '1000', '--on', '300', '--off', '200', '--db', '-55'
+    $null = Start-Voice 60 '--hz 1000 --on 300 --off 200 --db -55'
+    for ($try = 1; $try -le 3; ++$try) {
+        if (Test-Path "$Work\saves") { Remove-Item "$Work\saves" -Recurse }
+        $null = & "$Bin\record.exe" save "input:$microphone" 14 "$Work\saves" --keep 6
+        $clean = @(Get-ChildItem "$Work\saves" -Filter *.wav)[0].FullName
+        $said = @(& "$Bin\record.exe" analyse $clean @pulses)
+        if ($LASTEXITCODE -eq 0) { break }
     }
-    Check 'a minute straight into a file' $good $ended[-1]
-    Check 'nothing is missing in it' ($LASTEXITCODE -eq 0)
+    Check 'the last 6 s of the microphone are what was played, to the last bit' ($try -le 3) "try $([Math]::Min($try, 3))"
+    Show $said
+    Stop-Mine
+    # A reader with none of Mixbar's code runs beside, and tells which places are the driver's.
+    $null = Start-Voice 75 '--hz 1000 --db -55'
+    $said = @(& "$Bin\record.exe" beside $microphone 61 "$Work\memo.wav")
+    Check 'a minute straight into a file, and nothing is missing in it' ($LASTEXITCODE -eq 0)
     Show $said
     Assert-Others
     Stop-Mine
@@ -186,17 +169,21 @@ try {
     $data = [BitConverter]::ToUInt32($bytes, [Tenths]::Header - 4)
     $says = $data / 6 / 48000
     Check 'the file is whole, up to the last second' ([BitConverter]::ToUInt32($bytes, 4) -eq $data + [Tenths]::Header - 8 -and $bytes.Length -ge $data + [Tenths]::Header -and $ran - $says -lt 1.2) ('{0:0.00} s of {1:0.00}, most of the rest is the start of the program' -f $says, $ran)
-    Measure-File 'what is in it' "$Work\killed.wav" @('--hz', '1000', '--db', '-55')
+    $tenths = @([Tenths]::Of("$Work\killed.wav") | Select-Object -Skip 5)
+    $loud = @($tenths | Where-Object { [Math]::Abs($_ + 55) -lt 0.1 }).Count
+    Check 'with the tone to its end' ($loud -eq $tenths.Count -and $loud -ge 50) "$loud of $($tenths.Count) tenths of a second"
     Stop-Mine
 
     '--- played once'
     $catcher = Start-Mine 'record' "save output:$silent 9 `"$Work\played`" --keep 8" 'caught'
     Start-Sleep -Milliseconds 1500
-    $said = @(& "$Bin\record.exe" play "$Work\killed.wav" $silent)
+    $said = @(& "$Bin\record.exe" play $clean $silent)
     Check 'a piece is played, and its end is told' ($LASTEXITCODE -eq 0) $said[-1]
     $null = $catcher.WaitForExit(15000)
-    Measure-File 'it came out as it was' @(Get-ChildItem "$Work\played" -Filter *.wav)[0].FullName @('--hz', '1000', '--db', '-55')
-    $said = @(& "$Bin\record.exe" play "$Work\killed.wav" $silent --stop 1)
+    $said = @(& "$Bin\record.exe" analyse @(Get-ChildItem "$Work\played" -Filter *.wav)[0].FullName --hz 1000 --db -55)  # its first and last pulse are cut off
+    Check 'it came out as it was' ($LASTEXITCODE -eq 0)
+    Show $said
+    $said = @(& "$Bin\record.exe" play $clean $silent --stop 1)
     Check 'stopped in the middle' ($LASTEXITCODE -eq 0 -and $said[-1] -eq 'stopped') ($said -join '; ')
     Assert-Others
 
@@ -217,8 +204,7 @@ try {
     Stop-Mine
     if ([Sound]::Muted($microphone)) { [Sound]::SetMuted($microphone, $false); Check 'the virtual microphone was still muted' $false }
     if ([Math]::Abs([Sound]::Volume($microphone) - $level) -gt 0.0001) { [Sound]::SetVolume($microphone, $level); Check 'the level of the virtual microphone was still another' $false }
-    $now = Get-Others
-    Check 'every other device is as it was' ($now -ceq $others)
-    if ($now -cne $others) { Show @("before  $others", "now     $now") }
+    $changed = @(Compare-Others)
+    Check 'every other device is as it was' (-not $changed) ($changed -join '; ')
     "`n$script:wrong wrong"
 }
