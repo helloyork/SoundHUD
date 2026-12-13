@@ -429,3 +429,79 @@ TEST(UiArtworkIsTheMiddleOfThePicture) {
     CHECK(!Artwork::Decode({1, 2, 3, 4}, 64) && !Artwork::Decode({}, 64) && !Artwork::Decode(Bmp(30, 30), 0));
     if (SUCCEEDED(com)) CoUninitialize();
 }
+
+TEST(UiDropDownWaitsForItsChoicesWhereItHasToAskForThem) {
+    Stage s;
+    auto& d = s.Add({20, 20, 200, 32}).SetRoot<DropDown>(std::vector<Choice>{{L"now"}}, 0);
+    int asked = 0;
+    bool known = false;
+    d.onOpening = [&] { return ++asked, known; };
+    s.Click({100, 36});
+    CHECK(asked == 1 && !d.IsOpen() && !s.scene.Popup());
+    d.SetChoices(Many(4));
+    d.Open();
+    CHECK(d.IsOpen() && s.scene.Popup());
+    s.Click({100, 36});
+    CHECK(!d.IsOpen());
+    known = true;
+    s.Click({100, 36});
+    CHECK(asked == 2 && d.IsOpen());
+}
+
+TEST(UiMenuButtonOffersWhatThereIsAtThatMoment) {
+    Stage s;
+    auto& b = s.Add({20, 20, 68, 28}).SetRoot<MenuButton>(wchar_t(0xE7F5));
+    int count = 0;
+    std::vector<int> told;
+    b.menu = [&] { return MenuButton::Menu{Many(count), 1, [&](int i) { told.push_back(i); }}; };
+    s.Click({50, 30});
+    CHECK(!b.IsOpen() && !s.scene.Popup());  // nothing to choose from
+    count = 3;
+    s.Click({50, 30});
+    CHECK(b.IsOpen() && s.scene.Popup());
+    Rect list = s.scene.Popup()->Bounds();
+    CHECK(list.y >= 48 && list.w > 68);
+    // The one that is taken can be taken again: it may stand for several that differ.
+    s.Click({list.Center().x, list.Center().y});
+    CHECK(!b.IsOpen() && told == std::vector<int>{1});
+    // In one movement, and closed by a press beside it.
+    s.scene.PointerDown({50, 30});
+    list = s.scene.Popup()->Bounds();
+    s.scene.PointerMove({list.Center().x, list.Bottom() - 20});
+    s.scene.PointerUp({list.Center().x, list.Bottom() - 20});
+    CHECK(told == (std::vector<int>{1, 2}));
+    s.Click({50, 30});
+    s.Click({300, 290});
+    s.Run(1);
+    CHECK(!b.IsOpen() && told.size() == 2 && s.Still());
+}
+
+TEST(UiMenuButtonMayGoWithItsListOpen) {
+    for (int how = 0; how < 3; ++how) {
+        Stage s;
+        auto& column = s.Add({20, 20, 68, 60}).SetRoot<Column>();
+        auto& b = column.Add<MenuButton>(wchar_t(0xE7F5));
+        b.menu = [&] { return MenuButton::Menu{Many(3), 0, [&](int) { column.Remove(b); }}; };
+        s.Click(b.WindowBounds().Center());
+        const Rect list = s.scene.Popup()->Bounds();
+        if (how == 1) column.Remove(b);
+        if (how == 2) b.SetEnabled(false);
+        CHECK((s.scene.Popup() != nullptr) == (how == 0));
+        s.Click({list.Center().x, list.y + 20});
+        s.Run(1);
+        CHECK(!s.scene.Popup() && s.Still());
+    }
+}
+
+TEST(UiMenuHasRoomForANote) {
+    Stage s;
+    auto& b = s.Add({20, 20, 68, 28}).SetRoot<MenuButton>(wchar_t(0xE7F5));
+    std::vector<Choice> choices{{L"耳机"}};
+    b.menu = [&] { return MenuButton::Menu{choices, 0, {}}; };
+    s.Click({50, 30});
+    const float without = s.scene.Popup()->Bounds().w;
+    s.Click({300, 290});
+    choices[0].note = L"已断开";
+    s.Click({50, 30});
+    CHECK(s.scene.Popup()->Bounds().w > without + 30);
+}
