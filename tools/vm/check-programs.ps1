@@ -7,7 +7,7 @@ param([Parameter(Mandatory)][string]$Bin, [Parameter(Mandatory)][string]$Out)
 try {
     $null = Stop-Mixbar
     Set-Panels @('volume') @{ volume = 100, 60, 575, 430 }
-    Remove-Item "$MixbarData\mixbar.log" -ErrorAction SilentlyContinue
+    Remove-Item "$MixbarData\settings.json", "$MixbarData\mixbar.log" -ErrorAction SilentlyContinue
     Start-Mixbar
     $music = Start-Tone 'music' '--seconds 900 --hz 500'
     $chat = Start-Tone 'chat' '--seconds 900 --hz 900'

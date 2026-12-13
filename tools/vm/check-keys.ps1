@@ -8,8 +8,7 @@
 #
 #   check-keys.ps1 -Bin <programs> -Out <folder> [-Secure]
 #
-# -Secure adds the prompt and the lock screen. Both need somebody outside: when <folder>\uac.txt or <folder>\locked.txt
-# appears, let go of the keys there (release-keys.ps1 as SYSTEM on winsta0\winlogon), then press Esc or sign in.
+# -Secure adds the prompt and the lock screen. Both need somebody outside: outside.ps1, or whoever does what it says.
 param([Parameter(Mandatory)][string]$Bin, [Parameter(Mandatory)][string]$Out, [switch]$Secure)
 . "$PSScriptRoot\desk.ps1" -Bin $Bin -Out $Out
 $VK.M = 0x4D; $VK.RCtrl = 0xA3; $VK.V = 0x56; $VK.Caps = 0x14; $VK.Up = 0xAF; $VK.Mute = 0xAD; $VK.F8 = 0x77; $VK.F9 = 0x78; $VK.G = 0x47
@@ -17,7 +16,7 @@ Add-Type -Namespace Keys -Name Win -MemberDefinition '[DllImport("user32")] publ
 try {
     $null = Stop-Mixbar
     Set-Panels @('volume', 'output') @{ volume = 100, 360, 560, 430; output = 520, 60, 344, 290 }
-    Remove-Item "$MixbarData\mixbar.log" -ErrorAction SilentlyContinue
+    Remove-Item "$MixbarData\settings.json", "$MixbarData\mixbar.log" -ErrorAction SilentlyContinue
     Start-Mixbar
     $editor = Start-Program 'editor' '--at 1100,300 --title Editor'
     $front = { [Desk]::GetForegroundWindow() -eq $editor.MainWindowHandle }
@@ -290,14 +289,10 @@ try {
             Check 'and the held keys are up for the feature' ((@($heard -split ', ' | Sort-Object) -join ', ') -eq 'lshift up, rctrl up') $heard
         }
         Hold-Both
-        # From another process: this one would wait for the answer.
-        $asks = Start-Process powershell '-NoProfile -WindowStyle Hidden -Command "Start-Process cmd.exe /c -Verb RunAs"' -WindowStyle Hidden -PassThru
-        $prompt = Wait-For { Get-Process consent -ErrorAction SilentlyContinue } 15000
-        Check 'a UAC prompt comes' $prompt ''
+        Check 'a UAC prompt comes' (Show-Prompt) ''
         Check 'the wheel closes by itself' (Wait-For { -not (Test-Wheel) } 3000) ''
         Check-LetGo
-        [IO.File]::WriteAllText("$Out\uac.txt", 'let go of the keys, then Esc')
-        Check 'the prompt was cancelled' (Wait-For { -not (Get-Process consent -ErrorAction SilentlyContinue) } 120000) ''
+        Check 'the prompt was cancelled' (Wait-Outside uac) ''
         Check-After 'the prompt'
 
         Hold-Both
@@ -306,8 +301,7 @@ try {
         Check 'the machine locks' $locked ''
         Check 'the wheel closes by itself' (Wait-For { -not (Test-Wheel) } 3000) ''
         Check-LetGo
-        [IO.File]::WriteAllText("$Out\locked.txt", 'let go of the keys, then sign in')
-        Check 'somebody signed in again' (Wait-For { -not (Get-Process LogonUI -ErrorAction SilentlyContinue) } 180000) ''
+        Check 'somebody signed in again' (Wait-Outside locked) ''
         Check-After 'the lock screen'
     }
 } catch {
