@@ -1,0 +1,453 @@
+#include "audio/mic_mute.h"
+
+#include <mmdeviceapi.h>
+#include <wrl/implements.h>
+
+#include <algorithm>
+#include <atomic>
+#include <mutex>
+#include <utility>
+
+#include "audio/background.h"
+#include "audio/devices.h"
+#include "core/log.h"
+#include "core/reach.h"
+#include "core/ui_thread.h"
+
+namespace mixbar::audio {
+
+using Microsoft::WRL::ComPtr;
+
+namespace {
+
+using Ids = std::vector<std::wstring>;
+
+bool In(const Ids& ids, const std::wstring& id) { return std::find(ids.begin(), ids.end(), id) != ids.end(); }
+
+void Add(Ids& ids, const std::wstring& id) {
+    if (!In(ids, id)) ids.push_back(id);
+}
+
+}  // namespace
+
+// ---------------------------------------------------------------- what is decided
+
+bool AllMuted(const std::vector<Mic>& mics) {
+    return !mics.empty() && std::all_of(mics.begin(), mics.end(), [](const Mic& m) { return m.muted; });
+}
+
+MicPlan PlanMute(const std::vector<Mic>& mics, const MicHold& hold) {
+    MicPlan plan;
+    plan.hold = hold;
+    plan.hold.stage = MicHold::Stage::Muted;
+    for (const Mic& m : mics) {
+        if (m.muted) continue;
+        plan.mute.push_back(m.id);
+        Add(plan.hold.muted, m.id);
+    }
+    return plan;
+}
+
+MicPlan PlanOpen(const std::vector<Mic>& mics, const MicHold& hold, bool defaults) {
+    MicPlan plan;
+    plan.hold = hold;
+    plan.hold.stage = MicHold::Stage::Open;
+    for (const Mic& m : mics)
+        if (m.muted && ((defaults && m.main) || In(hold.muted, m.id))) plan.open.push_back(m.id);
+    return plan;
+}
+
+MicPlan PlanChange(const Ids& before, const std::vector<Mic>& mics, const MicHold& hold) {
+    MicPlan plan;
+    plan.hold = hold;
+    switch (hold.stage) {
+    case MicHold::Stage::Open:
+        return PlanOpen(mics, hold, false);
+    case MicHold::Stage::Muted:
+        // One that was there and is open now has been opened by somebody. One that was not has only just been plugged in.
+        if (std::any_of(mics.begin(), mics.end(), [&](const Mic& m) { return !m.muted && In(before, m.id); })) {
+            plan.hold = AfterOpening(mics, hold);
+            plan.hold.stage = MicHold::Stage::Broken;
+            return plan;
+        }
+        return PlanMute(mics, hold);
+    case MicHold::Stage::Broken:
+        plan.hold = AfterOpening(mics, hold);
+        return plan;
+    }
+    return plan;
+}
+
+MicHold AfterOpening(const std::vector<Mic>& mics, MicHold hold) {
+    std::erase_if(hold.muted, [&](const std::wstring& id) {
+        return std::any_of(mics.begin(), mics.end(), [&](const Mic& m) { return m.id == id && !m.muted; });
+    });
+    if (hold.stage == MicHold::Stage::Broken && hold.muted.empty()) hold.stage = MicHold::Stage::Open;
+    return hold;
+}
+
+// ---------------------------------------------------------------- Windows
+
+namespace {
+
+class MuteCallback : public Microsoft::WRL::RuntimeClass<Microsoft::WRL::RuntimeClassFlags<Microsoft::WRL::ClassicCom>,
+                                                         IAudioEndpointVolumeCallback> {
+public:
+    MuteCallback(const GUID& own, std::function<void()> changed) : own_(own), changed_(std::move(changed)) {}
+    STDMETHODIMP OnNotify(AUDIO_VOLUME_NOTIFICATION_DATA* data) override {
+        if (!data || data->guidEventContext == own_) return last_ = -1, S_OK;
+        // Programs for calls turn the level up and down all the time. That is not what we are here for.
+        const int now = data->bMuted != FALSE;
+        if (last_.exchange(now) != now) changed_();
+        return S_OK;
+    }
+
+private:
+    const GUID own_;
+    std::atomic<int> last_ = -1;  // what the last notification said; -1: there was none, or we have changed it since
+    const std::function<void()> changed_;
+};
+
+constexpr int kTimes = 10;
+constexpr DWORD kAgainMs = 100;
+
+class CoreAudioMics : public MicSystem {
+public:
+    std::vector<MicEndpoint> Find() override {
+        std::vector<MicEndpoint> all;
+        for (const InputDevice& d : ListInputs()) {
+            ComPtr<IMMDevice> device;
+            MicEndpoint m{d.id, (d.roles & (kConsole | kCommunications)) != 0, nullptr};
+            std::wstring found;
+            // A device that has just been plugged in may refuse at first, and is the one that matters here.
+            for (int i = 0; i < kTimes && SUCCEEDED(FindInput(d.id, eConsole, &device, &found)); ++i) {
+                if (i) Sleep(kAgainMs);
+                if (SUCCEEDED(device->Activate(__uuidof(IAudioEndpointVolume), CLSCTX_INPROC_SERVER, nullptr,
+                                               reinterpret_cast<void**>(m.volume.ReleaseAndGetAddressOf()))))
+                    break;
+            }
+            if (m.volume) all.push_back(std::move(m));
+            else Log(L"microphones: %ls does not open, so it cannot be muted", d.id.c_str());
+        }
+        return all;
+    }
+    std::shared_ptr<void> Listen(std::function<void()> changed) override {
+        return DeviceEvents::Register([changed = std::move(changed)](DeviceEvents::What) { changed(); }, eCapture);
+    }
+};
+
+constexpr GUID kContext = {0x51c7e0d4, 0x28ba, 0x47f3, {0x9d, 0x0c, 0x66, 0xe1, 0x3f, 0x92, 0xb5, 0x08}};  // marks our own changes
+
+}  // namespace
+
+std::shared_ptr<MicSystem> WindowsMics() { return std::make_shared<CoreAudioMics>(); }
+
+// ---------------------------------------------------------------- the microphones of the moment
+
+namespace {
+
+// What is registered with Windows, for as long as somebody has to know. Shared with the work it has in the background.
+struct Ear : std::enable_shared_from_this<Ear> {
+    std::shared_ptr<MicSystem> system;
+    // UI thread; both are empty once nobody wants to know any more.
+    std::function<void(std::vector<MicEndpoint>)> found;
+    std::function<void()> changed;
+
+    // Background, one after the other; the UI thread never takes the lock.
+    std::mutex looking;
+    std::shared_ptr<void> devices;
+    std::vector<std::pair<ComPtr<IAudioEndpointVolume>, ComPtr<IAudioEndpointVolumeCallback>>> mutes;
+    std::atomic<bool> ended = false, queued = false, telling = false;
+
+    void Look() {
+        if (queued.exchange(true)) return;
+        RunInBackground([self = shared_from_this()] {
+            std::lock_guard<std::mutex> hold(self->looking);
+            self->queued = false;
+            if (self->ended) return;
+            // Listen first and look afterwards, so that no change falls in between.
+            if (!self->devices)
+                self->devices = self->system->Listen([weak = self->weak_from_this()] {
+                    if (const auto ear = weak.lock()) ear->Look();
+                });
+            self->LetGo();
+            std::vector<MicEndpoint> all = self->system->Find();
+            for (const MicEndpoint& m : all) {
+                auto callback = Microsoft::WRL::Make<MuteCallback>(kContext, [weak = self->weak_from_this()] {
+                    if (const auto ear = weak.lock()) ear->Tell();
+                });
+                if (callback && SUCCEEDED(m.volume->RegisterControlChangeNotify(callback.Get()))) self->mutes.emplace_back(m.volume, callback);
+            }
+            ui_thread::Post([self, all = std::move(all)]() mutable {
+                if (self->found) std::function(self->found)(std::move(all));
+            });
+        });
+    }
+    void Tell() {
+        if (telling.exchange(true)) return;
+        ui_thread::Post([self = shared_from_this()] {
+            self->telling = false;
+            if (self->changed) std::function(self->changed)();
+        });
+    }
+    void LetGo() {
+        for (const auto& [volume, callback] : mutes) volume->UnregisterControlChangeNotify(callback.Get());
+        mutes.clear();
+    }
+    void End() {
+        found = nullptr;
+        changed = nullptr;
+        ended = true;
+        RunInBackground([self = shared_from_this()] {
+            std::lock_guard<std::mutex> hold(self->looking);
+            self->LetGo();
+            self->devices.reset();
+        });
+    }
+};
+
+}  // namespace
+
+struct MicMute::State : std::enable_shared_from_this<State> {
+    struct Order {
+        enum class What { Mute, Open, GiveBack } what;
+        std::function<void(MicOutcome)> done;
+    };
+
+    std::shared_ptr<MicSystem> system;
+    Keep keep;
+    MicHold hold;
+    std::vector<std::weak_ptr<std::function<void()>>> watchers;
+
+    std::shared_ptr<Ear> ear;  // while it has to be known how things are
+    bool known = false;
+    std::vector<MicEndpoint> endpoints;
+    std::vector<Mic> mics;      // as they were when last looked at
+    std::vector<Order> orders;  // that wait for the devices to be found
+    bool gone = false;          // the MicMute has been destroyed, perhaps by one of the calls below
+    bool talking = false;
+    Ids borrowed;  // opened by Talk although Mixbar had not muted them
+
+    // Begins or stops to listen, as needed.
+    void Settle() {
+        if (gone) return;
+        std::erase_if(watchers, [](const auto& w) { return w.expired(); });
+        const bool needed = !watchers.empty() || !orders.empty() || talking || hold.stage == MicHold::Stage::Muted ||
+                            (hold.stage == MicHold::Stage::Open && !hold.muted.empty());
+        if (needed == (ear != nullptr)) return;
+        if (!needed) {
+            ear->End();
+            ear.reset();
+            known = false;
+            endpoints.clear();
+            mics.clear();
+            return;
+        }
+        ear = std::make_shared<Ear>();
+        ear->system = system;
+        ear->found = [weak = weak_from_this()](std::vector<MicEndpoint> all) {
+            if (const auto self = weak.lock()) self->Found(std::move(all));
+        };
+        ear->changed = [weak = weak_from_this()] {
+            if (const auto self = weak.lock(); self && self->known) self->Changed();
+        };
+        ear->Look();
+    }
+
+    Ids ThereNow() const {
+        Ids ids;
+        for (const Mic& m : mics) ids.push_back(m.id);
+        return ids;
+    }
+
+    void Read() {
+        mics.clear();
+        for (const MicEndpoint& e : endpoints) {
+            BOOL muted = FALSE;
+            if (SUCCEEDED(e.volume->GetMute(&muted))) mics.push_back({e.id, e.main, muted != FALSE});  // else it has just gone
+        }
+    }
+
+    HRESULT Carry(const Ids& ids, bool muted) {
+        HRESULT result = S_OK;
+        for (const MicEndpoint& e : endpoints) {
+            if (!In(ids, e.id)) continue;
+            const HRESULT hr = MayChangeMicrophone(e.id, L"the mute") ? e.volume->SetMute(muted, &kContext) : E_ACCESSDENIED;
+            if (FAILED(hr)) {
+                Log(L"microphones: could not %ls %ls (0x%08X)", muted ? L"mute" : L"open", e.id.c_str(), static_cast<unsigned>(hr));
+                result = hr;
+            }
+        }
+        return result;
+    }
+
+    // False if it could not be kept; then it is as it was.
+    bool Remember(const MicHold& now) {
+        if (now == hold) return true;
+        if (keep && !keep(now)) return false;
+        hold = now;
+        return true;
+    }
+
+    bool Do(const MicPlan& plan) {
+        if (!plan.mute.empty() && !Remember(plan.hold)) return false;
+        Carry(plan.mute, true);
+        Carry(plan.open, false);
+        if (!plan.mute.empty() || !plan.open.empty()) {
+            Read();
+            Log(L"microphones: %zu muted, %zu opened; %ls", plan.mute.size(), plan.open.size(), AllMuted(mics) ? L"all of them are muted" : L"not all are muted");
+        }
+        // What has been opened is struck off only now: should Mixbar end in between, the next one finds it open.
+        const MicHold now = plan.hold.stage == MicHold::Stage::Muted ? plan.hold : AfterOpening(mics, plan.hold);
+        if (!Remember(now)) hold = now;  // to have less to undo needs nobody's permission
+        return true;
+    }
+
+    void Found(std::vector<MicEndpoint> all) {
+        const std::shared_ptr<State> alive = shared_from_this();
+        const std::vector<Mic> last = mics;
+        const MicHold held = hold;
+        const bool first = !known;
+        Ids before = ThereNow();
+        endpoints = std::move(all);
+        known = true;
+        Read();
+        // Whether what is open was opened while Mixbar was not looking, or has been plugged in meanwhile, nobody can tell.
+        // Nothing is muted that nobody asked for just now.
+        if (first) before = ThereNow();
+        Follow(before);
+        for (Order& o : std::exchange(orders, {}))
+            if (!gone) Carry(o);
+        if (first || mics != last || hold != held) Tell();
+        Settle();
+    }
+
+    // Somebody else has changed a mute.
+    void Changed() {
+        const std::shared_ptr<State> alive = shared_from_this();
+        const std::vector<Mic> last = mics;
+        const MicHold held = hold;
+        Read();
+        Follow(ThereNow());
+        if (mics != last || hold != held) Tell();
+        Settle();
+    }
+
+    void Follow(const Ids& before) {
+        if (talking) return;  // what is open now is open because of us; the rest is seen to when it is muted again
+        const MicHold::Stage stage = hold.stage;
+        Do(PlanChange(before, mics, hold));
+        if (stage != hold.stage && stage == MicHold::Stage::Muted) Log(L"microphones: somebody else has opened one, so the mute is over");
+    }
+
+    void Carry(Order& order) {
+        const std::function<void(MicOutcome)> done = std::move(order.done);
+        const MicOutcome outcome = Obey(order.what);
+        if (done) done(outcome);
+    }
+
+    MicOutcome Obey(Order::What what) {
+        bool refused = false;
+        if (what == Order::What::Mute) {
+            MicPlan plan = PlanMute(mics, hold);
+            std::erase_if(plan.hold.muted, [&](const std::wstring& id) { return talking && In(borrowed, id); });
+            if (!Do(plan)) return MicOutcome::NotKept;
+            refused = !mics.empty() && !AllMuted(mics);
+        } else {
+            const bool defaults = what == Order::What::Open;
+            if (!defaults && talking) {
+                Carry(borrowed, true);
+                Read();
+            }
+            const MicPlan plan = PlanOpen(mics, hold, defaults);
+            Do(plan);
+            refused = std::any_of(mics.begin(), mics.end(), [&](const Mic& m) { return m.muted && In(plan.open, m.id); });
+        }
+        talking = false;
+        borrowed.clear();
+        return mics.empty() ? MicOutcome::NoMicrophone : refused ? MicOutcome::Refused : MicOutcome::Done;
+    }
+
+    void Give(Order order) {
+        const std::shared_ptr<State> alive = shared_from_this();
+        if (!known) {
+            orders.push_back(std::move(order));
+            Settle();
+            return;
+        }
+        Carry(order);
+        Tell();
+        Settle();
+    }
+
+    void Talk(bool open) {
+        if (!known || open == talking || (open && hold.stage == MicHold::Stage::Open)) return;
+        const std::shared_ptr<State> alive = shared_from_this();
+        if (open) {
+            const MicPlan plan = PlanOpen(mics, hold, true);
+            borrowed.clear();
+            for (const std::wstring& id : plan.open)
+                if (!In(hold.muted, id)) borrowed.push_back(id);
+            talking = true;
+            Carry(plan.open, false);
+            Read();
+        } else {
+            Obey(Order::What::Mute);
+        }
+        Tell();
+        Settle();
+    }
+
+    void Tell() {
+        const auto all = watchers;
+        for (const auto& weak : all)
+            if (const auto changed = weak.lock(); changed && !gone) (*changed)();
+    }
+};
+
+MicMute::MicMute(MicHold kept, Keep keep, std::shared_ptr<MicSystem> system) : state_(std::make_shared<State>()) {
+    state_->hold = std::move(kept);
+    state_->keep = std::move(keep);
+    state_->system = std::move(system);
+    state_->Settle();
+}
+
+MicMute::~MicMute() {
+    state_->gone = true;
+    state_->watchers.clear();
+    if (state_->ear) state_->ear->End();
+    state_->ear.reset();
+}
+
+std::shared_ptr<void> MicMute::Watch(std::function<void()> changed) {
+    struct Watcher {
+        std::weak_ptr<State> state;
+        std::shared_ptr<std::function<void()>> call;
+        ~Watcher() {
+            call.reset();
+            if (const auto s = state.lock()) s->Settle();
+        }
+    };
+    auto watcher = std::make_shared<Watcher>();
+    watcher->state = state_;
+    watcher->call = std::make_shared<std::function<void()>>(std::move(changed));
+    state_->watchers.push_back(watcher->call);
+    if (state_->known)
+        ui_thread::Post([weak = std::weak_ptr(watcher->call)] {
+            if (const auto call = weak.lock()) (*call)();
+        });
+    state_->Settle();
+    return watcher;
+}
+
+bool MicMute::Known() const { return state_->known; }
+const std::vector<Mic>& MicMute::Mics() const { return state_->mics; }
+bool MicMute::Talking() const { return state_->talking; }
+const MicHold& MicMute::Hold() const { return state_->hold; }
+void MicMute::Set(bool muted, std::function<void(MicOutcome)> done) {
+    state_->Give({muted ? State::Order::What::Mute : State::Order::What::Open, std::move(done)});
+}
+void MicMute::GiveBack(std::function<void(MicOutcome)> done) { state_->Give({State::Order::What::GiveBack, std::move(done)}); }
+void MicMute::Talk(bool open) { state_->Talk(open); }
+
+}  // namespace mixbar::audio
