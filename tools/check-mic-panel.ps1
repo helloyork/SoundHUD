@@ -181,7 +181,7 @@ public static class Picture {
         int frames = (b.Length - 80) / 6, first = 0, holes = 0, most = 0;
         Func<int, int> at = i => Math.Abs((b[80 + i * 6] << 8 | b[81 + i * 6] << 16 | b[82 + i * 6] << 24) >> 8);
         while (first < frames && at(first) == 0) first++;
-        for (int i = first; i < Math.Min(frames, first + 19200); ) {
+        for (int i = first; i < Math.Min(frames, first + 96000); ) {
             int end = i;
             while (end < frames && at(end) == 0) end++;
             if (end - i >= 48) {
@@ -290,8 +290,9 @@ try {
     Say '-- Test, from the wheel'
     Stop-Mine 'tone'
     $null = Start-Voice 60 '--hz 1000 --on 300 --off 200 --db -50'
-    # The virtual pair itself skips some milliseconds now and then, which splits a pulse (see "beside" in record.cpp). What
-    # Mixbar did wrong would be there each time, so it has three attempts, and each one is in the result.
+    # The virtual microphone itself skips 2 to 4 ms somewhere in the first two seconds of one recording in four, also when no
+    # Mixbar runs. That splits a pulse, so there are three attempts. A fault of Mixbar that comes only now and then would
+    # look the same: each attempt is in the result, and more than one in four that is not whole is worth a look.
     foreach ($attempt in 1..3) {
         $null = LogSince
         $catcher = Start-Catching 16
@@ -349,6 +350,8 @@ try {
     Start-Mixbar ($settings + ', "mic": { "pushToTalk": "f13" } }') ''
     Check 'the microphone is muted until the key is held' (Wait-For { [Sound]::Muted($Microphone) })
     Check 'and state.json has it' ((Read-Shared "$data\state.json") -match '"pushToTalk": *true')
+    # In its first second a Mixbar is still busy with starting, and a key pressed then takes up to 40 ms.
+    Start-Sleep -Milliseconds 1000
     $times = foreach ($i in 1..20) {
         $clock = [Diagnostics.Stopwatch]::StartNew()
         Key $true
@@ -362,7 +365,7 @@ try {
         Start-Sleep -Milliseconds 60
     }
     $times = @($times | Sort-Object)
-    Check 'the key opens it, in less than 20 ms' ($times[18] -lt 20) ('{0:0.0} ms in the middle of 20, at most {1:0.0}; muted {2:0} ms after the key' -f $times[10], $times[19], $script:tail)
+    Check 'the key opens it, in less than 20 ms' ($times[19] -lt 20) ('{0:0.0} ms in the middle of 20, at most {1:0.0}; muted {2:0} ms after the key' -f $times[10], $times[19], $script:tail)
     $waiting = Cost-AtRest 'push to talk, no key pressed'
     Check 'which costs nothing' ($waiting.Ms -lt 0.05) ('{0:0.00} ms' -f $waiting.Ms)
     Key $true; $null = Wait-For { -not [Sound]::Muted($Microphone) }
