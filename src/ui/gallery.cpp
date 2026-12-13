@@ -8,6 +8,7 @@
 #include "core/log.h"
 #include "core/tr.h"
 #include "ui/controls.h"
+#include "ui/key_picker.h"
 #include "ui/layout.h"
 #include "ui/notice_card.h"
 #include "ui/offscreen.h"
@@ -135,11 +136,11 @@ std::unique_ptr<IconButton> MakeFilledButton() {
 
 bool RenderControls(const std::wstring& folder, int dpi) {
     const float scale = dpi / 96.0f;
-    Offscreen out({880, 1012}, scale);
+    Offscreen out({880, 1100}, scale);
     if (!out.Ok()) return false;
     out.Backdrop();
     Canvas& canvas = out.GetCanvas();
-    canvas.Body({24, 24, 832, 960}, theme::kRadiusPanel, theme::kBody, theme::kPanelShadow);
+    canvas.Body({24, 24, 832, 1048}, theme::kRadiusPanel, theme::kBody, theme::kPanelShadow);
 
     constexpr float kColumns[] = {150, 320, 490, 660};
     constexpr State kStates[] = {State::Rest, State::Hover, State::Press, State::Disabled};
@@ -245,6 +246,18 @@ bool RenderControls(const std::wstring& folder, int dpi) {
             d->SetCompact(true);
             return d;
         });
+    });
+    row(Sample(L"Key", L"按键"), 42, [&](Point at, State s) {
+        Show<KeyPicker>(out, at, s, 152, [] { return std::make_unique<KeyPicker>(uint32_t(VK_RCONTROL)); });
+    });
+    row(Sample(L"None, asking", L"无、等待中"), 46, [&](Point at, State s) {
+        // Without a key; waiting for one; as wide as it wants to be; too narrow for its name.
+        const uint32_t key = s == State::Rest ? 0 : s == State::Disabled ? VK_BROWSER_FAVORITES : VK_RCONTROL;
+        Show<KeyPicker>(out, at, State::Rest, s == State::Press ? 0.0f : s == State::Disabled ? 110.0f : 152.0f, [&] { return std::make_unique<KeyPicker>(key); },
+                        [s](KeyPicker& k) {
+                            k.pick = [](const auto&) { return std::make_shared<int>(); };
+                            if (s == State::Hover) k.Ask();
+                        });
     });
 
     // Text: one line that fits, one cut short, one wrapped; Latin and Chinese side by side.

@@ -21,6 +21,8 @@
 
 #include "app/actions.h"
 #include "app/hotkeys.h"
+#include "app/key_check.h"
+#include "app/keys.h"
 #include "app/tray.h"
 #include "app/words.h"
 #include "audio/master_volume.h"
@@ -84,7 +86,9 @@ struct App {
     Store settings, state;
     ui::NoticeCard notices;
     AppShell shell;
-    Services services{settings, state, notices, shell};
+    wheel::KeyboardHook hook;  // before what listens to its keys, so that it goes after it
+    HookKeys keys{hook};
+    Services services{.settings = settings, .state = state, .notices = notices, .shell = shell, .keys = keys};
     widgets::WidgetTypes widgetTypes;
     std::unique_ptr<widgets::Host> widgets;
     Panels panels;
@@ -92,7 +96,6 @@ struct App {
     Actions actions;
     Tray tray;
     wheel::Wheel wheel;
-    wheel::KeyboardHook hook;
     wheel::Chord chord;
     Hotkeys hotkeys;                    // the hook's other hotkeys, and what each does
     std::vector<std::wstring> sectors;  // action ids, clockwise from the top
@@ -250,6 +253,12 @@ void OnHookEvent(App& app, wheel::Event event, int hotkey, LPARAM lp) {
         break;
     case wheel::Event::Escape:
         app.overlay->Escape();
+        break;
+    case wheel::Event::Down:
+    case wheel::Event::Up:
+    case wheel::Event::Taken:
+    case wheel::Event::Picked:
+        app.keys.OnEvent(event, wheel::UnpackKeyNews(lp));
         break;
     case wheel::Event::None:
         break;
@@ -524,6 +533,7 @@ struct Checks {
     int notices = 0;            // to show and measure (--show-notices)
     int overlayOpenings = 0;    // to measure (--time-overlay)
     bool samplePanels = false;  // --sample-panels, and whenever the overlay is measured
+    bool keys = false;          // --check-keys: something that listens to keys and writes down what it hears
     std::optional<overlay::Screen> screen;  // --screen WxH@DPI: the overlay takes every monitor for this one
 };
 
@@ -651,6 +661,7 @@ int Run(HINSTANCE instance, wheel::Renderer renderer, const Checks& checks) {
     app.state.OnLost([&app](unsigned long error) { app.notices.Show(words::NotSaved(words::Kept::Layout, error)); });
     app.overlay->StartPanels();
     app.widgets->Start();
+    const std::unique_ptr<KeyCheck> keyCheck = checks.keys ? std::make_unique<KeyCheck>(app.keys) : nullptr;
     // One notice: the files first, then the first hotkey that could not be had. The log has all of them.
     ui::Notice trouble = words::Files(app.settings.Found(), app.settings.BrokenLine(), app.state.Found());
     if (trouble.title.empty() && !app.hotkeys.wrong.empty()) trouble = app.hotkeys.wrong.front();
@@ -745,6 +756,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
         checks.notices = count(L"--show-notices");
         checks.overlayOpenings = count(L"--time-overlay");
         checks.samplePanels = Flag(args, L"--sample-panels") || checks.overlayOpenings > 0;
+        checks.keys = Flag(args, L"--check-keys");
         checks.screen = screen;
         rc = Run(instance, renderer, checks);
     }

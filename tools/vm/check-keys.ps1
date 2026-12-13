@@ -3,13 +3,16 @@
 # also Windows' own "restore minimized windows": with mute.hotkey "none" Windows gets it back. For a virtual machine (see
 # desk.ps1). Mutes are read by sessions.exe; the sound is the test program's own, 60 dB below full scale.
 #
+# Then the keys that features listen to, with the Mixbar of --check-keys (src/app/key_check.h): some that are held and still
+# type, the volume keys taken from Windows and given back, "press a key", and Mixbar killed while it has the volume keys.
+#
 #   check-keys.ps1 -Bin <programs> -Out <folder> [-Secure]
 #
 # -Secure adds the prompt and the lock screen. Both need somebody outside: when <folder>\uac.txt or <folder>\locked.txt
 # appears, let go of the keys there (release-keys.ps1 as SYSTEM on winsta0\winlogon), then press Esc or sign in.
 param([Parameter(Mandatory)][string]$Bin, [Parameter(Mandatory)][string]$Out, [switch]$Secure)
 . "$PSScriptRoot\desk.ps1" -Bin $Bin -Out $Out
-$VK.M = 0x4D
+$VK.M = 0x4D; $VK.RCtrl = 0xA3; $VK.V = 0x56; $VK.Caps = 0x14; $VK.Up = 0xAF; $VK.Mute = 0xAD; $VK.F8 = 0x77; $VK.F9 = 0x78; $VK.G = 0x47
 Add-Type -Namespace Keys -Name Win -MemberDefinition '[DllImport("user32")] public static extern bool IsIconic(IntPtr h);'
 try {
     $null = Stop-Mixbar
@@ -166,6 +169,95 @@ try {
     Set-Front $editor.MainWindowHandle
     Check 'no key is held at the end' (-not (Get-KeysDown)) (Get-KeysDown)
 
+    # ---- keys for features: what --check-keys hears, in its words
+    function Get-Heard([int]$ms = 200) { Start-Sleep -Milliseconds $ms; @((Get-NewLog) -split "`n" | Where-Object { $_ -match ' keys: ' } | ForEach-Object { ($_ -split ' keys: ', 2)[1].Trim() }) -join ', ' }
+    function Check-Heard([string]$what, [string]$wanted, [int]$ms = 200) { $heard = Get-Heard $ms; Check $what ($heard -eq $wanted) $heard }
+    function Test-Same([float]$a, [float]$b) { [Math]::Abs($a - $b) -lt 0.004 }
+    $null = Stop-Mixbar
+    Start-Mixbar '--check-keys'
+    Check-Heard 'it takes the volume keys' 'take'
+    Set-Front $editor.MainWindowHandle
+    $typed = Get-Typed 'editor'
+    foreach ($i in 1..3) { [Desk]::Down($VK.V); Start-Sleep -Milliseconds 30 }
+    Check-Heard 'V goes down once, however often it repeats' 'v down'
+    [Desk]::Up($VK.V)
+    Check-Heard 'and up' 'v up'
+    Check 'the text box got every one of them' ((Get-Typed 'editor') -eq "${typed}vvv") (Get-Typed 'editor')
+    [Desk]::Down($VK.RCtrl)
+    Check-Heard 'right Ctrl by itself' 'rctrl down' 1000
+    Check 'and the system has it too' ([Desk]::Held($VK.RCtrl)) (Get-KeysDown)
+    [Desk]::Up($VK.RCtrl)
+    Check-Heard 'and up' 'rctrl up'
+    [Desk]::Tap($VK.Ctrl)
+    Check-Heard 'left Ctrl is another key' ''
+    [Desk]::Tap($VK.Caps); [Desk]::Tap($VK.Caps)
+    Check-Heard 'Caps Lock, twice' 'capslock down, capslock up, capslock down, capslock up'
+    Hold-Wheel
+    Check 'the wheel opens while left Shift is held for something else' (Test-Wheel) ''
+    Check-Heard 'and left Shift is down for both' 'lshift down'
+    [Desk]::Tap($VK.Esc); Release-Wheel
+    Check-Heard 'up again' 'lshift up'
+
+    $id = [Sound]::Defaults()[0]
+    [Sound]::SetMuted($id, $false); [Sound]::SetVolume($id, 0.5)
+    foreach ($i in 1..3) { [Desk]::Down($VK.Up); Start-Sleep -Milliseconds 30 }
+    [Desk]::Up($VK.Up); [Desk]::Tap($VK.Mute)
+    Check-Heard 'the volume keys are Mixbar''s, with each repeat' 'took volumeup, took volumeup again, took volumeup again, took volumemute'
+    Check 'Windows did not change the volume' ((Test-Same ([Sound]::Volume($id)) 0.5) -and -not [Sound]::Muted($id)) "$([Sound]::Volume($id)), muted $([Sound]::Muted($id))"
+    Look 'keys-taken' 'no volume display of Windows anywhere'
+    [Desk]::Tap($VK.F9)
+    Check-Heard 'they are given back' 'gave back'
+    [Desk]::Tap($VK.Up)
+    Check 'and Windows has them again' (Wait-For { [Sound]::Volume($id) -gt 0.51 } 2000) "$([Sound]::Volume($id))"
+    Check-Heard 'without Mixbar hearing of it' ''
+    [Sound]::SetVolume($id, 0.5)
+    # Taken while one is down: Windows gets the release of what it has seen go down.
+    [Desk]::Down($VK.Up); [Desk]::Tap($VK.F9); [Desk]::Up($VK.Up)
+    Check-Heard 'taken while one is down, which is not heard' 'take'
+    Check 'and that one is up for Windows' (-not [Desk]::Held($VK.Up)) (Get-KeysDown)
+    Start-Sleep -Milliseconds 300
+    [Sound]::SetVolume($id, 0.5)
+
+    $typed = Get-Typed 'editor'
+    [Desk]::Tap($VK.F8); [Desk]::Tap($VK.G)
+    Check-Heard 'press a key: G' 'ask, picked g'
+    Check 'it was not typed' ((Get-Typed 'editor') -eq $typed) (Get-Typed 'editor')
+    [Desk]::Tap($VK.G)
+    Check 'the next one is' ((Get-Typed 'editor') -eq "${typed}g") (Get-Typed 'editor')
+    [Desk]::Tap($VK.F8); [Desk]::Tap($VK.Win); Start-Sleep -Milliseconds 600
+    Check-Heard 'press a key: Win' 'ask, picked lwin'
+    Check 'the Start menu did not open' (-not (Test-Start) -and (& $front)) (Get-Front)
+    [Desk]::Tap($VK.F8); [Desk]::Tap($VK.RCtrl)
+    Check-Heard 'press a key: right Ctrl, which is not held then' 'ask, picked rctrl'
+    [Desk]::Tap($VK.F8); [Desk]::Tap($VK.Up)
+    Check-Heard 'press a key: volume up, which is not taken then' 'ask, picked volumeup'
+    Check 'nor does it change the volume' (Test-Same ([Sound]::Volume($id)) 0.5) "$([Sound]::Volume($id))"
+    [Desk]::Tap($VK.F8); [Desk]::Tap($VK.Esc)
+    Check-Heard 'Esc is a no' 'ask, picked none'
+    [Desk]::Tap($VK.F8); Click-At 1300 450
+    Check-Heard 'so is a click' 'ask, picked none'
+    [Desk]::Tap($VK.F8); Start-Sleep -Milliseconds 9000
+    Check-Heard 'nine seconds are none' 'ask'
+    Check-Heard 'ten are' 'picked none' 2000
+    Hold-Wheel
+    [Desk]::Tap($VK.F8)
+    Check-Heard 'while the wheel is open nothing is asked' 'lshift down, ask, picked none'
+    Check 'and the wheel stays' (Test-Wheel) ''
+    [Desk]::Tap($VK.Esc); Release-Wheel
+    Check-Heard 'up again' 'lshift up'
+
+    # Mixbar does not come to its end but is killed, with the volume keys taken and one of them down.
+    [Desk]::Down($VK.Up)
+    Stop-Process -Id $script:mixbar.Id -Force
+    $null = Wait-For { -not (Get-Process mixbar -ErrorAction SilentlyContinue) } 5000
+    [Desk]::Up($VK.Up)
+    [Sound]::SetVolume($id, 0.5)
+    [Desk]::Tap($VK.Up)
+    Check 'the volume keys are Windows'' when Mixbar was killed' (Wait-For { [Sound]::Volume($id) -gt 0.51 } 2000) "$([Sound]::Volume($id))"
+    [Sound]::SetVolume($id, 0.5)
+    Check 'and no key is held' (-not (Get-KeysDown)) (Get-KeysDown)
+    Start-Mixbar $(if ($Secure) { '--check-keys' } else { '' })
+
     if ($Secure) {
         function Check-After([string]$what) {
             Start-Sleep -Milliseconds 1500
@@ -181,27 +273,39 @@ try {
             Check "after $what the overlay opens too" (Show-Overlay) ''
             Check "after $what Esc puts it away" (Hide-Overlay) ''
             foreach ($l in (Get-NewLog) -split "`n") { if ($l -match 'wheel|overlay') { Say "             log  $l" } }
+            [Desk]::Tap($VK.RCtrl)
+            Check-Heard "after $what right Ctrl goes down and up once" 'rctrl down, rctrl up'
         }
-        $null = Get-NewLog
-        Set-Front $editor.MainWindowHandle
-        Hold-Wheel
-        Check 'the wheel is open' (Test-Wheel) ''
+        # Right Ctrl is held for a feature while the wheel is open, and let go of where Mixbar cannot see it.
+        function Hold-Both {
+            Set-Front $editor.MainWindowHandle
+            $null = Get-NewLog
+            Hold-Wheel
+            Check 'the wheel is open' (Test-Wheel) ''
+            [Desk]::Down($VK.RCtrl)
+            Check-Heard 'and right Ctrl is held' 'lshift down, rctrl down'
+        }
+        function Check-LetGo {
+            $heard = Get-Heard 500
+            Check 'and the held keys are up for the feature' ((@($heard -split ', ' | Sort-Object) -join ', ') -eq 'lshift up, rctrl up') $heard
+        }
+        Hold-Both
         # From another process: this one would wait for the answer.
         $asks = Start-Process powershell '-NoProfile -WindowStyle Hidden -Command "Start-Process cmd.exe /c -Verb RunAs"' -WindowStyle Hidden -PassThru
         $prompt = Wait-For { Get-Process consent -ErrorAction SilentlyContinue } 15000
         Check 'a UAC prompt comes' $prompt ''
         Check 'the wheel closes by itself' (Wait-For { -not (Test-Wheel) } 3000) ''
+        Check-LetGo
         [IO.File]::WriteAllText("$Out\uac.txt", 'let go of the keys, then Esc')
         Check 'the prompt was cancelled' (Wait-For { -not (Get-Process consent -ErrorAction SilentlyContinue) } 120000) ''
         Check-After 'the prompt'
 
-        Set-Front $editor.MainWindowHandle
-        Hold-Wheel
-        Check 'the wheel is open' (Test-Wheel) ''
+        Hold-Both
         $null = [Desk]::LockWorkStation()
         $locked = Wait-For { Get-Process LogonUI -ErrorAction SilentlyContinue } 15000
         Check 'the machine locks' $locked ''
         Check 'the wheel closes by itself' (Wait-For { -not (Test-Wheel) } 3000) ''
+        Check-LetGo
         [IO.File]::WriteAllText("$Out\locked.txt", 'let go of the keys, then sign in')
         Check 'somebody signed in again' (Wait-For { -not (Get-Process LogonUI -ErrorAction SilentlyContinue) } 180000) ''
         Check-After 'the lock screen'

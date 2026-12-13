@@ -119,6 +119,18 @@ MIXBAR_STR(HotkeySameAsWheel, L"{0} hotkey is the same as the wheel's", L"{0}热
 MIXBAR_STR(HotkeySameAsHotkey, L"{0} hotkey is the same as the {1}'s", L"{0}热键与{1}热键相同")
 MIXBAR_STR(OverlayInSentence, L"overlay", L"叠层")
 MIXBAR_STR(MuteAppInSentence, L"mute app", L"静音应用")
+// The control that takes the next key: what it says while it waits, without a key, and the tip of its button.
+MIXBAR_STR(PressAKey, L"Press a key", L"按下按键")
+MIXBAR_STR(NoKey, L"None", L"无")
+MIXBAR_STR(ClearKey, L"Clear", L"清除")
+// Keys, where they are not called what is printed on them. {0} is Ctrl, Alt, Shift or Win; or a number, for a key without a name.
+MIXBAR_STR(LeftKey, L"Left {0}", L"左 {0}")
+MIXBAR_STR(RightKey, L"Right {0}", L"右 {0}")
+MIXBAR_STR(SpaceKey, L"Space", L"空格")
+MIXBAR_STR(VolumeUpKey, L"Volume up", L"音量增大")
+MIXBAR_STR(VolumeDownKey, L"Volume down", L"音量减小")
+MIXBAR_STR(VolumeMuteKey, L"Volume mute", L"静音")
+MIXBAR_STR(KeyNumber, L"Key {0}", L"按键 {0}")
 MIXBAR_STR(UnknownSector, L"Unknown sector “{0}”", L"未知扇区「{0}」")
 MIXBAR_STR(WheelSectorsInSettings, L"wheel.sectors in settings.json", L"settings.json 的 wheel.sectors")
 MIXBAR_STR(StartAtSignIn, L"Start at sign-in", L"登录时启动")

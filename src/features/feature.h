@@ -7,10 +7,12 @@
 
 #include <windows.h>
 
+#include <cstdint>
 #include <functional>
 #include <map>
 #include <memory>
 #include <string>
+#include <vector>
 
 #include "core/store.h"
 #include "ui/notice.h"
@@ -34,6 +36,64 @@ public:
     virtual HWND Foreground() const { return GetForegroundWindow(); }
 };
 
+// Keys of the keyboard, for features: one that is held (push to talk), some that are taken over (the volume keys), and
+// "press a key" to choose one. One keyboard hook serves them all, and while no feature asks for a key there is nothing to
+// it: no timer, no message.
+//
+// A key is a Windows virtual-key code, with the left and the right modifiers told apart: VK_RCONTROL, never VK_CONTROL.
+// wheel/keys.h has its name for settings.json, which is the same in every language (KeyId, ParseKey), and ui/key_picker.h
+// the one for people (KeyText) and the control to choose it with (KeyPicker).
+//
+// Each call gives back a Listening, and lasts as long as that is kept: put it in a member. Letting go of it ends it, at
+// once and without a call of the handler. Handlers run on the UI thread, from the message loop, and may do anything, also
+// let go of their own Listening. All of it can be asked for while the features are made; keys come once Mixbar runs.
+class Keys {
+public:
+    using Listening = std::shared_ptr<void>;
+    virtual ~Keys() = default;
+
+    // handler(true) once when `key` goes down, handler(false) when it is up again. Any key, also a modifier by itself or
+    // Caps Lock. For key 0, which is no key, nothing happens and null comes back.
+    //
+    // The key is not taken from anybody: the program in front gets it as ever, and it types. Nor does a press count here
+    // that Mixbar keeps from the program in front: the Z of Win+Shift+Z, a hotkey, a key that is taken or picked (below).
+    // A modifier is never kept, so it can be held for this and for the wheel at once: with the left Shift as the key,
+    // Win+Shift+Z opens the wheel while the key is held. With Z, a Z by itself counts, and Win+Shift+Z is only the wheel.
+    //
+    // After handler(true) comes handler(false), unless the Listening ends first: then whoever ends it puts back what the
+    // key has changed. Where the release cannot be seen (a UAC prompt, the lock screen, a window with more rights than
+    // Mixbar), handler(false) comes a tenth of a second later at most. A key that is down already when this is called
+    // counts from its next press. Several features can hold the same key.
+    [[nodiscard]] virtual Listening Hold(uint32_t key, std::function<void(bool down)> handler) = 0;
+
+    // These keys are Mixbar's: Windows and the programs get neither their presses nor their repeats nor their releases.
+    // The handler gets each press, and with `repeat` each repeat while the key is held, whatever modifiers are held; ask
+    // GetAsyncKeyState if they matter. Not for modifiers themselves, which are left alone. The wheel's keys, the hotkeys
+    // and the Esc of the overlay come before this.
+    //
+    // A press from before belongs to whoever had it, up to its release. One that is going on when this ends is nobody's
+    // any more, up to its release. After that the keys are Windows' again. They are by themselves when Mixbar ends, however
+    // it ends, when Windows drops the hook, and while a window with more rights than Mixbar is in front. A key that is
+    // taken twice is the last one's, until that ends.
+    [[nodiscard]] virtual Listening Take(std::vector<uint32_t> keys, std::function<void(uint32_t key, bool repeat)> handler) = 0;
+
+    // "Press a key": the next key that goes down is the answer, and does nothing else, whatever it is: no hotkey, no Start
+    // menu, no letter. handler(0) is for none: Esc, a click of the mouse anywhere, 10 s without a key, or the wheel is
+    // open. The handler is called once, and then this is over. One at a time: from inside this call, the one before hears 0.
+    [[nodiscard]] virtual Listening Pick(std::function<void(uint32_t key)> handler) = 0;
+};
+
+// Where there is no keyboard: nothing is ever pressed.
+inline Keys& NoKeys() {
+    class None : public Keys {
+        Listening Hold(uint32_t, std::function<void(bool)>) override { return nullptr; }
+        Listening Take(std::vector<uint32_t>, std::function<void(uint32_t, bool)>) override { return nullptr; }
+        Listening Pick(std::function<void(uint32_t)>) override { return nullptr; }
+    };
+    static None none;
+    return none;
+}
+
 struct Services {
     Store& settings;  // settings.json: what the user chose
     Store& state;     // state.json: what has to survive a restart or a crash
@@ -50,6 +110,7 @@ struct Services {
     // again, panels included: called from a panel, the panel's view is gone when this returns. Empty where nothing is
     // seen but the panel, as in tests.
     std::function<void()> languageChanged;
+    Keys& keys = NoKeys();
 };
 
 // What a wheel sector does. `foreground` is always the window that was in front when the wheel was
