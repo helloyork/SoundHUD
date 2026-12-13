@@ -3,7 +3,7 @@
 # and SteamStreamingSpeakers.inf) and with admin.ps1 running there. Mute is read from Core Audio by desk.cs, which has none
 # of Mixbar's code.
 #
-#   check-mic-panel.ps1 -Bin <programs> -Out <folder>                 four minutes; results in <folder>\result.txt
+#   check-mic-panel.ps1 -Bin <programs> -Out <folder>                 five minutes; results in <folder>\result.txt
 #   check-mic-panel.ps1 -Bin <programs> -Out <folder> -Step signoff   with push to talk on, signs out of Windows
 #   check-mic-panel.ps1 -Bin <programs> -Out <folder> -Step signed-on in the next session: the microphone is open
 #
@@ -79,7 +79,7 @@ try {
     Look 'mic-widget' 'the widget: a disc in the accent color with a microphone, nothing beside it' @(1440, 60, 260, 100)
     Use-Sector 0
     Wait-Muted $true 'the first sector mutes it'
-    Look 'mic-notice' 'a notice: Microphone, Muted; the widget is red with a crossed-out microphone' $screen
+    Look 'mic-notice' 'a notice: Microphone, Muted; the widget is dark, with a red ring and a red microphone, crossed out' $screen
     Hold-Wheel; Steer 0; Look 'mic-wheel' 'the sector is lit and says Unmute mic'; [Desk]::Tap($VK.Esc); Release-Wheel
     Use-Sector 0
     Wait-Muted $false 'and opens it again'
@@ -109,7 +109,7 @@ try {
     Set-Up 'f13'
     Start-Mixbar '--change-sound'
     Wait-Muted $true 'muted until the key is held'
-    Look 'mic-waiting' 'the widget is grey, with a crossed-out microphone' @(1440, 60, 260, 100)
+    Look 'mic-waiting' 'the widget is dark, with a grey ring and a grey microphone, crossed out' @(1440, 60, 260, 100)
     $times = Press-Talk 30
     Check 'a real key opens it in less than 50 ms' ($times[27] -lt 50) ('{0:0.0} ms in the middle, {1:0.0} at most' -f $times[15], $times[29])
     [Desk]::Down($F13)
@@ -145,8 +145,35 @@ try {
     Check 'killed while it waits: muted still' (Is-Muted)
     Start-Mixbar '--change-sound'
     Wait-Muted $true 'the next start has the key again'
+    # Killed while the key is held: open, until the next start.
+    [Desk]::Down($F13)
+    Wait-Muted $false 'held'
+    Stop-Process -Id $script:mixbar.Id -Force
+    Start-Sleep -Milliseconds 800
+    [Desk]::Up($F13)
+    Check 'killed while the key is held: the microphone stays open' (-not (Is-Muted))
+    Start-Mixbar '--change-sound'
+    Wait-Muted $true 'the next start mutes it again'
     Check 'Mixbar ends' (Stop-Mixbar)
     Wait-Muted $false 'and gives the microphone back'
+
+    # The same with a microphone that was muted before push to talk, which has been switched off when Mixbar starts again.
+    [Sound]::SetMuted($microphone, $true)
+    Start-Mixbar '--change-sound'
+    Start-Sleep -Milliseconds 800
+    [Desk]::Down($F13)
+    Wait-Muted $false 'muted before push to talk: the key opens it'
+    Stop-Process -Id $script:mixbar.Id -Force
+    Start-Sleep -Milliseconds 800
+    [Desk]::Up($F13)
+    $text = [IO.File]::ReadAllText("$MixbarData\settings.json")
+    [IO.File]::WriteAllText("$MixbarData\settings.json", $text.Replace('"pushToTalk": "f13"', '"pushToTalk": ""'))
+    Start-Mixbar '--change-sound'
+    Wait-Muted $true 'the next start, without a key, makes it what it was: muted'
+    Look 'mic-after-kill' 'a notice: Microphone, Muted' $screen
+    Check 'Mixbar ends again' (Stop-Mixbar)
+    Check 'and it stays what it was' (Is-Muted)
+    [Sound]::SetMuted($microphone, $false)
 } catch {
     Check "it stopped here: $_ at line $($_.InvocationInfo.ScriptLineNumber)" $false
 } finally {
