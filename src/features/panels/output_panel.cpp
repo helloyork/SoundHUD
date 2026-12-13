@@ -14,7 +14,7 @@ namespace {
 
 using namespace ui;
 
-constexpr wchar_t kSpeakers = 0xE7F5, kHide = 0xED1A, kPhone = 0xE717;
+constexpr wchar_t kSpeakers = 0xE7F5, kLeaveOut = 0xF140, kPhone = 0xE717;
 
 constexpr float kTileWidth = 150, kTileHeight = 92;  // at least this wide
 
@@ -48,7 +48,7 @@ public:
         name_ = &all.Add<Label>(L"", TextStyle::Strong);
         kind_ = &all.Add<Label>(L"", TextStyle::Caption);
         kind_->SetHeight(LineHeight(TextStyle::Caption));  // also without a text: the names are all at one height
-        skip_ = &Add<IconButton>(kHide);
+        skip_ = &Add<IconButton>(kLeaveOut);
         skip_->onClick = [this] { Call(onSkip, !skipped_); };
     }
     std::function<void(bool skipped)> onSkip;

@@ -106,7 +106,7 @@ public:
         auto& top = all.Add<Row>();
         top.Add<Icon>(wchar_t(0xE7F6), 24.0f, Ink());
         top.Add<View>().SetGrow(1);
-        top.Add<IconButton>(wchar_t(0xED1A)).SetInk(Ink());
+        top.Add<IconButton>(wchar_t(0xF140)).SetInk(Ink());
         all.Add<Label>(L"WH-1000XM5", TextStyle::Strong).SetColor(Ink());
         all.Add<Label>(Sample(L"Headphones", L"头戴式耳机"), TextStyle::Caption).SetColor(InkDim());
     }
