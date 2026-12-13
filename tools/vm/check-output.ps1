@@ -17,7 +17,7 @@ try {
 
     $null = Stop-Mixbar
     [Sound]::SetDefault($devices[0])
-    Set-Panels @('volume', 'output') @{ volume = 100, 60, 575, 400; output = 700, 60, 344, 246 }
+    Set-Panels @('volume', 'output') @{ volume = 100, 60, 575, 430; output = 700, 60, 344, 290 }
     Remove-Item "$MixbarData\settings.json", "$MixbarData\mixbar.log" -ErrorAction SilentlyContinue
     Start-Mixbar
     $log = Get-NewLog
@@ -69,7 +69,7 @@ try {
     Click-Corner 2
     $off = Wait-For { (Read-Shared "$MixbarData\settings.json") -match [regex]::Escape($devices[2].Replace('\', '\\')) } 4000
     Check 'device 2 is left out in settings.json' $off (Read-Shared "$MixbarData\settings.json")
-    Look 'output-skip' 'the third tile is faint and has an eye that is crossed out, the second is the current one' @(700, 60, 344, 246)
+    Look 'output-skip' 'the third tile is faint and has an eye that is crossed out, the second is the current one' @(700, 60, 344, 290)
     $null = Hide-Overlay
     $rest = @(0..($n - 1) | Where-Object { $_ -ne 2 })
     $seen = @(for ($k = 0; $k -lt $rest.Count; $k++) { $from = Get-Place; Use-Sector 0; $null = Wait-For { (Get-Place) -ne $from } 3000; Start-Sleep -Milliseconds 600; Get-Place })
@@ -96,13 +96,13 @@ try {
     Check 'and it stays there' ([Math]::Abs([Sound]::Volume($id) - 0.3) -lt 0.02) "$([Sound]::Volume($id))"
     [Sound]::SetVolume($id, 0.8)
     Start-Sleep -Milliseconds 500
-    Look 'output-volume' 'the master fader is at 80' @(100, 60, 575, 400)
+    Look 'output-volume' 'the master fader is at 80' @(100, 60, 575, 430)
     $other = $devices[0]
     [Sound]::SetVolume($other, 0.25)
     Click-Tile 0
     $null = Wait-Place 0
     Start-Sleep -Milliseconds 600
-    Look 'output-volume-other' 'the master fader is at 25: the new device has its own volume' @(100, 60, 575, 400)
+    Look 'output-volume-other' 'the master fader is at 25: the new device has its own volume' @(100, 60, 575, 430)
     $null = Hide-Overlay
     Check 'Mixbar is still the same process' ((Get-Process mixbar).Id -eq $mixbar.Id) ''
 } catch {

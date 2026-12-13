@@ -1,7 +1,11 @@
 # Checks the overlay, the panel of the programs' volumes and that of the player as they are used, on the real sound
 # stack, with programs of its own.
 #
-#   tools\check-overlay.ps1 -Work D:\tmp\mixbar-overlay [-Language en|zh-CN]
+#   tools\check-overlay.ps1 -Work D:\tmp\mixbar-overlay [-Language en|zh-CN] [-Elsewhere <part of a device id>]
+#
+# -Elsewhere names an output device that nobody listens to, such as that of a streaming program (tools\probe outputs lists
+# them). One of the tones is then given that device in the volume panel, and gets the default back. Without it that part
+# is left out.
 #
 # Mixbar runs on a hidden desktop with its own data folder and with --sessions-under, so that it sees the sound of
 # copies of tone.exe only, 60 dB below full scale. Its windows get the messages that the mouse and the keyboard hook
@@ -27,6 +31,7 @@ param(
     [Parameter(Mandatory)][string]$Work,
     [string]$Bin = '',  # build\x64\bin\Release of this checkout
     [ValidateSet('en', 'zh-CN')][string]$Language = 'en',  # what Mixbar speaks: written into its settings.json
+    [string]$Elsewhere = '',
     [switch]$Inner
 )
 $ErrorActionPreference = 'Stop'
@@ -39,7 +44,7 @@ if (-not $Inner) {
     New-Item -ItemType Directory -Force "$Work\tones", "$Work\data" | Out-Null
     $Work = (Resolve-Path -LiteralPath $Work).Path
     $tones = "$Work\tones"
-    foreach ($name in 'game', 'music', 'chat', 'late') { Copy-Item "$Bin\tone.exe" "$tones\$name.exe" -Force }
+    foreach ($name in 'game', 'music', 'chat', 'late', 'apart') { Copy-Item "$Bin\tone.exe" "$tones\$name.exe" -Force }
     foreach ($old in 'result.txt', 'data\state.json', 'data\mixbar.log') { if (Test-Path "$Work\$old") { Remove-Item "$Work\$old" } }
     # Who else has sound: device, process, mute, volume. Not the peak, which is their business.
     function Others {
@@ -49,8 +54,9 @@ if (-not $Inner) {
     }
     $before = @(Others)
     $player = Start-Process "$Bin\player.exe" "--id Mixbar.Test.Overlay --log `"$Work\player.log`" --seconds 290 --title Nocturne --duration 600000 --position 30000" -PassThru -WindowStyle Hidden
+    $more = if ($Elsewhere) { "-Elsewhere $Elsewhere" }
     & "$PSScriptRoot\run-hidden.ps1" -Exe powershell.exe -Seconds 300 -WorkingDirectory $Work `
-        -Arguments "-NoProfile -ExecutionPolicy Bypass -File `"$PSCommandPath`" -Work `"$Work`" -Bin `"$Bin`" -Language $Language -Inner"
+        -Arguments "-NoProfile -ExecutionPolicy Bypass -File `"$PSCommandPath`" -Work `"$Work`" -Bin `"$Bin`" -Language $Language $more -Inner"
     if (-not $player.HasExited) { Stop-Process -Id $player.Id -Force }
     $after = @(Others)
     $changed = @(Compare-Object $before $after)
@@ -229,7 +235,7 @@ function Place([string]$id) {
 # ---- the mouse. The screen is at 96 dpi, so these are pixels and DIPs.
 
 $px = 100; $py = 12  # where panels are
-$volumeAt = "$px,$py 575x400"
+$volumeAt = "$px,$py 575x430"
 $panelAt = "$volumeAt open"
 # The middle of the n-th button of the rail, from 0. It is in the middle of the left edge: eight buttons of 58 with 2
 # between them, and a line of 9 (and 2 more) after the third, the fifth, the sixth and the seventh; the eighth is the gear
@@ -261,6 +267,8 @@ function StripPoint([int]$strip, [string]$part, [double]$value = 0) {
         'fader' { return @(($left + 38), [int][Math]::Round($py + $faderBottom - 6 - ($faderHeight - 12) * $value)) }  # with a cap of 12
         'mute' { return @(($left + 20), ($py + 368)) }
         'solo' { return @(($left + 56), ($py + 368)) }
+        'device' { return @(($left + 38), ($py + 399)) }
+        'entry' { return @(($left + 60), [int]($py + 413 + 27 + 34 * $value)) }  # of the list below that button
     }
 }
 $faderTop = 122; $faderBottom = 321; $faderHeight = $faderBottom - $faderTop  # from the top of the panel
@@ -298,7 +306,7 @@ try {
     # The wheel has the overlay and Solo; other sectors would reach what the user is listening to.
     Set-Content -LiteralPath "$data\settings.json" -Encoding ascii -Value "{ `"language`": `"$Language`", `"wheel`": { `"sectors`": [`"overlay`", `"none`", `"solo`", `"none`", `"none`", `"none`", `"none`", `"none`"] }, `"media`": { `"player`": `"Mixbar.Test.Overlay`" } }"
     Set-Content -LiteralPath "$data\state.json" -Encoding ascii -Value ('{ "overlay": { "open": ["volume"], "places": [ { "width": 1920, "height": 1080, "dpi": 96, "panels": [' +
-        ' { "id": "volume", "x": 100, "y": 12, "w": 575, "h": 400, "collapsed": false } ] } ] } }')
+        ' { "id": "volume", "x": 100, "y": 12, "w": 575, "h": 430, "collapsed": false } ] } ] } }')
     Start-Tone game '--window --hz 300'
     Start-Tone chat '--hz 500'
     Start-Tone music '--hz 400'
@@ -429,6 +437,78 @@ try {
     Check 'Mixbar ends' (Stop-Mixbar)
     Expect 'and gives everything back' @{ game = '1.000'; late = '0.590'; music = '0.300' }
 
+    if ($Elsewhere) {
+        Say '-- an output device for one app'
+        # The list has Default, then the devices in the order in which probe writes them.
+        $devices = @(& "$Bin\probe.exe" outputs | Where-Object { $_ -match '\| (\{\S+\})$' } | ForEach-Object { $Matches[1] })
+        $entry = 1 + [Array]::FindIndex([string[]]$devices, [Predicate[string]] { param($id) $id.Contains($Elsewhere) })
+        if (-not $entry) { throw "there is no output device $Elsewhere" }
+        $target = $devices[$entry - 1]
+        $default = [SoundWatch]::DefaultId(0)
+        # Where the sound of a tone comes out: the beginning of the device's id, from Core Audio.
+        function Start-Of([string]$id) { $id.Substring($id.LastIndexOf('{') + 1, 8) }
+        function Where-Tone([string]$key) {
+            (@(& "$Bin\sessions.exe" | Where-Object { $_ -match "pid $($script:tone[$key].pid) .*playing" } | ForEach-Object { $_.Substring(0, 8) }) | Sort-Object -Unique) -join ', '
+        }
+        function Expect-Device([string]$what, [hashtable]$want) {
+            $clock = [Diagnostics.Stopwatch]::StartNew()
+            do {
+                $now = @($want.Keys | Sort-Object | ForEach-Object { "$_ $(Where-Tone $_)" }) -join '; '
+                $right = @($want.Keys | Sort-Object | ForEach-Object { "$_ $(Start-Of $want[$_])" }) -join '; '
+                if ($now -ne $right) { Start-Sleep -Milliseconds 50 }
+            } while ($now -ne $right -and $clock.ElapsedMilliseconds -lt 4000)
+            Check $what ($now -eq $right) $now
+        }
+        # What Windows remembers about the copies of tone.exe, by the name of the copy: the devices, or nothing. Once
+        # cleared, a key with nothing but the path stays behind. Leave it there: if it is removed while the audio service
+        # runs, the service uses a device chosen for that path later, but does not write it down any more.
+        function Kept {
+            $all = foreach ($key in Get-ChildItem 'HKCU:\Software\Microsoft\Multimedia\Audio\DefaultEndpoint' -ErrorAction SilentlyContinue) {
+                $path = [string]$key.GetValue('')
+                if (-not $path.EndsWith($tones.Substring(2) + '\' + [IO.Path]::GetFileName($path))) { continue }
+                $values = @($key.GetValueNames() | Where-Object { $_ -match '^\d+_\d+$' } | Sort-Object | ForEach-Object { "$_ $(([regex]::Match($key.GetValue($_), '\.\{(\w{8})')).Groups[1].Value)" })
+                if ($values) { "$([IO.Path]::GetFileNameWithoutExtension($path)): $($values -join ', ')" }
+            }
+            @($all | Sort-Object) -join '; '
+        }
+        # The service writes it down some 50 ms after it has been told.
+        function Expect-Kept([string]$what, [string]$want) {
+            for ($i = 0; $i -lt 100 -and (Kept) -ne $want; ++$i) { Start-Sleep -Milliseconds 30 }
+            $now = Kept
+            Check $what ($now -eq $want) $now
+        }
+        Start-Tone apart '--follow --hz 700'
+        Set-Tone apart 'unmute'; Set-Tone apart '1'
+        Start-Mixbar
+        Hook 5 (GameWindow)
+        Leave  # by their names: apart is the first
+        Expect-Device 'everybody plays on the default device' @{ apart = $default; game = $default; music = $default }
+        Expect-Kept 'and Windows keeps a device for nobody' ''
+        $at = StripPoint 1 'device'; Click $at[0] $at[1]
+        [Win]::Shot((Overlay), "$Work\9a-devices.png")
+        Say "look  9a-devices.png must show: the list open below the first strip, Default taken, then $($devices.Count) devices"
+        $at = StripPoint 1 'entry' $entry; Click $at[0] $at[1]
+        Expect-Device "the device with $Elsewhere chosen for apart: it goes there as it plays, and nobody else" @{ apart = $target; game = $default; music = $default }
+        Expect-Kept 'Windows keeps it, for the console and for multimedia' "apart: 000_000 $(Start-Of $target), 001_000 $(Start-Of $target)"
+        Leave; [Win]::Shot((Overlay), "$Work\9b-apart.png")
+        Say 'look  9b-apart.png must show: the button of the first strip in the accent color, with the icon of its device; the others faint'
+        Start-Tone apart '--hz 750' 'apart2'
+        Expect-Device 'a new process of apart goes there too' @{ apart = $target; apart2 = $target }
+        Check 'Mixbar ends' (Stop-Mixbar)
+        Start-Sleep -Milliseconds 500
+        Expect-Device 'apart stays there without Mixbar' @{ apart = $target; game = $default }
+        Start-Mixbar
+        Hook 5 (GameWindow)
+        Leave; [Win]::Shot((Overlay), "$Work\9c-again.png")
+        Say 'look  9c-again.png must show: the first strip as in 9b-apart.png'
+        $at = StripPoint 1 'device'; Click $at[0] $at[1]
+        $at = StripPoint 1 'entry' 0; Click $at[0] $at[1]
+        Expect-Device 'Default chosen: it is back' @{ apart = $default; game = $default; music = $default }
+        Expect-Kept 'and Windows keeps a device for nobody' ''
+        Check 'Mixbar ends' (Stop-Mixbar)
+        foreach ($key in 'apart', 'apart2') { Stop-Process -Id $script:tone[$key].pid -Force }
+    }
+
     Say '-- the player'
     Set-Content -LiteralPath "$data\state.json" -Encoding ascii -Value ('{ "overlay": { "open": ["media"], "places": [ { "width": 1920, "height": 1080, "dpi": 96, "panels": [' +
         ' { "id": "media", "x": 100, "y": 12, "w": 380, "h": 199, "collapsed": false } ] } ] } }')
@@ -511,5 +591,9 @@ try {
     Say "WRONG $_ at line $($_.InvocationInfo.ScriptLineNumber)"
 }
 # Windows remembers these for the next program at the same path.
+if ($script:tone.apart) {
+    if (-not (Get-Process -Id $script:tone.apart.pid -ErrorAction SilentlyContinue)) { Start-Tone apart '--seconds 3' }
+    & "$Bin\sessions.exe" --under $tones --route $script:tone.apart.pid default | Out-Null
+}
 foreach ($key in @($script:tone.Keys)) { Set-Tone $key 'unmute'; Set-Tone $key '1' }
 Say "$script:wrong wrong"

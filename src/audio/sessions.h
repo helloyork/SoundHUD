@@ -151,5 +151,8 @@ HRESULT ChangeSession(ISimpleAudioVolume& session, const Change& change, const s
 // For checks on a computer somebody is using: from now on only programs inside this folder exist for
 // Sessions. Nothing else is listed, so nothing else can be changed. Call before OpenSessions.
 void LimitSessionsTo(const std::wstring& folder);
+// Whether that leaves this executable in sight, for whoever changes something else about a program than its sessions.
+// `limited` gets whether it is in force at all.
+bool InSight(const std::wstring& path, bool* limited);
 
 }  // namespace mixbar::audio

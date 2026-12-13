@@ -1,10 +1,12 @@
 // tone: plays a quiet sine, so that checks have a program of their own to find, mute and record.
 //
 //   tone [--seconds 5] [--db -60] [--hz 440] [--on ms --off ms] [--device <part of its id>]
-//        [--streams N] [--window | --visible-window] [--helper <program>] [--exclusive <rate>x<channels>]
+//        [--follow] [--streams N] [--window | --visible-window] [--helper <program>] [--exclusive <rate>x<channels>]
 //
 //   --db         peak level in dBFS. Above -50 is refused: somebody may be listening to this computer.
 //   --on, --off  a pulsed tone
+//   --follow     goes along, while it plays, when another device becomes the default or Windows is told to keep this
+//                program on one. Without it the tone stays on the device it began on
 //   --streams    this many tones at once, each in a session of its own (as a program with several
 //                kinds of sound has in the volume mixer)
 //   --window     a top-level window that is never shown, to stand for the program
@@ -27,6 +29,7 @@
 #include <audioclient.h>
 #include <mmdeviceapi.h>
 #include <wrl/client.h>
+#include <wrl/implements.h>
 
 #include <algorithm>
 #include <cmath>
@@ -44,7 +47,7 @@ struct Options {
     double seconds = 5, db = -60, hz = 440, onMs = 0, offMs = 0;
     int streams = 1, rate = 48000, channels = 2;
     bool exclusive = false;
-    bool window = false, visible = false, sayWhen = false;
+    bool window = false, visible = false, sayWhen = false, follow = false;
     std::wstring device, helper;
 };
 
@@ -121,10 +124,43 @@ bool IsDefault(IMMDevice* device) {
     return is;
 }
 
+// Not a device but whatever device this program is to play on, which Windows moves the stream to by itself.
+class WhereverItGoes : public Microsoft::WRL::RuntimeClass<Microsoft::WRL::RuntimeClassFlags<Microsoft::WRL::ClassicCom>,
+                                                           Microsoft::WRL::FtmBase, IActivateAudioInterfaceCompletionHandler> {
+public:
+    static HRESULT Activate(ComPtr<IAudioClient>* client) {
+        const auto handler = Microsoft::WRL::Make<WhereverItGoes>();
+        LPOLESTR name = nullptr;
+        HRESULT hr = StringFromIID(__uuidof(IAudioRenderDevices), &name);
+        if (FAILED(hr)) return hr;
+        ComPtr<IActivateAudioInterfaceAsyncOperation> operation;
+        hr = ActivateAudioInterfaceAsync(name, __uuidof(IAudioClient), nullptr, handler.Get(), &operation);
+        CoTaskMemFree(name);
+        if (FAILED(hr)) return hr;
+        WaitForSingleObject(handler->done_, INFINITE);
+        HRESULT result = E_FAIL;
+        ComPtr<IUnknown> made;
+        if (FAILED(hr = operation->GetActivateResult(&result, &made)) || FAILED(hr = result)) return hr;
+        return made.As(client);
+    }
+    ~WhereverItGoes() { CloseHandle(done_); }
+    IFACEMETHODIMP ActivateCompleted(IActivateAudioInterfaceAsyncOperation*) override {
+        SetEvent(done_);
+        return S_OK;
+    }
+
+private:
+    // DEVINTERFACE_AUDIO_RENDER, which the header has as a GUID that needs a library.
+    struct __declspec(uuid("e6327cad-dcec-4949-ae8a-991e976a79d2")) IAudioRenderDevices;
+    const HANDLE done_ = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+};
+
+// Without a device, wherever the program goes.
 HRESULT OpenStream(const Options& o, IMMDevice* device, int index, Stream* s) {
     if (o.exclusive) return IsDefault(device) ? E_ACCESSDENIED : OpenExclusive(o, device, s);
-    HRESULT hr = device->Activate(__uuidof(IAudioClient), CLSCTX_INPROC_SERVER, nullptr,
-                                  reinterpret_cast<void**>(s->client.ReleaseAndGetAddressOf()));
+    HRESULT hr = device ? device->Activate(__uuidof(IAudioClient), CLSCTX_INPROC_SERVER, nullptr,
+                                           reinterpret_cast<void**>(s->client.ReleaseAndGetAddressOf()))
+                        : WhereverItGoes::Activate(&s->client);
     if (FAILED(hr)) return hr;
     WAVEFORMATEX f{};
     f.wFormatTag = WAVE_FORMAT_IEEE_FLOAT;
@@ -252,6 +288,7 @@ bool Read(int argc, wchar_t** argv, Options* o) {
         if (a == L"--window") o->window = true;
         else if (a == L"--visible-window") o->window = o->visible = true;
         else if (a == L"--say-when") o->sayWhen = true;
+        else if (a == L"--follow") o->follow = true;
         else if (i + 1 >= argc) return false;
         else if (a == L"--seconds") o->seconds = _wtof(argv[++i]);
         else if (a == L"--db") o->db = _wtof(argv[++i]);
@@ -267,7 +304,7 @@ bool Read(int argc, wchar_t** argv, Options* o) {
         }
         else return false;
     }
-    return o->seconds > 0 && o->hz > 0 && !(o->exclusive && o->streams > 1);
+    return o->seconds > 0 && o->hz > 0 && !(o->exclusive && (o->streams > 1 || o->follow));
 }
 
 }  // namespace
@@ -275,7 +312,7 @@ bool Read(int argc, wchar_t** argv, Options* o) {
 int wmain(int argc, wchar_t** argv) {
     Options o;
     if (!Read(argc, argv, &o)) {
-        fwprintf(stderr, L"usage: tone [--seconds 5] [--db -60] [--hz 440] [--on ms --off ms] [--device id] [--streams N]\n"
+        fwprintf(stderr, L"usage: tone [--seconds 5] [--db -60] [--hz 440] [--on ms --off ms] [--device id | --follow] [--streams N]\n"
                          L"            [--window | --visible-window] [--helper program] [--say-when]\n"
                          L"            [--exclusive 44100x1]\n");
         return 2;
@@ -300,7 +337,7 @@ int wmain(int argc, wchar_t** argv) {
     if (FAILED(hr)) return Fail(L"CoInitializeEx", hr);
     {
         ComPtr<IMMDevice> device;
-        if (FAILED(hr = FindDevice(o.device, &device))) return Fail(L"finding the output device", hr);
+        if (!o.follow && FAILED(hr = FindDevice(o.device, &device))) return Fail(L"finding the output device", hr);
         std::vector<Stream> streams(static_cast<size_t>(o.streams));
         for (int i = 0; i < o.streams; ++i) {
             if (FAILED(hr = OpenStream(o, device.Get(), i, &streams[i]))) return Fail(L"opening the stream", hr);

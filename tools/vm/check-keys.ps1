@@ -13,7 +13,7 @@ $VK.M = 0x4D
 Add-Type -Namespace Keys -Name Win -MemberDefinition '[DllImport("user32")] public static extern bool IsIconic(IntPtr h);'
 try {
     $null = Stop-Mixbar
-    Set-Panels @('volume', 'output') @{ volume = 100, 360, 560, 400; output = 520, 60, 344, 244 }
+    Set-Panels @('volume', 'output') @{ volume = 100, 360, 560, 430; output = 520, 60, 344, 290 }
     Remove-Item "$MixbarData\mixbar.log" -ErrorAction SilentlyContinue
     Start-Mixbar
     $editor = Start-Program 'editor' '--at 1100,300 --title Editor'

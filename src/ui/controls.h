@@ -300,6 +300,7 @@ private:
 struct Choice {
     std::wstring text;
     wchar_t glyph = 0;
+    std::wstring note;  // in a list, faintly behind the text: what is the matter with it
     bool operator==(const Choice&) const = default;
 };
 
@@ -372,6 +373,10 @@ public:
     // For a title bar: lower, without an outline, and only as wide as what is selected. Limit that with SetMaxWidth.
     void SetCompact(bool compact);
     std::function<void(int selected)> onSelect;
+    // For choices that are only looked up when somebody wants them: asked on the press. Where it returns false the list
+    // stays closed, and whoever has the choices by then calls Open.
+    std::function<bool()> onOpening;
+    void Open();
 
 protected:
     Size OnMeasure(Size available) override;
@@ -380,7 +385,6 @@ protected:
     void OnReset() override;
 
 private:
-    void Open();
     void CloseList();
     void Choose(int index);
     void ShowSelected();
@@ -391,6 +395,28 @@ private:
     TextBlock text_;
     bool open_ = false;
     bool compact_ = false;
+};
+
+// An icon that opens a list like that of a DropDown, for a choice that is seldom made: what is chosen shows in the icon
+// and its colour, if at all.
+class MenuButton : public IconButton {
+public:
+    struct Menu {
+        std::vector<Choice> choices;
+        int selected = -1;                        // -1: none
+        std::function<void(int index)> onSelect;  // also for the one that is selected already
+    };
+    using IconButton::IconButton;
+    std::function<Menu()> menu;  // asked on each press
+    bool IsOpen() const { return open_; }
+
+protected:
+    void Paint(Canvas& canvas) override;
+    void OnPress(const PointerEvent& e) override;
+    void OnReset() override;
+
+private:
+    bool open_ = false;
 };
 
 }  // namespace mixbar::ui

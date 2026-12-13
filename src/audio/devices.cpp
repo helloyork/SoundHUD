@@ -231,6 +231,17 @@ void StandIn(InputList& list) {
 OutputList ListOutputs() { return List(eRender); }
 InputList ListInputs() { return List(eCapture); }
 
+std::optional<OutputDevice> FindOutput(const std::wstring& id) {
+    const ComPtr<IMMDeviceEnumerator> devices = Enumerator();
+    ComPtr<IMMDevice> device;
+    ComPtr<IPropertyStore> props;
+    if (!devices || FAILED(devices->GetDevice(id.c_str(), &device)) || FAILED(device->OpenPropertyStore(STGM_READ, &props))) return std::nullopt;
+    OutputDevice d{id, Text(props.Get(), kDescription), Text(props.Get(), kAdapterName), ReadForm(props.Get(), eRender)};
+    if (d.name.empty() && d.adapter.empty()) d.name = Text(props.Get(), kFriendlyName);
+    if (d.name.empty() && d.adapter.empty()) return std::nullopt;
+    return d;
+}
+
 SwitchResult SetDefaultOutput(const std::wstring& id, unsigned roles) { return SetDefault(eRender, id, roles); }
 
 SwitchResult SetDefaultInput(const std::wstring& id, unsigned roles) {

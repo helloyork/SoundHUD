@@ -141,6 +141,15 @@ MIXBAR_STR(DefaultForCommunications, L"Default for communications", L"通话设�
 MIXBAR_STR(IncludeInWheelSwitching, L"Include in wheel switching", L"加入轮盘切换")
 MIXBAR_STR(ExcludeFromWheelSwitching, L"Exclude from wheel switching", L"从轮盘切换中排除")
 MIXBAR_STR(Display, L"Display", L"显示器")
+// The output device of an app, in App volume: in the list of devices, and the tips of the button that opens it.
+MIXBAR_STR(FollowDefault, L"Default", L"跟随默认")
+MIXBAR_STR(OutputDeviceDefault, L"Output device: default", L"输出设备：跟随默认")
+MIXBAR_STR(PlaysOn, L"Plays on {0}", L"输出到 {0}")
+MIXBAR_STR(DeviceAway, L"{0}, disconnected", L"{0}，已断开")
+// What the current output device is set to. {0} is 44.1 or 48, {1} 16 or 24.
+MIXBAR_STR(SampleFormatWords, L"{0} kHz, {1}-bit", L"{0} kHz，{1} 位")
+MIXBAR_STR(ExclusiveMode, L"Exclusive mode", L"独占模式")
+MIXBAR_STR(CouldNotChangeFormat, L"Couldn't change the format", L"格式更改失败")
 // Media
 MIXBAR_STR(Auto, L"Auto", L"自动")
 // Sound history and live sources
