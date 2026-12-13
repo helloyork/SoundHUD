@@ -685,3 +685,55 @@ TEST(NoOrderOfThingsLeavesAKeyStuck) {
         if (check::Failures() != before) std::printf("    in round %d\n", round);
     }
 }
+
+// ---- Mixbar hangs
+
+TEST(TakenKeysAreTheSystemsAgainWhileMixbarHangs) {
+    FakeKeyboard k;
+    Taken t(k, kVolumeKeys);
+    CHECK(!k.Tap(VK_VOLUME_UP) && t.presses.size() == 1);
+    k.later = true;  // nobody gets to anything any more
+    CHECK(!k.Press(VK_VOLUME_UP));  // this one is lost
+    for (int ms = 0; ms < 480; ms += 30) {
+        k.time += 20;
+        CHECK(!k.Press(VK_VOLUME_UP));
+    }
+    k.time += 30;
+    CHECK(k.Press(VK_VOLUME_UP) && k.Press(VK_VOLUME_UP));  // held on, it works as without Mixbar
+    CHECK(k.Release(VK_VOLUME_UP) && k.Down().empty());
+    CHECK(k.Tap(VK_VOLUME_MUTE) && k.Tap(VK_VOLUME_DOWN) && k.Tap('A'));
+    const size_t before = t.presses.size();
+    // It goes on. What it was told before it hung still counts, and the next press is its own.
+    k.later = false;
+    k.Deliver();
+    CHECK(t.presses.size() > before);
+    CHECK(!k.Tap(VK_VOLUME_UP) && t.presses.back() == std::pair(uint32_t(VK_VOLUME_UP), false) && AtRest(k));
+}
+
+TEST(AKeyThatPassedWhileMixbarHungIsTheSystemsUpToItsRelease) {
+    FakeKeyboard k;
+    Taken t(k, kVolumeKeys);
+    k.later = true;
+    CHECK(!k.Tap(VK_VOLUME_DOWN));
+    k.time += 600;
+    CHECK(k.Press(VK_VOLUME_UP));
+    k.later = false;
+    k.Deliver();
+    const size_t before = t.presses.size();
+    CHECK(k.Press(VK_VOLUME_UP) && k.Release(VK_VOLUME_UP) && t.presses.size() == before);
+    CHECK(!k.Tap(VK_VOLUME_UP) && t.presses.size() == before + 1);
+}
+
+TEST(AMixbarThatIsOnlyBusyKeepsItsKeys) {
+    FakeKeyboard k;
+    Taken t(k, kVolumeKeys);
+    k.later = true;
+    CHECK(!k.Tap(VK_VOLUME_UP));
+    k.time += 400;
+    CHECK(!k.Tap(VK_VOLUME_UP));
+    k.Deliver();
+    k.time += 10000;
+    CHECK(!k.Tap(VK_VOLUME_UP));
+    k.Deliver();
+    CHECK(t.presses.size() == 3);
+}

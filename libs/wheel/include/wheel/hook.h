@@ -31,6 +31,8 @@ public:
     // Pick(false) there is none.
     virtual void Pick(bool on) = 0;
     virtual uint32_t Asked() const = 0;
+    // Event::Taken has arrived. Say so for each one: see ChordTracker::TakenWasHeard.
+    virtual void TakenWasHeard() {}
 };
 
 // What the lParam of Down, Up, Taken and Picked says.
@@ -76,6 +78,7 @@ public:
     void Take(uint32_t vk, bool on) override;
     void Pick(bool on) override;
     uint32_t Asked() const override { return asked_; }
+    void TakenWasHeard() override { takenHeard_ = true; }
 
 private:
     static LRESULT CALLBACK Proc(int code, WPARAM wp, LPARAM lp);
@@ -98,6 +101,7 @@ private:
     bool installed_ = false;
     std::atomic<HWND> escapeFor_ = nullptr;
     std::atomic<HWND> escapeFrom_ = nullptr;
+    std::atomic<bool> takenHeard_ = false;  // news for the tracker, which it gets with the next key
     // The starting thread's: what has been asked for, for Start.
     bool watched_[256] = {}, taken_[256] = {};
     uint32_t asked_ = 0;

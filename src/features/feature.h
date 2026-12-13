@@ -73,8 +73,8 @@ public:
     //
     // A press from before belongs to whoever had it, up to its release. One that is going on when this ends is nobody's
     // any more, up to its release. After that the keys are Windows' again. They are by themselves when Mixbar ends, however
-    // it ends, when Windows drops the hook, and while a window with more rights than Mixbar is in front. A key that is
-    // taken twice is the last one's, until that ends.
+    // it ends, when it has not got round to the last press for half a second, when Windows drops the hook, and while a
+    // window with more rights than Mixbar is in front. A key that is taken twice is the last one's, until that ends.
     [[nodiscard]] virtual Listening Take(std::vector<uint32_t> keys, std::function<void(uint32_t key, bool repeat)> handler) = 0;
 
     // "Press a key": the next key that goes down is the answer, and does nothing else, whatever it is: no hotkey, no Start
