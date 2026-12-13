@@ -24,7 +24,7 @@ namespace {
 
 // Parts of the height.
 constexpr float kDisc = 0.84f, kGlyph = 0.46f, kRing = 0.055f, kIcon = 0.5f, kGap = 0.2f;
-constexpr float kPlate = 0.09f;  // what is behind the icons reaches so far beyond them
+constexpr float kInPadding = 0.17f;  // on a background it takes so much of the room round it on each side: it is to be seen
 
 enum class When { Always, Recording, Muted };
 constexpr const wchar_t* kWhen[] = {L"always", L"recording", L"muted"};  // in state.json
@@ -35,11 +35,17 @@ When WhenOf(const json::Value& settings) {
     return When::Always;
 }
 
-// Where the disc is: at the left, and alone in the middle where there is no room for anything beside it.
 float Height(Size room) { return std::min(room.w, room.h); }
-Rect DiscIn(Size room) {
-    const float h = Height(room);
-    return {IconsBeside(room) ? 0 : (room.w - h) / 2, (room.h - h) / 2, h, h};
+Size SizeOf(const Rect& r) { return {r.w, r.h}; }
+// What there is to draw in.
+Rect RoomIn(Size view, bool onBackground) {
+    const Rect all{0, 0, view.w, view.h};
+    return onBackground ? all.Outset(Height(view) * kInPadding) : all;
+}
+// Where the disc is: at the left, and alone in the middle where there is no room for anything beside it.
+Rect DiscIn(const Rect& room) {
+    const float h = Height(SizeOf(room));
+    return {IconsBeside(SizeOf(room)) ? room.x : room.x + (room.w - h) / 2, room.y + (room.h - h) / 2, h, h};
 }
 
 void PaintSign(Canvas& canvas, const Rect& r, State state, bool onBackground) {
@@ -67,38 +73,34 @@ public:
             for (size_t i = 0; i < who_.size(); ++i) icons_[i]->SetProgram(who_[i].path);
             InvalidateLayout();
         }
-        if (state == state_ && onBackground == onBackground_ && opacity == opacity_) return;
+        if (std::exchange(onBackground_, onBackground) != onBackground) InvalidateLayout();
         state_ = state;
-        onBackground_ = onBackground;
         opacity_ = opacity;
-        for (Picture* p : icons_) p->SetOpacity(opacity_);
+        for (Picture* p : icons_) {
+            p->SetOnPicture(!onBackground_);
+            p->SetOpacity(opacity_);
+        }
         Invalidate();
     }
 
 protected:
     void OnLayout() override {
-        const Size room = GetSize();
-        const int fit = std::min(IconsBeside(room), static_cast<int>(who_.size()));
-        const float h = Height(room), size = std::round(h * kIcon);
-        float x = DiscIn(room).x + h + h * kGap;
+        const Rect room = RoomIn(GetSize(), onBackground_);
+        const int fit = std::min(IconsBeside(SizeOf(room)), static_cast<int>(who_.size()));
+        const float h = Height(SizeOf(room)), size = std::round(h * kIcon);
+        float x = room.x + h + h * kGap;
         for (size_t i = 0; i < icons_.size(); ++i) {
             icons_[i]->SetVisible(static_cast<int>(i) < fit);
             if (static_cast<int>(i) >= fit) continue;
-            icons_[i]->Arrange({std::round(x), std::round((room.h - size) / 2), size, size});
-            const Rect& r = icons_[i]->Bounds();
+            icons_[i]->Arrange({std::round(x), std::round(room.y + (room.h - size) / 2), size, size});
             x += size + h * kGap / 2;
-            if (!i) plate_ = r;
-            plate_.w = r.Right() - plate_.x;
         }
-        if (!fit) plate_ = {};
-        else plate_ = plate_.Inset({-h * kPlate, -h * kPlate, -h * kPlate, -h * kPlate});
         Invalidate();
     }
+    float PaintOutset() const override { return onBackground_ ? Height(GetSize()) * kInPadding : 0; }
     void Paint(Canvas& canvas) override {
         canvas.PushOpacity(opacity_);
-        PaintSign(canvas, DiscIn(GetSize()), state_, onBackground_);
-        // Icons are made for a surface, of which nobody knows the colour here: they get one.
-        if (!onBackground_ && plate_.w > 0) canvas.Fill(plate_, plate_.h * 0.28f, Black(0.55f));
+        PaintSign(canvas, DiscIn(RoomIn(GetSize(), onBackground_)), state_, onBackground_);
         canvas.PopOpacity();
     }
 
@@ -106,7 +108,6 @@ private:
     State state_ = State::Unknown;
     audio::RecorderList who_;
     std::vector<Picture*> icons_;
-    Rect plate_;  // round the icons
     bool onBackground_ = false;
     float opacity_ = 1;
 };

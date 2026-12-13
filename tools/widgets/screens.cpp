@@ -17,7 +17,6 @@
 #include "timers_at.h"
 #include "ui/offscreen.h"
 #include "ui/panel_frame.h"
-#include "ui/picture.h"
 #include "widgets/countdown.h"
 #include "widgets/host.h"
 #include "widgets/microphone.h"
@@ -431,8 +430,6 @@ bool DrawMicrophones(const std::wstring& folder) {
     wchar_t windows[MAX_PATH] = L"";
     GetWindowsDirectoryW(windows, MAX_PATH);
     const wchar_t* const programs[] = {L"\\explorer.exe", L"\\System32\\mspaint.exe", L"\\System32\\notepad.exe", L"\\regedit.exe", L"\\System32\\mmc.exe", L"\\System32\\cmd.exe"};
-    for (const wchar_t* p : programs)
-        for (const int size : {12, 16, 18, 24, 32, 36, 48, 60, 90, 120}) ui::program_icons::Load(windows + std::wstring(p), size);
     bool good = true;
     for (const float scale : kScales) {
         constexpr float kAround = 20, kColumn = 340;
@@ -448,7 +445,7 @@ bool DrawMicrophones(const std::wstring& folder) {
         for (float y = 0; y < height; y += 9)
             for (float x = 2 * kColumn; x < 3 * kColumn; x += 7)
                 canvas.Fill({x, y, 5 - std::fmod(x * 0.37f + y, 4.0f), 6}, 0, ui::Rgb(std::fmod(y, 180.0f) < 90 ? 0x202020 : 0xE8E8E8));
-        for (int column = 0; column < 4; ++column) {
+        for (int column = -1; column < 4; ++column) {  // once beside the sheet, where the icons are read
             float y = kAround;
             for (const One& o : all) {
                 Store settings, kept;
