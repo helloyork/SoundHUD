@@ -19,8 +19,8 @@ namespace mixbar {
 
 class Silencer;
 
-// What the sector has before anything is heard, and the switch in the title bar. The same in every language.
-inline constexpr wchar_t kAbName[] = L"A/B";
+// What stands for A/B in place of an icon as long as neither group is heard. Then it is the letter of the one that is.
+inline constexpr wchar_t kAbIcon[] = L"A/B";
 
 // The groups and which of them is heard, and ways to change both, for whoever shows them. It may outlive the sector, and
 // then A/B is off. UI thread only.

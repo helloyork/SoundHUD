@@ -41,7 +41,7 @@ public:
         : services_(services), sessions_(std::move(sessions)), silencer_(std::move(silencer)), ab_(*silencer_->Ab()) {}
 
     wheel::Item Describe(HWND foreground) override {
-        wheel::Item item{.on = ab_.Active().has_value(), .iconText = ab_.Active() ? LetterOf(*ab_.Active()) : kAbName};
+        wheel::Item item{.on = ab_.Active().has_value(), .iconText = ab_.Active() ? LetterOf(*ab_.Active()) : kAbIcon};
         if (off_ && ab_.Active()) {
             item.label = Tr(Str::TurnOffAb);
         } else if (ab_.Groups().Complete()) {
@@ -73,7 +73,7 @@ public:
             services_.sectorsChanged();
         }
         if (!direction_) return false;
-        if (off_) *center = {Tr(Str::TurnedOff), kAbName};
+        if (off_) *center = {Tr(Str::TurnedOff), Tr(Str::Ab)};
         else *center = {LetterOf(ab_.Next()), Who(ab_.Groups().Apps(ab_.Next()))};
         return true;
     }

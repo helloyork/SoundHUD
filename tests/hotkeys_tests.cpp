@@ -110,6 +110,28 @@ TEST(TheOverlayHotkeyIsReadAsBefore) {
     CHECK(h.chords.size() == 1 && h.Use(0) == Hotkey::Mute);
 }
 
+// Only for who asks for it, so there is nothing to fall back to.
+TEST(TheAbHotkeyIsThereWhenSomebodyWantsIt) {
+    const auto read = [](const wchar_t* ab, const wchar_t* mute = L"win+shift+m") {
+        Store settings;
+        settings.Section(L"mute").Set(L"hotkey", mute);
+        settings.Section(L"ab").Set(L"hotkey", ab);
+        return ReadHotkeys(settings, Wheel());
+    };
+    Hotkeys h = read(L"ctrl+alt+b");
+    CHECK(h.wrong.empty() && Has(h, Hotkey::Ab, L"ctrl+alt+b") && h.Use(2) == Hotkey::Ab && h.Use(0) == Hotkey::Overlay && h.Use(1) == Hotkey::Mute);
+    h = read(L"None");
+    CHECK(h.wrong.empty() && !h.Of(Hotkey::Ab) && h.chords.size() == 2);
+    h = read(L"b");
+    CHECK(!h.Of(Hotkey::Ab) && h.wrong.size() == 1 && Is(h.wrong[0], L"A/B 热键「b」无效", L"A/B 热键未启用"));
+    h = read(L"win+shift+m");
+    CHECK(!h.Of(Hotkey::Ab) && Has(h, Hotkey::Mute, L"win+shift+m") && h.wrong.size() == 1 &&
+          Is(h.wrong[0], L"A/B 热键与静音应用热键相同", L"A/B 热键未启用"));
+    h = read(L"win+shift+z");
+    CHECK(h.wrong.size() == 1 && Is(h.wrong[0], L"A/B 热键与轮盘相同", L"A/B 热键未启用"));
+    CHECK(Has(read(L"win+shift+m", L"none"), Hotkey::Ab, L"win+shift+m"));
+}
+
 // ---- what the keyboard hook makes of them
 
 TEST(WinShiftMIsTheMuteAndWindowsGetsNoneOfIt) {

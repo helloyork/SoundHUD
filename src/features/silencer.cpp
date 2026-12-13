@@ -268,7 +268,7 @@ void Silencer::GoOver(AbGroup group, bool solo, HWND window, const audio::Listin
     Tell();
 }
 
-void Silencer::TurnOff(HWND window) { EndAb(window, kAbName, Tr(Str::TurnedOff)); }
+void Silencer::TurnOff(HWND window) { EndAb(window, Tr(Str::Ab), Tr(Str::TurnedOff)); }
 
 void Silencer::EndAb(HWND window, const std::wstring& title, const std::wstring& text) {
     if (!rules_.Active()) return;
@@ -291,7 +291,7 @@ void Silencer::Put(const AbApp& app, std::optional<AbGroup> group) {
     rules_.SetGroups(std::move(groups));
     if (rules_.Active()) {
         const bool heard = std::any_of(last_.sessions.begin(), last_.sessions.end(), [this](const audio::Session& s) { return rules_.OfTheGroup(s); });
-        if (!rules_.Groups().Complete() || !heard) return EndAb(nullptr, kAbName, Tr(Str::TurnedOff));
+        if (!rules_.Groups().Complete() || !heard) return EndAb(nullptr, Tr(Str::Ab), Tr(Str::TurnedOff));
         Act(last_);
         groupEnds_.clear();
         WatchGroup(last_);

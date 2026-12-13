@@ -1,6 +1,7 @@
 #include "app/actions.h"
 
 #include "core/tr.h"
+#include "features/ab.h"
 #include "features/microphone.h"
 #include "features/scene_rules.h"
 #include "features/solo.h"
@@ -38,6 +39,7 @@ const Plain kDefaults[] = {
 // Those that are only there when settings.json asks for them.
 const Plain kOthers[] = {
     {L"overlay", Str::Overlay, 0xE8A9},          // ViewAll
+    {L"ab", Str::Ab, 0, kAbIcon},
     {L"input", Str::WheelInput, kMicGlyph},
     {L"mic.test", Str::WheelTestMicrophone, 0xEC71},  // MicOn
     {L"memo", Str::VoiceMemo, 0xE70B},  // QuickNote

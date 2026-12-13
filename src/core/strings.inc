@@ -69,7 +69,8 @@ MIXBAR_STR(CouldNotUnmute, L"Couldn't unmute", L"取消静音失败")
 MIXBAR_STR(SoloOff, L"Solo off", L"Solo 已关闭")
 MIXBAR_STR(CouldNotTurnOnSolo, L"Couldn't turn on Solo", L"Solo 开启失败")
 MIXBAR_STR(ClosedSoloOff, L"Closed, Solo off", L"已退出，Solo 已关闭")
-// A/B: {0} is the letter of a group.
+// Two groups of apps that take turns. In the others {0} is the letter of a group.
+MIXBAR_STR(Ab, L"A/B", L"A/B")
 MIXBAR_STR(SwitchToGroup, L"Switch to {0}", L"切换到 {0}")
 MIXBAR_STR(AddToGroup, L"Add to {0}", L"加入 {0}")
 MIXBAR_STR(AddedToGroup, L"Added to {0}", L"已加入 {0}")

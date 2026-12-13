@@ -48,12 +48,13 @@ Str NameOf(Hotkey h) {
     case Hotkey::Wheel: return Str::Wheel;
     case Hotkey::Overlay: return Str::Overlay;
     case Hotkey::Mute: return Str::MuteApp;
+    case Hotkey::Ab: return Str::Ab;
     }
     return Str::Wheel;
 }
 
 Str NameInSentence(Hotkey h) {
-    return h == Hotkey::Mute ? Str::MuteAppInSentence : Str::OverlayInSentence;
+    return h == Hotkey::Mute ? Str::MuteAppInSentence : h == Hotkey::Ab ? Str::Ab : Str::OverlayInSentence;
 }
 
 }  // namespace
@@ -90,14 +91,18 @@ std::vector<ui::Notice> All() {
             HotkeyInvalid(Hotkey::Mute, L"m", L""),
             HotkeyTaken(Hotkey::Overlay, Hotkey::Wheel),
             HotkeyTaken(Hotkey::Mute, Hotkey::Overlay),
+            HotkeyInvalid(Hotkey::Ab, L"b", L""),
+            HotkeyTaken(Hotkey::Ab, Hotkey::Mute),
             NoSuchSector(L"output.next"),
             AtLogonNotChanged()};
 }
 
-std::wstring TrayTip(const std::wstring& wheel, const std::wstring& overlay, const std::wstring& mute) {
+std::wstring TrayTip(const std::wstring& wheel, const std::wstring& overlay, const std::wstring& mute, const std::wstring& ab) {
+    constexpr size_t kMost = 127;  // the tray cuts the rest
     std::wstring tip = L"Mixbar";
-    for (const auto& [which, keys] : {std::pair<Hotkey, const std::wstring&>{Hotkey::Wheel, wheel}, {Hotkey::Overlay, overlay}, {Hotkey::Mute, mute}})
-        if (!keys.empty()) tip += L"\n" + Tr(NameOf(which)) + L"  " + keys;
+    for (const auto& [which, keys] :
+         {std::pair<Hotkey, const std::wstring&>{Hotkey::Wheel, wheel}, {Hotkey::Overlay, overlay}, {Hotkey::Mute, mute}, {Hotkey::Ab, ab}})
+        if (const std::wstring line = L"\n" + Tr(NameOf(which)) + L"  " + keys; !keys.empty() && tip.size() + line.size() <= kMost) tip += line;
     return tip;
 }
 
