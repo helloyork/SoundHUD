@@ -241,11 +241,17 @@ TEST(AProgramThatStartsWhileASceneIsOnGetsItsVolumeThen) {
     b.at.sessions->Play(kMusic, 20);
     b.at.Run();
     CHECK(Near(b.Of(20).volume, 0.2f));
-    // Again: it has what Windows has remembered, which is the scene's.
+    // Again: it has what Windows has remembered, which is the scene's. It is set all the same, since a rule may keep the
+    // volumes of programs, and goes by what it is told.
     b.at.sessions->Quit(20);
     b.at.sessions->Play(kMusic, 21);
+    int told = 0;
+    b.at.changesSeen = [&](const std::vector<audio::Change>& changes) {
+        for (const audio::Change& c : changes) told += c.volume && Near(*c.volume, 0.2f);
+    };
     b.at.Run();
-    CHECK(Near(b.Of(21).volume, 0.2f));
+    b.at.changesSeen = nullptr;
+    CHECK(Near(b.Of(21).volume, 0.2f) && told == 1);
     // A second window of it as well.
     b.at.sessions->Play(kMusic, 22);
     b.at.Run();

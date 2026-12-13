@@ -54,7 +54,7 @@ void AddOnce(std::vector<std::wstring>* names, const std::wstring& name) {
 const std::vector<SceneIcon>& SceneIcons() {
     // Glyphs of Segoe MDL2 Assets as well. None of them stands for something else in Mixbar: the moon is the sleep timer's.
     static const std::vector<SceneIcon> icons{
-        {L"meeting", Str::SceneMeeting, 0xE902},      // Group
+        {L"meeting", Str::SceneMeeting, 0xE716},      // People
         {L"game", Str::SceneGame, 0xE7FC},            // Game
         {L"music", Str::SceneMusic, 0xEC4F},          // MusicNote
         {L"movie", Str::SceneMovie, 0xE8B2},          // Movies
@@ -773,6 +773,7 @@ struct Thing {
     bool returned = false;    // a program that has started again, whose record this is
     bool unseen = false;      // nobody has been looking for a while: Mixbar has started
     bool mayUndo = false;     // it has only just started
+    bool tell = false;        // set it also where it is so already: whoever sets programs as they start is to know
     int &undone, &tries;
 };
 
@@ -809,7 +810,7 @@ std::optional<T> Decide(Thing<T> t) {
         const T before = t.held && (ours || t.returned) ? t.held->before : t.start;
         t.held = Held<T>{before, *t.wanted, {}};
         t.expected = t.wanted;
-        if (Same(t.is, *t.wanted)) return std::nullopt;
+        if (Same(t.is, *t.wanted) && !t.tell) return std::nullopt;
         t.held->last = t.is;
         return t.wanted;
     }
@@ -902,7 +903,7 @@ std::vector<Change> SceneApps::Look(const std::vector<Session>& sessions, const 
             volume = most > kNothing ? *app->volume * s.volume / most : *app->volume;
         }
         if (const std::optional<float> to = Decide<float>({r->volume, there.volume, s.volume, volume, startVolume, theirs.volume,
-                                                           returned.count(s.instance) != 0, loaded_, mayUndo, there.undone, there.tries}))
+                                                           returned.count(s.instance) != 0, loaded_, mayUndo, isNew && there.young, there.undone, there.tries}))
             changes.emplace_back(Turn({.volume = to}, s.volume), Change{s.instance, {}, to});
 
         const bool forAWhile = s.muted && silenced(s);
@@ -910,7 +911,7 @@ std::vector<Change> SceneApps::Look(const std::vector<Session>& sessions, const 
         std::optional<bool> muted;
         if (app && app->muted) muted = *app->muted || (MutedBySomebody(s, silenced) && !silent[key]);
         if (const std::optional<bool> to = Decide<bool>({r->muted, there.muted, MutedBySomebody(s, silenced), muted, startMuted, theirs.muted,
-                                                         returned.count(s.instance) != 0, loaded_, mayUndo, there.undone, there.triesToMute})) {
+                                                         returned.count(s.instance) != 0, loaded_, mayUndo, false, there.undone, there.triesToMute})) {
             if (*to ? forAWhile : anybody) {
                 there.muted.reset();  // asked for again with each list, until it can be done
                 there.triesToMute = 0;
