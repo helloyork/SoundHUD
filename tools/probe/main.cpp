@@ -6,6 +6,12 @@
 //   probe outputs reapply                makes each default device the default once more: changes nothing
 //   probe outputs switch <id> [<roles>]  makes the device the default. CHANGES where sound comes out. <roles>
 //                                        as printed, "console+multimedia"; all three without it
+//   probe outputs format [<part of its id>] [driver]
+//                                        what each device is set to, and the formats it takes, as the panel of the
+//                                        outputs offers them; with "driver" by asking the driver and not Windows
+//   probe outputs format <id> set <rate> <bits>
+//   probe outputs format <id> exclusive on|off
+//                                        CHANGES the device. Only in a virtual machine
 //   probe volume watch <seconds>         the master volume, and again each time somebody changes it
 //   probe media [watch <seconds>]        the players Windows knows, once or each time they change
 //   probe media send <command> [<ms>]    play_pause, play, pause, next, previous, seek
@@ -28,6 +34,7 @@
 #include <string>
 #include <vector>
 
+#include "audio/device_format.h"
 #include "audio/devices.h"
 #include "audio/master_volume.h"
 #include "core/log.h"
@@ -196,6 +203,47 @@ int Report(const wchar_t* what, const audio::OutputDevice& d, unsigned wanted, c
     return ok ? 0 : 1;
 }
 
+std::wstring Describe(const audio::DeviceSettings& s) {
+    return Fmt(L"%u Hz, %u bits in %u, %u channels (%03x), exclusive mode %ls", s.format.rate, s.format.bits, s.format.room, s.channels,
+               s.speakers, s.exclusive ? L"on" : L"off");
+}
+
+// Changing the format interrupts everything that plays, and the old one may not be there to go back to.
+bool ThrownAway() {
+    wchar_t model[256] = L"";
+    DWORD size = sizeof(model);
+    RegGetValueW(HKEY_LOCAL_MACHINE, L"HARDWARE\\DESCRIPTION\\System\\BIOS", L"SystemProductName", RRF_RT_REG_SZ, nullptr, model, &size);
+    for (const wchar_t* sign : {L"Virtual", L"VMware", L"KVM", L"QEMU"})
+        if (wcsstr(model, sign)) return true;
+    Print(Fmt(L"refused: this is %ls, not a virtual machine", model));
+    return false;
+}
+
+int Format(const audio::OutputList& list) {
+    if (Arg(3) == L"set" || Arg(3) == L"exclusive") {
+        if (!ThrownAway()) return 2;
+        audio::DeviceSettings now;
+        const double start = Now();
+        const bool ok = Arg(3) == L"set" ? audio::SetDeviceFormat(Arg(2), {static_cast<unsigned>(_wtoi(Arg(4).c_str())), static_cast<unsigned>(_wtoi(Arg(5).c_str())), 0}, &now)
+                                         : audio::SetExclusiveUse(Arg(2), Arg(4) == L"on", &now);
+        Print(Fmt(L"%ls after %.1f ms: ", ok ? L"ok" : L"FAILED", Now() - start) + Describe(now));
+        return ok ? 0 : 1;
+    }
+    for (const audio::OutputDevice& d : list) {
+        if (d.id.find(Arg(2)) == std::wstring::npos) continue;
+        Print(audio::FullName(d) + L" | " + d.id);
+        const std::optional<audio::DeviceSettings> now = audio::ReadDeviceSettings(d.id);
+        Print(L"    is at " + (now ? Describe(*now) : L"nothing that Windows tells"));
+        const double start = Now();
+        const std::vector<audio::SampleFormat> all = audio::OfferedFormats(d.id, Arg(3) == L"driver");
+        const double took = Now() - start;
+        std::wstring takes;
+        for (const audio::SampleFormat& f : all) takes += Fmt(L" %u/%u", f.rate, f.bits) + (f.room != f.bits ? Fmt(L"in%u", f.room) : L"");
+        Print(Fmt(L"    takes, in %.1f ms:", took) + (all.empty() ? L" it does not say" : takes));
+    }
+    return 0;
+}
+
 int Outputs() {
     if (Arg(1) == L"watch") {
         const audio::OutputWatch watch([](const audio::OutputList& list) { PrintOutputs(list); });
@@ -207,6 +255,7 @@ int Outputs() {
             return std::make_unique<audio::OutputWatch>([told](const audio::OutputList&) { told(); });
         });
     const audio::OutputList list = audio::ListOutputs();
+    if (Arg(1) == L"format") return Format(list);
     if (Arg(1) == L"reapply") {
         int rc = 0;
         for (const audio::OutputDevice& d : list)
