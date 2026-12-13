@@ -20,11 +20,7 @@ param(
 . "$PSScriptRoot\desk.ps1" -Bin $Bin -Out $Out
 $mute = 0; $sleep = 1  # the sectors: at the top, and to the right of it
 
-function Start-Timed {
-    Start-Process "$Bin\mixbar.exe" '--change-sound --short-minutes' -WorkingDirectory $env:USERPROFILE
-    if (-not (Wait-For { Find-Mixbar } 15000)) { throw 'Mixbar did not start' }
-    Start-Sleep -Milliseconds 1200
-}
+function Start-Timed { Start-Mixbar '--change-sound --short-minutes' }
 # Minutes as they are last chosen, and the panel and the countdown where they can be seen.
 function Set-Up([int]$muteMinutes, [int]$sleepMinutes) {
     $null = New-Item -ItemType Directory -Force $MixbarData
