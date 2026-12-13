@@ -37,16 +37,9 @@ private:
     const std::function<void()> changed_;
 };
 
-}  // namespace
-
-VolumeEndpoint DefaultVolumeEndpoint() {
+VolumeEndpoint VolumeOf(IMMDevice* device, EDataFlow flow) {
     VolumeEndpoint found;
-    ComPtr<IMMDeviceEnumerator> devices;
-    ComPtr<IMMDevice> device;
-    if (FAILED(CoCreateInstance(__uuidof(MMDeviceEnumerator), nullptr, CLSCTX_INPROC_SERVER,
-                                IID_PPV_ARGS(&devices))) ||
-        FAILED(devices->GetDefaultAudioEndpoint(eRender, eConsole, &device)) ||
-        FAILED(device->Activate(__uuidof(IAudioEndpointVolume), CLSCTX_INPROC_SERVER, nullptr,
+    if (FAILED(device->Activate(__uuidof(IAudioEndpointVolume), CLSCTX_INPROC_SERVER, nullptr,
                                 reinterpret_cast<void**>(found.volume.ReleaseAndGetAddressOf()))))
         return {};
 
@@ -56,29 +49,48 @@ VolumeEndpoint DefaultVolumeEndpoint() {
         PropVariantInit(&v);
         if (SUCCEEDED(props->GetValue(kFriendlyName, &v)) && v.vt == VT_LPWSTR) found.name = v.pwszVal;
         PropVariantClear(&v);
-        found.form = ReadForm(props.Get());
+        found.form = ReadForm(props.Get(), flow);
     }
     PWSTR id = nullptr;
     if (SUCCEEDED(device->GetId(&id)) && id) {
-        const OutputList all = ListOutputs();
-        for (const OutputDevice& d : all)
+        found.id = id;
+        const DeviceList all = flow == eCapture ? ListInputs() : ListOutputs();
+        for (const Device& d : all)
             if (d.id == id) found.shortName = OutputName(d, all);
     }
     CoTaskMemFree(id);
     return found;
 }
 
+}  // namespace
+
+VolumeEndpoint DefaultVolumeEndpoint() {
+    ComPtr<IMMDeviceEnumerator> devices;
+    ComPtr<IMMDevice> device;
+    if (FAILED(CoCreateInstance(__uuidof(MMDeviceEnumerator), nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&devices))) ||
+        FAILED(devices->GetDefaultAudioEndpoint(eRender, eConsole, &device)))
+        return {};
+    return VolumeOf(device.Get(), eRender);
+}
+
+VolumeEndpoint InputVolumeEndpoint(const std::wstring& id) {
+    ComPtr<IMMDevice> device;
+    std::wstring found;
+    return SUCCEEDED(FindInput(id, eConsole, &device, &found)) ? VolumeOf(device.Get(), eCapture) : VolumeEndpoint{};
+}
+
 // What goes on behind Watch. It is shared with the work it has in the background and with the system's
 // callbacks, which may all still be running when the owner lets go of it.
-struct MasterVolume::Follower : std::enable_shared_from_this<Follower> {
+struct DeviceVolume::Follower : std::enable_shared_from_this<Follower> {
     // UI thread only; both are empty once the owner has let go.
-    MasterVolume* owner = nullptr;
+    DeviceVolume* owner = nullptr;
     std::function<void()> changed;
 
     // Background. One search for the default device at a time, so that the last one posted is also the
     // last one made. The UI thread never takes the lock.
     std::mutex binding;
     std::function<VolumeEndpoint()> find;
+    EDataFlow flow = eRender;
     GUID own{};
     std::unique_ptr<DeviceEvents> events;
     ComPtr<IAudioEndpointVolume> volume;
@@ -97,10 +109,11 @@ struct MasterVolume::Follower : std::enable_shared_from_this<Follower> {
             // Listen first and look afterwards, for the default device and for its volume alike, so that
             // no change falls in between. The UI thread reads the volume itself when it gets there.
             if (!self->events)
-                self->events = DeviceEvents::Register([weak = self->weak_from_this()](DeviceEvents::What what) {
-                    if (what != DeviceEvents::What::Default) return;
+                self->events = DeviceEvents::Register([weak = self->weak_from_this(), flow = self->flow](DeviceEvents::What what) {
+                    // Who waits for one certain microphone has to hear of those that come and go. It is rare.
+                    if (what != DeviceEvents::What::Default && flow == eRender) return;
                     if (const auto f = weak.lock()) f->Search();
-                });
+                }, self->flow);
             self->LetGo();
             const VolumeEndpoint endpoint = self->find();
             if (endpoint.volume) {
@@ -151,66 +164,76 @@ struct MasterVolume::Follower : std::enable_shared_from_this<Follower> {
     }
 };
 
-GUID MasterVolume::NewContext() {
+GUID DeviceVolume::NewContext() {
     static std::atomic<unsigned long> last = 0x6d1f0a8e;
     return {++last, 0x3b7c, 0x4c52, {0x9a, 0x61, 0x2e, 0x0d, 0x4b, 0x8f, 0x71, 0x15}};
 }
 
-void MasterVolume::Watch(std::function<void()> changed) {
+void DeviceVolume::Watch(std::function<void()> changed) {
     Release();
     follower_ = std::make_shared<Follower>();
     follower_->owner = this;
     follower_->changed = std::move(changed);
     follower_->find = find_;
+    follower_->flow = flow_;
     follower_->own = context_;
     follower_->Search();
 }
 
-bool MasterVolume::Acquire() {
+bool DeviceVolume::Acquire() {
     Release();
     Bind(find_());
     return Ok();
 }
 
-void MasterVolume::Bind(VolumeEndpoint endpoint) {
+void DeviceVolume::Bind(VolumeEndpoint endpoint) {
     endpoint_ = std::move(endpoint);
     known_ = true;
 }
 
-void MasterVolume::Release() {
+void DeviceVolume::Release() {
     if (follower_) follower_->End();
     follower_.reset();
     endpoint_ = {};
     known_ = false;
 }
 
-int MasterVolume::Percent() const {
+int DeviceVolume::Percent() const {
     float level = 0;
     if (!endpoint_.volume || FAILED(endpoint_.volume->GetMasterVolumeLevelScalar(&level))) return -1;
     return static_cast<int>(std::lround(level * 100.0f));
 }
 
-bool MasterVolume::Muted() const {
+bool DeviceVolume::Muted() const {
     BOOL muted = FALSE;
     return endpoint_.volume && SUCCEEDED(endpoint_.volume->GetMute(&muted)) && muted;
 }
 
-bool MasterVolume::Step(int percents) {
+bool DeviceVolume::Step(int percents) {
     const int now = Percent();
-    if (now < 0 || !MayChangeOutput(L"the master volume")) return false;
+    if (now < 0 || !MayChange(L"the master volume", L"the level")) return false;
     const int next = std::clamp(now + percents, 0, 100);
-    if (percents > 0 && Muted()) SetMuted(false);
+    if (flow_ == eRender && percents > 0 && Muted()) SetMuted(false);
     return SUCCEEDED(endpoint_.volume->SetMasterVolumeLevelScalar(next / 100.0f, &context_));
 }
 
-bool MasterVolume::Set(int percent) {
+bool DeviceVolume::Set(int percent) {
     const int now = Percent();
     return now >= 0 && (percent == now || Step(percent - now));
 }
 
-bool MasterVolume::SetMuted(bool muted) {
-    return endpoint_.volume && MayChangeOutput(L"the mute of the output device") &&
+bool DeviceVolume::SetMuted(bool muted) {
+    return endpoint_.volume && MayChange(L"the mute of the output device", L"the mute") &&
            SUCCEEDED(endpoint_.volume->SetMute(muted, &context_));
+}
+
+bool DeviceVolume::MayChange(const wchar_t* output, const wchar_t* input) const {
+    return flow_ == eCapture ? MayChangeMicrophone(endpoint_.id, input) : MayChangeOutput(output);
+}
+
+bool DeviceVolume::Adjustable() const {
+    float least = 0, most = 0, step = 0;
+    return endpoint_.volume && SUCCEEDED(endpoint_.volume->GetVolumeRange(&least, &most, &step)) && most > least;
 }
 
 }  // namespace mixbar::audio

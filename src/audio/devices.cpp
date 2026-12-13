@@ -11,6 +11,7 @@
 #include "audio/background.h"
 #include "audio/policy_config.h"
 #include "core/log.h"
+#include "core/reach.h"
 #include "core/tr.h"
 #include "core/ui_thread.h"
 
@@ -46,9 +47,15 @@ std::wstring IdOf(IMMDevice* device) {
     return s;
 }
 
-std::wstring DefaultId(IMMDeviceEnumerator* devices, ERole role) {
+std::wstring DefaultId(IMMDeviceEnumerator* devices, EDataFlow flow, ERole role) {
     ComPtr<IMMDevice> device;
-    return SUCCEEDED(devices->GetDefaultAudioEndpoint(eRender, role, &device)) ? IdOf(device.Get()) : std::wstring();
+    return SUCCEEDED(devices->GetDefaultAudioEndpoint(flow, role, &device)) ? IdOf(device.Get()) : std::wstring();
+}
+
+bool IsInput(IMMDevice* device) {
+    ComPtr<IMMEndpoint> endpoint;
+    EDataFlow flow = eRender;
+    return SUCCEEDED(device->QueryInterface(IID_PPV_ARGS(&endpoint))) && SUCCEEDED(endpoint->GetDataFlow(&flow)) && flow == eCapture;
 }
 
 std::wstring Text(IPropertyStore* props, const PROPERTYKEY& key) {
@@ -62,7 +69,7 @@ std::wstring Text(IPropertyStore* props, const PROPERTYKEY& key) {
 
 }  // namespace
 
-DeviceForm ReadForm(IPropertyStore* props) {
+DeviceForm ReadForm(IPropertyStore* props, EDataFlow flow) {
     PROPVARIANT v;
     PropVariantInit(&v);
     const UINT form = SUCCEEDED(props->GetValue(kFormFactor, &v)) && v.vt == VT_UI4 ? v.ulVal : UnknownFormFactor;
@@ -72,10 +79,12 @@ DeviceForm ReadForm(IPropertyStore* props) {
     case Headphones: return DeviceForm::Headphones;
     case Headset:
     case Handset: return DeviceForm::Headset;
+    case Microphone: return DeviceForm::Microphone;
+    case LineLevel: return flow == eCapture ? DeviceForm::LineIn : DeviceForm::Other;
     case DigitalAudioDisplayDevice: return DeviceForm::Display;
     case SPDIF:
     case UnknownDigitalPassthrough: return DeviceForm::Digital;
-    default: return DeviceForm::Other;
+    default: return flow == eCapture ? DeviceForm::OtherInput : DeviceForm::Other;
     }
 }
 
@@ -144,6 +153,9 @@ wchar_t Glyph(DeviceForm form) {
     case DeviceForm::Headphones: return 0xE7F6;  // Headphone
     case DeviceForm::Headset: return 0xE95B;     // Headset
     case DeviceForm::Display: return 0xE7F4;     // TVMonitor
+    case DeviceForm::Microphone:
+    case DeviceForm::OtherInput: return 0xE720;  // Microphone
+    case DeviceForm::LineIn: return 0xE8D6;      // Audio: there is none of a socket
     default: return 0xE7F5;                      // Speakers
     }
 }
@@ -152,17 +164,19 @@ bool ComesBefore(const OutputDevice& a, const OutputDevice& b) {
     return std::tie(a.name, a.adapter, a.id) < std::tie(b.name, b.adapter, b.id);
 }
 
-OutputList ListOutputs() {
-    OutputList list;
+namespace {
+
+DeviceList List(EDataFlow flow) {
+    DeviceList list;
     const ComPtr<IMMDeviceEnumerator> devices = Enumerator();
     ComPtr<IMMDeviceCollection> active;
     UINT count = 0;
-    if (!devices || FAILED(devices->EnumAudioEndpoints(eRender, DEVICE_STATE_ACTIVE, &active)) ||
+    if (!devices || FAILED(devices->EnumAudioEndpoints(flow, DEVICE_STATE_ACTIVE, &active)) ||
         FAILED(active->GetCount(&count)))
         return list;
 
     std::wstring defaults[std::size(kRoles)];
-    for (size_t i = 0; i < std::size(kRoles); ++i) defaults[i] = DefaultId(devices.Get(), kRoles[i].first);
+    for (size_t i = 0; i < std::size(kRoles); ++i) defaults[i] = DefaultId(devices.Get(), flow, kRoles[i].first);
 
     for (UINT i = 0; i < count; ++i) {
         ComPtr<IMMDevice> device;
@@ -170,24 +184,26 @@ OutputList ListOutputs() {
         if (FAILED(active->Item(i, &device))) continue;
         OutputDevice d;
         d.id = IdOf(device.Get());
+        if (flow == eCapture && !KnowsMicrophone(d.id)) continue;
         if (d.id.empty() || FAILED(device->OpenPropertyStore(STGM_READ, &props))) continue;  // it has just gone
         d.name = Text(props.Get(), kDescription);
         d.adapter = Text(props.Get(), kAdapterName);
         if (d.name.empty() && d.adapter.empty()) d.name = Text(props.Get(), kFriendlyName);
-        d.form = ReadForm(props.Get());
+        d.form = ReadForm(props.Get(), flow);
         for (size_t r = 0; r < std::size(kRoles); ++r)
             if (defaults[r] == d.id) d.roles |= kRoles[r].second;
         list.push_back(std::move(d));
     }
     std::sort(list.begin(), list.end(), ComesBefore);
+    if (flow == eCapture) StandIn(list);
     return list;
 }
 
-SwitchResult SetDefaultOutput(const std::wstring& id, unsigned roles) {
+SwitchResult SetDefault(EDataFlow flow, const std::wstring& id, unsigned roles) {
     SwitchResult result;
     for (const auto& [role, bit] : kRoles) {
         if (!(roles & bit)) continue;
-        const HRESULT hr = SetDefaultEndpoint(id, role);
+        const HRESULT hr = flow == eCapture ? SetDefaultRecordingEndpoint(id, role) : SetDefaultEndpoint(id, role);
         if (FAILED(hr) && SUCCEEDED(result.error)) result.error = hr;
     }
     const ComPtr<IMMDeviceEnumerator> devices = Enumerator();
@@ -197,10 +213,54 @@ SwitchResult SetDefaultOutput(const std::wstring& id, unsigned roles) {
     for (int waited = 0;; waited += 25) {
         result.roles = 0;
         for (const auto& [role, bit] : kRoles)
-            if (DefaultId(devices.Get(), role) == id) result.roles |= bit;
+            if (DefaultId(devices.Get(), flow, role) == id) result.roles |= bit;
         if ((result.roles & roles) == roles || FAILED(result.error) || waited >= 1000) return result;
         Sleep(25);
     }
+}
+
+}  // namespace
+
+void StandIn(InputList& list) {
+    if (list.empty() || KnowsAllMicrophones()) return;
+    unsigned taken = 0;
+    for (const InputDevice& d : list) taken |= d.roles;
+    list.front().roles |= kAllRoles & ~taken;
+}
+
+OutputList ListOutputs() { return List(eRender); }
+InputList ListInputs() { return List(eCapture); }
+
+SwitchResult SetDefaultOutput(const std::wstring& id, unsigned roles) { return SetDefault(eRender, id, roles); }
+
+SwitchResult SetDefaultInput(const std::wstring& id, unsigned roles) {
+    ComPtr<IMMDevice> device;
+    std::wstring found;
+    // The call that makes a device the default takes any, and would switch the output.
+    if (const HRESULT hr = FindInput(id, eConsole, &device, &found); id.empty() || FAILED(hr)) return {0, FAILED(hr) ? hr : E_INVALIDARG};
+    return SetDefault(eCapture, id, roles);
+}
+
+HRESULT FindInput(const std::wstring& id, ERole role, ComPtr<IMMDevice>* device, std::wstring* found) {
+    constexpr HRESULT kNone = HRESULT_FROM_WIN32(ERROR_NOT_FOUND);
+    std::wstring which = id;
+    if (which.empty() && !KnowsAllMicrophones()) {
+        for (const InputDevice& d : ListInputs())
+            for (const auto& [r, bit] : kRoles)
+                if (r == role && (d.roles & bit)) which = d.id;
+        if (which.empty()) return kNone;
+    }
+    if (!which.empty() && !KnowsMicrophone(which)) return kNone;
+    const ComPtr<IMMDeviceEnumerator> devices = Enumerator();
+    if (!devices) return E_FAIL;
+    IMMDevice** out = device->ReleaseAndGetAddressOf();
+    HRESULT hr = which.empty() ? devices->GetDefaultAudioEndpoint(eCapture, role, out) : devices->GetDevice(which.c_str(), out);
+    if (FAILED(hr)) return hr;
+    DWORD state = 0;
+    if (FAILED(hr = (*device)->GetState(&state))) return hr;
+    if (state != DEVICE_STATE_ACTIVE || !IsInput(device->Get())) return kNone;  // Windows remembers devices that are gone
+    *found = IdOf(device->Get());
+    return found->empty() ? E_FAIL : S_OK;
 }
 
 namespace {
@@ -208,13 +268,13 @@ namespace {
 class EventClient : public Microsoft::WRL::RuntimeClass<Microsoft::WRL::RuntimeClassFlags<Microsoft::WRL::ClassicCom>,
                                                         IMMNotificationClient> {
 public:
-    explicit EventClient(std::function<void(DeviceEvents::What)> changed) : changed_(std::move(changed)) {}
+    EventClient(std::function<void(DeviceEvents::What)> changed, EDataFlow flow) : changed_(std::move(changed)), flow_(flow) {}
 
     STDMETHODIMP OnDeviceStateChanged(PCWSTR, DWORD) override { return Tell(DeviceEvents::What::List); }
     STDMETHODIMP OnDeviceAdded(PCWSTR) override { return Tell(DeviceEvents::What::List); }
     STDMETHODIMP OnDeviceRemoved(PCWSTR) override { return Tell(DeviceEvents::What::List); }
     STDMETHODIMP OnDefaultDeviceChanged(EDataFlow flow, ERole role, PCWSTR) override {
-        if (flow != eRender) return S_OK;
+        if (flow != flow_) return S_OK;
         return Tell(role == eConsole ? DeviceEvents::What::Default : DeviceEvents::What::List);
     }
     STDMETHODIMP OnPropertyValueChanged(PCWSTR, const PROPERTYKEY key) override {
@@ -231,14 +291,15 @@ private:
         return S_OK;
     }
     const std::function<void(DeviceEvents::What)> changed_;
+    const EDataFlow flow_;
 };
 
 }  // namespace
 
-std::unique_ptr<DeviceEvents> DeviceEvents::Register(std::function<void(What)> changed) {
+std::unique_ptr<DeviceEvents> DeviceEvents::Register(std::function<void(What)> changed, EDataFlow flow) {
     std::unique_ptr<DeviceEvents> events(new DeviceEvents);
     events->devices_ = Enumerator();
-    ComPtr<IMMNotificationClient> client = Microsoft::WRL::Make<EventClient>(std::move(changed));
+    ComPtr<IMMNotificationClient> client = Microsoft::WRL::Make<EventClient>(std::move(changed), flow);
     if (!events->devices_ || !client) return nullptr;
     if (const HRESULT hr = events->devices_->RegisterEndpointNotificationCallback(client.Get()); FAILED(hr)) {
         Log(L"devices: cannot listen for changes (0x%08X)", static_cast<unsigned>(hr));
@@ -254,10 +315,13 @@ DeviceEvents::~DeviceEvents() {
 
 // Shared by the watch, the work it has running in the background and what that work has posted, so
 // that each of them can end after the others.
-struct OutputWatch::State : std::enable_shared_from_this<State> {
+struct DeviceWatch::State : std::enable_shared_from_this<State> {
+    explicit State(EDataFlow f) : flow(f) {}
+    const EDataFlow flow;
+
     // UI thread only.
-    std::function<void(const OutputList&)> changed;  // empty once the watch has gone
-    OutputList last;
+    std::function<void(const DeviceList&)> changed;  // empty once the watch has gone
+    DeviceList last;
     bool delivered = false;
 
     // Background. The lock keeps one reading of the list after the other, so that what is posted last
@@ -278,12 +342,12 @@ struct OutputWatch::State : std::enable_shared_from_this<State> {
             if (!self->events)
                 self->events = DeviceEvents::Register([weak = self->weak_from_this()](DeviceEvents::What) {
                     if (const auto state = weak.lock()) state->Read();
-                });
-            ui_thread::Post([self, list = ListOutputs()]() mutable { self->Deliver(std::move(list)); });
+                }, self->flow);
+            ui_thread::Post([self, list = List(self->flow)]() mutable { self->Deliver(std::move(list)); });
         });
     }
 
-    void Deliver(OutputList list) {
+    void Deliver(DeviceList list) {
         if (!changed || (delivered && list == last)) return;
         delivered = true;
         last = list;
@@ -301,12 +365,12 @@ struct OutputWatch::State : std::enable_shared_from_this<State> {
     }
 };
 
-OutputWatch::OutputWatch(std::function<void(const OutputList&)> changed) : state_(std::make_shared<State>()) {
+DeviceWatch::DeviceWatch(EDataFlow flow, std::function<void(const DeviceList&)> changed) : state_(std::make_shared<State>(flow)) {
     state_->changed = std::move(changed);
     state_->Read();
 }
 
-OutputWatch::~OutputWatch() {
+DeviceWatch::~DeviceWatch() {
     state_->End();
 }
 
