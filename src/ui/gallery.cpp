@@ -76,7 +76,7 @@ std::vector<Choice> Outputs() {
     return {{Sample(L"Speakers (Realtek High Definition Audio)", L"扬声器 (Realtek High Definition Audio)"), 0xE7F5},
             {Sample(L"Headphones (WH-1000XM5)", L"耳机 (WH-1000XM5)"), 0xE7F6},
             {Sample(L"Display (UHD Monitor)", L"显示器 (UHD Monitor)"), 0xE7F4},
-            {L"Focusrite USB Audio", 0xE7F5}};
+            {L"Focusrite USB Audio", 0xE7F5, Tr(Str::Disconnected)}};
 }
 
 class SampleTile : public Tile {

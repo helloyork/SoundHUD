@@ -278,7 +278,7 @@ std::vector<Shot> VolumeShots() {
         shots.back().pose = [](PanelStage& stage) { OpenDevices(stage, SecondStrip(stage)); };
         // The list of one whose device is not there.
         World away = Programs(5);
-        away.Give(3, L"away");
+        for (const int app : {1, 3}) away.Give(app, L"away");  // which of them is the second goes by their names
         shots.push_back(away.Make(L"devices-list-away"));
         shots.back().pose = [](PanelStage& stage) { OpenDevices(stage, SecondStrip(stage)); };
         World many = ManyPrograms();

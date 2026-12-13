@@ -25,7 +25,7 @@ struct DeviceFace {
     enum class State {
         Default,  // it goes where everything goes
         Own,      // a device of its own
-        Away,     // which is not there at the moment, and Windows uses the default
+        Away,     // which is not there at the moment
     } state = State::Default;
     wchar_t glyph = 0;
     std::wstring tip;
