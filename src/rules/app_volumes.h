@@ -10,6 +10,7 @@
 // - A program that insists is undone three times and then left alone, until it starts again.
 // - Sessions that are there already, when the rule is switched on or Mixbar starts, are not touched: nobody knows who has
 //   set them to what. They are only learnt from where nothing is known yet.
+// - So is a program that starts with another volume than 100 % and leaves it at that: Windows remembers it from before.
 // - Nothing is ever brought back to silence, and no program is turned up to 100 % that has not been set to it. A volume of
 //   0 is taken for a wish to leave the matter to Windows, which remembers volumes too, by the path of the file.
 // - Mute is not touched, nor learnt. It belongs to Mute app and Solo.
@@ -66,7 +67,7 @@ private:
         uint64_t ticket = 0;        // of our last change
         std::optional<float> held;  // in its first seconds
         int undone = 0;
-        std::optional<double> moved;  // when it was set to what may be wanted
+        std::optional<double> moved;  // since when it is set to what may be wanted
     };
     bool Want(const std::wstring& id, float volume);
 

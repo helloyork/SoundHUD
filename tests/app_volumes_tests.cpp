@@ -168,6 +168,45 @@ TEST(AHundredPercentIsAWishTooWhenSomebodySetIt) {
     CHECK(b.Percent(11) == 100);
 }
 
+TEST(WhatAProgramStartsWithAndKeepsIsWhatWindowsRemembersOfIt) {
+    Bench b;
+    b.apps.Keep(true);
+    b.Look();
+    const std::wstring id = L"{speakers}|\\Device\\HarddiskVolume3" + kPlayer.substr(2) + L"%b{00000000-0000-0000-0000-000000000000}";
+    b.sessions.volumes[id] = 0.4f;  // somebody has set it to that long before there was this rule
+    b.Start(kPlayer, 10);
+    b.Pass(1);
+    CHECK(b.apps.kept.Size() == 0);
+    b.Pass(2);
+    CHECK(b.news == 1 && b.apps.kept.Size() == 1 && b.changes == 0 && b.again == 0);
+    b.Quit(10);
+    b.ForgetInWindows();
+    b.Start(kPlayer, 11);
+    CHECK(b.Percent(11) == 40);
+}
+
+TEST(AProgramThatFadesInOrEndsAtOnceIsNotLearntFrom) {
+    Bench b;
+    b.apps.Keep(true);
+    b.Look();
+    const std::wstring id = L"{speakers}|\\Device\\HarddiskVolume3" + kPlayer.substr(2) + L"%b{00000000-0000-0000-0000-000000000000}";
+    b.sessions.volumes[id] = 0.1f;
+    b.Start(kPlayer, 10);
+    for (int i = 2; i <= 10; ++i) {
+        b.Pass(0.1);
+        b.Set(10, static_cast<float>(i) / 10);
+    }
+    b.Pass(60);
+    CHECK(b.Percent(10) == 100 && b.changes == 0);
+    b.Quit(10);
+    b.sessions.volumes[id] = 0.1f;
+    b.Start(kPlayer, 11);
+    b.Pass(1);
+    b.Quit(11);
+    b.Pass(60);
+    CHECK(b.news == 0 && b.apps.kept.Size() == 0);
+}
+
 TEST(NothingIsEverBroughtBackToSilence) {
     Bench b;
     b.apps.Keep(true);

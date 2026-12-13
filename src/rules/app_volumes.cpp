@@ -70,6 +70,11 @@ AppVolumes::Step AppVolumes::Look(const audio::Listing& list, double now) {
                 step.news |= Want(n.id, *n.held);
                 Log(L"rules: %ls is new", s.name.c_str());
             }
+            // Windows has that from an earlier time, so it is somebody's wish: if the program leaves it at that.
+            if (keep_ && !n.held && s.volume >= kNothing && s.volume < kFull) {
+                n.moved = now;
+                Sooner(&step.again, kStands);
+            }
             if (!n.held || Same(*n.held, s.volume)) continue;
             Log(L"rules: %ls starts at %.0f %%, set to %.0f %%", s.name.c_str(), s.volume * 100, *n.held * 100);
             n.volume = *n.held;
@@ -90,6 +95,7 @@ AppVolumes::Step AppVolumes::Look(const audio::Listing& list, double now) {
                 }
                 if (k.held) Log(L"rules: %ls insists on %.0f %%", s.name.c_str(), s.volume * 100);
                 k.held.reset();
+                k.moved.reset();
             } else {
                 k.moved = now;
             }
