@@ -4,7 +4,7 @@
 
 [简体中文](README.zh-CN.md)
 
-A Game Bar for sound on Windows. Hold a hotkey to bring up the wheel, point in a direction and let go: switch the output device, mute the app in front, hear only that app, or save the last 30 seconds of sound. The overlay has the finer controls, and a waveform widget can stay on the screen. Idle, it uses no processor time.
+A Game Bar for sound on Windows. Hold a hotkey to bring up the wheel, point in a direction and let go: switch the output device, mute the app in front, hear only that app, or save the last 30 seconds of sound. The overlay has the finer controls, and a waveform or a countdown can stay on the screen. Idle, it uses no processor time.
 
 For 64-bit Windows 11 and Windows 10 version 2004 or later, x64 and ARM64. In English or Simplified Chinese, following the Windows display language. Not released yet: [build it yourself](#build).
 
@@ -12,7 +12,7 @@ For 64-bit Windows 11 and Windows 10 version 2004 or later, x64 and ARM64. In En
 
 - **Wheel**: hold Win+Shift+Z to bring it up. Switch the output device, play/pause, Solo, mute the app in front, hide widgets, save a replay, open the overlay and its panels; letting go of the hotkey does it. Scroll while holding the hotkey to change the master volume. Win+Shift+M mutes the app in front without the wheel.
 - **Overlay**: open it with Win+Shift+X or a click on the tray icon. App volume, Output devices, Media, Timers, Sound history, Live sources, Replay buffer, Widgets and Settings: every panel can be moved, resized and collapsed, and keeps working after the overlay is put away.
-- **Widgets**: what is playing, as a waveform above other windows, out of the way of the mouse.
+- **Widgets**: what is playing, as a waveform, or the time left on a timer, above other windows, out of the way of the mouse.
 
 Mixbar doesn't control microphones, and has no rules that switch or mute by app.
 

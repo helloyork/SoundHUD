@@ -215,7 +215,6 @@ MIXBAR_STR(Collapse, L"Collapse", L"折叠")
 // ---- Widgets
 
 MIXBAR_STR(MoveToThisDisplay, L"Move to this display", L"移到此显示器")
-MIXBAR_STR(AddWaveform, L"Add waveform", L"添加波形")
 MIXBAR_STR(Remove, L"Remove", L"删除")
 MIXBAR_STR(Opacity, L"Opacity", L"不透明度")
 MIXBAR_STR(Background, L"Background", L"背景")

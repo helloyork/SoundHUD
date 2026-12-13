@@ -235,7 +235,7 @@ private:
 class WaveformType : public WidgetType {
 public:
     WaveformType(std::shared_ptr<audio::Sessions> sessions, Hearing hearing)
-        : WidgetType({.id = L"waveform", .name = Str::Waveform, .adding = Str::AddWaveform, .glyph = kGlyph, .size = {360, 96}, .least = {80, 32}}),
+        : WidgetType({.id = L"waveform", .name = Str::Waveform, .glyph = kGlyph, .size = {360, 96}, .least = {80, 32}}),
           sessions_(std::move(sessions)),
           hearing_(std::move(hearing)) {}
 

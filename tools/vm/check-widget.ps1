@@ -17,6 +17,8 @@ $sector = 4  # at the bottom of the wheel
 # has a button in its lower right corner that brings it.
 $panel = 100, 12, 340, 231
 $tile = ($panel[0] + 90), ($panel[1] + 82)
+# It asks which, in a list below the tile: the waveform is the first.
+$which = $tile[0], ($tile[1] + 69)
 $bring = ($panel[0] + 148), ($panel[1] + 109)
 $playing = '--seconds 600 --hz 300 --on 700 --off 300 --db -50'
 function Get-Widgets { @([Desk]::Windows($mixbar.Id, 'Mixbar.Ui') | Where-Object { $titles -contains [Desk]::TitleOf($_) }) }
@@ -64,6 +66,9 @@ function Test-One {
     Check 'without a widget the sector opens the overlay' (Test-Overlay)
     Look 'widget-panel-empty' 'the panel is open and has one tile with a plus; the pin on the rail'
     Click-At $tile[0] $tile[1]
+    Start-Sleep -Milliseconds 300
+    Look 'widget-which' 'a list below the tile: Waveform, Countdown'
+    Click-At $which[0] $which[1]
     Start-Sleep -Milliseconds 2500
     $kept = Get-Kept
     Check 'it is added' (@($kept.all).Count -eq 1) "$(@($kept.all)[0].type)"
@@ -173,6 +178,8 @@ function Test-Two {
 
     & $second
     Click-At (1920 + $tile[0]) $tile[1]
+    Start-Sleep -Milliseconds 300
+    Click-At (1920 + $which[0]) $which[1]
     Start-Sleep -Milliseconds 2500
     Look 'widgets-two-added' 'the overlay on the second monitor, with a new waveform and its settings there'
     Close-All

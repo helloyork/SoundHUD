@@ -69,7 +69,7 @@ struct DotType : WidgetType {
         std::wstring colour;
     };
 
-    DotType() : WidgetType({.id = L"dot", .name = Str::Waveform, .adding = Str::AddWaveform, .glyph = 0xE9D9, .size = {360, 96}, .least = {80, 32}}) {}
+    DotType() : WidgetType({.id = L"dot", .name = Str::Waveform, .glyph = 0xE9D9, .size = {360, 96}, .least = {80, 32}}) {}
     json::Value Complete(const json::Value& settings) const override {
         json::Value all = settings;
         if (all[L"colour"].AsString().empty()) all.Set(L"colour", L"red");
@@ -255,9 +255,17 @@ struct PanelOnItsOwn {
         return all;
     }
     std::vector<ui::Tile*> Tiles() const { return All<ui::Tile>(); }
-    ui::View& Plus() const { return *All<ui::Pressable>(Tr(Str::AddWaveform).c_str()).at(0); }
+    ui::View& Plus() const { return *All<ui::Pressable>(Tr(Str::AddWidget).c_str()).at(0); }
     bool Says(const wchar_t* text) const {
         return std::ranges::any_of(All<ui::Label>(), [&](const ui::Label* l) { return l->Text() == text; });
+    }
+    // The n-th type in the list that comes up.
+    void Add(int n = 0) {
+        Click(Plus());
+        const Rect list = stage.scene.Layers().back()->Bounds();
+        CHECK(list.y >= Plus().WindowBounds().Bottom());
+        stage.Click({list.Center().x, list.y + 5 + 34 * (n + 0.5f)});
+        stage.scene.Layout();
     }
     void Click(const ui::View& v, Point off = {0, 0}) {
         stage.Run(1);
@@ -654,7 +662,7 @@ TEST(WidgetsPanelAddsSelectsAndHides) {
     PanelOnItsOwn p(*d.host);
     // With none there is the place for the first one, and nothing else.
     CHECK(p.Tiles().empty() && p.All<ui::Toggle>().empty() && p.All<ui::Label>().size() == 1);
-    p.Click(p.Plus());
+    p.Add();
     CHECK(d.host->Entries().size() == 1 && p.Tiles().size() == 1 && p.Says(L"red") && p.All<DotType::Small>()[0]->colour == L"red");
     CHECK(p.Tiles()[0]->GetMark() == ui::Tile::Mark::Selected && d.Card() && p.All<ui::Toggle>()[0]->On());
     CHECK(p.Plus().WindowBounds().x > p.Tiles()[0]->WindowBounds().Right());  // it stays the last
@@ -678,7 +686,7 @@ TEST(WidgetsPanelAddsSelectsAndHides) {
     CHECK(p.All<ui::Toggle>()[0]->On() && p.Tiles()[0]->onClick && p.Tiles()[0]->Enabled());
     // A new one shows them all.
     p.Click(*p.All<ui::Toggle>()[0]);
-    p.Click(p.Plus());
+    p.Add();
     CHECK(d.host->Shown() && p.Tiles().size() == 2 && p.Tiles()[1]->GetMark() == ui::Tile::Mark::Selected);
 
     // Both go by way of their cards.

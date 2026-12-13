@@ -19,16 +19,18 @@ The rail on the left opens and closes panels; the first time the overlay opens, 
 | Sound history | When each app was heard in the last 60 seconds, with a button to mute it. Only loudness and times are kept, no sound |
 | Live sources | The apps playing now, the loudest first; those playing for more than 10 seconds show for how long |
 | Replay buffer | Keeps the last stretch of sound, and writes a WAV file only when you select Save; while it records, the line through the waveform has the accent color. The source (System audio or one app) is chosen on the title bar, the length in the Settings panel. The line under the button has the latest outcome: why saving failed, the sound from before the source changed (which can still be saved for a minute) or the file saved last (a click selects it in File Explorer). It records only while the panel is open, and closing the panel clears it |
-| Widgets | Select + to add a waveform, a tile to open its settings; the switch on the title bar shows or hides all widgets |
+| Widgets | Select + to add a waveform or a countdown, a tile to open its settings; the switch on the title bar shows or hides all widgets |
 | Settings | The gear at the bottom of the rail. Overlay background: Dim or Blur; blur keeps the GPU busy while the overlay is shown, and without a discrete GPU you are asked first. Replay buffer length: 15 seconds to 2 minutes, at once while it records. Language / 语言: Auto (the Windows display language), English or 中文, at once |
 
 Sound history, Live sources and Replay buffer listen only while their panel is open, and use no processor time once it is closed.
 
 ## Widgets
 
-A widget shows what is playing as a waveform: the source is System audio or one app, the style Line, Filled or Bars, and the color, thickness, smoothing and opacity can be changed. The sound is only shown, never kept.
+**Waveform** shows what is playing: the source is System audio or one app, the style Line, Filled or Bars, and the color, thickness, smoothing and opacity can be changed. The sound is only shown, never kept. It fades out in silence.
 
-Widgets are above other windows, out of the way of the mouse, never take the focus, and fade out in silence. While the overlay is open they can be dragged, and their edges resize them; where they are is kept for each arrangement of displays. Each widget can be set to Hide in full screen or Hide from screen capture (screenshots don't show it either). Hide widgets on the wheel hides them all, and hidden widgets stop completely.
+**Countdown** shows how long the device stays muted, and how long it is to the end of the sleep timer. It is there while a timer runs; while the overlay is open it shows an example, so it can be moved. Make it larger to read it from further away.
+
+Widgets are above other windows, out of the way of the mouse, and never take the focus. While the overlay is open they can be dragged, and their edges resize them; where they are is kept for each arrangement of displays. Each widget can be set to Hide in full screen or Hide from screen capture (screenshots don't show it either). Hide widgets on the wheel hides them all, and hidden widgets stop completely.
 
 ## Notices
 
@@ -38,5 +40,4 @@ After muting, Solo, switching the output device or saving a replay, a line at th
 
 - While an app uses an output device in exclusive mode, Sound history, Live sources and Replay buffer can't get its sound.
 - Windows sometimes doesn't give the overlay the focus when it opens. The panels and Esc still work, but a game may keep the mouse until the overlay is clicked.
-- Waveform is the only widget.
 - Not yet tried on real hardware: games in exclusive full screen, unplugging headphones and Bluetooth disconnecting, two displays with different scaling, multichannel devices.

@@ -1,11 +1,12 @@
 # Checks the widgets as they are used, in a real Mixbar: added, moved, set up, hidden, shown, and there again after a
-# restart.
+# restart. Then the countdown, with the timers it shows: their sectors, their panel, and what is kept of them.
 #
 #   tools\check-widgets.ps1 -Work D:\tmp\mixbar-widgets [-Cost] [-Language en|zh-CN]
 #
 # Mixbar runs on a hidden desktop with data of its own, sees no programs but copies of tone.exe (--sessions-under), and
 # its windows get the messages that the keyboard hook and the mouse would send. Nothing is pressed or moved on the user's
-# desktop, and no panel is open but Widgets, so nothing can reach the real volume or the real devices.
+# desktop, and no panel is open but Widgets and Timers. The timers would mute the device people listen to; a Mixbar that is
+# started for a check is refused that, and this is the place to see that it is, and that it says so.
 #
 # A new waveform listens to everything the computer plays, so for a few seconds this one does too. It keeps nothing, and
 # there are no pictures before it has been given one of the tones to listen to.
@@ -14,8 +15,9 @@
 # window of a hidden desktop cannot show: Windows gives none of them the focus, so "takes no focus" is only known from
 # the styles, and no program is ever in front, so hiding behind a full-screen program is left to the unit tests.
 #
-# About a minute. -Cost measures instead what Mixbar uses with one waveform while there is sound, in silence and hidden,
-# and with three, and what it holds after a waveform has come and gone many times (three minutes). The waveform draws with
+# Two minutes. -Cost measures instead what Mixbar uses with one waveform while there is sound, in silence and hidden,
+# and with three, with a timer that runs and the countdown, and what it holds after a waveform has come and gone many times
+# (five minutes). The waveform draws with
 # DWM's frames, so this starts with how often there is one: when the monitors are off it is about four times a second, and
 # the numbers say nothing about a screen that is on.
 param(
@@ -41,7 +43,7 @@ if (-not $Inner) {
     foreach ($old in 'result.txt', 'data\state.json', 'data\mixbar.log') { if (Test-Path "$Work\$old") { Remove-Item "$Work\$old" } }
     Get-ChildItem $Work -Filter *.png | Remove-Item
     $more = if ($Cost) { '-Cost' } else { '' }
-    & "$PSScriptRoot\run-hidden.ps1" -Exe powershell.exe -Seconds 300 -WorkingDirectory $Work `
+    & "$PSScriptRoot\run-hidden.ps1" -Exe powershell.exe -Seconds 480 -WorkingDirectory $Work `
         -Arguments "-NoProfile -ExecutionPolicy Bypass -File `"$PSCommandPath`" -Work `"$Work`" -Bin `"$Bin`" -Language $Language $more -Inner"
     Get-Content -LiteralPath "$Work\result.txt" -Encoding utf8
     Show-Sound $heard
@@ -175,9 +177,9 @@ function LogSince {
 
 # ---- Mixbar
 
-function Start-Mixbar {
+function Start-Mixbar([string]$more = '') {
     Assert-Sound $heard
-    $script:mixbar = Start-Guarded "$Bin\mixbar.exe" "--data `"$data`" --sessions-under `"$tones`" --screen 1920x1080@96" "$data\mixbar.log"
+    $script:mixbar = Start-Guarded "$Bin\mixbar.exe" "--data `"$data`" --sessions-under `"$tones`" --screen 1920x1080@96 $more" "$data\mixbar.log"
     for ($i = 0; $i -lt 400 -and -not $script:mixbar.HasExited; ++$i) {
         $script:main = @([Win]::All($script:mixbar.Id, 'Mixbar.Host', ''))[0]
         if ($script:main) { Start-Sleep -Milliseconds 1200; return }
@@ -192,9 +194,10 @@ function Stop-Mixbar {
 # What the keyboard hook sends (kMsgHook in src\app\main.cpp, wheel::Event): 1 the wheel opens, 2 a sector is chosen,
 # 3 let go, 5 the overlay's hotkey, 6 Esc.
 function Hook([int]$event, [int]$param = 0) { Assert-Sound $heard; [void][Win]::PostMessageW($script:main, 0x8000 + 10, [IntPtr]$event, [IntPtr]$param); Start-Sleep -Milliseconds 400 }
-# The sector of the widgets is the first one, at the top. With a name, there is a picture of the wheel before it is let go.
-function Flick([string]$name = '') {
-    Hook 1; Hook 2 0
+# The sector of the widgets is the first one, at the top; the next ones are Timed mute and Sleep timer. With a name, there is
+# a picture of the wheel before it is let go.
+function Flick([string]$name = '', [int]$sector = 0) {
+    Hook 1; Hook 2 $sector
     if ($name) { [Win]::Shot(@([Win]::All($script:mixbar.Id, 'Wheel.Window', ''))[0], "$Work\$name.png", 0, 0, 0, 0) }
     Hook 3
 }
@@ -234,7 +237,12 @@ function Picture([string]$name) { [Win]::Shot((Overlay), "$Work\$name.png", 0, 0
 # 152x84 in a row, with 8 between; the one after the last widget adds another.
 $panel = @{ x = 100; y = 12; w = 340; h = 231 }
 function Click-Tile([int]$tile) { Click ($panel.x + 90 + 160 * (($tile - 1) % 2)) ($panel.y + 82 + 92 * [Math]::Floor(($tile - 1) / 2)) }
-function Add-Widget([int]$after) { Click-Tile ($after + 1) }
+# It asks which, in a list below the tile: 0 a waveform, 1 a countdown.
+function Add-Widget([int]$after, [int]$type = 0, [string]$name = '') {
+    Click-Tile ($after + 1)
+    if ($name) { Leave; Picture $name }
+    Click ($panel.x + 90 + 160 * ($after % 2)) ($panel.y + 82 + 92 * [Math]::Floor($after / 2) + 69 + 34 * $type)
+}
 function Click-Switch { Click ($panel.x + 250) ($panel.y + 20) }
 # The settings card is 320x522, 12 to the right of its widget, and as far up as half of the difference in height, unless
 # the screen ends before that.
@@ -269,7 +277,7 @@ function Test-Widgets {
     Leave; Picture '1-empty'
 
     Say '-- added'
-    Add-Widget 0
+    Add-Widget 0 0 '1-which'
     $log = LogSince
     Check 'it runs, on the overlay' ($log -match 'widget 1, waveform, starts' -and $log -match 'widget 1 on the overlay')
     Check 'its window is not shown' ((Windows).Count -eq 1 -and (ShownWindows).Count -eq 0)
@@ -387,6 +395,112 @@ function Test-Widgets {
     Check 'without a complaint' (-not ((Read-Shared "$data\mixbar.log") -match 'could not|failed'))
 }
 
+# ---- the countdown and the timers
+
+$timers = @{ x = 100; y = 300; w = 360; h = 268 }
+# 0 is Mute for a while, on the left, 1 the sleep timer.
+function Click-Timer([int]$half, [string]$what) {
+    $middle = $timers.x + 90 + 180 * $half
+    switch ($what) {
+        'button' { Click $middle ($timers.y + $timers.h - 30) }
+        'less' { Click ($middle - 60) ($timers.y + $timers.h - 73) }
+        'more' { Click ($middle + 60) ($timers.y + $timers.h - 73) }
+    }
+}
+function Seconds-Left { $t = (State).timers.sleep; if ($t.ends) { [int]($t.ends - ([DateTime]::UtcNow - [DateTime]'1970-01-01').TotalSeconds) } else { 0 } }
+# What Windows shows of the notices: windows of the same class, in no list of widgets and not the overlay.
+function Notice([string]$name) {
+    $known = @(Windows | ForEach-Object { $_ }) + (Overlay)
+    $notice = @([Win]::All($script:mixbar.Id, 'Mixbar.Ui', '') | Where-Object { $known -notcontains $_ -and [Win]::IsWindowVisible($_) })[0]
+    if ($notice) { [Win]::Shot($notice, "$Work\$name.png", 0, 0, 0, 0) }
+    [bool]$notice
+}
+function Set-Countdown([string]$timers = '{}', [string]$open = '"timers"') {
+    [IO.File]::WriteAllText("$data\state.json", ('{ "overlay": { "open": [' + $open + '], "places": [ { "width": 1920, "height": 1080, "dpi": 96, "panels": [' +
+        ' { "id": "widgets", "x": 100, "y": 12, "w": 340, "h": 231, "collapsed": false },' +
+        ' { "id": "timers", "x": 100, "y": 300, "w": 360, "h": 268, "collapsed": false } ] } ] }, "timers": ' + $timers + ',' +
+        ' "widgets": { "hidden": false, "all": [ { "id": 1, "type": "countdown", "settings": {} } ], "arrangements": [ { "monitors": [ { "x": 0, "y": 0, "width": 1920, "height": 1080, "dpi": 96 } ],' +
+        ' "places": [ { "id": 1, "monitor": 0, "x": 780, "y": 500, "w": 216, "h": 72 } ] } ] } }'))
+}
+function Test-Timers {
+    $script:read = 0
+    Remove-Item "$data\mixbar.log"
+    Set-Countdown '{}' '"widgets", "timers"'
+    Say '-- the countdown, with no timer'
+    Start-Mixbar
+    Check 'it has a window that is not shown' ((Windows).Count -eq 1 -and (ShownWindows).Count -eq 0)
+    Hook 5; Leave; Picture '10-timers-off'
+    Click-Tile 1; Leave; Picture '11-countdown-card'
+    Hook 6; Hook 6
+    Check 'nor after the overlay' (-not (Seen) -and (ShownWindows).Count -eq 0)
+
+    Say '-- the sectors'
+    [void](LogSince)
+    Flick '12-wheel-off' 1
+    Start-Sleep -Milliseconds 300
+    Check 'a notice says what came of the mute' (Notice '13-notice-refused')
+    $log = LogSince
+    Check 'this Mixbar may not mute the device, and knows it' ($log -match 'refused to change the mute of the output device' -and $log -match 'timers: the device could not be muted') $log
+    $kept = (State).timers
+    Check 'so no timer runs, and nobody is owed a sound' (-not $kept.mute.ends -and -not $kept.owed -and (ShownWindows).Count -eq 0) ($kept | ConvertTo-Json -Compress -Depth 5)
+    Start-Sleep -Milliseconds 2500
+    Flick '' 2
+    Start-Sleep -Milliseconds 300
+    Check 'a notice says that the sleep timer runs' (Notice '14-notice-sleep')
+    $left = Seconds-Left
+    Check 'it has half an hour and the half minute in which the volume falls' ($left -gt 1815 -and $left -le 1830) "$left s"
+    Check 'the countdown is there' ((ShownWindows).Count -eq 1)
+    [Win]::Shot((Windows)[0], "$Work\15-countdown.png", 0, 0, 0, 0)
+    Start-Sleep -Milliseconds 2500
+    Hook 1; Hook 2 2
+    [Win]::Shot(@([Win]::All($script:mixbar.Id, 'Wheel.Window', ''))[0], "$Work\16-wheel-on.png", 0, 0, 0, 0)
+    Hook 6
+
+    Say '-- over the end of Mixbar'
+    Check 'Mixbar ends' (Stop-Mixbar)
+    Start-Mixbar
+    Check 'and the timer goes on' ((LogSince) -match 'the sleep timer goes on' -and (Seconds-Left) -gt 1700) "$(Seconds-Left) s"
+    Check 'with the countdown' ((ShownWindows).Count -eq 1)
+
+    Say '-- the panel'
+    Hook 5; Leave; Picture '17-timers-on'
+    Click-Timer 1 'button'
+    Check 'Cancel ends it' ((Seconds-Left) -eq 0 -and (LogSince) -match 'sleep.* ended by hand')
+    Click-Timer 1 'less'; Click-Timer 1 'less'; Click-Timer 0 'more'
+    $kept = (State).timers
+    Check 'the buttons change the minutes of each' ($kept.sleep.minutes -eq 10 -and $kept.mute.minutes -eq 30) "$($kept.sleep.minutes), $($kept.mute.minutes)"
+    Click-Timer 1 'button'
+    $left = Seconds-Left
+    Check 'Start starts it with them' ($left -gt 615 -and $left -le 630) "$left s"
+    Leave; Picture '18-timers-started'
+    Click-Timer 0 'button'
+    Check 'Start of the mute is refused as well' ((LogSince) -match 'refused to change the mute')
+    Hook 6
+    Check 'the countdown stays' ((ShownWindows).Count -eq 1)
+    Start-Sleep -Milliseconds 2500
+    Flick '' 2
+    Start-Sleep -Milliseconds 900
+    Check 'the sector ends it, and the countdown goes' ((Seconds-Left) -eq 0 -and (ShownWindows).Count -eq 0)
+    Check 'Mixbar ends again' (Stop-Mixbar)
+
+    Say '-- the end of the time, with minutes of a second'
+    $music = Start-Tone 'music' '--seconds 60 --db -50 --hz 300'
+    Set-Countdown '{ "sleep": { "minutes": 5 } }'
+    $script:read = 0
+    Remove-Item "$data\mixbar.log"
+    Start-Mixbar '--short-minutes'
+    Flick '' 2
+    $seen = Wait-Until { (Read-Shared "$data\mixbar.log") -match 'timers: the volume falls' } 15000
+    Check 'the volume is to fall, and may not' ($seen -and (Wait-Until { (Read-Shared "$data\mixbar.log") -match 'refused to change the master volume' } 3000))
+    $seen = Wait-Until { (Read-Shared "$data\mixbar.log") -match 'timers: something still plays' } 45000
+    Check 'half a minute later the tone is heard, and the device is to be muted, and may not' ($seen -and (Wait-Until { (Read-Shared "$data\mixbar.log") -match 'refused to change the mute' } 3000))
+    Start-Sleep -Milliseconds 1200
+    $kept = (State).timers
+    Check 'it is over, and nobody is owed anything' (-not $kept.sleep.ends -and -not $kept.owed -and (ShownWindows).Count -eq 0) ($kept | ConvertTo-Json -Compress -Depth 5)
+    Stop-Process -Id $music.Id
+    Check 'Mixbar ends once more' (Stop-Mixbar)
+}
+
 # ---- what it costs
 
 function Set-Widgets([int]$count, [bool]$hidden) {
@@ -411,6 +525,30 @@ function Say-Held([string]$what) {
     $script:mixbar.Refresh()
     Say ("  {0,-40} {1} handles | {2} threads | {3:0.0} MB" -f $what, $script:mixbar.HandleCount, $script:mixbar.Threads.Count, ($script:mixbar.PrivateMemorySize64 / 1MB))
 }
+# The ring of the countdown has 240 steps, and in the last minute the number is another one each second.
+function Measure-Timers {
+    Say 'a sleep timer, and the countdown'
+    $now = { [int]([DateTime]::UtcNow - [DateTime]'1970-01-01').TotalSeconds }
+    Set-Countdown '{}' ''
+    Start-Mixbar
+    Start-Sleep -Seconds 3
+    Measure-Mixbar 'no timer'
+    Flick '' 2
+    Start-Sleep -Seconds 5
+    Measure-Mixbar '30 min, with the countdown'
+    Flick; Start-Sleep -Seconds 3  # hides it
+    Measure-Mixbar '30 min, nobody looks'
+    Flick; Start-Sleep -Seconds 1
+    Flick '' 2; Start-Sleep -Seconds 5
+    Measure-Mixbar 'cancelled'
+    [void](Stop-Mixbar)
+    Set-Countdown "{ `"sleep`": { `"minutes`": 5, `"ends`": $((& $now) + 58), `"length`": 330 } }" ''
+    Start-Mixbar
+    Start-Sleep -Seconds 2
+    Measure-Mixbar 'the last minute, counting'
+    Flick '' 2
+    [void](Stop-Mixbar)
+}
 function Measure-Widgets {
     $flush = [Win]::FlushMs()
     Say ("DWM has a frame every {0:0.0} ms, {1:0} a second{2}" -f $flush, (1000 / $flush), $(if ($flush -gt 40) { ': the monitors are off, and the numbers with sound are too low' }))
@@ -429,6 +567,7 @@ function Measure-Widgets {
         Measure-Mixbar 'hidden'
         [void](Stop-Mixbar)
     }
+    Measure-Timers
     # The numbers are for reading, not checked. Handles rise by some 30, together with a few threads, and stay level
     # after about 120 times hidden and shown, which is more than there are here: to see that, let the first loop run 9 times
     # and give the tones and run-hidden.ps1 the minutes it takes.
@@ -450,10 +589,10 @@ function Measure-Widgets {
 
 $perMs = [Win]::CyclesPerMs()
 try {
-    Set-Content -LiteralPath "$data\settings.json" -Encoding ascii -Value "{ `"language`": `"$Language`", `"wheel`": { `"sectors`": [`"widgets`", `"none`", `"none`", `"none`", `"none`", `"none`", `"none`", `"none`"] } }"
+    Set-Content -LiteralPath "$data\settings.json" -Encoding ascii -Value "{ `"language`": `"$Language`", `"wheel`": { `"sectors`": [`"widgets`", `"mute.timed`", `"sleep.timer`", `"none`", `"none`", `"none`", `"none`", `"none`"] } }"
     Set-Content -LiteralPath "$data\state.json" -Encoding ascii -Value ('{ "overlay": { "open": [], "places": [ { "width": 1920, "height": 1080, "dpi": 96, "panels": [' +
         ' { "id": "widgets", "x": 100, "y": 12, "w": 340, "h": 231, "collapsed": false } ] } ] } }')
-    if ($Cost) { Measure-Widgets } else { Test-Widgets }
+    if ($Cost) { Measure-Widgets } else { Test-Widgets; Test-Timers }
 } catch {
     $script:wrong++
     Say "WRONG $_ at line $($_.InvocationInfo.ScriptLineNumber)"

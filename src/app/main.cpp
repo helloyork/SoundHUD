@@ -44,6 +44,7 @@
 #include "wheel/chord.h"
 #include "wheel/hook.h"
 #include "wheel/wheel.h"
+#include "widgets/countdown.h"
 #include "widgets/host.h"
 #include "widgets/panel.h"
 #include "widgets/waveform.h"
@@ -591,6 +592,7 @@ int Run(HINSTANCE instance, wheel::Renderer renderer, const Checks& checks) {
     const std::shared_ptr<audio::Sessions> sessions = audio::OpenSessions();
     RegisterFeatures(app.services, app.actions, app.panels, sessions);
     app.widgetTypes.Add(widgets::MakeWaveform(sessions));
+    app.widgetTypes.Add(widgets::MakeCountdown(TimersOf(app.actions)));
     app.widgets = std::make_unique<widgets::Host>(app.state, app.widgetTypes, widgets::Outside::Real(checks.screen));
     app.panels.Add(widgets::MakeWidgetsPanel(app.services, *app.widgets));
     if (checks.samplePanels) RegisterSamplePanels(app.services, app.panels);

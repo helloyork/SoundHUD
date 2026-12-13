@@ -36,8 +36,7 @@ namespace mixbar::widgets {
 
 struct WidgetInfo {
     std::wstring id;         // names the type in state.json; never changes once released
-    Str name = Str::Waveform;     // "Waveform", on its card
-    Str adding = Str::AddWaveform;  // "Add waveform", the tip of the tile that adds one
+    Str name = Str::Waveform;  // "Waveform", on its card and in the list of those to add
     wchar_t glyph = 0;       // a code point of Segoe Fluent Icons that Segoe MDL2 Assets (Windows 10) has as well
     ui::Size size{360, 96};  // of a new one, in DIPs
     ui::Size least{80, 32};  // the user cannot make it smaller

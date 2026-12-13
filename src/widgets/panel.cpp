@@ -77,8 +77,8 @@ private:
     IconButton* bring_;
 };
 
-// The place among the tiles where the next one will be.
-class AddTile : public Pressable {
+// The place among the tiles where the next one will be. Asks which, in a list under it, when there is more than one type.
+class AddTile : public MenuButton {
 protected:
     void Paint(Canvas& canvas) override {
         const Rect r = LocalBounds();
@@ -113,11 +113,14 @@ public:
         auto tiles = std::make_unique<TileList>(kTileWidth, kTileHeight);
         tiles_ = tiles.get();
         tiles_->Content().SetPadding({theme::kPadding, 0, theme::kPadding, theme::kPadding});
-        // There is one type. With more of them this will have to ask which.
-        const WidgetType& type = *host_.Types().All().front();
         auto& add = tiles_->Tiles().Add<AddTile>();
-        add.SetTip(Tr(type.Info().adding));
-        add.onClick = [this, &type] { host_.Add(type); };
+        add.SetTip(Tr(Str::AddWidget));
+        add.menu = [this] {
+            MenuButton::Menu menu;
+            for (const auto& type : host_.Types().All()) menu.choices.push_back({Tr(type->Info().name), type->Info().glyph});
+            menu.onSelect = [this](int i) { host_.Add(*host_.Types().All()[static_cast<size_t>(i)]); };
+            return menu;
+        };
         host_.onChanged = [this] { Refresh(); };
         return tiles;
     }

@@ -12,3 +12,5 @@ bool DrawScreens(const std::wstring& folder, const std::shared_ptr<const mixbar:
 // The panel in all its states on one sheet, and the settings card on another.
 bool DrawPanels(const std::wstring& folder, const std::shared_ptr<const mixbar::audio::Ring>& sound, mixbar::audio::Ticks now);
 bool DrawCards(const std::wstring& folder);
+// The countdown in every state it can be in, on a dark picture, a white one, a busy one and the backdrop.
+bool DrawCountdowns(const std::wstring& folder);

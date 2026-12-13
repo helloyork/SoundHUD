@@ -12,8 +12,10 @@
 #include "core/tr.h"
 #include "fake_sessions.h"
 #include "overlay/desk.h"
+#include "timers_at.h"
 #include "ui/offscreen.h"
 #include "ui/panel_frame.h"
+#include "widgets/countdown.h"
 #include "widgets/host.h"
 #include "widgets/panel.h"
 #include "widgets/wave_settings.h"
@@ -163,6 +165,7 @@ struct Screen : Clock {
 struct Waveform {
     WaveSettings wave;
     int monitor = 0;
+    bool countdown = false;  // one of those instead
 };
 
 WaveSettings From(const wchar_t* program, WaveSettings wave) {
@@ -189,6 +192,7 @@ struct PanelAlone : Clock {
     FakeNotices notices;
     FakeShell shell;
     Services services{settings, state, notices, shell};
+    TimersAt timers{services, state};
     WidgetTypes types;
     std::unique_ptr<Host> host;
     std::unique_ptr<Panel> panel;
@@ -201,9 +205,10 @@ struct PanelAlone : Clock {
         {
             KeptWidgets kept(state);
             for (const Waveform& w : all)
-                kept.Add(L"waveform", SaveWave(w.wave), {}, monitors, {static_cast<size_t>(w.monitor), {300, 300, 360, 96}});
+                kept.Add(w.countdown ? L"countdown" : L"waveform", w.countdown ? json::Value::Object() : SaveWave(w.wave), {}, monitors, {static_cast<size_t>(w.monitor), {300, 300, 360, 96}});
         }
         types.Add(MakeWaveform(std::make_shared<FakeSessions>(), HearingOf(sound, now)));
+        types.Add(MakeCountdown(timers.timers));
         host = std::make_unique<Host>(state, types, Outside{
             .open = [] { return std::make_unique<NoWindow>(); },
             .monitors = [monitors] { return monitors; },
@@ -273,13 +278,25 @@ bool DrawPanels(const std::wstring& folder, const std::shared_ptr<const audio::R
                                      {From(L"Spotify", bars)},
                                      {From(L"Microsoft Edge", line)},
                                      {From(kLongName.c_str(), {.style = WaveStyle::Bars, .accent = false, .lineWidth = 4, .mirrored = false})},
-                                     {From(L"Windows Media Player", {.style = WaveStyle::Filled, .accent = false, .lineWidth = 1, .mirrored = false})}};
+                                     {.countdown = true}};
     const std::vector<Waveform> apart{{filled}, {From(kLongName.c_str(), bars), 1}, {From(L"Spotify", line), 1}};
 
     struct State {
         const std::vector<Waveform>& widgets;
         ui::Size size;                            // none: the usual one
         std::function<void(PanelAlone&)> then = [](PanelAlone&) {};
+    };
+    // Selects the tile with the plus: the list of what there is comes up under it, with the pointer on the second.
+    const auto choose = [](float x, float y) {
+        return [x, y](PanelAlone& p) {
+            const Rect r = p.frame->GetLayer()->Bounds();
+            p.scene.PointerMove({r.x + x, r.y + y});
+            p.scene.PointerDown({r.x + x, r.y + y});
+            p.scene.PointerUp({r.x + x, r.y + y});
+            p.Settle(0.3);
+            p.scene.PointerMove({r.x + x, r.y + y + 69 + 34});
+            p.Settle(0.5);
+        };
     };
     const auto pointAt = [](float x, float y) {
         return [x, y](PanelAlone& p) {
@@ -290,7 +307,7 @@ bool DrawPanels(const std::wstring& folder, const std::shared_ptr<const audio::R
     };
     const std::vector<Waveform> none;
     const std::vector<std::vector<State>> lines{
-        {{none, {}}, {none, {}, pointAt(90, 80)}, {one, {}, [](PanelAlone& p) { p.host->Select(1); }}, {five, {}, [](PanelAlone& p) { p.host->Select(2); }}},
+        {{none, {}, pointAt(90, 80)}, {none, {}, choose(90, 82)}, {one, {}, [](PanelAlone& p) { p.host->Select(1); }}, {five, {}, [](PanelAlone& p) { p.host->Select(2); }}},
         {{five, {340, 324}}, {five, {520, 324}, pointAt(420, 80)}, {one, {180, 139}}, {five, {180, 260}}},
         {{five, {340, 324}, [](PanelAlone& p) { p.host->SetShown(false), p.Settle(1); }}, {apart, {}}, {apart, {}, pointAt(308, 110)}},
     };
@@ -322,6 +339,12 @@ bool DrawPanels(const std::wstring& folder, const std::shared_ptr<const audio::R
 
 bool DrawCards(const std::wstring& folder) {
     const auto type = MakeWaveform(std::make_shared<FakeSessions>(), {});
+    Store settings, kept;
+    FakeNotices notices;
+    FakeShell shell;
+    Services services{settings, kept, notices, shell};
+    TimersAt timers(services, kept);
+    const auto countdown = MakeCountdown(timers.timers);
     struct State {
         WaveSettings wave;
         WidgetLook look;
@@ -329,6 +352,7 @@ bool DrawCards(const std::wstring& folder) {
         uint32_t accent = 0;  // another one than the system's
         float height = 0;     // less than it needs
         Point pointer{-1, -1};
+        bool countdown = false;
     };
     const std::vector<State> states{
         {{}, {}, {}},
@@ -337,6 +361,7 @@ bool DrawCards(const std::wstring& folder) {
         {{.style = WaveStyle::Filled}, {}, {Tr(Str::CannotCaptureOneApp)}, 0xFFB900},
         {{}, {}, {Tr(Str::NoOutputDevices)}, 0x0B1F5C, 0, {150, 238}},
         {{}, {}, {Tr(Str::CouldNotGetAudio), Tr(Str::ErrorNumber, L"0x88890004")}, 0x000000, 320, {240, 20}},
+        {.countdown = true},
     };
     bool good = true;
     for (const float scale : kScales) {
@@ -353,7 +378,7 @@ bool DrawCards(const std::wstring& folder) {
             scene.clock = [&clock] { return clock.time; };
             scene.Resize(sheet, scale);
             ui::Layer& layer = scene.AddLayer();
-            auto& card = layer.SetRoot<SettingsCard>(*type, state.look, SaveWave(state.wave));
+            auto& card = layer.SetRoot<SettingsCard>(state.countdown ? *countdown : *type, state.look, state.countdown ? json::Value::Object() : SaveWave(state.wave));
             layer.SetOutset(card.GetShadow().Extent());
             card.SetStatus(state.status);
             const float height = state.height ? state.height : std::ceil(layer.Measure({SettingsCard::kWidth, ui::kUnbounded}).h);
@@ -366,6 +391,69 @@ bool DrawCards(const std::wstring& folder) {
             ui::theme::Refresh();
         }
         good &= out.Save(folder + Fmt(L"\\cards-%d.png", static_cast<int>(scale * 96)));
+    }
+    return good;
+}
+
+bool DrawCountdowns(const std::wstring& folder) {
+    struct State {
+        ui::Size size;
+        std::function<void(TimersAt&)> set;
+        bool background = false;
+        bool overlay = false;
+    };
+    const auto sleep = [](TimersAt& t) { t.Start(TimerKind::Sleep, 30), t.Pass(16 * 60); };
+    const auto mute = [](TimersAt& t) { t.Start(TimerKind::Mute, 5), t.Pass(255); };
+    const auto both = [](TimersAt& t) { t.Start(TimerKind::Sleep, 90), t.Pass(8 * 60), t.Start(TimerKind::Mute, 15), t.Pass(9 * 60); };
+    const auto muted = [](TimersAt& t) { t.PlayGame(), t.Start(TimerKind::Sleep, 5), t.Pass(6 * 60); };
+    const auto nothing = [](TimersAt&) {};
+    const std::vector<State> states{
+        {{216, 72}, sleep}, {{216, 72}, mute},           {{216, 72}, both},      {{440, 72}, both},
+        {{216, 72}, muted}, {{216, 72}, nothing, false, true}, {{72, 28}, sleep}, {{90, 60}, both},
+        {{216, 72}, sleep, true}, {{160, 120}, both, true}, {{480, 150}, mute}};
+    bool good = true;
+    for (const float scale : kScales) {
+        constexpr float kAround = 20, kColumn = 500;
+        float height = kAround;
+        for (const State& s : states) height += s.size.h + kAround;
+        const ui::Size sheet{4 * kColumn, height};
+        ui::Offscreen out(sheet, scale);
+        if (!out.Ok()) return false;
+        out.Backdrop();
+        ui::Canvas& canvas = out.GetCanvas();
+        canvas.Fill({0, 0, kColumn, height}, 0, ui::Rgb(0x05070A));
+        canvas.Fill({kColumn, 0, kColumn, height}, 0, ui::White(1));
+        // Lines of black and white, as on a page full of text.
+        for (float y = 0; y < height; y += 9)
+            for (float x = 2 * kColumn; x < 3 * kColumn; x += 7)
+                canvas.Fill({x, y, 5 - std::fmod(x * 0.37f + y, 4.0f), 6}, 0, ui::Rgb(std::fmod(y, 180.0f) < 90 ? 0x202020 : 0xE8E8E8));
+        for (int column = 0; column < 4; ++column) {
+            float y = kAround;
+            for (const State& state : states) {
+                Store settings, kept;
+                FakeNotices notices;
+                FakeShell shell;
+                Services services{settings, kept, notices, shell};
+                TimersAt world(services, kept);
+                state.set(world);
+                const auto type = MakeCountdown(world.timers);
+                const auto widget = type->Start(json::Value::Object(), state.background);
+                Clock clock;
+                ui::Scene scene;
+                scene.clock = [&clock] { return clock.time; };
+                scene.Resize(sheet, scale);
+                ui::Layer& layer = scene.AddLayer();
+                auto& body = layer.SetRoot<WidgetBody>();
+                body.SetBackground(state.background);
+                body.SetContent(widget->CreateView(!state.overlay));
+                layer.SetBounds({column * kColumn + 10, y, state.size.w, state.size.h});
+                scene.Layout();
+                out.Draw(scene, {0, 0});
+                widget->DestroyView();
+                y += state.size.h + kAround;
+            }
+        }
+        good &= out.Save(folder + Fmt(L"\\countdown-%d.png", static_cast<int>(scale * 96)));
     }
     return good;
 }

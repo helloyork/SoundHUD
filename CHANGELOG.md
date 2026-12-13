@@ -41,7 +41,8 @@ Nothing has been released yet; everything below is new.
 ### Widgets
 
 - Waveform: what is playing, as a waveform above other windows, out of the way of the mouse and never taking the focus. The source is System audio or one app; the style is Line, Filled or Bars; the color, thickness, smoothing and opacity can be changed. It fades out in silence. The sound is only shown, never kept.
-- The Widgets panel: a tile for each widget, in its own style. Select + to add one and a tile to open its settings, as many as you like; the switch on the title bar shows or hides all widgets. While the overlay is open, widgets can be dragged, and their edges resize them. Where they are is kept for each arrangement of displays.
+- Countdown: how long the device stays muted, and how long it is to the end of the sleep timer, large enough to read from across the room, over bright and dark pictures. It is there while a timer runs and fades away when it ends; while the overlay is open it shows an example, so it can be moved.
+- The Widgets panel: a tile for each widget, in its own style. Select + to add a waveform or a countdown, and a tile to open its settings, as many as you like; the switch on the title bar shows or hides all widgets. While the overlay is open, widgets can be dragged, and their edges resize them. Where they are is kept for each arrangement of displays.
 - Each widget can be set to Hide in full screen or Hide from screen capture (screenshots don't show it either); both are off by default.
 
 ### Installation
