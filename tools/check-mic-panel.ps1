@@ -13,7 +13,7 @@
 # other recording device is opened or changed, and the levels, the mutes and the default devices of all others are compared
 # at the end. If somebody uses the virtual pair, this stops at once and has changed nothing.
 #
-# Takes about four minutes. Prints a line for each step and ends with the number of those that went wrong. Pictures of the
+# Takes about five minutes. Prints a line for each step and ends with the number of those that went wrong. Pictures of the
 # overlay and the notices are in <Work>\*.png. ASCII only, see check-microphone.ps1.
 param(
     [Parameter(Mandatory)][string]$Work,
@@ -58,7 +58,7 @@ if (-not $Inner) {
     $level = [Sound]::Volume($Microphone)
     foreach ($old in 'result.txt', 'data\state.json', 'data\mixbar.log', 'memos', 'played') { if (Test-Path "$Work\$old") { Remove-Item "$Work\$old" -Recurse } }
     foreach ($name in 'record', 'tone') { Copy-Item "$Bin\$name.exe" "$Work\programs\$name.exe" -Force }
-    & "$PSScriptRoot\run-hidden.ps1" -Exe powershell.exe -Seconds 400 -WorkingDirectory $Work `
+    & "$PSScriptRoot\run-hidden.ps1" -Exe powershell.exe -Seconds 560 -WorkingDirectory $Work `
         -Arguments "-NoProfile -ExecutionPolicy Bypass -File `"$PSCommandPath`" -Work `"$Work`" -Bin `"$Bin`" -Language $Language -Microphone `"$Microphone`" -Into `"$Into`" -Inner"
     # Whatever has happened, the virtual microphone is as it was.
     $left = [Sound]::Muted($Microphone)
@@ -174,6 +174,24 @@ public static class Picture {
         return bmp;
     }
     public static void Save(IntPtr h, string path) { using (var b = Of(h)) b.Save(path); }
+    // The silences in the first 0.4 s of sound in a recording of a tone this loud, and how far from nothing the sound is at
+    // their edges at most, in parts of the tone: from some tenths on that is a click.
+    public static string Holes(string path, double db) {
+        byte[] b = System.IO.File.ReadAllBytes(path);
+        int frames = (b.Length - 80) / 6, first = 0, holes = 0, most = 0;
+        Func<int, int> at = i => Math.Abs((b[80 + i * 6] << 8 | b[81 + i * 6] << 16 | b[82 + i * 6] << 24) >> 8);
+        while (first < frames && at(first) == 0) first++;
+        for (int i = first; i < Math.Min(frames, first + 19200); ) {
+            int end = i;
+            while (end < frames && at(end) == 0) end++;
+            if (end - i >= 48) {
+                holes++;
+                most = Math.Max(most, Math.Max(at(i - 1), end < frames ? at(end) : 0));
+            }
+            i = Math.Max(end, i + 1);
+        }
+        return string.Format("{0} silences, at most {1:0.000} of the tone at their edges", holes, Math.Max(most, at(first)) / (8388608 * Math.Pow(10, db / 20)));
+    }
     // How many of these pixels in a row have the bright accent of a level: more blue than red by so much, and bright.
     public static int Lit(IntPtr h, int x, int y, int w) {
         int n = 0;
@@ -204,17 +222,23 @@ function Cost([string]$what) {
     $p.Refresh()
     $ms = ([Picture]::Cycles($p.Handle) - $cycles) / $perMs
     Say ("      {0,-46} {1,7:0.0} ms of CPU in 10 s | {2,3} threads | {3,4} handles, {4} more than before" -f $what, $ms, $p.Threads.Count, $p.HandleCount, ($p.HandleCount - $handles))
-    [pscustomobject]@{ Ms = $ms; Threads = $p.Threads.Count; Handles = $p.HandleCount }
+    [pscustomobject]@{ Ms = $ms; Threads = $p.Threads.Count; Handles = $p.HandleCount; Steady = $p.Threads.Count -eq $threads }
+}
+# The threads that Windows lends for a moment's work go away again over half a minute, which costs some tenths of a
+# millisecond and is the same without any microphone. This is how it is after that.
+function Cost-AtRest([string]$what) {
+    foreach ($i in 1..5) { $cost = Cost $what; if ($cost.Steady -and $cost.Ms -lt 0.05) { break } }
+    $cost
 }
 $settings = '{ "language": "' + $Language + '", "wheel": { "sectors": ["' + ($sectors -join '", "') + '"] }, "replay": { "folder": "' + $memos.Replace('\', '\\') + '" }, "media": { "player": "Mixbar.Test.Mic" }'
 
 try {
-    $null = Start-Voice 330
+    $null = Start-Voice 480
     Say '-- the panel'
     Start-Mixbar "$settings }"
     Check 'the panel is open and cannot be seen: nobody records' (-not (By-Mixbar)) ((Recorded-By) -replace '\s+', ' ')
-    $still = Cost 'the panel open, the overlay away'
-    Check 'which costs nothing' ($still.Ms -lt 2) ('{0:0.00} ms' -f $still.Ms)
+    $still = Cost-AtRest 'the panel open, the overlay away'
+    Check 'which costs nothing' ($still.Ms -lt 0.05) ('{0:0.00} ms' -f $still.Ms)
     $other = Start-Mine "$Work\programs\record.exe" "file input:$Microphone 14 `"$Work\other.wav`"" 'other'
     Hook 5
     Check 'the overlay is shown' (Wait-For { Seen })
@@ -249,8 +273,8 @@ try {
     Check 'the panel is closed, and nobody records' (Wait-For { -not (By-Mixbar) })
     $off = Cost 'the panel closed, the overlay shown'
     Hook 5
-    $after = Cost 'and the overlay away'
-    Check 'which costs nothing' ($after.Ms -lt 2 -and $after.Threads -le $still.Threads) ('{0:0.00} ms' -f $after.Ms)
+    $after = Cost-AtRest 'and the overlay away'
+    Check 'which costs nothing' ($after.Ms -lt 0.05 -and $after.Threads -le $still.Threads) ('{0:0.00} ms' -f $after.Ms)
     # What draws the overlay is kept from the first time on. What grows with each time would be lost. Opened from the rail:
     # each use of the wheel leaves a thread waiting for the next, up to some number of them.
     $handles = foreach ($i in 1..8) {
@@ -298,6 +322,8 @@ try {
     $said = @(& "$Bin\record.exe" analyse $files[0].FullName --hz 1000 --on 300 --off 200 --mixed) -join '; '
     $level = 'the loudest tenth of a second {0:0.0} dBFS' -f [Wav]::Level($files[0].FullName, 1000, 60)
     Check 'with the tone, as long as it was' (([Wav]::Seconds($files[0].FullName)) -gt 6 -and (Is-Voice "$said; $level")) ("{0:0.0} s; $said; $level" -f [Wav]::Seconds($files[0].FullName))
+    $said = [Picture]::Holes($files[0].FullName, -50)
+    Check 'and what is missing while the microphone wakes up does not click' ($said -match 'at most (0\.0\d+) ') $said
     Choose 'mic.mute'; $null = Wait-For { [Sound]::Muted($Microphone) }
     Choose 'memo'
     Start-Sleep -Milliseconds 800
@@ -330,8 +356,8 @@ try {
     }
     $times = @($times | Sort-Object)
     Check 'the key opens it, in less than 20 ms' ($times[18] -lt 20) ('{0:0.0} ms in the middle of 20, at most {1:0.0}; muted {2:0} ms after the key' -f $times[10], $times[19], $script:tail)
-    $waiting = Cost 'push to talk, the overlay away'
-    Check 'which costs nothing' ($waiting.Ms -lt 2) ('{0:0.00} ms' -f $waiting.Ms)
+    $waiting = Cost-AtRest 'push to talk, no key pressed'
+    Check 'which costs nothing' ($waiting.Ms -lt 0.05) ('{0:0.00} ms' -f $waiting.Ms)
     Key $true; $null = Wait-For { -not [Sound]::Muted($Microphone) }
     Stop-Process -Id $script:mixbar.Id -Force; $script:mixbar.WaitForExit()
     Check 'Mixbar is killed while the key is held: the microphone is open' (-not [Sound]::Muted($Microphone))
@@ -343,6 +369,28 @@ try {
     Run-Mixbar
     Check 'and the next start, without a key, opens it' (Wait-For { -not [Sound]::Muted($Microphone) })
     Stop-Mixbar
+    # The same with a microphone that was muted before: the key opens it, and that it has to be muted again is written first.
+    [Sound]::SetMuted($Microphone, $true)
+    Start-Mixbar ($settings + ', "mic": { "pushToTalk": "f13" } }') ''
+    $clock = [Diagnostics.Stopwatch]::StartNew()
+    Key $true
+    while ([Sound]::Muted($Microphone) -and $clock.ElapsedMilliseconds -lt 2000) { }
+    $first = $clock.Elapsed.TotalMilliseconds
+    Check 'muted before push to talk: the first press writes that down and opens it, in less than 20 ms' ($first -lt 20 -and (Read-Shared "$data\state.json") -match 'muteAgain') ('{0:0.0} ms' -f $first)
+    Stop-Process -Id $script:mixbar.Id -Force; $script:mixbar.WaitForExit()
+    Check 'killed while the key is held: open' (-not [Sound]::Muted($Microphone))
+    Run-Mixbar
+    Check 'the next start mutes it again' (Wait-For { [Sound]::Muted($Microphone) })
+    Key $true; $null = Wait-For { -not [Sound]::Muted($Microphone) }
+    Stop-Process -Id $script:mixbar.Id -Force; $script:mixbar.WaitForExit()
+    Check 'killed once more: open' (-not [Sound]::Muted($Microphone))
+    Set-Content -LiteralPath "$data\settings.json" -Encoding ascii -Value "$settings }"
+    Run-Mixbar
+    Check 'and a start without a key makes it what it was before push to talk: muted' (Wait-For { [Sound]::Muted($Microphone) })
+    Check 'with nothing left to do' (Wait-For { (Read-Shared "$data\state.json") -notmatch 'muteAgain' })
+    Stop-Mixbar
+    Check 'also after Mixbar has gone' ([Sound]::Muted($Microphone))
+    [Sound]::SetMuted($Microphone, $false)
     Start-Mixbar ($settings + ', "mic": { "pushToTalk": "f13" } }') ''
     $null = Wait-For { [Sound]::Muted($Microphone) }
     Stop-Mixbar
