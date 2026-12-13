@@ -87,9 +87,10 @@ std::shared_ptr<const Pixels> FromIcon(HICON icon) {
     return out;
 }
 
-// For a program that came as a package and has no icon in its file. Start has these sizes ready to hand.
+// For a program that came as a package and has no icon in its file, and for one that is only known to Start. Start has
+// these sizes ready to hand.
 std::shared_ptr<const Pixels> FromStart(const std::wstring& path, int size) {
-    const std::wstring id = start::IdOf(path);
+    const std::wstring id = path.starts_with(start::kApps) ? path.substr(std::size(start::kApps) - 1) : start::IdOf(path);
     const HBITMAP bitmap = id.empty() ? nullptr : start::PictureOf(id, BestIconSize({16, 24, 32, 48, 256}, size));
     if (!bitmap) return nullptr;
     std::shared_ptr<const Pixels> out = FromBitmaps(bitmap, nullptr);
@@ -112,7 +113,7 @@ std::shared_ptr<const Pixels> FromFile(const std::wstring& path, int size) {
 }
 
 std::shared_ptr<const Pixels> Read(const std::wstring& path, int size) {
-    std::shared_ptr<const Pixels> pixels = FromFile(path, size);
+    std::shared_ptr<const Pixels> pixels = path.starts_with(start::kApps) ? nullptr : FromFile(path, size);
     if (!pixels) pixels = FromStart(path, size);
     if (!pixels || (pixels->width <= size && pixels->height <= size)) return pixels;
     return std::make_shared<Pixels>(Shrink(*pixels, size, size));

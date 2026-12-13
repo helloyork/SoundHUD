@@ -1,0 +1,254 @@
+// The limit of an output device: what is turned down and when, also when somebody keeps turning it up.
+#include <cmath>
+#include <functional>
+#include <string>
+
+#include "check.h"
+#include "rules/volume_limit.h"
+
+using namespace mixbar;
+using rules::VolumeLimit;
+
+namespace {
+
+// A device whose volume anybody can set, and the rule on it. A change takes `delay` to arrive.
+struct Bench {
+    VolumeLimit limit;
+    DeviceSounds sounds{.devices = {{L"speakers", 0.5f, false}, {L"display", 0.5f, false}}, .current = L"speakers"};
+    double now = 100;
+    double again = 0;  // when it wants to look next; 0: not
+    uint64_t tickets = 0;
+    int turns = 0;
+    int overridden = 0;
+    bool refuses = false;
+    float step = 0;  // the device takes multiples of this only
+
+    float& Volume(size_t i = 0) { return sounds.devices[i].volume; }
+    int Percent(size_t i = 0) { return static_cast<int>(std::lround(Volume(i) * 100)); }
+
+    void Look() {
+        const VolumeLimit::Step s = limit.Look(sounds, now);
+        again = s.again > 0 ? now + s.again : 0;
+        overridden += !s.overridden.empty();
+        if (s.changes.empty()) return;
+        limit.Asked(s, ++tickets);
+        for (const SoundChange& c : s.changes) {
+            ++turns;
+            for (DeviceSound& d : sounds.devices)
+                if (d.id == c.device && !refuses && (!c.from || std::fabs(*c.from - d.volume) < 0.002f))
+                    d.volume = step > 0 ? std::round(*c.volume / step) * step : *c.volume;
+        }
+        sounds.applied = tickets;
+        sounds.failed = refuses;
+        Look();
+    }
+    // Somebody sets the volume.
+    void Set(float volume, size_t i = 0) {
+        Volume(i) = volume;
+        Look();
+    }
+    void Pass(double seconds) {
+        const double end = now + seconds;
+        while (again > 0 && again <= end) {
+            now = again;
+            Look();
+        }
+        now = end;
+    }
+    // Somebody does this so many times a second, for so long. Returns the longest time the device was above `most`.
+    double Insist(const std::function<void()>& what, double times, double seconds, int most) {
+        double above = 0, longest = 0;
+        for (double t = 0; t < seconds; t += 1 / times) {
+            what();
+            Pass(1 / times);
+            above = Percent() > most ? above + 1 / times : 0;
+            longest = std::max(longest, above);
+        }
+        return longest;
+    }
+};
+
+}  // namespace
+
+TEST(WhoeverTurnsADevicePastItsLimitIsUndoneAtOnce) {
+    Bench b;
+    b.limit.Set(L"speakers", 60);
+    b.Look();
+    CHECK(b.Percent() == 50 && b.turns == 0);
+    b.Set(0.6f);
+    CHECK(b.Percent() == 60 && b.turns == 0);
+    b.Set(1.0f);
+    CHECK(b.Percent() == 60 && b.turns == 1 && b.again == 0);
+    // The other one has none.
+    b.Set(1.0f, 1);
+    CHECK(b.Percent(1) == 100 && b.turns == 1);
+    // Down is nobody's business.
+    b.Set(0.2f);
+    CHECK(b.Percent() == 20 && b.turns == 1);
+    CHECK(b.limit.Of(L"speakers") == 60 && b.limit.Of(L"display") == VolumeLimit::kNone);
+}
+
+TEST(WhatIsShownAsTheLimitIsNotAboveIt) {
+    Bench b;
+    b.limit.Set(L"speakers", 60);
+    b.Set(0.604f);  // Windows shows 60
+    CHECK(b.turns == 0);
+    b.Set(0.606f);
+    CHECK(b.turns == 1 && b.Percent() == 60);
+}
+
+TEST(AHundredPercentIsNoLimit) {
+    Bench b;
+    b.limit.Set(L"speakers", 60);
+    b.limit.Set(L"speakers", 100);
+    CHECK(!b.limit.Any() && !b.limit.Busy());
+    b.Set(1.0f);
+    CHECK(b.turns == 0);
+    b.limit.Set(L"speakers", 1);
+    CHECK(b.limit.Of(L"speakers") == VolumeLimit::kLeast);
+}
+
+TEST(AHeldVolumeKeyNeverGetsPastTheLimit) {
+    Bench b;
+    b.limit.Set(L"speakers", 60);
+    b.Set(0.6f);
+    // Windows repeats the key 30 times a second and goes up by 2 % each time.
+    const double above = b.Insist([&] { b.Set(std::min(1.0f, b.Volume() + 0.02f)); }, 30, 60, 60);
+    CHECK(above == 0 && b.overridden == 0);
+    CHECK(b.Percent() == 60);
+}
+
+TEST(ASliderThatIsDraggedPastTheLimitIsHeldForAsLongAsThatTakes) {
+    Bench b;
+    b.limit.Set(L"speakers", 60);
+    b.Set(0.6f);
+    float to = 0.6f;
+    const double above = b.Insist([&] { b.Set(to = std::min(1.0f, to + 0.02f)); }, 60, 1.5, 60);
+    CHECK(above < 0.05 && b.overridden == 0);
+    b.Pass(1);
+    CHECK(b.Percent() == 60 && b.again == 0);
+}
+
+TEST(AProgramThatInsistsIsGivenUpOnAndTheLimitComesBackWhenItStops) {
+    Bench b;
+    b.limit.Set(L"speakers", 40);
+    b.Set(0.4f);
+    b.Insist([&] { b.Set(1.0f); }, 100, 10, 40);
+    const int first = b.turns;
+    CHECK(first < 200);  // some two seconds of it
+    b.Insist([&] { b.Set(1.0f); }, 100, 60, 40);
+    CHECK(b.turns - first <= 10);  // and then hardly any
+    CHECK(b.overridden == 1);      // which is said once
+    b.Pass(11);
+    CHECK(b.Percent() == 40 && b.again == 0);
+    // Much later everything is as at first.
+    b.Pass(60);
+    const int before = b.turns;
+    b.Set(1.0f);
+    CHECK(b.turns == before + 1 && b.Percent() == 40);
+}
+
+TEST(AProgramThatInsistsOnceInAWhileNeverGetsItsWay) {
+    Bench b;
+    b.limit.Set(L"speakers", 40);
+    const double above = b.Insist([&] { b.Set(1.0f); }, 1, 600, 40);
+    CHECK(above == 0 && b.overridden == 0 && b.turns == 600);
+}
+
+TEST(WhatTheDeviceMakesOfTheLimitIsGoodEnough) {
+    Bench b;
+    b.step = 0.05f;
+    b.limit.Set(L"speakers", 63);
+    b.Set(1.0f);
+    CHECK(b.Percent() == 65 && b.turns == 1 && b.again == 0);
+    b.Pass(0.1);
+    b.Set(1.0f);
+    CHECK(b.Percent() == 65 && b.turns == 2);
+    b.Pass(0.1);
+    b.limit.Set(L"speakers", 60);
+    b.Look();
+    CHECK(b.Percent() == 60);
+}
+
+TEST(ADeviceThatCannotBeSetIsAskedOnceForEachVolume) {
+    Bench b;
+    b.refuses = true;
+    b.limit.Set(L"speakers", 40);
+    b.Look();
+    b.Pass(60);
+    CHECK(b.turns == 1 && b.again == 0 && b.overridden == 0);
+    b.Set(0.8f);
+    b.Pass(60);
+    CHECK(b.turns == 2);
+}
+
+TEST(ListsFromBeforeTheLastChangeSayNothing) {
+    Bench b;
+    b.limit.Set(L"speakers", 40);
+    b.Volume() = 1.0f;
+    const VolumeLimit::Step s = b.limit.Look(b.sounds, b.now);
+    CHECK(s.changes.size() == 1 && s.changes[0].from == 1.0f);
+    b.limit.Asked(s, 7);
+    b.now += 1;
+    CHECK(b.limit.Look(b.sounds, b.now).changes.empty());  // it is still on its way
+    b.sounds.applied = 7;
+    b.Volume() = 0.4f;
+    CHECK(b.limit.Look(b.sounds, b.now).changes.empty());
+}
+
+TEST(WhileTheLimitIsMovedItGivesBackWhatItTook) {
+    Bench b;
+    b.Volume() = 0.9f;
+    b.limit.SetTrying(true);
+    for (const int percent : {80, 60, 30}) {
+        b.limit.Set(L"speakers", percent);
+        b.Look();
+        b.Pass(0.1);
+        CHECK(b.Percent() == percent);
+    }
+    b.limit.Set(L"speakers", 70);
+    b.Look();
+    CHECK(b.Percent() == 70);
+    b.limit.Set(L"speakers", 100);
+    CHECK(b.limit.Busy());  // there is something to give back
+    b.Look();
+    CHECK(b.Percent() == 90 && !b.limit.Busy());
+}
+
+TEST(WhatSomebodyHasSetSinceIsNotTakenBack) {
+    Bench b;
+    b.Volume() = 0.9f;
+    b.limit.SetTrying(true);
+    b.limit.Set(L"speakers", 60);
+    b.Look();
+    b.Set(0.3f);
+    b.limit.Set(L"speakers", 100);
+    b.Look();
+    CHECK(b.Percent() == 30);
+    // Nor what somebody turned up while the limit was there: that was not the limit's doing.
+    b.limit.Set(L"speakers", 60);
+    b.Look();
+    b.Set(1.0f);
+    CHECK(b.Percent() == 60);
+    b.limit.Set(L"speakers", 100);
+    b.Look();
+    CHECK(b.Percent() == 60);
+}
+
+TEST(ALimitThatIsRaisedLaterGivesNothingBack) {
+    Bench b;
+    b.Volume() = 0.9f;
+    b.limit.SetTrying(true);
+    b.limit.Set(L"speakers", 60);
+    b.Look();
+    b.limit.SetTrying(false);
+    b.limit.Set(L"speakers", 100);
+    b.Look();
+    CHECK(b.Percent() == 60 && !b.limit.Busy());
+}
+
+TEST(TheFirstLimitIsWhatTheDeviceIsSetToWithinReason) {
+    CHECK(rules::FirstLimit(65) == 65);
+    CHECK(rules::FirstLimit(10) == 50);
+    CHECK(rules::FirstLimit(100) == 80);
+}

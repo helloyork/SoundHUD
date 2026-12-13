@@ -54,5 +54,7 @@ bool MayChangeDefaultMicrophone();
 bool MayChangeProgram(const std::wstring& name, bool limited);
 // Whether this player may be told something. Those of checks have ids that begin with "Mixbar.Test.".
 bool MayCommandPlayer(const std::wstring& id);
+// Whether the settings that Windows has for the notifications of apps may be changed.
+bool MayChangeNotifications();
 
 }  // namespace mixbar

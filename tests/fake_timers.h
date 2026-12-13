@@ -60,7 +60,10 @@ public:
     size_t Alarms() const {
         return std::count_if(alarms_.begin(), alarms_.end(), [](const auto& a) { return !a.expired(); });
     }
-    bool Watched() const { return !watcher_.expired(); }
+    bool Watched() const { return Watchers() > 0; }
+    size_t Watchers() const {
+        return std::count_if(watchers_.begin(), watchers_.end(), [](const auto& w) { return !w.expired(); });
+    }
 
     // ---- time
 
@@ -95,7 +98,9 @@ public:
         while (!jobs_.empty() || news_) {
             for (const auto& [changes, ticket] : std::exchange(jobs_, {})) Carry(changes, ticket);
             news_ = false;
-            if (const auto changed = watcher_.lock()) (*changed)(Read());
+            const auto everybody = watchers_;
+            for (const auto& weak : everybody)
+                if (const auto changed = weak.lock()) (*changed)(Read());
         }
     }
     void Tell() { news_ = true; }
@@ -113,7 +118,8 @@ public:
     std::shared_ptr<void> After(double seconds, std::function<void()> then) override { return Keep({awake + seconds, false, std::move(then)}); }
     std::shared_ptr<void> Watch(std::function<void(const Sounds&)> changed) override {
         const auto watcher = std::make_shared<std::function<void(const Sounds&)>>(std::move(changed));
-        watcher_ = watcher;
+        std::erase_if(watchers_, [](const auto& w) { return w.expired(); });
+        watchers_.push_back(watcher);
         Tell();
         return watcher;
     }
@@ -160,7 +166,7 @@ private:
     }
 
     std::vector<std::weak_ptr<Alarm>> alarms_;
-    std::weak_ptr<std::function<void(const Sounds&)>> watcher_;
+    std::vector<std::weak_ptr<std::function<void(const Sounds&)>>> watchers_;  // several features may each think it theirs
     std::vector<std::pair<std::vector<Change>, uint64_t>> jobs_;
     uint64_t tickets_ = 0, applied_ = 0;
     bool failed_ = false, news_ = false;

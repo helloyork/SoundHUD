@@ -78,4 +78,6 @@ bool MayCommandPlayer(const std::wstring& id) {
     return g_reach == Reach::Everything || id.starts_with(kTestPlayers) || Refuse(L"what " + id + L" plays");
 }
 
+bool MayChangeNotifications() { return g_reach == Reach::Everything || Refuse(L"the sounds of notifications"); }
+
 }  // namespace mixbar
