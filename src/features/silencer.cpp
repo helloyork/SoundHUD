@@ -18,17 +18,6 @@ constexpr wchar_t kGroups[] = L"ab";      // in settings.json
 // hangs, and then the next start does it.
 constexpr DWORD kExitMs = 2000;
 
-// A file on a drive that is not there at the moment may come back with it, and so may one that cannot be looked at. The
-// path is from state.json, which is the user's (core/as_user.h).
-bool MayExist(const std::wstring& path) {
-    const as_user::Scope user;
-    if (!user) return true;
-    if (GetFileAttributesW(path.c_str()) != INVALID_FILE_ATTRIBUTES) return true;
-    const DWORD error = GetLastError();
-    if (error != ERROR_FILE_NOT_FOUND && error != ERROR_PATH_NOT_FOUND) return true;
-    return GetFileAttributesW(path.substr(0, 3).c_str()) == INVALID_FILE_ATTRIBUTES;
-}
-
 // " mute Music (12), Chat (34)"
 std::wstring Summary(const std::vector<audio::Change>& changes, const std::vector<audio::Session>& sessions) {
     std::wstring mute, unmute;
@@ -76,7 +65,7 @@ Silencer::Silencer(Services& services, std::shared_ptr<audio::Sessions> sessions
     rules_.SetGroups(AbGroups::Read(services_.settings.Root()[kGroups]));
     Tell();
     if (!services_.state.Root().Find(kSection)) return;
-    rules_.Load(services_.state.Root()[kSection], exists ? exists : MayExist);
+    rules_.Load(services_.state.Root()[kSection], exists ? exists : as_user::MayExist);
     Store();  // without what Load dropped
     if (!rules_.Owes()) return;
     Log(L"solo: %zu sessions are still to be put back from an earlier run", rules_.Records());
@@ -394,6 +383,73 @@ bool Silencer::Act(const audio::Listing& l, const std::function<void()>& refuse)
 bool Silencer::Store() {
     services_.state.Section(kSection) = rules_.Save();
     return services_.state.Save();
+}
+
+// ---------------------------------------------------------------- what lies underneath
+
+void Silencer::Uncover(audio::Listing* l) const {
+    bool other = false;
+    for (audio::Session& s : l->sessions)
+        if (rules_.Raised(s)) s.muted = other = true;
+    if (other) l->programs = audio::GroupByProgram(l->sessions);
+}
+
+void Silencer::KeepUnderneath(std::vector<audio::Change>* changes) {
+    bool kept = false;
+    for (audio::Change& c : *changes)
+        if (c.muted && rules_.MuteUnderneath(c.instance, *c.muted)) c.muted.reset(), kept = true;
+    std::erase_if(*changes, [](const audio::Change& c) { return !c.muted && !c.volume; });
+    if (kept) Store();
+}
+
+namespace {
+
+class UnderneathAb : public audio::Sessions {
+public:
+    UnderneathAb(std::weak_ptr<Silencer> silencer, std::shared_ptr<audio::Sessions> sessions)
+        : silencer_(std::move(silencer)), sessions_(std::move(sessions)) {}
+
+    void Read(HWND front, Handler done) override { sessions_->Read(front, Uncovered(std::move(done))); }
+    // Also when nothing is left of it: whoever asks waits for a list with the ticket in it.
+    uint64_t Apply(std::vector<audio::Change> changes, Handler done) override {
+        if (const auto silencer = silencer_.lock()) silencer->KeepUnderneath(&changes);
+        return sessions_->Apply(std::move(changes), Uncovered(std::move(done)));
+    }
+    std::optional<audio::Listing> ApplyAndWait(std::vector<audio::Change> changes, DWORD ms) override {
+        const auto silencer = silencer_.lock();
+        if (silencer) silencer->KeepUnderneath(&changes);
+        std::optional<audio::Listing> l = sessions_->ApplyAndWait(std::move(changes), ms);
+        if (l && silencer) silencer->Uncover(&*l);
+        return l;
+    }
+    std::unique_ptr<audio::Subscription> Subscribe(Handler changed) override { return sessions_->Subscribe(Uncovered(std::move(changed))); }
+    std::unique_ptr<audio::Subscription> SubscribeLevels(std::function<void(const audio::Levels&)> heard) override {
+        return sessions_->SubscribeLevels(std::move(heard));
+    }
+    std::unique_ptr<audio::Subscription> WhenProcessEnds(DWORD pid, std::function<void()> ended) override {
+        return sessions_->WhenProcessEnds(pid, std::move(ended));
+    }
+
+private:
+    Handler Uncovered(Handler handler) const {
+        if (!handler) return {};
+        return [silencer = silencer_, handler = std::move(handler)](const audio::Listing& l) {
+            const auto there = silencer.lock();
+            if (!there) return handler(l);
+            audio::Listing uncovered = l;
+            there->Uncover(&uncovered);
+            handler(uncovered);
+        };
+    }
+
+    const std::weak_ptr<Silencer> silencer_;
+    const std::shared_ptr<audio::Sessions> sessions_;
+};
+
+}  // namespace
+
+std::shared_ptr<audio::Sessions> Underneath(const std::shared_ptr<Silencer>& silencer, std::shared_ptr<audio::Sessions> sessions) {
+    return std::make_shared<UnderneathAb>(silencer, std::move(sessions));
 }
 
 }  // namespace mixbar

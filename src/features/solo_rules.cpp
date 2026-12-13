@@ -142,6 +142,16 @@ void SoloRules::Forget(const std::function<bool(const Record&)>& which) {
         if (RecordedSibling(r.identifier)) theirs_[r.instance] = r.identifier;
 }
 
+bool SoloRules::MuteUnderneath(const std::wstring& instance, bool muted) {
+    Record* own = RecordOf(instance);
+    // Once A/B is over there is only what is still to be muted again.
+    if (!own || !(own->wasMuted || (active_ && groups_.Of(own->program)))) return false;
+    own->wasMuted = muted;
+    own->byHand = false;
+    own->changed = true;  // until the next list says otherwise
+    return true;
+}
+
 // ---------------------------------------------------------------- one list
 
 std::vector<Change> SoloRules::Step(const std::vector<Session>& sessions, const std::set<std::wstring>& asked) {

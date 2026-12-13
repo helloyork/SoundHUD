@@ -4,6 +4,7 @@
 #include "audio/device_format.h"
 #include "audio/sessions.h"
 #include "core/tr.h"
+#include "features/ab.h"
 #include "features/media.h"
 #include "features/memo.h"
 #include "features/mic_test.h"
@@ -23,6 +24,7 @@
 #include "features/panels/who_panel.h"
 #include "features/replay.h"
 #include "features/scenes.h"
+#include "features/silencer.h"
 #include "features/solo.h"
 #include "features/timers.h"
 #include "features/timers_system.h"
@@ -77,7 +79,9 @@ void RegisterFeatures(Services& services, Actions& actions, Panels& panels, cons
     const MicrophoneParts microphone = RegisterMicrophone(services, actions);
     const std::shared_ptr<MicTest> test = RegisterMicTest(services, actions, microphone.microphone);
     RegisterMemo(services, actions, microphone.microphone);
-    const std::shared_ptr<SoloStatus> solo = RegisterSolo(services, actions, sessions);
+    const auto silencer = std::make_shared<Silencer>(services, sessions);
+    const std::shared_ptr<SoloStatus> solo = RegisterSolo(actions, silencer);
+    const std::shared_ptr<AbStatus> ab = RegisterAb(services, actions, sessions, silencer);
     const std::shared_ptr<rules::Rules> rules = MakeRules(services, sessions);
     panels.Add(MakeVolumePanel(services, rules->ByHand(), solo, outputs, audio::WindowsRoutes()));
     panels.Add(MakeOutputPanel(services, outputs, audio::WindowsFormats()));
@@ -86,8 +90,8 @@ void RegisterFeatures(Services& services, Actions& actions, Panels& panels, cons
     const std::shared_ptr<Timers> timers = RegisterTimers(services, actions, sessions);
     panels.Add(MakeTimersPanel(services, timers));
     panels.Add(MakeScenesPanel(services, RegisterScenes(services, actions,
-                                                        {.sessions = rules->ForNow(),
-                                                         .forGood = rules->ByHand(),
+                                                        {.sessions = Underneath(silencer, rules->ForNow()),
+                                                         .forGood = Underneath(silencer, rules->ByHand()),
                                                          .system = WindowsTimersSystem(),
                                                          .outputs = outputs,
                                                          .microphone = microphone,

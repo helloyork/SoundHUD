@@ -74,6 +74,12 @@ public:
     // Whether a session is muted because of us, and by nobody else.
     bool Silenced(const audio::Session& s) const { return s.muted && OwedTo(s) == Owed::Unmute; }
 
+    // Whether it is heard because of us, although it was muted: that comes back with the end of A/B.
+    bool Raised(const audio::Session& s) const { return !s.muted && OwedTo(s) == Owed::Mute; }
+    // Changes how a session was before, where A/B has its hands on it: it is heard or silent as ever, and gets this when A/B
+    // ends. False if A/B has nothing to do with it.
+    bool MuteUnderneath(const std::wstring& instance, bool muted);
+
     // What to change now, the mutes first. Records of what it changes exist before it returns: store them (Save) before
     // carrying the changes out, so that a crash in between loses nothing. `asked` are the instances that are in the list as
     // they will be, because a change that was asked for has not been carried out yet: nothing is settled by those.

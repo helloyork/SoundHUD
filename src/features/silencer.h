@@ -42,6 +42,11 @@ public:
     // Solo: on for the program in front, or off.
     void ToggleSolo(HWND foreground);
 
+    // For Underneath. Mutes those in the list whom A/B lets be heard although they were muted; and takes the mutes of
+    // whoever is in one of its groups out of `changes`, for when it is over.
+    void Uncover(audio::Listing* l) const;
+    void KeepUnderneath(std::vector<audio::Change>* changes);
+
 private:
     // ---- SoloStatus::Control
 
@@ -98,5 +103,12 @@ private:
     std::map<DWORD, std::unique_ptr<audio::Subscription>> groupEnds_;
     std::wstring heard_;
 };
+
+// The same sessions for whoever sets mutes that A/B lies on top of, as a scene does. An app that is heard only because its
+// group is on is muted there, as it was; who is silent because of A/B is told by SoloStatus::Silenced. And what they change
+// about the mutes of the two groups is heard when A/B is over: those are A/B's as long as it is on. Without this, what a
+// scene has muted and A/B lets be heard would look to the scene as if its user had unmuted it, and would stay muted in the
+// end.
+std::shared_ptr<audio::Sessions> Underneath(const std::shared_ptr<Silencer>& silencer, std::shared_ptr<audio::Sessions> sessions);
 
 }  // namespace mixbar

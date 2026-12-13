@@ -104,6 +104,136 @@ TEST(NobodyIsHeardBesideSoloWhileASceneChangesTheDevice) {
     for (const Moment& m : b.at.moments) CHECK(m.Loudness(kMusic) == 0 && m.Loudness(kChat) == 0);
 }
 
+// ---------------------------------------------------------------- A/B
+
+namespace {
+
+// The music is in A and the chat in B; the game is in neither.
+struct AbBeside : Bench {
+    AbBeside() {
+        at.ab->Put({L"music", kMusic}, AbGroup::A);
+        at.ab->Put({L"chat", kChat}, AbGroup::B);
+    }
+    void Hear(AbGroup group) {
+        at.ab->SwitchTo(group, kWindow);
+        at.Run();
+        CHECK(at.ab->Active() == group);
+    }
+    void AbOff() {
+        at.ab->TurnOff(kWindow);
+        at.Run();
+        CHECK(!at.ab->Active());
+        for (const audio::Session& s : at.sessions->world) CHECK(!at.solo->Silenced(s));  // nobody is, as soon as it is over
+    }
+    bool AllOver() const { return OwesNothing() && at.File().find("\"session\"") == std::string::npos; }
+};
+
+}  // namespace
+
+// Nobody of the silent group is heard because of a scene, and whoever is in the other group is, whatever the scene says:
+// "quiet" mutes the chat. Afterwards everything is as before, whichever of the two has gone first.
+TEST(ASceneComesAndGoesUnderAb) {
+    for (const wchar_t* scene : {L"quiet", L"night", L"party"}) {
+        for (const AbGroup group : {AbGroup::A, AbGroup::B}) {
+            for (const bool abLast : {true, false}) {
+                AbBeside b;
+                const Moment before = b.at.Now();
+                b.Hear(group);
+                b.at.noting = true;
+                b.Go(scene);
+                const bool music = group == AbGroup::A;
+                CHECK(b.at.Now().Loudness(music ? kMusic : kChat) > 0);
+                if (abLast) b.Off();
+                for (const Moment& m : b.at.moments) CHECK(m.Loudness(music ? kChat : kMusic) == 0);
+                b.at.noting = false;
+                b.AbOff();
+                if (!abLast) {
+                    const Moment with = b.at.Now();
+                    CHECK(b.Of(3).muted == (std::wstring(scene) == L"quiet"));
+                    b.Off();
+                    b.Go(scene);
+                    CHECK(Same(with, b.at.Now()));  // as it is without A/B
+                    b.Off();
+                }
+                CHECK(Same(before, b.at.Now()) && b.AllOver());
+                CHECK(b.at.sessions->Subscribers() == 0);
+            }
+        }
+    }
+}
+
+// A scene has muted the chat, and then A/B takes that over: the chat is heard with its group, and that is nobody's wish
+// against the scene. The scene goes while the chat is heard, while it is silent, and after A/B.
+TEST(AMuteOfASceneIsTakenOverByAbForAWhile) {
+    for (const int goes : {0, 1, 2}) {
+        AbBeside b;
+        const Moment before = b.at.Now();
+        b.Go(L"quiet");
+        const Moment quiet = b.at.Now();
+        CHECK(b.Of(3).muted);
+        b.Hear(AbGroup::B);
+        CHECK(!b.Of(3).muted && b.Of(2).muted);
+        b.Hear(AbGroup::A);
+        if (goes == 1) b.Off();
+        CHECK(b.Of(3).muted && !b.Of(2).muted);
+        b.Hear(AbGroup::B);
+        if (goes == 0) b.Off();
+        CHECK(!b.Of(3).muted && b.Of(2).muted);
+        b.AbOff();
+        if (goes == 2) {
+            CHECK(Same(quiet, b.at.Now()));
+            b.Off();
+        }
+        CHECK(Same(before, b.at.Now()) && b.AllOver());
+    }
+}
+
+// The same where nobody is silent, because nobody of the other group runs: then a scene does not wait for anything.
+TEST(AMuteOfASceneUnderAbWithNobodySilent) {
+    AbBeside b;
+    b.at.ab->Put({L"music", kMusic}, std::nullopt);
+    b.at.ab->Put({L"other", L"C:\\other.exe"}, AbGroup::A);
+    const Moment before = b.at.Now();
+    b.Go(L"quiet");
+    b.Hear(AbGroup::B);
+    CHECK(!b.Of(3).muted);
+    b.Off();
+    CHECK(!b.Of(3).muted);
+    b.Go(L"quiet");
+    CHECK(!b.Of(3).muted);
+    b.AbOff();
+    CHECK(b.Of(3).muted);
+    b.Off();
+    CHECK(Same(before, b.at.Now()) && b.AllOver());
+}
+
+// Mixbar is killed at any moment: A/B ends then, and the scene does not.
+TEST(KilledWhileASceneAndAbAreOn) {
+    std::vector<Moment> moments;
+    Moment before;
+    {
+        AbBeside b;
+        before = b.at.Now();
+        b.at.noting = true;
+        b.Go(L"quiet");
+        b.Hear(AbGroup::B);
+        b.Hear(AbGroup::A);
+        b.Hear(AbGroup::B);
+        b.Off();
+        b.Go(L"quiet");
+        b.AbOff();
+        moments = b.at.moments;
+    }
+    CHECK(moments.size() > 10);
+    for (const Moment& m : moments) {
+        AbBeside b;
+        b.at.CrashedAt(m);
+        b.at.Start();
+        if (!b.scenes().On().empty()) b.Off();
+        CHECK(Same(before, b.at.Now()) && b.AllOver());
+    }
+}
+
 // ---------------------------------------------------------------- the timers
 
 TEST(ATimedMuteGoesOnThroughAScene) {
