@@ -79,10 +79,11 @@ public:
 private:
     static constexpr int kTaps = 32, kPhases = 256;
 
+    void Allow(double passed);
     Frame At(double position) const;
     void Render(double& position, double step, Frame* out, size_t count) const;
 
-    const double inRate_, outRate_;
+    const double inRate_, outRate_, inPeriod_;
     std::vector<float> filter_;  // kPhases + 1 rows of kTaps
 
     // What has been recorded and is still needed. Positions count input frames from the first ever written.
@@ -97,6 +98,7 @@ private:
     int late_ = 0;          // how many times in a row it was far too late
     double leastLate_ = 0;  // and by how much at least
     Habit lateness_;        // how old the newest sound is at worst when some is needed, and by how much that is too early
+    double allowed_;        // how old it may get before there is a gap, if the delay is what it should be
     double ahead_ = 0;      // how much waits at the device after a piece has been read
     double oldest_ = 0;     // and how old the newest has become so far
     int64_t seen_ = 0;      // `end_` when last read

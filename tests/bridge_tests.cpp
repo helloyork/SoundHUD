@@ -283,3 +283,24 @@ TEST(BridgeStandsTwoVirtualDevices) {
     CHECK(least > 0.05 && most < 0.075);  // 30 ms of one, 20 of the other, 10 for both at once
     if (bridge.Gaps() != gaps || most >= 0.075) std::printf("    %d gaps in a minute, %d in ten; %.1f to %.1f ms\n", gaps, bridge.Gaps(), least * 1000, most * 1000);
 }
+
+TEST(BridgeExpectsMoreOfAnIrregularDevice) {
+    // As measured with a virtual microphone: three pieces at once, every 30 ms. After a while one heap comes 4 ms later than
+    // any before, and again some seconds later. A device that has shown how irregular it is gets the room for that beforehand,
+    // and it costs no more delay afterwards.
+    Bridge bridge(48000, 48000, 0.01);
+    const std::vector<Frame> loud(480, Frame{0.5f, 0.5f});
+    std::vector<Frame> out(120);  // 2.5 ms, so that it matters when within a piece a heap comes
+    const auto ticks = [](double ms) { return 1000 * kSecond + static_cast<Ticks>(ms * (kSecond / 1000)); };
+    int heap = 1, before = 0;
+    double usual = 0;
+    for (int i = 1; i < 16000; ++i) {
+        const double now = 2.5 * i;
+        for (; 30 * heap + (heap > 600 && heap % 100 == 0 ? 5 : 1) <= now; ++heap)
+            for (int k = 3; k; --k) bridge.Write(ticks(30 * heap - 10 * k), loud.data(), loud.size());
+        bridge.Read(ticks(now), 0, out.data(), out.size());
+        if (heap == 600) before = bridge.Gaps(), usual = bridge.Wanted();
+    }
+    CHECK(before == 1);  // the first heap, which could not be known
+    CHECK(bridge.Gaps() == before && bridge.Jumps() == 0 && std::abs(bridge.Wanted() - usual) < 1e-6);
+}

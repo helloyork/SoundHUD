@@ -8,8 +8,9 @@ namespace mixbar::audio {
 
 namespace {
 
-// Kept between what is needed next and what has come, for threads that wake up late by a little and times that waver.
-constexpr double kMargin = 0.002;
+// Kept between what is needed next and what has come, for threads that wake up late by a little and times that waver. A device
+// that is now and then later than by one piece will be later still some other time: it gets a part of that on top.
+constexpr double kMargin = 0.002, kMoreMargin = 0.25;
 // When the newest sound there is is older than this, that is no habit of the device's: it has stood still. And no output is
 // given more than this in advance.
 constexpr double kMostLateness = 0.06, kMostTaken = 0.06;
@@ -58,7 +59,8 @@ double Supply::Wanted(double passed, double queued) {
     return left_ = std::max(taken_.Most() + kSpare, queued);
 }
 
-Bridge::Bridge(int inRate, int outRate, double inPeriod) : inRate_(inRate), outRate_(outRate), lateness_(inPeriod) {
+Bridge::Bridge(int inRate, int outRate, double inPeriod)
+    : inRate_(inRate), outRate_(outRate), inPeriod_(inPeriod), lateness_(inPeriod), allowed_(inPeriod + kMargin) {
     held_.resize(static_cast<size_t>(inRate));  // a second
     // A low pass at the lower of the two limits, cut to kTaps with a Kaiser window; a row for each of kPhases places
     // between two input frames. Places in between are interpolated.
@@ -80,7 +82,15 @@ Bridge::Bridge(int inRate, int outRate, double inPeriod) : inRate_(inRate), outR
     }
 }
 
-double Bridge::Wanted() const { return ahead_ + lateness_.Most() + kMargin + kTaps / 2 / inRate_; }
+double Bridge::Wanted() const { return ahead_ + allowed_ + kTaps / 2 / inRate_; }
+
+void Bridge::Allow(double passed) {
+    lateness_.Pass(passed);
+    const double most = lateness_.Most(), good = most + kMargin + (most - inPeriod_) * kMoreMargin;
+    // It stays as it is until the margin is used up, so that the delay does not creep up with each record.
+    if (most + kMargin > allowed_) allowed_ = good;
+    else if (allowed_ > good) allowed_ = std::max(allowed_ - kForget * passed, good);
+}
 
 void Bridge::Write(Ticks at, const Frame* frames, size_t count) {
     const int64_t room = static_cast<int64_t>(held_.size());
@@ -125,7 +135,7 @@ void Bridge::Read(Ticks now, size_t queued, Frame* out, size_t count) {
     // usual needs the next piece sooner: it counts as if the sound were older by that much.
     const double age = newest + (flowing_ ? std::max(delay_ - is, 0.0) : 0);
     if (end_ != seen_ && oldest_ <= kMostLateness) lateness_.Saw(oldest_);
-    lateness_.Pass(passed);
+    Allow(passed);
     oldest_ = end_ != seen_ ? age : std::max(oldest_, age);
     seen_ = end_;
 
