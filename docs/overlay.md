@@ -30,7 +30,7 @@ Sound history, Live sources and Replay buffer listen only while their panel is o
 
 ## Rules
 
-Every rule is off at first, and can be switched on and off at any time; what it has done by then stays as it is.
+The rules are off at first, and can be switched on and off at any time; what one has done by then stays as it is.
 
 - **Volume limit**: the output device gets no louder than this, whoever turns it up: the volume keys, Windows or an app. The limit is for the current device, whose icon is beside the name, and each device has its own. At 100% there is none. While the panel is open, raising the limit gives back what it took.
 - **Volume key notice**: the volume keys show a notice of Mixbar's, with the device, a bar and the percentage, in place of the one Windows has. A press changes the volume by 2%, and by 1% while Shift is held. Holding a key goes on.
