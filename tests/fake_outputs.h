@@ -17,6 +17,7 @@ public:
     std::vector<std::wstring> switchedTo;
     bool refuse = false;  // the system says no
     bool wait = false;    // keep work back until Finish
+    std::function<void(const std::wstring& id, unsigned roles)> beforeSwitch, afterSwitch;
 
     // The devices in their order, with `current` as the default for everything, or for everything but calls.
     void Set(List_ list, const std::wstring& current, const std::wstring& calls = {}) {
@@ -46,11 +47,13 @@ public:
         return watcher;  // the first list comes with the next Tell, as it comes later in the real one
     }
     List_ List() override { return devices; }
-    mixbar::audio::SwitchResult MakeDefault(const std::wstring& id) override {
+    mixbar::audio::SwitchResult MakeDefault(const std::wstring& id, unsigned roles) override {
         switchedTo.push_back(id);
         if (refuse) return {0, E_FAIL};
-        MakeCurrent(id, id);
-        return {mixbar::audio::kAllRoles, S_OK};
+        if (beforeSwitch) beforeSwitch(id, roles);
+        for (mixbar::audio::OutputDevice& d : devices) d.roles = d.id == id ? d.roles | roles : d.roles & ~roles;
+        if (afterSwitch) afterSwitch(id, roles);
+        return {roles, S_OK};
     }
     void Run(std::function<void()> work) override {
         if (wait) work_.push_back(std::move(work));

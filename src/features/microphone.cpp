@@ -37,7 +37,7 @@ public:
         return std::make_shared<audio::InputWatch>(std::move(changed));
     }
     audio::OutputList List() override { return audio::ListInputs(); }
-    audio::SwitchResult MakeDefault(const std::wstring& id) override { return audio::SetDefaultInput(id); }
+    audio::SwitchResult MakeDefault(const std::wstring& id, unsigned roles) override { return audio::SetDefaultInput(id, roles); }
     void Run(std::function<void()> work) override { audio::RunInBackground(std::move(work)); }
 };
 
