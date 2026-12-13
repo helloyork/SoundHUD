@@ -8,28 +8,16 @@
 #include <functional>
 #include <memory>
 
-#include "audio/capture.h"
 #include "audio/sessions.h"
+#include "features/hearing.h"
 #include "widgets/widget.h"
 
 namespace mixbar::widgets {
 
-// Somebody who listens to a source: audio::Capture, except in tests.
-class Ear {
-public:
-    virtual ~Ear() = default;
-    virtual const audio::CaptureState& State() const = 0;
-    virtual std::shared_ptr<const audio::Ring> Sound() const = 0;
-};
+using mixbar::Ear;
+using mixbar::Hearing;
 
-struct Hearing {
-    // `changed` is called on the UI thread when the State is another one, and may destroy the Ear.
-    std::function<std::unique_ptr<Ear>(const audio::CaptureSource& source, std::function<void()> changed)> listen;
-    std::function<audio::Ticks()> now;
-
-    static Hearing Real();
-};
-
-std::unique_ptr<WidgetType> MakeWaveform(std::shared_ptr<audio::Sessions> sessions, Hearing hearing = Hearing::Real());
+// The view reads a little at a time. Two seconds are for when it was held up.
+std::unique_ptr<WidgetType> MakeWaveform(std::shared_ptr<audio::Sessions> sessions, Hearing hearing = Hearing::Real(2));
 
 }  // namespace mixbar::widgets

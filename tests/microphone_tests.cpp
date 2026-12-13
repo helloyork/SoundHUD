@@ -6,6 +6,7 @@
 
 #include "check.h"
 #include "core/tr.h"
+#include "fake_keyboard.h"
 #include "fake_sessions.h"
 #include "microphone_at.h"
 #include "posted.h"
@@ -34,10 +35,7 @@ struct Bench {
         watch.reset();
         at.Exit();
         // Nothing stays registered with Windows.
-        CHECK(HandleUntil([&] {
-            ui_thread::Post([] {});
-            return at.mics->Registered() == 0;
-        }));
+        CHECK(LookUntil([&] { return at.mics->Registered() == 0; }));
         settings.Finish();
     }
     // Mixbar runs, and somebody looks.
@@ -99,10 +97,7 @@ TEST(MicrophoneMutesWithoutAnybodyLooking) {
     // Now it has to be known should somebody open it.
     b.at.mics->ByHand(L"headset", false);
     CHECK(HandleUntil([&] { return b.notices.shown.size() == 2; }) && b.Said(L"已取消静音", Tone::Plain) && b.Heard());
-    CHECK(HandleUntil([&] {
-        ui_thread::Post([] {});
-        return b.at.mics->Registered() == 0;
-    }));
+    CHECK(LookUntil([&] { return b.at.mics->Registered() == 0; }));
 }
 
 TEST(MicrophoneThatIsNotThereIsSaid) {
@@ -394,10 +389,7 @@ TEST(PushToTalkWithAnotherDeviceWhileTheKeyIsHeld) {
     // The headset is unplugged while somebody speaks, and Windows goes on with the other.
     b.at.mics->all.at(L"desk").main = true;
     b.at.mics->Plug(L"headset", false);
-    CHECK(HandleUntil([&] {
-        ui_thread::Post([] {});
-        return b.Heard(L"desk");
-    }));
+    CHECK(LookUntil([&] { return b.Heard(L"desk"); }));
     CHECK(b.at.Now() == State::Talking);
     b.keyboard.Release(kKey);
     b.Wait(0.21);
@@ -405,10 +397,7 @@ TEST(PushToTalkWithAnotherDeviceWhileTheKeyIsHeld) {
     // One that comes is muted as well, also the headset as it comes back.
     (*b.at.mics)[L"headset"].muted = false;
     b.at.mics->Plug(L"headset", true);
-    CHECK(HandleUntil([&] {
-        ui_thread::Post([] {});
-        return !b.Heard();
-    }));
+    CHECK(LookUntil([&] { return !b.Heard(); }));
     b.watch.reset();
     b.at.Exit();
     CHECK(b.Heard() && !b.Heard(L"desk"));
@@ -463,10 +452,7 @@ TEST(WithoutPushToTalkNothingIsAskedOfTheKeyboardOrOfWindows) {
     b.at.microphone->SetTalkKey(kKey);
     CHECK(b.at.Until(State::Waiting) && b.keyboard.requests == 1);
     b.at.microphone->SetTalkKey(0);
-    CHECK(HandleUntil([&] {
-        ui_thread::Post([] {});
-        return b.at.mics->Registered() == 0;
-    }));
+    CHECK(LookUntil([&] { return b.at.mics->Registered() == 0; }));
     CHECK(b.keyboard.requests == 2 && b.at.clock->Alarms() == 0 && b.Heard());
 }
 

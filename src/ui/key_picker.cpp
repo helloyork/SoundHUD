@@ -16,7 +16,7 @@ namespace {
 constexpr wchar_t kCancel = 0xE711;
 constexpr float kTextLeft = 12, kTextRight = 34;  // round the text; the button is in the room on the right
 constexpr float kClear = 28;
-constexpr double kSameClick = 0.1;
+constexpr double kSameClick = 0.1, kRefusal = 1.5;
 
 }  // namespace
 
@@ -55,14 +55,20 @@ void KeyPicker::SetKey(uint32_t key) {
 
 // What it says, and whether there is something to take away.
 void KeyPicker::Show() {
-    text_ = TextBlock(Asking() ? Tr(Str::PressAKey) : key_ ? KeyText(key_) : Tr(Str::NoKey), TextStyle::Body);
+    text_ = TextBlock(Asking() ? Tr(refused_ ? Str::KeyNotAvailable : Str::PressAKey) : key_ ? KeyText(key_) : Tr(Str::NoKey), TextStyle::Body);
     clear_->SetVisible(key_ && !Asking());
     Invalidate();
     InvalidateLayout();
 }
 
+void KeyPicker::Forget() {
+    if (Scene* scene = GetScene()) scene->Cancel(refused_);
+    refused_ = 0;
+}
+
 void KeyPicker::Ask() {
     if (!pick) return;
+    Forget();
     asking_ = pick([this](uint32_t key) { Answer(key); });
     Show();
 }
@@ -70,6 +76,17 @@ void KeyPicker::Ask() {
 void KeyPicker::Answer(uint32_t key) {
     KeepRemoved keep;  // this comes from outside of the scene, and onChange may remove anything
     asking_ = nullptr;
+    Forget();
+    Scene* scene = GetScene();
+    if (key && scene && accepts && !accepts(key)) {
+        asking_ = pick([this](uint32_t next) { Answer(next); });
+        if (Asking())
+            refused_ = scene->After(kRefusal, [this] {
+                refused_ = 0;
+                Show();
+            });
+        return Show();
+    }
     if (!key) answered_ = Now();
     Show();
     if (key) Choose(key);
@@ -88,6 +105,7 @@ void KeyPicker::OnPress(const PointerEvent& e) {
     endsAsking_ = Asking() || (answered_ >= 0 && Now() - answered_ < kSameClick);
     if (!Asking()) return;
     asking_ = nullptr;
+    Forget();
     Show();
 }
 
@@ -97,6 +115,7 @@ void KeyPicker::OnClick() {
 
 void KeyPicker::OnReset() {
     Pressable::OnReset();
+    Forget();
     if (!Asking()) return;
     asking_ = nullptr;
     Show();
@@ -104,7 +123,8 @@ void KeyPicker::OnReset() {
 
 Size KeyPicker::OnMeasure(Size available) {
     float widest = text_.Measure(kUnbounded).w;
-    for (const Str other : {Str::PressAKey, Str::NoKey}) {
+    for (const Str other : {Str::PressAKey, Str::NoKey, Str::KeyNotAvailable}) {
+        if (other == Str::KeyNotAvailable && !accepts) continue;
         TextBlock t(Tr(other), TextStyle::Body);
         widest = std::max(widest, t.Measure(kUnbounded).w);
     }
@@ -123,7 +143,7 @@ void KeyPicker::Paint(Canvas& canvas) {
     // The next key goes here: that is on, and so in the accent.
     if (Asking()) canvas.Border(r, theme::kRadiusControl, theme::Accent().bright);
     canvas.Text(text_, {kTextLeft, (r.h - LineHeight(TextStyle::Body)) / 2}, r.w - kTextLeft - (clear_->Visible() ? kTextRight : kTextLeft),
-                key_ || Asking() ? theme::kText : theme::kTextDim);
+                refused_ || (!key_ && !Asking()) ? theme::kTextDim : theme::kText);
 }
 
 }  // namespace mixbar::ui

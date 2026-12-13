@@ -1,10 +1,16 @@
 // The card that tells what an action just did: "Spotify  Muted". One at a time, near the bottom of
 // the screen the user is looking at, gone by itself. It never takes focus or the mouse.
+//
+// And a small one that stays for as long as something goes on that has to be seen all the time, a recording.
 #pragma once
 
 #include <windows.h>
 
+#include <functional>
+#include <optional>
 #include <string>
+
+#include "core/tr.h"
 
 namespace mixbar::ui {
 
@@ -24,11 +30,22 @@ struct Notice {
     std::wstring iconText;   // a letter or two in place of the glyph (Solo's S); empty for the glyph
 };
 
+// "Voice memo  0:45", with a red dot before it.
+struct Ongoing {
+    Str title{};                      // what is going on
+    std::function<double()> seconds;  // for how long; asked once for each second that is shown
+    std::optional<Str> trouble;       // why nothing comes of it at the moment: "Muted"
+    HWND window = nullptr;            // as in a Notice
+};
+
 class Notices {
 public:
     virtual ~Notices() = default;
     // Replaces the card on screen, if there is one. UI thread.
     virtual void Show(const Notice& notice) = 0;
+    // Shows this from now on, until it is called with nothing. One at a time; given again, it changes what it says. Other
+    // notices come above it meanwhile. UI thread.
+    virtual void Stay(const std::optional<Ongoing>& ongoing) { (void)ongoing; }
 };
 
 }  // namespace mixbar::ui

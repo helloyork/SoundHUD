@@ -22,19 +22,6 @@ namespace {
 
 constexpr wchar_t kGlyph = 0xE9D9;  // Diagnostic: a line that beats
 
-// The view reads a little at a time. This is for when it was held up.
-constexpr double kHeld = 2;
-
-class RealEar : public Ear {
-public:
-    RealEar(const audio::CaptureSource& source, std::function<void()> changed) : capture_(source, kHeld, std::move(changed)) {}
-    const audio::CaptureState& State() const override { return capture_.State(); }
-    std::shared_ptr<const audio::Ring> Sound() const override { return capture_.Sound(); }
-
-private:
-    audio::Capture capture_;
-};
-
 // ---------------------------------------------------------------- one that runs
 
 class Waveform : public Widget {
@@ -319,13 +306,6 @@ private:
 };
 
 }  // namespace
-
-Hearing Hearing::Real() {
-    return {[](const audio::CaptureSource& source, std::function<void()> changed) -> std::unique_ptr<Ear> {
-                return std::make_unique<RealEar>(source, std::move(changed));
-            },
-            audio::Now};
-}
 
 std::unique_ptr<WidgetType> MakeWaveform(std::shared_ptr<audio::Sessions> sessions, Hearing hearing) {
     return std::make_unique<WaveformType>(std::move(sessions), std::move(hearing));

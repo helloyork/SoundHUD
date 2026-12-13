@@ -1,5 +1,5 @@
-// panels: draws the control panels of the overlay, Replay buffer and Settings into PNGs, and the sectors of the timers as
-// the wheel shows them, with made-up data.
+// panels: draws the control panels of the overlay, Replay buffer and Settings into PNGs, and the sectors of the timers
+// and the microphone as the wheel shows them, with made-up data.
 //
 //   panels <folder> [name] [--lang en|zh-CN] [--cover <image file>]
 //
@@ -29,19 +29,24 @@
 #include "core/tr.h"
 #include "core/ui_thread.h"
 #include "fake_formats.h"
+#include "fake_keyboard.h"
 #include "fake_outputs.h"
 #include "fake_routes.h"
 #include "fake_players.h"
 #include "fake_replay.h"
 #include "fake_volume.h"
+#include "features/memo.h"
 #include "features/panels/media_panel.h"
 #include "features/panels/output_panel.h"
 #include "features/panels/replay_panel.h"
 #include "features/panels/settings_panel.h"
 #include "features/panels/timers_panel.h"
 #include "features/panels/volume_panel.h"
+#include "mic_panel_at.h"
+#include "microphone_at.h"
 #include "panel_stage.h"
 #include "timers_at.h"
+#include "ui/key_picker.h"
 #include "ui/offscreen.h"
 #include "ui/picture.h"
 #include "wheel/wheel.h"
@@ -737,6 +742,7 @@ std::vector<Shot> SettingsShots() {
             if (background) around.settings.Section(L"overlay").Set(L"background", background);
             if (seconds) around.settings.Section(L"replay").Set(L"seconds", seconds);
             return MakeSettingsPanel(around.services, chosen.emplace_back(), std::make_shared<FakeReplay>(around.settings),
+                                     IdleMicrophone(around.services),
                                      {.hasDiscreteGpu = [discrete] { return discrete; }, .displayLanguage = [] { return std::wstring(L"en-US"); }});
         };
         return shot;
@@ -750,6 +756,42 @@ std::vector<Shot> SettingsShots() {
     shots.back().pose = [](PanelStage& stage) { stage.Click(*FindView<ui::DropDown>(*stage.content)); };
     shots.push_back(make(L"language", nullptr, false));
     shots.back().pose = [](PanelStage& stage) { stage.Click(*FindViews<ui::DropDown>(*stage.content).back()); };
+    // Push to talk: a key, the question for one, and a key that cannot be it.
+    for (const auto& [name, key] : {std::pair{L"key", VK_RCONTROL}, {L"key-asked", 0}, {L"key-refused", VK_VOLUME_UP}}) {
+        const auto keyboards = std::make_shared<std::vector<std::unique_ptr<FakeKeyboard>>>();
+        Shot shot = make(name, nullptr, false);
+        shot.make = [keyboards, key](Surroundings& around) {
+            struct Keyed : Panel {
+                Keyed(std::unique_ptr<Services> s, std::unique_ptr<Panel> p, overlay::BackgroundChoice* b)
+                    : Panel(*s, p->Info()), services(std::move(s)), background(b), panel(std::move(p)) {}
+                std::unique_ptr<ui::View> CreateView() override { return panel->CreateView(); }
+                void DestroyView() override { panel->DestroyView(); }
+                void Refresh() override { panel->Refresh(); }
+                std::unique_ptr<Services> services;
+                std::unique_ptr<overlay::BackgroundChoice> background;
+                std::unique_ptr<Panel> panel;
+            };
+            keyboards->push_back(std::make_unique<FakeKeyboard>());
+            auto services = std::make_unique<Services>(
+                Services{.settings = around.settings, .state = around.state, .notices = around.notices, .shell = around.shell, .keys = keyboards->back()->keys});
+            auto* background = new overlay::BackgroundChoice;
+            const auto microphone = IdleMicrophone(*services);
+            if (key == VK_RCONTROL) microphone->SetTalkKey(VK_RCONTROL);
+            auto panel = MakeSettingsPanel(*services, *background, std::make_shared<FakeReplay>(around.settings), microphone,
+                                           {.hasDiscreteGpu = [] { return false; }, .displayLanguage = [] { return std::wstring(L"en-US"); }});
+            return std::make_unique<Keyed>(std::move(services), std::move(panel), background);
+        };
+        if (key != VK_RCONTROL) {
+            shot.pose = [keyboards, key](PanelStage& stage) {
+                stage.Click(*FindView<ui::KeyPicker>(*stage.content));
+                if (!key) return;
+                FakeKeyboard& keyboard = *keyboards->back();
+                keyboard.Tap(static_cast<uint32_t>(key));
+                keyboard.Deliver();
+            };
+        }
+        shots.push_back(std::move(shot));
+    }
     return shots;
 }
 
@@ -799,6 +841,169 @@ std::vector<Shot> TimersShots() {
     return shots;
 }
 
+// ---- The microphone, as a panel and as sectors of the wheel
+
+struct MicCase {
+    const wchar_t* name;
+    uint32_t key = 0;        // for push to talk
+    bool held = false;
+    int recording = 3;       // programs
+    bool muted = false;
+    std::function<void(MicPanelAt&)> before = [](MicPanelAt&) {};       // before it is seen
+    std::function<void(MicPanelAt&, PanelStage&)> then = [](MicPanelAt&, PanelStage&) {};  // when it is there
+};
+
+// Somebody who speaks so loud, in such a room.
+std::vector<audio::Frame> Spoken(double seconds, float loud, float room) {
+    std::vector<audio::Frame> all(static_cast<size_t>(seconds * audio::kRate));
+    uint32_t random = 1;
+    for (size_t i = 0; i < all.size(); ++i) {
+        const double t = static_cast<double>(i) / audio::kRate, in = std::fmod(t, 0.3);
+        random = random * 1664525 + 1013904223;
+        const float noise = room * (static_cast<float>(random >> 16) / 32768.0f - 1);
+        const float voice = std::fmod(t, 1.5) < 1.2 && in < 0.2 ? loud * static_cast<float>(std::sin(in / 0.2 * 3.1416) * std::sin(t * 880)) : 0;
+        all[i].left = all[i].right = voice + noise;
+    }
+    return all;
+}
+// The test has run over this.
+void Tested(MicPanelAt& mic, float loud, float room) {
+    mic.test->Start();
+    HandleUntil([&] { return mic.testing.ears == 1 || !mic.test->Running(); });
+    mic.testing.Hear(Spoken(MicTest::kWaking + 5, loud, room));
+    mic.at.clock->Pass(MicTest::kWaking + MicTest::kSeconds + 0.01);
+    if (mic.playedAll) mic.playedAll(S_OK);
+}
+
+std::vector<MicCase> MicCases() {
+    using Kind = audio::CaptureState::Kind;
+    const auto press = [](MicPanelAt&, PanelStage& stage) { stage.Click(*FindViews<ui::Pressable>(*stage.content)[1]); };
+    std::vector<MicCase> all{
+        {.name = L"usual"},
+        {.name = L"muted", .muted = true},
+        {.name = L"waiting", .key = VK_RCONTROL},
+        {.name = L"talking", .key = VK_RCONTROL, .held = true},
+        {.name = L"muted-by-hand", .key = VK_RCONTROL, .muted = true},
+        {.name = L"listening", .then = press},
+        {.name = L"recording", .recording = 1, .then = [](MicPanelAt& mic, PanelStage&) {
+             mic.test->Start();
+             HandleUntil([&] { return mic.testing.ears == 1; });
+             mic.at.clock->Pass(3.1);
+         }},
+        {.name = L"playing", .recording = 1, .then = [](MicPanelAt& mic, PanelStage&) {
+             mic.test->Start();
+             HandleUntil([&] { return mic.testing.ears == 1; });
+             mic.testing.Hear(Spoken(MicTest::kWaking + 5, 0.3f, 0.001f));
+             mic.at.clock->Pass(MicTest::kWaking + MicTest::kSeconds + 0.01);
+             mic.played = 1.6;
+         }},
+        {.name = L"good", .recording = 0, .then = [](MicPanelAt& mic, PanelStage&) { Tested(mic, 0.3f, 0.0005f); }},
+        {.name = L"quiet", .recording = 0, .then = [](MicPanelAt& mic, PanelStage&) { Tested(mic, 0.01f, 0.0002f); }},
+        {.name = L"noisy", .recording = 0, .then = [](MicPanelAt& mic, PanelStage& stage) {
+             Tested(mic, 0.2f, 0.03f);
+             stage.Step();
+             stage.scene.PointerMove(FindViews<ui::Pressable>(*stage.content)[2]->WindowBounds().Center());
+         }},
+        {.name = L"silent", .recording = 0, .then = [](MicPanelAt& mic, PanelStage&) { Tested(mic, 0, 0); }},
+        {.name = L"none", .recording = 0, .before = [](MicPanelAt& mic) {
+             mic.at.mics->Plug(L"headset", false);
+             mic.at.inputs->Set({}, L"");
+             mic.hasVolume = false;
+         }},
+        {.name = L"no-permission", .recording = 0, .before = [](MicPanelAt& mic) { mic.level.state.kind = Kind::NoPermission; }},
+        {.name = L"in-use", .recording = 1, .before = [](MicPanelAt& mic) { mic.level.state.kind = Kind::InUse; }},
+        {.name = L"many", .recording = 14, .before = [](MicPanelAt& mic) {
+             mic.at.inputs->Set({{L"headset", Sample(L"Headset Microphone with a Very Long Name", L"名字很长的耳机麦克风"), L"2- Focusrite Scarlett 18i20 USB Audio Interface"}}, L"headset");
+         }},
+        {.name = L"devices", .then = [](MicPanelAt&, PanelStage& stage) { stage.Click(*FindView<ui::DropDown>(*stage.bar)); }},
+        {.name = L"hover", .then = [](MicPanelAt&, PanelStage& stage) { stage.scene.PointerMove(FindViews<ui::Picture>(*stage.content)[1]->WindowBounds().Center()); }},
+    };
+    return all;
+}
+
+std::vector<Shot> MicShots() {
+    std::vector<Shot> shots;
+    for (const MicCase& c : MicCases()) {
+        Shot shot;
+        shot.name = std::wstring(L"mic-") + c.name;
+        shot.large = {560, 420};
+        auto made = std::make_shared<std::vector<MicPanelAt*>>();  // the panels there are, the newest last
+        shot.make = [c, made](Surroundings& around) {
+            struct Both : Panel {
+                Both(std::unique_ptr<FakeKeyboard> k, std::unique_ptr<Services> s, std::unique_ptr<MicPanelAt> w)
+                    : Panel(*s, w->panel->Info()), keyboard(std::move(k)), services(std::move(s)), world(std::move(w)) {}
+                void Start() override { world->panel->Start(); }
+                void Stop() override { world->panel->Stop(); }
+                std::unique_ptr<ui::View> CreateView() override { return world->panel->CreateView(); }
+                std::unique_ptr<ui::View> CreateBar() override { return world->panel->CreateBar(); }
+                void DestroyView() override { world->panel->DestroyView(); }
+                void Refresh() override { world->panel->Refresh(); }
+                std::unique_ptr<FakeKeyboard> keyboard;
+                std::unique_ptr<Services> services;
+                std::unique_ptr<MicPanelAt> world;
+            };
+            auto keyboard = std::make_unique<FakeKeyboard>();
+            auto services = std::make_unique<Services>(Services{.settings = around.settings, .state = around.state, .notices = around.notices, .shell = around.shell, .keys = keyboard->keys});
+            auto mic = std::make_unique<MicPanelAt>(*services, around.state);
+            mic->at.inputs->Set({{L"headset", Sample(L"Headset Microphone", L"耳机麦克风"), L"2- WH-1000XM5"}, {L"desk", Sample(L"Microphone", L"麦克风"), L"Realtek(R) Audio"}}, L"headset");
+            const World programs = c.recording > 5 ? ManyPrograms() : Programs(c.recording);
+            for (int i = 0; i < c.recording; ++i) {
+                FakeSessions::Session s = programs.sessions->world[static_cast<size_t>(i)];
+                s.device = L"headset";
+                s.active = true;
+                mic->recording->world.push_back(s);
+            }
+            c.before(*mic);
+            mic->Start(c.key);
+            if (c.muted) mic->at.microphone->SetMuted(true);
+            if (c.held) {
+                mic->at.Until(MicrophoneAt::State::Waiting);
+                keyboard->Press(c.key);
+            }
+            mic->level.Hear(Spoken(0.5, 0.35f, 0.0005f));
+            mic->at.clock->Pass(0.1);
+            made->push_back(mic.get());
+            return std::make_unique<Both>(std::move(keyboard), std::move(services), std::move(mic));
+        };
+        shot.run = [made] {
+            MicPanelAt& mic = *made->back();
+            mic.at.inputs->Tell();
+            mic.recording->Pump();
+            mic.recording->Tell();
+        };
+        shot.pose = [c, made](PanelStage& stage) { c.then(*made->back(), stage); };
+        shots.push_back(std::move(shot));
+    }
+    return shots;
+}
+
+// wheel-mic-<dpi>.png: the sectors of the microphone as they can be, with Voice memo going on.
+bool DrawMicSectors(const std::wstring& folder, int dpi) {
+    const auto item = [&](std::function<void(MicrophoneAt&)> set, const wchar_t* sector, uint32_t key = 0) {
+        Surroundings own;
+        FakeKeyboard keyboard;
+        Services services{.settings = own.settings, .state = own.state, .notices = own.notices, .shell = own.shell, .keys = keyboard.keys};
+        MicrophoneAt at(services, own.state);
+        at.Start(key);
+        RegisterMicTest(services, at.actions, at.microphone);
+        RegisterMemo(services, at.actions, at.microphone);
+        set(at);
+        const auto watch = at.microphone->Watch([] {});
+        LookUntil([&] { return at.Now() != MicrophoneAt::State::Unknown; });
+        return at.actions.Find(sector)->Describe(nullptr);
+    };
+    const auto muted = [](MicrophoneAt& at) { at.microphone->SetMuted(true); };
+    const auto none = [](MicrophoneAt& at) { at.mics->Plug(L"headset", false); };
+    const auto usual = [](MicrophoneAt&) {};
+    const wheel::Item memo = item(usual, L"memo");
+    wheel::Wheel w;
+    if (!w.Create(GetModuleHandleW(nullptr))) return false;
+    w.SetItems({item(usual, L"mic.mute"), item(muted, L"mic.mute"), item(usual, L"mic.mute", VK_RCONTROL), item(none, L"mic.mute"), item(usual, L"mic.test"),
+                item(usual, L"input"), memo, {.label = Tr(Str::SaveMemo), .glyph = memo.glyph, .on = true, .detail = L"12:34"}});
+    std::wstring error;
+    return w.RenderPng(folder + Fmt(L"\\wheel-mic-%d.png", dpi), static_cast<UINT>(dpi), 1, 90, true, &error);
+}
+
 // wheel-timers-<case>-<dpi>.png: both sectors at the top and at the side, the one at the side being scrolled on.
 bool DrawSectors(const TimersCase& c, const std::wstring& folder, int dpi) {
     Surroundings around;
@@ -822,7 +1027,7 @@ int Render(const std::wstring& folder, const std::wstring& only) {
     if (!GetFullPathNameW(folder.c_str(), MAX_PATH, full, nullptr)) return 1;
     SHCreateDirectoryExW(nullptr, full, nullptr);
     int failed = 0, drawn = 0;
-    for (const auto& shots : {VolumeShots, OutputShots, MediaShots, TimersShots, ReplayShots, SettingsShots}) {
+    for (const auto& shots : {VolumeShots, OutputShots, MicShots, MediaShots, TimersShots, ReplayShots, SettingsShots}) {
         for (const Shot& shot : shots()) {
             if (!only.empty() && shot.name.find(only) == std::wstring::npos) continue;
             for (const int dpi : {96, 144, 192}) {
@@ -831,6 +1036,14 @@ int Render(const std::wstring& folder, const std::wstring& only) {
                 ++failed;
                 std::printf("failed: %ls at %d\n", shot.name.c_str(), dpi);
             }
+        }
+    }
+    if (only.empty() || std::wstring(L"wheel-mic").find(only) != std::wstring::npos) {
+        for (const int dpi : {96, 144, 192}) {
+            ++drawn;
+            if (DrawMicSectors(full, dpi)) continue;
+            ++failed;
+            std::printf("failed: wheel-mic at %d\n", dpi);
         }
     }
     for (const TimersCase& c : kTimersCases) {

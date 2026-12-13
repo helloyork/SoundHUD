@@ -34,6 +34,8 @@ constexpr DWORD kExitWaitMs = 5000;
 
 std::optional<audio::CaptureSource> g_startWith;  // see StartReplayWithMixbar
 
+}  // namespace
+
 std::wstring MusicFolder() {
     PWSTR path = nullptr;
     std::wstring folder;
@@ -43,7 +45,7 @@ std::wstring MusicFolder() {
     return folder;
 }
 
-std::wstring Reason(DWORD error) {
+std::wstring WhyNotSaved(DWORD error) {
     switch (error) {
     case ERROR_DISK_FULL:
     case ERROR_HANDLE_DISK_FULL: return Tr(Str::DiskFull);
@@ -58,8 +60,6 @@ std::wstring Reason(DWORD error) {
     default: return Tr(Str::WriteError, error);
     }
 }
-
-}  // namespace
 
 double ReplaySeconds(const Store& settings) {
     return std::clamp(settings.Root()[L"replay"][L"seconds"].AsInt(kDefaultSeconds), kLeastSeconds, kMostSeconds);
@@ -146,7 +146,7 @@ ui::Notice ReplayNotice(const SavedReplay& saved) {
     case Outcome::Nothing: n.title = Tr(Str::ReplayBufferEmpty); break;
     case Outcome::Failed:
         n.title = Tr(Str::CouldNotSave);
-        n.text = Reason(saved.error);
+        n.text = WhyNotSaved(saved.error);
         break;
     }
     return n;

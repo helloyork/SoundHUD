@@ -202,7 +202,9 @@ private:
 class FakeNotices : public mixbar::ui::Notices {
 public:
     void Show(const mixbar::ui::Notice& n) override { shown.push_back(n); }
+    void Stay(const std::optional<mixbar::ui::Ongoing>& o) override { ongoing = o; }
     std::vector<mixbar::ui::Notice> shown;
+    std::optional<mixbar::ui::Ongoing> ongoing;  // what stays at the moment
 };
 
 class FakeShell : public mixbar::Shell {

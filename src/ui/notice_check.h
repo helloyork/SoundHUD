@@ -12,6 +12,9 @@ namespace mixbar::ui {
 // `more`, all on one sheet (notices-96.png).
 bool RenderNotices(const std::wstring& folder, int dpi, const std::vector<Notice>& more);
 
+// Beside them: what stays while something goes on, and another notice above it (notice-ongoing-96.png).
+bool RenderOngoing(const std::wstring& folder, int dpi);
+
 // mixbar.exe --show-notices <n>: what notices cost, measured in the running program.
 // Shows this many notices one after the other, most of them in place of the last, every tenth after the
 // card has gone; loses the graphics device once on the way. Then logs how long Show took, what the process

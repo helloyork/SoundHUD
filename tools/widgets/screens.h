@@ -14,3 +14,5 @@ bool DrawPanels(const std::wstring& folder, const std::shared_ptr<const mixbar::
 bool DrawCards(const std::wstring& folder);
 // The countdown in every state it can be in, on a dark picture, a white one, a busy one and the backdrop.
 bool DrawCountdowns(const std::wstring& folder);
+// And the microphone.
+bool DrawMicrophones(const std::wstring& folder);

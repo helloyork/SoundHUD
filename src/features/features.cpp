@@ -5,10 +5,13 @@
 #include "audio/sessions.h"
 #include "core/tr.h"
 #include "features/media.h"
+#include "features/memo.h"
+#include "features/mic_test.h"
 #include "features/microphone.h"
 #include "features/mute.h"
 #include "features/output.h"
 #include "features/panels/media_panel.h"
+#include "features/panels/mic_panel.h"
 #include "features/panels/noise_panel.h"
 #include "features/panels/output_panel.h"
 #include "features/panels/replay_panel.h"
@@ -58,10 +61,13 @@ void RegisterFeatures(Services& services, Actions& actions, Panels& panels, cons
     RegisterMedia(services, actions, players);
     RegisterMute(services, actions, sessions);
     const MicrophoneParts microphone = RegisterMicrophone(services, actions);
+    const std::shared_ptr<MicTest> test = RegisterMicTest(services, actions, microphone.microphone);
+    RegisterMemo(services, actions, microphone.microphone);
     const std::shared_ptr<SoloStatus> solo = RegisterSolo(services, actions, sessions);
     panels.Add(MakeVolumePanel(services, sessions, solo, outputs, audio::WindowsRoutes()));
     panels.Add(MakeOutputPanel(services, outputs, audio::WindowsFormats()));
     panels.Add(MakeMediaPanel(services, players));
+    panels.Add(MakeMicPanel(services, microphone, test));
     panels.Add(MakeTimersPanel(services, RegisterTimers(services, actions, sessions)));
     const auto replay = std::make_shared<Replay>(services.settings);
     RegisterReplay(services, actions, replay);
@@ -69,7 +75,7 @@ void RegisterFeatures(Services& services, Actions& actions, Panels& panels, cons
     RegisterWho(services, actions, panels, listening);
     RegisterNoise(services, panels, listening);
     RegisterReplayPanel(services, panels, replay, sessions);
-    panels.Add(MakeSettingsPanel(services, panels.ChosenBackground(), replay));
+    panels.Add(MakeSettingsPanel(services, panels.ChosenBackground(), replay, microphone.microphone));
 }
 
 }  // namespace mixbar

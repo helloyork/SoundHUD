@@ -128,6 +128,14 @@ std::vector<Notice> Examples() {
         {Tr(Str::CouldNotSave), Tr(Str::DiskFull), L"", 0xE74E, Tone::Quiet},
         {Tr(Str::CouldNotSave), Tr(Str::CannotWriteToFolder), L"", 0xE74E, Tone::Quiet},
         {Tr(Str::ReplayBufferOff), L"", L"", 0xE7C8, Tone::Quiet},
+        {Tr(Str::Microphone), Tr(Str::Muted), L"", 0xEC54, Tone::Off},
+        {Tr(Str::Microphone), Tr(Str::Unmuted), L"", 0xE720, Tone::Plain},
+        {Tr(Str::Microphone), Tr(Str::PushToTalk), L"", 0xE720, Tone::Plain},
+        {Tr(Str::Microphone), Tr(Str::CouldNotMute), L"", 0xE720, Tone::Quiet},
+        {Tr(Str::NoMicrophone), L"", L"", 0xEC54, Tone::Quiet},
+        {Tr(Str::NoMicrophonePermission), L"", L"", 0xEC54, Tone::Quiet},
+        {Tr(Str::MemoSaved), Tr(Str::MinutesAndSeconds, 12, 5), L"", 0xE74E, Tone::Plain},
+        {Tr(Str::MemoSaved), Tr(Str::DiskFull), L"", 0xE74E, Tone::Plain},
         {kLong, Tr(Str::Muted), game, 0xE74F, Tone::Off},
         {kLong, Tr(Str::Unmuted), game, 0xE767, Tone::Plain},
         {kLong, Tr(Str::CouldNotTurnOnSolo), game, 0xE992, Tone::Quiet},
@@ -167,6 +175,48 @@ bool RenderNotices(const std::wstring& folder, int dpi, const std::vector<Notice
     scene.Layout();
     out.Draw(scene, {0, 0});
     return out.Save(folder + Fmt(L"\\notices-%d.png", dpi));
+}
+
+bool RenderOngoing(const std::wstring& folder, int dpi) {
+    const auto lasts = [](double seconds) { return [seconds] { return seconds; }; };
+    const std::vector<Ongoing> all = {
+        {Str::VoiceMemo, lasts(0)},
+        {Str::VoiceMemo, lasts(45)},
+        {Str::VoiceMemo, lasts(754)},
+        {Str::VoiceMemo, lasts(3753)},
+        {Str::VoiceMemo, lasts(111), Str::Muted},
+        {Str::VoiceMemo, lasts(7000), Str::NoMicrophone},
+    };
+    constexpr float kLine = 64;
+    const float scale = dpi / 96.0f;
+    const Size sheet{400, kLine * (static_cast<float>(all.size()) + 1.4f) + 32};
+    Offscreen out(sheet, scale);
+    if (!out.Ok()) return false;
+    out.Backdrop();
+    Scene scene;
+    scene.Resize(sheet, scale);
+    const auto add = [&](float y, auto& layer) {
+        layer.SetOutset(theme::kNoticeShadow.Extent());
+        const Size size = layer.Measure({sheet.w - 40, kLine});
+        layer.SetBounds({(sheet.w - size.w) / 2, y, size.w, size.h});
+    };
+    float y = 24;
+    for (const Ongoing& o : all) {
+        Layer& layer = scene.AddLayer();
+        layer.SetRoot<OngoingView>().Set(o);
+        add(y, layer);
+        y += kLine;
+    }
+    // With another notice above it, as far as on the screen.
+    Layer& notice = scene.AddLayer();
+    notice.SetRoot<NoticeView>().Set({Sample(L"Music app", L"音乐应用"), Tr(Str::Muted), L"", 0xE74F, Notice::Tone::Off});
+    add(y, notice);
+    Layer& layer = scene.AddLayer();
+    layer.SetRoot<OngoingView>().Set(all[1]);
+    add(y + 48 + theme::kGap, layer);
+    scene.Layout();
+    out.Draw(scene, {0, 0});
+    return out.Save(folder + Fmt(L"\\notice-ongoing-%d.png", dpi));
 }
 
 void StartNoticeCheck(NoticeCard& card, int count) {

@@ -15,6 +15,7 @@ class FakeVolume : public Microsoft::WRL::RuntimeClass<Microsoft::WRL::RuntimeCl
 public:
     std::atomic<float> level = 0.5f;
     std::atomic<bool> muted = false;
+    bool fixed = false;  // it is as loud as it is
 
     // Somebody, marked by `context`, sets the volume; everybody registered hears of it, on another thread.
     void Change(float to, const GUID& context) {
@@ -68,7 +69,7 @@ public:
     STDMETHODIMP VolumeStepUp(LPCGUID) override { return E_NOTIMPL; }
     STDMETHODIMP VolumeStepDown(LPCGUID) override { return E_NOTIMPL; }
     STDMETHODIMP QueryHardwareSupport(DWORD*) override { return E_NOTIMPL; }
-    STDMETHODIMP GetVolumeRange(float*, float*, float*) override { return E_NOTIMPL; }
+    STDMETHODIMP GetVolumeRange(float* least, float* most, float* step) override { return *least = -96, *most = fixed ? -96.0f : 0.0f, *step = 1, S_OK; }
 
 private:
     std::mutex lock_;

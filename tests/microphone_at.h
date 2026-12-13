@@ -14,18 +14,25 @@
 #include <string>
 
 #include "core/store.h"
-#include "fake_keyboard.h"
 #include "fake_mics.h"
 #include "fake_outputs.h"
 #include "fake_timers.h"
 #include "features/microphone.h"
 #include "posted.h"
 
+// One that nobody has looked at, for what only needs to have one.
+inline std::shared_ptr<mixbar::Microphone> IdleMicrophone(mixbar::Services& services) {
+    const auto clock = std::make_shared<FakeTimersSystem>();
+    return std::make_shared<mixbar::Microphone>(
+        services, mixbar::Microphone::Parts{std::make_shared<FakeMics>(),
+                                            [clock](double seconds, std::function<void()> then) { return clock->After(seconds, std::move(then)); }});
+}
+
 class MicrophoneAt {
 public:
     using State = mixbar::Microphone::State;
 
-    // `services` gets the keyboard; `state` is that of the services. Nothing is muted that cannot be written down, so it
+    // `state` is that of the services. Nothing is muted that cannot be written down, so it
     // gets a file. There is one microphone, "headset", and Start begins.
     MicrophoneAt(mixbar::Services& services, mixbar::Store& state) : services_(services), state_(state) {
         wchar_t folder[MAX_PATH] = L"", file[MAX_PATH] = L"";
@@ -77,10 +84,7 @@ public:
     State Now() const { return microphone->Now(); }
     // Until it is in this state. What is going on in the background gets its time.
     bool Until(State state) {
-        return HandleUntil([&] {
-            mixbar::ui_thread::Post([] {});
-            return Now() == state;
-        });
+        return LookUntil([&] { return Now() == state; });
     }
     // Whether programs get sound from this device.
     bool Heard(const wchar_t* id) { return !mics->Muted(id); }

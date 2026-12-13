@@ -21,6 +21,18 @@ bool HandleUntil(F done) {
     return true;
 }
 
+// The same for what comes about without anything being posted here, or beside much that is: looks again and again, for 5 s.
+template <typename F>
+bool LookUntil(F done) {
+    for (const ULONGLONG end = GetTickCount64() + 5000; !done();) {
+        if (GetTickCount64() > end) return false;
+        MsgWaitForMultipleObjects(0, nullptr, FALSE, 2, QS_ALLINPUT);
+        MSG msg;
+        while (PeekMessageW(&msg, nullptr, 0, 0, PM_REMOVE)) DispatchMessageW(&msg);
+    }
+    return true;
+}
+
 // Everything posted before this has been handled once it returns.
 inline void HandlePosted() {
     bool reached = false;

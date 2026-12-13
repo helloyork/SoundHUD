@@ -160,3 +160,26 @@ TEST(UiKeysAreCalledWhatPeopleCallThem) {
     SpeakingIn english(Language::English);
     CHECK(KeyText(VK_RCONTROL) == L"Right Ctrl" && KeyText(VK_LSHIFT) == L"Left Shift" && KeyText(VK_SPACE) == L"Space" && KeyText(0x88) == L"Key 0x88");
 }
+
+TEST(UiKeyPickerRefusesSomeKeysAndGoesOnAsking) {
+    Bench b(VK_CAPITAL);
+    b.picker->accepts = [](uint32_t key) { return key != VK_VOLUME_UP; };
+    b.Click();
+    CHECK(!b.keyboard.Tap(VK_VOLUME_UP));
+    CHECK(b.Says(L"不可用") && b.picker->Asking() && b.told.empty() && b.picker->Key() == VK_CAPITAL);
+    b.stage.Run(1.6);
+    CHECK(b.Says(L"按下按键") && b.picker->Asking());
+    // Twice, and then one that can be it, before it has said its say.
+    b.keyboard.Tap(VK_VOLUME_UP);
+    b.keyboard.Tap(VK_VOLUME_UP);
+    CHECK(b.Says(L"不可用"));
+    b.keyboard.Tap('V');
+    CHECK(b.Says(L"V") && !b.picker->Asking() && b.told == std::vector<uint32_t>{'V'});
+    b.stage.Run(2);
+    CHECK(b.Says(L"V"));
+    // None after one that cannot be it leaves the old one.
+    b.Click();
+    b.keyboard.Tap(VK_VOLUME_UP);
+    b.keyboard.Tap(VK_ESCAPE);
+    CHECK(b.Says(L"V") && !b.picker->Asking() && b.told.size() == 1);
+}

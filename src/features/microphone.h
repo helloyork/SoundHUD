@@ -39,7 +39,8 @@ public:
         : Outputs(services, std::move(system), kInputWords) {}
 };
 
-// UI thread only.
+// UI thread only. Where mmdeviceapi.h is included, outside of this namespace, write mixbar::Microphone: that has a
+// Microphone for everybody.
 class Microphone {
 public:
     enum class State {
@@ -60,9 +61,10 @@ public:
     Microphone& operator=(const Microphone&) = delete;
 
     State Now() const;
-    bool Heard() const { return Now() == State::Open || Now() == State::Talking; }
-    // Keeps Now() current for as long as the result is kept, and calls `changed` when it is known and each time it is
-    // another, whoever changed it. `changed` may do anything.
+    // Whether whoever records the default one gets nothing but silence. That can be while others are open, and Now() is Open.
+    bool Silent() const;
+    // Keeps Now() current for as long as the result is kept, and calls `changed` when it is known and each time it or
+    // Silent() is another, whoever changed it. `changed` may do anything.
     [[nodiscard]] std::shared_ptr<void> Watch(std::function<void()> changed);
     // Calls `then` as soon as Now() is known: at once if it is, and otherwise some milliseconds later.
     void WhenKnown(std::function<void()> then);
@@ -72,7 +74,8 @@ public:
     void SetMuted(bool muted, std::function<void(audio::MicOutcome)> done = {});
     // Whichever of the two it is not, and says what came of it on the monitor of `window`.
     void Toggle(HWND window);
-    // Says why nothing could be muted or opened, if that is so.
+    // Says that it is muted; or why nothing could be muted or opened, if that is so.
+    void SayMuted(HWND window);
     void SayIfNot(bool muted, audio::MicOutcome outcome, HWND window);
 
     uint32_t TalkKey() const { return talk_.Key(); }
@@ -105,6 +108,7 @@ private:
     std::shared_ptr<void> listening_;  // to mute_, while there is a reason
     int acting_ = 0;
     State last_ = State::Unknown;                                        // what those who watch were told
+    bool lastSilent_ = false;
     audio::MicHold::Stage stage_ = audio::MicHold::Stage::Open;          // and how it stood then
     std::vector<std::wstring> defaults_;                                 // those the key has opened
     bool said_ = false;  // that the key does nothing, since it was muted by hand

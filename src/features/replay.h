@@ -128,6 +128,10 @@ void StartReplayWithMixbar(const audio::CaptureSource& source);
 double ReplaySeconds(const Store& settings);
 // `chosen` is replay.folder, `music` the user's music folder. Empty if there is no such folder to be had.
 std::wstring ReplayFolder(const std::wstring& chosen, const std::wstring& music);
+// Where that is, whether it is there or not. Not inside of an as_user::Scope.
+std::wstring MusicFolder();
+// Why a recording could not be written, in a few words.
+std::wstring WhyNotSaved(DWORD error);
 
 // Saves the `seconds` before `when`, or what there is of them. Blocks, for as long as the disk takes.
 SavedReplay SaveReplay(const audio::Ring& sound, audio::Ticks when, double seconds, const std::wstring& folder,

@@ -38,6 +38,8 @@ const Plain kDefaults[] = {
 const Plain kOthers[] = {
     {L"overlay", Str::Overlay, 0xE8A9},          // ViewAll
     {L"input", Str::WheelInput, kMicGlyph},
+    {L"mic.test", Str::WheelTestMicrophone, 0xEC71},  // MicOn
+    {L"memo", Str::VoiceMemo, 0xE70B},  // QuickNote
     {L"media.previous", Str::Previous, 0xE892},  // Previous
     {L"media.next", Str::Next, 0xE893},          // Next
     {L"mute.timed", Str::TimedMute, kTimedMuteGlyph},

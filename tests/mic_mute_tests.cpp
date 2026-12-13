@@ -395,7 +395,9 @@ TEST(InputVolumeNeverOpensAMutedMicrophone) {
     CHECK(volume.Step(5) && volume.Set(80) && volume.Percent() == 80);
     CHECK(volume.Muted());
     CHECK(volume.SetMuted(false) && !volume.Muted());
-    CHECK(!volume.Adjustable());  // this one does not say how far it goes
+    CHECK(volume.Adjustable());
+    device->fixed = true;
+    CHECK(!volume.Adjustable());
 }
 
 TEST(DevicesForRecordingHaveNamesAndFormsOfTheirOwn) {

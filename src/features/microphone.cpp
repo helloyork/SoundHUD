@@ -130,6 +130,13 @@ Microphone::State Microphone::Now() const {
     return talk_.Key() && !byHand_ && mute_->Hold().stage == MicHold::Stage::Muted ? State::Waiting : State::Muted;
 }
 
+bool Microphone::Silent() const {
+    if (closed_ || !mute_->Known()) return false;
+    const std::vector<audio::Mic>& mics = mute_->Mics();
+    return mute_->Muted() || (std::any_of(mics.begin(), mics.end(), [](const audio::Mic& m) { return m.main; }) &&
+                              std::all_of(mics.begin(), mics.end(), [](const audio::Mic& m) { return !m.main || m.muted; }));
+}
+
 std::shared_ptr<void> Microphone::Watch(std::function<void()> changed) {
     auto watcher = std::make_shared<std::function<void()>>(std::move(changed));
     if (closed_) return watcher;
@@ -191,8 +198,11 @@ void Microphone::Tell() {
     if (closed_) return;
     stage_ = mute_->Hold().stage;
     const State now = Now();
-    if (std::exchange(last_, now) != now) {
-        Log(L"microphone: %ls", NameOf(now));
+    const bool silent = Silent(), news = last_ != now || lastSilent_ != silent;
+    if (last_ != now) Log(L"microphone: %ls", NameOf(now));
+    last_ = now;
+    lastSilent_ = silent;
+    if (news) {
         const std::weak_ptr<int> alive = alive_;
         const auto all = watchers_;  // a call may add one, or end one
         for (const auto& weak : all)
@@ -241,11 +251,13 @@ void Microphone::Toggle(HWND window) {
         const bool mute = now != State::Muted;
         SetMuted(mute, [this, mute, window](MicOutcome outcome) {
             if (outcome != MicOutcome::Done) return SayIfNot(mute, outcome, window);
-            if (mute) Say(Tr(Str::Muted), kMicOffGlyph, Tone::Off, window);
+            if (mute) SayMuted(window);
             else Say(Tr(talk_.Key() ? Str::PushToTalk : Str::Unmuted), kMicGlyph, Tone::Plain, window);
         });
     });
 }
+
+void Microphone::SayMuted(HWND window) { Say(Tr(Str::Muted), kMicOffGlyph, Tone::Off, window); }
 
 void Microphone::SayIfNot(bool muted, MicOutcome outcome, HWND window) {
     if (outcome == MicOutcome::NoMicrophone)
@@ -291,7 +303,7 @@ void Microphone::Talk(bool open) {
     if (closed_) return;
     if (byHand_) {
         // Somebody speaks and is not heard. Once is enough: the key may have other uses.
-        if (open && !std::exchange(said_, true)) Say(Tr(Str::Muted), kMicOffGlyph, Tone::Off, nullptr);
+        if (open && !std::exchange(said_, true)) SayMuted(nullptr);
         return;
     }
     if (open) {
@@ -355,7 +367,7 @@ public:
         if (!watch_) watch_ = microphone_.Watch([this] { services_.sectorsChanged(); });
         wheel::Item item{.label = Tr(Str::WheelMuteMicrophone), .glyph = kMicOffGlyph};
         switch (microphone_.Now()) {
-        case Microphone::State::None: item.detail = Tr(Str::NoMicrophone); break;
+        case Microphone::State::None: item.detail = Tr(Str::WheelNoMicrophone); break;
         case Microphone::State::Muted:
             item.label = Tr(Str::WheelUnmuteMicrophone);
             item.on = true;

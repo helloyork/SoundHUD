@@ -2,6 +2,8 @@
 // opens it. Its lines are kept in settings.json:
 //   Overlay background      Dim or Blur (overlay/background.h)
 //   Replay buffer length    how many seconds the replay buffer keeps (replay.seconds)
+//   Push to talk           the key the microphone is open with (mic.pushToTalk); features/microphone.h does the rest. Not
+//                          the volume keys: after one of them the line says so and goes on asking
 //   Language / 语言          Auto, English or 中文 (core/language.h; "language")
 //
 // On a computer without a discrete GPU (core/gpu.h), Blur is not taken at once: the line asks first, because the blur
@@ -16,6 +18,7 @@
 #include <memory>
 #include <string>
 
+#include "features/microphone.h"
 #include "features/replay.h"
 #include "overlay/background.h"
 #include "overlay/panel.h"
@@ -31,6 +34,6 @@ struct SettingsOutside {
 // `background` is Panels::ChosenBackground(); the panel sets it from settings.json right away. `replay` is the buffer
 // that the replay panel runs.
 std::unique_ptr<Panel> MakeSettingsPanel(Services& services, overlay::BackgroundChoice& background, std::shared_ptr<Replay> replay,
-                                         SettingsOutside outside = {});
+                                         std::shared_ptr<Microphone> microphone, SettingsOutside outside = {});
 
 }  // namespace mixbar

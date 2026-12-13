@@ -10,13 +10,17 @@
 #include "core/language.h"
 #include "core/log.h"
 #include "core/tr.h"
+#include "fake_keyboard.h"
 #include "fake_sessions.h"
+#include "microphone_at.h"
 #include "overlay/desk.h"
 #include "timers_at.h"
 #include "ui/offscreen.h"
 #include "ui/panel_frame.h"
+#include "ui/picture.h"
 #include "widgets/countdown.h"
 #include "widgets/host.h"
+#include "widgets/microphone.h"
 #include "widgets/panel.h"
 #include "widgets/wave_settings.h"
 #include "widgets/waveform.h"
@@ -345,6 +349,7 @@ bool DrawCards(const std::wstring& folder) {
     Services services{settings, kept, notices, shell};
     TimersAt timers(services, kept);
     const auto countdown = MakeCountdown(timers.timers);
+    const auto microphone = MakeMicrophone(IdleMicrophone(services), std::make_shared<audio::Recorders>(std::make_shared<FakeSessions>()));
     struct State {
         WaveSettings wave;
         WidgetLook look;
@@ -352,7 +357,7 @@ bool DrawCards(const std::wstring& folder) {
         uint32_t accent = 0;  // another one than the system's
         float height = 0;     // less than it needs
         Point pointer{-1, -1};
-        bool countdown = false;
+        WidgetType* other = nullptr;  // not the waveform
     };
     const std::vector<State> states{
         {{}, {}, {}},
@@ -361,7 +366,8 @@ bool DrawCards(const std::wstring& folder) {
         {{.style = WaveStyle::Filled}, {}, {Tr(Str::CannotCaptureOneApp)}, 0xFFB900},
         {{}, {}, {Tr(Str::NoOutputDevices)}, 0x0B1F5C, 0, {150, 238}},
         {{}, {}, {Tr(Str::CouldNotGetAudio), Tr(Str::ErrorNumber, L"0x88890004")}, 0x000000, 320, {240, 20}},
-        {.countdown = true},
+        {.other = countdown.get()},
+        {.other = microphone.get()},
     };
     bool good = true;
     for (const float scale : kScales) {
@@ -378,7 +384,7 @@ bool DrawCards(const std::wstring& folder) {
             scene.clock = [&clock] { return clock.time; };
             scene.Resize(sheet, scale);
             ui::Layer& layer = scene.AddLayer();
-            auto& card = layer.SetRoot<SettingsCard>(state.countdown ? *countdown : *type, state.look, state.countdown ? json::Value::Object() : SaveWave(state.wave));
+            auto& card = layer.SetRoot<SettingsCard>(state.other ? *state.other : *type, state.look, state.other ? state.other->Complete({}) : SaveWave(state.wave));
             layer.SetOutset(card.GetShadow().Extent());
             card.SetStatus(state.status);
             const float height = state.height ? state.height : std::ceil(layer.Measure({SettingsCard::kWidth, ui::kUnbounded}).h);
@@ -391,6 +397,99 @@ bool DrawCards(const std::wstring& folder) {
             ui::theme::Refresh();
         }
         good &= out.Save(folder + Fmt(L"\\cards-%d.png", static_cast<int>(scale * 96)));
+    }
+    return good;
+}
+
+// microphone-<dpi>.png: on black, on white, on a page full of text and on the dimmed screen, in each of its states and
+// sizes, with and without programs that record.
+bool DrawMicrophones(const std::wstring& folder) {
+    using State = mixbar::Microphone::State;
+    struct One {
+        ui::Size size;
+        uint32_t key = 0;
+        bool muted = false, held = false;
+        int recording = 0;
+        bool background = false;
+        bool overlay = false;
+        const wchar_t* show = L"always";
+    };
+    const std::vector<One> all{
+        {{136, 48}},
+        {{136, 48}, 0, true},
+        {{136, 48}, VK_RCONTROL},
+        {{136, 48}, VK_RCONTROL, false, true, 2},
+        {{136, 48}, 0, false, false, 2},
+        {{136, 48}, 0, true, false, 1, true},
+        {{136, 48}, 0, false, false, 0, false, true, L"muted"},
+        {{300, 48}, 0, false, false, 6},
+        {{48, 48}, VK_RCONTROL, false, true, 2},
+        {{32, 32}, 0, true},
+        {{32, 32}},
+        {{220, 120}, VK_RCONTROL, false, true, 1},
+    };
+    wchar_t windows[MAX_PATH] = L"";
+    GetWindowsDirectoryW(windows, MAX_PATH);
+    const wchar_t* const programs[] = {L"\\explorer.exe", L"\\System32\\mspaint.exe", L"\\System32\\notepad.exe", L"\\regedit.exe", L"\\System32\\mmc.exe", L"\\System32\\cmd.exe"};
+    for (const wchar_t* p : programs)
+        for (const int size : {12, 16, 18, 24, 32, 36, 48, 60, 90, 120}) ui::program_icons::Load(windows + std::wstring(p), size);
+    bool good = true;
+    for (const float scale : kScales) {
+        constexpr float kAround = 20, kColumn = 340;
+        float height = kAround;
+        for (const One& o : all) height += o.size.h + kAround;
+        const ui::Size sheet{4 * kColumn, height};
+        ui::Offscreen out(sheet, scale);
+        if (!out.Ok()) return false;
+        out.Backdrop();
+        ui::Canvas& canvas = out.GetCanvas();
+        canvas.Fill({0, 0, kColumn, height}, 0, ui::Rgb(0x05070A));
+        canvas.Fill({kColumn, 0, kColumn, height}, 0, ui::White(1));
+        for (float y = 0; y < height; y += 9)
+            for (float x = 2 * kColumn; x < 3 * kColumn; x += 7)
+                canvas.Fill({x, y, 5 - std::fmod(x * 0.37f + y, 4.0f), 6}, 0, ui::Rgb(std::fmod(y, 180.0f) < 90 ? 0x202020 : 0xE8E8E8));
+        for (int column = 0; column < 4; ++column) {
+            float y = kAround;
+            for (const One& o : all) {
+                Store settings, kept;
+                FakeNotices notices;
+                FakeShell shell;
+                FakeKeyboard keyboard;
+                Services services{.settings = settings, .state = kept, .notices = notices, .shell = shell, .keys = keyboard.keys};
+                MicrophoneAt at(services, kept);
+                at.Start(o.key);
+                const auto recording = std::make_shared<FakeSessions>();
+                for (int i = 0; i < o.recording; ++i) recording->Play(windows + std::wstring(programs[i]), static_cast<DWORD>(10 + i), L"headset");
+                const auto type = MakeMicrophone(at.microphone, std::make_shared<audio::Recorders>(recording));
+                json::Value own = json::Value::Object();
+                own.Set(L"show", o.show);
+                const auto widget = type->Start(type->Complete(own), o.background);
+                if (o.muted) at.microphone->SetMuted(true);
+                at.Until(o.muted ? State::Muted : o.key ? State::Waiting : State::Open);
+                if (o.held) keyboard.Press(o.key);
+                recording->Pump();
+                recording->Tell();
+                Clock clock;
+                ui::Scene scene;
+                scene.clock = [&clock] { return clock.time; };
+                scene.Resize(sheet, scale);
+                ui::Layer& layer = scene.AddLayer();
+                auto& body = layer.SetRoot<WidgetBody>();
+                body.SetBackground(o.background);
+                body.SetContent(widget->CreateView(!o.overlay));
+                layer.SetBounds({column * kColumn + 20, y, o.size.w, o.size.h});
+                for (int i = 0; i < 20; ++i) {  // for the icons, which are read on other threads
+                    scene.Layout();
+                    out.Draw(scene, {-10000, -10000});
+                    clock.Wait(0.05, [&scene] { return std::vector{&scene}; });
+                    Sleep(2);
+                }
+                out.Draw(scene, {0, 0});
+                widget->DestroyView();
+                y += o.size.h + kAround;
+            }
+        }
+        good &= out.Save(folder + Fmt(L"\\microphone-%d.png", static_cast<int>(scale * 96)));
     }
     return good;
 }
