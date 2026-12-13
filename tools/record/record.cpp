@@ -2,8 +2,9 @@
 //
 // <source> is `default` for everything that plays, `output:<part of its id>` for one device, or `pid:<n>` for a
 // program. What comes out of the first two is the sound of whoever uses the computer: delete it. `input:<id>` is a
-// recording device, by its whole id (`probe inputs` lists them). No other is ever opened, and `input:default` is only
-// understood in a virtual machine: whoever uses the computer may be sitting in front of the default one. Use a virtual one.
+// recording device, by its whole id (`probe inputs` lists them). No other is ever opened. Use a virtual one: whoever uses
+// the computer may be sitting in front of the others. `input:default` is the default one, but is only understood in a
+// virtual machine, and only as long as that is one of Steam's virtual microphones.
 //
 //   record save <source> <seconds> <folder> [--saves N] [--every ms] [--keep s]
 //        runs the replay buffer for so long and then saves N times, so many ms apart. --keep is replay.seconds
@@ -140,9 +141,14 @@ bool ReadSource(const std::wstring& text, audio::CaptureSource* source) {
         return true;
     }
     if (text == L"input:default" && OnAVirtualMachine()) {
-        source->kind = audio::CaptureSource::Kind::DefaultInput;
+        // The machine's own may be the microphone of somebody at the host. Only virtual ones are known from here on.
         LimitMicrophonesTo(std::nullopt);
-        return true;
+        std::vector<std::wstring> virtualOnes;
+        for (const audio::InputDevice& d : audio::ListInputs())
+            if (audio::FullName(d).find(L"Steam Streaming Microphone") != std::wstring::npos) virtualOnes.push_back(d.id);
+        LimitMicrophonesTo(virtualOnes);
+        source->kind = audio::CaptureSource::Kind::DefaultInput;
+        return !virtualOnes.empty();
     }
     if (text.starts_with(L"input:") && text.size() > 6) {
         source->kind = audio::CaptureSource::Kind::Input;
