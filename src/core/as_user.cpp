@@ -198,6 +198,15 @@ DWORD MakeFolder(const std::wstring& path) {
     return error;
 }
 
+bool MayExist(const std::wstring& path) {
+    const Scope user;
+    if (!user) return true;
+    if (GetFileAttributesW(path.c_str()) != INVALID_FILE_ATTRIBUTES) return true;
+    const DWORD error = GetLastError();
+    if (error != ERROR_FILE_NOT_FOUND && error != ERROR_PATH_NOT_FOUND) return true;
+    return GetFileAttributesW(path.substr(0, 3).c_str()) == INVALID_FILE_ATTRIBUTES;
+}
+
 HANDLE MakeToken(HANDLE elevated) {
     const Answer who(elevated, TokenUser), type(elevated, TokenElevationType);
     if (!who.As<TOKEN_USER>() || !type.As<TOKEN_ELEVATION_TYPE>()) return nullptr;

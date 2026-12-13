@@ -1,0 +1,263 @@
+// Scenes on a computer that does not exist: devices, programs, a microphone and a clock made up for the purpose, which hang
+// together as the real ones do. For the tests of everything that shows or changes scenes, and for the tools that draw it.
+//
+// It has the properties of Windows that matter here. A program that plays moves to another default device and has the volume
+// and the mute there that it had on that device the last time. Both are remembered for the next process of that program.
+//
+// A UiThread (posted.h) has to be there.
+#pragma once
+
+#include <windows.h>
+
+#include <algorithm>
+#include <fstream>
+#include <functional>
+#include <iterator>
+#include <map>
+#include <memory>
+#include <string>
+#include <vector>
+
+#include "core/store.h"
+#include "fake_mics.h"
+#include "fake_outputs.h"
+#include "fake_players.h"
+#include "fake_sessions.h"
+#include "fake_timers.h"
+#include "features/microphone.h"
+#include "features/scenes.h"
+#include "features/solo.h"
+#include "features/timers.h"
+#include "posted.h"
+
+inline constexpr wchar_t kGame[] = L"C:\\Games\\game.exe", kMusic[] = L"C:\\Music\\music.exe", kChat[] = L"C:\\Chat\\chat.exe";
+
+class ScenesAt {
+public:
+    // Everything at one moment: the computer, and state.json.
+    struct Moment {
+        std::string state;
+        std::vector<mixbar::audio::Session> world;
+        std::map<std::wstring, bool> muted;
+        std::map<std::wstring, float> volumes;
+        std::map<std::wstring, mixbar::DeviceSound> sounds;
+        std::wstring current;
+        mixbar::audio::DeviceList outputs, inputs;
+        std::map<std::wstring, bool> microphones;
+
+        // How loud a program is at this moment, as it gets out of the device that plays.
+        float Loudness(const std::wstring& path) const {
+            const auto device = sounds.find(current);
+            if (device == sounds.end() || device->second.muted) return 0;
+            float most = 0;
+            for (const mixbar::audio::Session& s : world)
+                if (s.device == current && s.path == path && s.active && !s.muted) most = std::max(most, s.volume * device->second.volume);
+            return most;
+        }
+    };
+
+    // `state` is that of the services, and gets a file. The speakers play at 50 %, and there are headphones at 80 %. The
+    // microphone of a headset is the default one, and there is another on the desk.
+    ScenesAt(mixbar::Services& services, mixbar::Store& state) : services_(services), state_(state) {
+        using mixbar::audio::DeviceForm;
+        wchar_t folder[MAX_PATH] = L"", file[MAX_PATH] = L"";
+        GetTempPathW(MAX_PATH, folder);
+        GetTempFileNameW(folder, L"mxs", 0, file);
+        file_ = file;
+        DeleteFileW(file);
+        state_.Load(file_);
+        outputs->Set({{L"speakers", L"Speakers", L"Realtek(R) Audio", DeviceForm::Speakers},
+                      {L"headphones", L"Headphones", L"WH-1000XM5", DeviceForm::Headphones}},
+                     L"speakers");
+        system->Plug(L"speakers", 0.5f, true);
+        system->Plug(L"headphones", 0.8f);
+        inputs->Set({{L"headset", L"Microphone", L"WH-1000XM5", DeviceForm::Microphone}, {L"desk", L"Microphone", L"Realtek(R) Audio", DeviceForm::Microphone}},
+                    L"headset");
+        mics->Add(L"headset", true);
+        mics->Add(L"desk");
+        outputs->beforeSwitch = [this](const std::wstring&, unsigned) { Note(); };
+        outputs->afterSwitch = [this](const std::wstring& id, unsigned roles) {
+            if (roles & mixbar::audio::kConsole) MoveTo(id);
+            Note();
+        };
+        inputs->beforeSwitch = [this](const std::wstring& id, unsigned roles) {
+            if (roles & mixbar::audio::kConsole)
+                for (auto& [other, one] : mics->all) one.main = other == id;
+        };
+        // Each change by itself.
+        sessions->beforeApply = [this](const std::vector<mixbar::audio::Change>& changes) {
+            if (changesSeen) changesSeen(changes);
+            Moment m = Now();
+            Note(m);
+            for (const mixbar::audio::Change& c : changes)
+                for (mixbar::audio::Session& s : m.world) {
+                    if (s.instance != c.instance) continue;
+                    if (c.volume) m.volumes[s.identifier] = s.volume = *c.volume, Note(m);
+                    if (c.muted) m.muted[s.identifier] = s.muted = *c.muted, Note(m);
+                }
+        };
+        system->beforeApply = [this](const std::vector<mixbar::SoundChange>& changes) {
+            Moment m = Now();
+            Note(m);
+            if (system->refuses) return;
+            for (const mixbar::SoundChange& c : changes) {
+                if (!m.sounds.count(c.device)) continue;
+                if (c.volume) m.sounds[c.device].volume = *c.volume, Note(m);
+                if (c.muted) m.sounds[c.device].muted = *c.muted, Note(m);
+            }
+        };
+    }
+    ~ScenesAt() {
+        Exit();
+        DeleteFileW(file_.c_str());
+    }
+    ScenesAt(const ScenesAt&) = delete;
+    ScenesAt& operator=(const ScenesAt&) = delete;
+
+    void Start() {
+        using namespace mixbar;
+        microphone = RegisterMicrophone(services_, actions,
+                                        {mics, [clock = system](double seconds, std::function<void()> then) { return clock->After(seconds, std::move(then)); }},
+                                        inputs);
+        solo = RegisterSolo(services_, actions, sessions, [this](const std::wstring& p) { return p != uninstalled; });
+        timers = RegisterTimers(services_, actions, {system, std::make_shared<FakePlayers>(), sessions});
+        shared = std::make_shared<Outputs>(services_, outputs);
+        scenes = RegisterScenes(services_, actions,
+                                {.sessions = sessions,
+                                 .system = system,
+                                 .outputs = shared,
+                                 .microphone = microphone,
+                                 .solo = solo,
+                                 .timers = timers,
+                                 .limit = [this](const std::wstring& id) { return limits.count(id) ? limits[id] : 1.0f; },
+                                 .startsAt = {},
+                                 .exists = [this](const std::wstring& p) { return p != uninstalled; }});
+        Run();
+    }
+    void Exit() {
+        actions = {};
+        scenes = {}, shared = {}, timers = {}, solo = {}, microphone = {};
+    }
+    // Mixbar was killed at that moment, and everything is as it was then. Start is the next start.
+    void CrashedAt(const Moment& m) {
+        Exit();
+        std::ofstream(file_, std::ios::binary) << m.state;
+        state_.Load(file_);
+        sessions->world = m.world;
+        sessions->remembered = m.muted;
+        sessions->volumes = m.volumes;
+        system->all = m.sounds;
+        system->current = m.current;
+        outputs->devices = m.outputs;
+        inputs->devices = m.inputs;
+        for (auto& [id, one] : mics->all) {
+            one.volume->muted = m.microphones.at(id);
+            for (const auto& d : m.inputs)
+                if (d.id == id) one.main = d.IsDefault();
+        }
+    }
+
+    // Everything that was asked for is done, also what takes time.
+    void Run(double seconds = 1) {
+        for (; seconds > 0; seconds -= 0.05) {
+            HandlePosted();
+            outputs->Tell();
+            inputs->Tell();
+            system->Pass(0.05);
+            sessions->Pump();
+        }
+        // The microphone is seen to in the background.
+        LookUntil([this] {
+            system->Pass(0.01);
+            sessions->Pump();
+            return !scenes->OnItsWay() || silent;
+        });
+        HandlePosted();
+        system->Pump();
+        sessions->Pump();
+    }
+
+    // Somebody makes another device the default one.
+    void SwitchOutput(const std::wstring& id) {
+        for (mixbar::audio::OutputDevice& d : outputs->devices) d.roles = d.id == id ? mixbar::audio::kAllRoles : 0;
+        MoveTo(id);
+        Run();
+    }
+    // A device is pulled out, and Windows goes on with another one; or it is there again.
+    void Unplug(const std::wstring& id, const std::wstring& next) {
+        std::erase_if(outputs->devices, [&](const auto& d) { return d.id == id; });
+        std::erase_if(sessions->world, [&](const auto& s) { return s.device == id; });
+        for (mixbar::audio::OutputDevice& d : outputs->devices) d.roles = d.id == next ? mixbar::audio::kAllRoles : 0;
+        system->Unplug(id);
+        MoveTo(next);
+        Run();
+    }
+    void PlugIn(const mixbar::audio::OutputDevice& device) {
+        outputs->devices.push_back(device);
+        system->Plug(device.id);
+        Run();
+    }
+
+    Moment Now() const {
+        Moment m{.state = File(), .world = sessions->world, .muted = sessions->remembered, .volumes = sessions->volumes, .sounds = system->all,
+                 .current = system->current, .outputs = outputs->devices, .inputs = inputs->devices};
+        for (auto& [id, one] : mics->all) m.microphones[id] = one.volume->muted;
+        return m;
+    }
+    std::string File() const {
+        std::ifstream in(file_, std::ios::binary);
+        return {std::istreambuf_iterator<char>(in), {}};
+    }
+    mixbar::SectorAction& Sector(const wchar_t* id = L"scene") { return *actions.Find(id); }
+    std::wstring Output() const { return mixbar::DefaultsIn(outputs->devices).device; }
+    std::wstring Input() const { return mixbar::DefaultsIn(inputs->devices).device; }
+
+    std::shared_ptr<FakeOutputs> outputs = std::make_shared<FakeOutputs>(), inputs = std::make_shared<FakeOutputs>();
+    std::shared_ptr<FakeTimersSystem> system = std::make_shared<FakeTimersSystem>();
+    std::shared_ptr<FakeSessions> sessions = std::make_shared<FakeSessions>();
+    std::shared_ptr<FakeMics> mics = std::make_shared<FakeMics>();
+    std::map<std::wstring, float> limits;
+    std::wstring uninstalled;
+    bool silent = false;  // a scene waits for programs that do not come, and Run does not wait for it
+    bool moves = true;        // programs go along with the default device
+
+    std::vector<Moment> moments;  // while `noting`: before and after each single change that Mixbar has made
+    bool noting = false;
+    std::function<void(const std::vector<mixbar::audio::Change>&)> changesSeen;
+
+    mixbar::Actions actions;
+    std::shared_ptr<mixbar::SoloStatus> solo;
+    std::shared_ptr<mixbar::Timers> timers;
+    std::shared_ptr<mixbar::Outputs> shared;
+    mixbar::MicrophoneParts microphone;
+    std::shared_ptr<mixbar::Scenes> scenes;
+
+private:
+    void Note() {
+        if (noting) moments.push_back(Now());
+    }
+    void Note(const Moment& m) {
+        if (noting) moments.push_back(m);
+    }
+    void MoveTo(const std::wstring& id) {
+        const std::wstring from = std::exchange(system->current, id);
+        system->Tell();
+        if (!moves || from == id) return;
+        std::vector<mixbar::audio::Session> playing;
+        for (mixbar::audio::Session& s : sessions->world)
+            if (s.device == from && s.active) playing.push_back(s);
+        for (const mixbar::audio::Session& s : playing) {
+            for (mixbar::audio::Session& old : sessions->world)
+                if (old.instance == s.instance) old.active = false;
+            const auto there = std::find_if(sessions->world.begin(), sessions->world.end(),
+                                            [&](const auto& other) { return other.device == id && other.pid == s.pid && other.path == s.path; });
+            if (there != sessions->world.end()) there->active = true;
+            else if (s.system) sessions->PlaySystemSounds(id);
+            else sessions->Play(s.path, s.pid, id);
+        }
+    }
+
+    mixbar::Services& services_;
+    mixbar::Store& state_;
+    std::wstring file_;
+};
