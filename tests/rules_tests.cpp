@@ -4,7 +4,11 @@
 
 #include <algorithm>
 #include <cmath>
+#include <map>
+#include <memory>
+#include <set>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "check.h"
@@ -303,6 +307,285 @@ TEST(AVolumeSetInMixbarIsKeptAtOnce) {
     hand->Apply({{.instance = c.at.sessions->world[0].instance, .volume = 0.3f}});
     c.Settle();
     CHECK(c.AppPercent(10) == 30);
+}
+
+// ---- volumes for now
+
+namespace {
+
+// Somebody who sets the volumes of programs for a while and gives them back, as a scene does: those that are there and those
+// that start, also when a program has the volume already.
+class Meanwhile {
+public:
+    Meanwhile(Computer& c, std::map<std::wstring, float> volumes) : c_(c), volumes_(std::move(volumes)) {}
+    // It hears of programs from here on: before the rules do or after them, as they were there first.
+    void Listen() {
+        listening_ = c_.at.sessions->Subscribe([this](const audio::Listing& list) { Look(list); });
+        c_.Settle();
+    }
+    void End() {
+        on_ = false;
+        Look(c_.at.sessions->List());
+        c_.Settle();
+    }
+    std::map<std::wstring, float> before;  // by path
+
+private:
+    void Look(const audio::Listing& list) {
+        if (!c_.at.rules) return;
+        std::vector<audio::Change> changes;
+        for (const audio::Session& s : list.sessions) {
+            if (on_ && volumes_.contains(s.path) && seen_.insert(s.instance).second) {
+                if (!before.contains(s.path)) before[s.path] = c_.at.rules->AtStart(s).value_or(s.volume);
+                changes.push_back({.instance = s.instance, .volume = volumes_[s.path]});
+            } else if (const auto b = before.find(s.path); !on_ && b != before.end()) {
+                // What somebody has changed since stays.
+                if (std::lround(s.volume * 100) == std::lround(volumes_[s.path] * 100)) changes.push_back({.instance = s.instance, .volume = b->second});
+                before.erase(b);
+            }
+        }
+        if (!changes.empty()) c_.at.rules->ForNow()->Apply(std::move(changes));
+    }
+
+    Computer& c_;
+    std::map<std::wstring, float> volumes_;
+    std::set<std::wstring> seen_;
+    bool on_ = true;
+    std::unique_ptr<audio::Subscription> listening_;
+};
+
+// The percentage that is kept for the only program there is one for; 0 for none.
+int Kept(Computer& c) {
+    const auto& all = c.state.Root()[L"rules"][L"volumes"].Items();
+    CHECK(all.size() < 2);
+    return all.empty() ? 0 : static_cast<int>(std::lround(all.front()[L"volume"].AsNumber() * 100));
+}
+size_t ForNow(Computer& c) { return c.state.Root()[L"rules"][L"forNow"].Items().size(); }
+
+constexpr char kKeeps[] = R"({"rules":{"keepAppVolumes":true}})";
+
+// The player is kept at 40 % and has started long ago.
+void KeepForty(Computer& c) {
+    c.Play(kPlayer, 10);
+    c.Settle(10);
+    c.Set(10, 0.4f);
+    c.Settle(3);
+    CHECK(Kept(c) == 40);
+}
+
+}  // namespace
+
+TEST(AProgramThatEndsWithAVolumeForNowComesBackWithItsOwn) {
+    Computer c(kKeeps);
+    KeepForty(c);
+    c.at.rules->ForNow()->Apply({{.instance = c.at.sessions->world[0].instance, .volume = 0.8f}});
+    c.Settle(60);
+    CHECK(c.AppPercent(10) == 80 && Kept(c) == 40 && ForNow(c) == 1);
+    c.Quit(10);
+    // Windows gives it the 80 % again. Nobody sets it for now any more, and nobody has given anything back either.
+    c.Play(kPlayer, 11);
+    CHECK(c.AppPercent(11) == 40);
+    c.Settle(60);
+    CHECK(c.AppPercent(11) == 40 && Kept(c) == 40);
+}
+
+TEST(WhatWindowsRemembersOfAVolumeForNowIsNotLearnt) {
+    Computer c(kKeeps);
+    Meanwhile scene(c, {{kPlayer, 0.6f}});
+    c.Play(kPlayer, 10);
+    c.Settle(10);
+    scene.Listen();
+    CHECK(c.AppPercent(10) == 60);
+    c.Settle(60);
+    c.Quit(10);
+    // It is over while the program is not there. The program starts with what Windows has, and gets back what it had.
+    scene.End();
+    c.Play(kPlayer, 11);
+    CHECK(c.AppPercent(11) == 100);
+    c.Settle(60);
+    CHECK(Kept(c) == 0 && ForNow(c) == 0);
+    // And if nobody gives it back, that is still no wish of anybody's.
+    c.at.rules->ForNow()->Apply({{.instance = c.at.sessions->world[0].instance, .volume = 0.6f}});
+    c.Settle(10);
+    c.Quit(11);
+    c.Play(kPlayer, 12);
+    c.Settle(60);
+    CHECK(c.AppPercent(12) == 60 && Kept(c) == 0 && ForNow(c) == 1);
+    c.Set(12, 0.5f);
+    c.Settle(3);
+    CHECK(Kept(c) == 50 && ForNow(c) == 0);
+}
+
+TEST(AProgramThatStartsGetsWhatItIsSetToForNow) {
+    // Whoever hears of the program first, and whatever the rules would have set it to.
+    for (const bool rulesFirst : {true, false})
+        for (const char* set : {kKeeps, R"({"rules":{"newAppVolume":30}})", R"({"rules":{"keepAppVolumes":true,"newAppVolume":30}})"}) {
+            Computer c;
+            Meanwhile scene(c, {{kPlayer, 0.8f}});
+            const json::Value root = *json::Parse(set);
+            for (const auto& [name, value] : root.Members()) c.settings.Set(name, value);
+            const bool keeps = c.settings.Root()[L"rules"][L"keepAppVolumes"].AsBool(), fresh = c.settings.Root()[L"rules"].Find(L"newAppVolume") != nullptr;
+            if (!rulesFirst) scene.Listen();
+            c.at.Start();
+            c.Settle();
+            if (rulesFirst) scene.Listen();
+
+            c.Play(kPlayer, 10);
+            CHECK(c.AppPercent(10) == 80);
+            const int applies = c.at.sessions->applies;
+            CHECK(applies <= 2);  // no fight: at most the one after the other
+            c.Settle(1);
+            // The program has its own idea in its first seconds. That is the business of whoever has set it.
+            c.Set(10, 1.0f);
+            CHECK(c.AppPercent(10) == 100 && c.at.sessions->applies == applies);
+            c.Set(10, 0.8f);
+            c.Settle(60);
+            CHECK(c.AppPercent(10) == 80 && c.at.sessions->applies == applies);
+            CHECK(Kept(c) == (keeps && fresh ? 30 : 0));
+            scene.End();
+            CHECK(c.AppPercent(10) == (fresh ? 30 : 100) && ForNow(c) == 0);
+            c.Settle(60);
+            CHECK(Kept(c) == (keeps && fresh ? 30 : 0));
+        }
+}
+
+TEST(AProgramThatIsKeptStartsWhileAVolumeForNowIsMeantForIt) {
+    for (const bool rulesFirst : {true, false}) {
+        Computer c(kKeeps);
+        KeepForty(c);
+        c.Quit(10);
+        c.at.rules.reset();
+        Meanwhile scene(c, {{kPlayer, 0.8f}});
+        if (!rulesFirst) scene.Listen();
+        c.at.Start();
+        c.Settle();
+        if (rulesFirst) scene.Listen();
+        // Windows has 40 % the first time, and the 80 % of now the second time.
+        for (const DWORD pid : {11, 12}) {
+            c.Play(kPlayer, pid);
+            CHECK(c.AppPercent(pid) == 80);
+            c.Settle(60);
+            CHECK(c.AppPercent(pid) == 80 && Kept(c) == 40 && scene.before[kPlayer] == 0.4f);
+            if (pid == 11) c.Quit(11);
+        }
+        scene.End();
+        CHECK(c.AppPercent(12) == 40 && ForNow(c) == 0);
+        c.Settle(60);
+        CHECK(Kept(c) == 40);
+    }
+}
+
+TEST(OnceItIsGivenBackTheProgramIsLikeAnyOther) {
+    Computer c(kKeeps);
+    KeepForty(c);
+    {
+        Meanwhile scene(c, {{kPlayer, 0.8f}});
+        scene.Listen();
+        c.Settle(60);
+        c.Quit(10);
+        scene.End();
+        // It starts when all is over, gets its own volume back, and then resets itself as it does each time.
+        c.Play(kPlayer, 11);
+        CHECK(c.AppPercent(11) == 40 && ForNow(c) == 0);
+        c.Settle(0.5);
+        c.Set(11, 1.0f);
+        CHECK(c.AppPercent(11) == 40);
+    }
+    c.Settle(10);
+    c.Set(11, 0.55f);
+    c.Settle(3);
+    CHECK(c.AppPercent(11) == 55 && Kept(c) == 55);
+}
+
+TEST(WhatSomebodyChangesWhileAVolumeIsForNowIsLearnt) {
+    const auto lend = [](Computer& c, float volume) {
+        c.at.rules->ForNow()->Apply({{.instance = c.at.sessions->world[0].instance, .volume = volume}});
+        c.Settle();
+    };
+    // In Windows.
+    Computer c(kKeeps);
+    KeepForty(c);
+    lend(c, 0.8f);
+    c.Settle(20);
+    c.Set(10, 0.7f);
+    CHECK(Kept(c) == 40);  // it may be on the way to somewhere
+    c.Settle(3);
+    CHECK(c.AppPercent(10) == 70 && Kept(c) == 70 && ForNow(c) == 0);
+    c.Quit(10);
+    c.Play(kPlayer, 11);
+    CHECK(c.AppPercent(11) == 70);
+    // In Mixbar.
+    lend(c, 0.8f);
+    c.at.rules->ByHand()->Apply({{.instance = c.at.sessions->world[0].instance, .volume = 0.2f}});
+    c.Settle();
+    CHECK(c.AppPercent(11) == 20 && Kept(c) == 20 && ForNow(c) == 0);
+    c.Settle(10);
+    // A moment before another one for now, which comes before the first has stood for long; and one after the other.
+    c.Set(11, 0.5f);
+    lend(c, 0.8f);
+    lend(c, 0.9f);
+    c.Settle(20);
+    CHECK(c.AppPercent(11) == 90 && Kept(c) == 50 && ForNow(c) == 1);
+    lend(c, 0.5f);
+    CHECK(Kept(c) == 50 && ForNow(c) == 0);
+}
+
+TEST(KeepAppVolumesIsSwitchedOnWhileAVolumeIsForNow) {
+    Computer c("{}");
+    Meanwhile scene(c, {{kPlayer, 0.6f}, {kGame, 0.6f}});
+    c.Play(kPlayer, 10);
+    c.Set(10, 0.3f);
+    c.Play(kGame, 20);
+    scene.Listen();
+    CHECK(c.AppPercent(10) == 60 && ForNow(c) == 2 && c.at.sessions->reads == 1);
+    c.Set(20, 0.7f);  // somebody likes the game louder, and no rule is there to see it
+    c.at.rules->KeepAppVolumes(true);
+    c.Settle(60);
+    CHECK(Kept(c) == 70 && ForNow(c) == 1);
+    // Mixbar starts again, with the rule on.
+    c.at.rules.reset();
+    c.Quit(20);
+    c.at.Start();
+    c.Settle(60);
+    CHECK(c.AppPercent(10) == 60 && Kept(c) == 70 && ForNow(c) == 1);
+    // Off and on again: what is for now is still known, and then given back.
+    c.at.rules->KeepAppVolumes(false);
+    c.at.rules->KeepAppVolumes(true);
+    c.Settle(60);
+    CHECK(Kept(c) == 0 && ForNow(c) == 1);
+    scene.End();
+    CHECK(c.AppPercent(10) == 30 && ForNow(c) == 0);
+    c.Settle(60);
+    CHECK(Kept(c) == 0);
+    c.Set(10, 0.35f);
+    c.Settle(3);
+    CHECK(Kept(c) == 35);
+}
+
+TEST(VolumesForNowNeedNoRuleAndNoListener) {
+    Computer c("{}");
+    c.Play(kPlayer, 10);
+    const std::shared_ptr<audio::Sessions> door = c.at.rules->ForNow();
+    const std::wstring instance = c.at.sessions->world[0].instance;
+    door->Apply({{.instance = instance, .volume = 0.6f}});
+    c.Settle();
+    CHECK(c.AppPercent(10) == 60 && ForNow(c) == 1 && c.ListensToNothing());
+    CHECK(!c.at.rules->AtStart(c.at.sessions->world[0]));
+    // On the way out, when there is no time to look at what was there.
+    CHECK(door->ApplyAndWait({{.instance = instance, .volume = 1.0f}}, 100));
+    c.Settle();
+    CHECK(c.AppPercent(10) == 100 && ForNow(c) == 0);
+    // A mute is no volume, a session that is gone is nothing, and the door may outlive the rules.
+    door->Apply({{.instance = instance, .muted = true}, {.instance = L"gone", .volume = 0.5f}});
+    c.Settle();
+    CHECK(c.at.sessions->Muted(10) && ForNow(c) == 0);
+    door->Apply({{.instance = instance, .volume = 0.5f}});
+    c.at.rules.reset();
+    c.Settle();
+    CHECK(c.AppPercent(10) == 50);
+    door->Apply({{.instance = instance, .volume = 0.7f}});
+    c.Settle();
+    CHECK(c.AppPercent(10) == 70);
 }
 
 TEST(SoloMutesAndTheRulesSetTheVolumeOfTheSameProgram) {

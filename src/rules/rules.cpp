@@ -17,27 +17,35 @@ namespace {
 constexpr wchar_t kSection[] = L"rules";
 constexpr wchar_t kLimits[] = L"volumeLimits", kKeep[] = L"keepAppVolumes", kNew[] = L"newAppVolume", kUnplug[] = L"pauseOnUnplug",
                   kKeys[] = L"volumeKeys";
-constexpr wchar_t kVolumes[] = L"volumes", kKnown[] = L"known";  // in state.json
+constexpr wchar_t kVolumes[] = L"volumes", kForNow[] = L"forNow", kKnown[] = L"known";  // in state.json
 
 constexpr wchar_t kMuteGlyph = 0xE74F, kSpeakersGlyph = 0xE7F5;
 constexpr double kPlayersTake = 5;  // seconds
 
 }  // namespace
 
-// The sessions as they are, and whoever sets a volume through them is somebody.
-class Rules::SetByHand : public audio::Sessions {
+// The sessions as they are; and the rules are told of every volume that is set through this, and how it is meant.
+class Rules::Door : public audio::Sessions {
 public:
-    SetByHand(std::shared_ptr<audio::Sessions> sessions, Rules& rules) : sessions_(std::move(sessions)), rules_(rules), alive_(rules.alive_) {}
+    enum class Meant { ForGood, ForNow };
+    Door(std::shared_ptr<audio::Sessions> sessions, Rules& rules, Meant meant)
+        : sessions_(std::move(sessions)), rules_(rules), alive_(rules.alive_), meant_(meant) {}
 
     void Read(HWND front, Handler done) override { sessions_->Read(front, std::move(done)); }
     uint64_t Apply(std::vector<audio::Change> changes, Handler done) override {
-        std::vector<audio::Change> same = changes;
+        const std::vector<audio::Change> same = changes;
+        // Nobody knows these sessions then, nor what they are before this.
+        if (Unfollowed())
+            sessions_->Read(nullptr, [same, rules = &rules_, alive = alive_](const audio::Listing& before) {
+                if (!alive.expired() && rules->apps_.ForNow(same, before)) rules->Remember();
+            });
         const uint64_t ticket = sessions_->Apply(std::move(changes), std::move(done));
         Tell(same, ticket);
         return ticket;
     }
     std::optional<audio::Listing> ApplyAndWait(std::vector<audio::Change> changes, DWORD ms) override {
         std::optional<audio::Listing> list = sessions_->ApplyAndWait(changes, ms);
+        if (list && Unfollowed() && rules_.apps_.ForNow(changes, *list)) rules_.Remember();
         if (list) Tell(changes, list->applied);
         return list;
     }
@@ -50,14 +58,17 @@ public:
     }
 
 private:
+    bool Unfollowed() const { return !alive_.expired() && meant_ == Meant::ForNow && !rules_.listening_; }
     void Tell(const std::vector<audio::Change>& changes, uint64_t ticket) {
-        if (alive_.expired() || !rules_.apps_.ByHand(changes, ticket, rules_.parts_.system->Awake())) return;
-        rules_.Remember();
+        if (alive_.expired() || Unfollowed()) return;
+        const double now = rules_.parts_.system->Awake();
+        if (meant_ == Meant::ForNow ? rules_.apps_.ForNow(changes, ticket, now) : rules_.apps_.ByHand(changes, ticket, now)) rules_.Remember();
     }
 
     const std::shared_ptr<audio::Sessions> sessions_;
     Rules& rules_;
     const std::weak_ptr<int> alive_;
+    const Meant meant_;
 };
 
 Rules::Parts Rules::WindowsParts() {
@@ -76,6 +87,7 @@ Rules::Rules(Services& services, Parts parts) : services_(services), parts_(std:
     const json::Value& state = services_.state.Root()[kSection];
     apps_.Keep(set[kKeep].AsBool());
     if (apps_.Keeps()) apps_.kept.Load(state[kVolumes]);
+    apps_.forNow.Load(state[kForNow]);
     if (const int percent = set[kNew].AsInt(AppVolumes::kAsIs); percent > 0) apps_.StartAt(percent);
     apps_.known.Load(state[kKnown]);
     FollowDevices();
@@ -215,12 +227,15 @@ void Rules::Remember() {
     json::Value& section = services_.state.Section(kSection);
     if (apps_.kept.Size()) section.Set(kVolumes, apps_.kept.Save());
     else section.Remove(kVolumes);
+    if (apps_.forNow.Size()) section.Set(kForNow, apps_.forNow.Save());
+    else section.Remove(kForNow);
     if (apps_.known.Size()) section.Set(kKnown, apps_.known.Save());
     else section.Remove(kKnown);
     services_.state.SaveSoon();
 }
 
-std::shared_ptr<audio::Sessions> Rules::ByHand() { return std::make_shared<SetByHand>(parts_.sessions, *this); }
+std::shared_ptr<audio::Sessions> Rules::ByHand() { return std::make_shared<Door>(parts_.sessions, *this, Door::Meant::ForGood); }
+std::shared_ptr<audio::Sessions> Rules::ForNow() { return std::make_shared<Door>(parts_.sessions, *this, Door::Meant::ForNow); }
 
 // ---------------------------------------------------------------- headphones
 

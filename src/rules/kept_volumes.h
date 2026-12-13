@@ -32,4 +32,26 @@ private:
     std::list<Entry> all_;  // the last one seen first
 };
 
+// The programs that have been set to a volume for now, and what each had before: until that is given back, or somebody
+// wants something else. They outlive Mixbar as whoever has set them does.
+class ForNowVolumes {
+public:
+    static constexpr size_t kMost = KeptVolumes::kMost;
+    struct Entry {
+        std::wstring id;
+        float volume = 1, before = 1;
+    };
+
+    const Entry* Find(const std::wstring& id) const;
+    void Set(Entry entry);
+    bool Drop(const std::wstring& id);
+    size_t Size() const { return all_.size(); }
+
+    json::Value Save() const;
+    void Load(const json::Value& saved);
+
+private:
+    std::list<Entry> all_;  // the last one set first
+};
+
 }  // namespace mixbar::rules

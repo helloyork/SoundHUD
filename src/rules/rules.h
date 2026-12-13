@@ -14,17 +14,21 @@
 // - The limit is above everything: people, programs, the volume keys, a timer that gives a volume back. Whoever takes a
 //   volume down wins over whoever turned it up before.
 // - What is set in Mixbar is what somebody wants, also in the first seconds of a program (ByHand).
+// - What is set for now, until it is given back, comes before what a program is set to when it starts, and is not learnt
+//   (ForNow).
 // - Mute belongs to the others: no rule mutes or unmutes, but for the key with that name.
 // - Nothing is owed to anybody when Mixbar ends, however it ends: what a rule has done stays, and is what Windows has.
 //
 // settings.json, below `rules`: volumeLimits, an object with a percentage for each device id; keepAppVolumes;
-// newAppVolume, a percentage; pauseOnUnplug; volumeKeys. state.json, below `rules`: the volumes and the programs known.
+// newAppVolume, a percentage; pauseOnUnplug; volumeKeys. state.json, below `rules`: the volumes that are kept, those that
+// are for now, and the programs known.
 #pragma once
 
 #include <windows.h>
 
 #include <functional>
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -98,8 +102,26 @@ public:
     // wanted at once.
     std::shared_ptr<audio::Sessions> ByHand();
 
+    // The sessions, for a part of Mixbar that sets the volumes of programs for now and gives back later what they were
+    // before: both through this. Such a volume is not learnt, so what is kept for the program stays what it was; and it is
+    // not undone, also not in the first seconds of the program. What somebody changes afterwards, in Mixbar or in Windows,
+    // is learnt as ever, and then it is not for now any more. It is given back when the program is set to what it was
+    // before the first volume that was for now.
+    //
+    // Who wins when a program starts while such a volume is meant for it: whoever sets it through this, against what is kept,
+    // the volume for new apps and what Windows remembers, and whether the rules have heard of the program before or after.
+    // The rules do not know what is meant, only what is set. So set it for every program that starts, also when it has that
+    // volume already, or it gets what is kept; and ask AtStart before, for that is what there is to give back.
+    //
+    // Works whichever rules are on. While neither of those two is, nothing is followed for it: the sessions are read once
+    // each time something is set.
+    std::shared_ptr<audio::Sessions> ForNow();
+    // What the rules set a program to as it starts: what it would have without anybody who sets it for now. Of a session
+    // that has just appeared. Nothing when they leave it as it is, and its own volume counts.
+    std::optional<float> AtStart(const audio::Session& session) { return apps_.AtStart(session); }
+
 private:
-    class SetByHand;
+    class Door;
     void Write(const wchar_t* name, json::Value value);
 
     void FollowDevices();

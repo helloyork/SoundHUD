@@ -424,6 +424,14 @@ TEST(AStateFileThatMakesNoSenseIsReadAsFarAsItDoes) {
     CHECK(kept.Size() == 1 && kept.Find(L"a") == 0.5f);
     kept.Load(json::Value(3));
     CHECK(kept.Size() == 0);
+    rules::ForNowVolumes now;
+    now.Load(*json::Parse(R"([{"app":"a","volume":0.5,"before":1},{"app":"b","volume":0.5},{"app":"a","volume":0.1,"before":0.2},{"app":"c","volume":0,"before":0.25}])"));
+    CHECK(now.Size() == 2 && now.Find(L"a")->volume == 0.5f && now.Find(L"a")->before == 1 && now.Find(L"c")->volume == 0 && !now.Find(L"b"));
+    rules::ForNowVolumes again;
+    again.Load(now.Save());
+    CHECK(again.Size() == 2 && again.Find(L"c")->before == 0.25f && again.Drop(L"c") && !again.Drop(L"c"));
+    for (int i = 0; i < 250; ++i) again.Set({std::to_wstring(i), 0.5f, 1});
+    CHECK(again.Size() == 200 && !again.Find(L"a") && again.Find(L"249"));
     rules::KnownPrograms known;
     known.Load(json::Value(L"0000000fxxxxxxxx00000010abc"));
     CHECK(known.Size() == 2);
