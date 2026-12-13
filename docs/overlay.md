@@ -31,7 +31,7 @@ Sound history, Live sources and Replay buffer listen only while their panel is o
 
 ## Scenes
 
-A scene is the sound as it was at one moment: the output device, the master volume, the input device, whether the microphone is muted, and how loud each app is. Set everything the way you want it for a meeting, a game or the night, open the Scenes panel and select +, then the icon with the name of it. Resting the pointer on a tile shows what the scene has.
+A scene is the sound as it was at one moment: the output device, the master volume, the input device, the microphone if it is muted, and how loud each app is. Set everything the way you want it for a meeting, a game or the night, open the Scenes panel and select +, then the icon with the name of it. Resting the pointer on a tile shows what the scene has.
 
 Select a tile to turn the scene on. Select it again, and everything is as it was before, except for what you have changed in the meantime: that stays as you left it. When you go from one scene to another, what comes back in the end is still the sound from before the first one. A scene stays on when Mixbar exits, and can be turned off after the next start.
 
@@ -40,7 +40,7 @@ Select a tile to turn the scene on. Select it again, and everything is as it was
 - A microphone that you mute yourself while a scene is on stays muted when the scene goes. When a scene unmutes the microphone, the notice says so.
 - The [volume limit](#rules) is above every scene, and Keep app volumes doesn't take the volume of a scene for one you have chosen.
 
-The pencil on the title bar shows what the scene that is on has, or the one that was on last; choose another one beside it. Each part can be switched off, and the scene then leaves it alone. Update to current makes the scene what the sound is now. The buttons beside it change the icon and remove the scene.
+The pencil on the title bar shows what the scene that is on has, or the one that was on last; choose another one beside it. Each part can be switched off, and the scene then leaves it alone. A part that is switched on is as it is now: switch Microphone on while the microphone isn't muted, and the scene unmutes it. Update to current makes the scene what the sound is now. The buttons beside it change the icon and remove the scene.
 
 ## Rules
 
