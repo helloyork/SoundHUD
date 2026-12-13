@@ -92,7 +92,7 @@ if (-not $Inner) {
     $before = @(Others)
     Test-Unplugged
     Say "$wrong wrong so far"
-    & "$PSScriptRoot\run-hidden.ps1" -Exe powershell.exe -Seconds 420 -WorkingDirectory $Work `
+    & "$PSScriptRoot\run-hidden.ps1" -Exe powershell.exe -Seconds 660 -WorkingDirectory $Work `
         -Arguments "-NoProfile -ExecutionPolicy Bypass -File `"$PSCommandPath`" -Work `"$Work`" -Bin `"$Bin`" -Language $Language -Inner"
     $said = @(Get-Content -LiteralPath $result -Encoding utf8)
     $said
@@ -196,16 +196,36 @@ function Trace([string]$name) {
     }
 }
 function Set-Tone([string]$name, [double]$to) { & "$Bin\sessions.exe" --under $tones --set $script:started[$name].Id $to | Out-Null }
-# After the first sound (before it when negative), and after the session was there, in milliseconds.
+# Plays them one after the other, and reads from Core Audio in the middle of each how loud it is set.
+$script:found = @{}
+function Play-Each([string[]]$names) {
+    foreach ($name in $names) {
+        Start-Tone $name 2
+        Start-Sleep -Milliseconds 1000
+        $row = @(& "$Bin\sessions.exe" | Where-Object { $_ -match "pid $($script:started[$name].Id) " })[0]
+        $script:found[$name] = [double]([regex]::Match("$row", 'volume (\S+)').Groups[1].Value)
+        Wait-Tone $name
+    }
+}
+# All of them are set to this, and how long it took: after the first sound (before it when negative) and after the session
+# was there, in milliseconds. Windows does not always tell everybody of a change, so the times are of those it told of.
 function Say-Late([string]$what, [string[]]$names, [double]$to) {
-    $late = @(); $after = @(); $never = @()
+    $late = @(); $after = @()
     foreach ($name in $names) {
         $all = @(Trace $name)
         $set = @($all | Where-Object { $_.what -eq 'volume' -and [Math]::Abs($_.volume - $to) -lt 0.005 })[0]
-        if ($set) { $late += $set.at - (Heard $name); $after += $set.at - $all[0].at } else { $never += $name }
+        if ($set) { $late += $set.at - (Heard $name); $after += $set.at - $all[0].at }
     }
-    Check $what (-not $never -and ($late | Measure-Object -Maximum).Maximum -lt 60) `
-        ("ms after the first sound: $(($late | ForEach-Object { $_.ToString('0') }) -join ', '); after the session: $(($after | ForEach-Object { $_.ToString('0') }) -join ', ')$(if ($never) { "; never: $never" })")
+    $right = -not @($names | Where-Object { [Math]::Abs($script:found[$_] - $to) -gt 0.005 })
+    Check $what ($right -and $late.Count -ge $names.Count - 1 -and ($late | Measure-Object -Maximum).Maximum -lt 60) `
+        ("set to $(($names | ForEach-Object { $script:found[$_].ToString('0.00') }) -join ' '); ms after the first sound: $(($late | ForEach-Object { $_.ToString('0') }) -join ', '); after the session: $(($after | ForEach-Object { $_.ToString('0') }) -join ', ')")
+}
+# Has Windows remember 100 % for these. With no rule on that would mind.
+function Reset-Tones([string[]]$names) {
+    foreach ($name in $names) { Start-Tone $name 2.5 }
+    Start-Sleep -Milliseconds 700
+    foreach ($name in $names) { Set-Tone $name 1 }
+    foreach ($name in $names) { Wait-Tone $name }
 }
 function Volumes([string[]]$names) { ($names | ForEach-Object { $last = @(Trace $_ | Where-Object { $_.what -in 'new', 'volume' })[-1]; if ($last) { '{0:0.00}' -f $last.volume } else { 'none' } }) -join ' ' }
 
@@ -237,15 +257,15 @@ function Rules { $r = (Settings).rules; "keys $($r.volumeKeys), keep $($r.keepAp
 
 $perMs = [Win]::CyclesPerMs()
 function Cpu { [Win]::Cycles($script:mixbar.Handle) / $perMs }
-# What it holds and uses while nobody does anything. Others may start to play on this computer meanwhile, which wakes
-# everybody who listens to sessions: the least of three times counts.
+# What it holds, and what it uses while nobody does anything. Whoever starts or stops to play on this computer meanwhile
+# wakes everybody who listens to sessions, so this goes on until there are ten seconds without any of that, up to twelve times.
 function Get-Rest([string]$what) {
     Start-Sleep -Seconds 3
-    $used = foreach ($i in 1..3) { $from = Cpu; Start-Sleep -Seconds 10; (Cpu) - $from }
+    $used = @()
+    do { $from = Cpu; Start-Sleep -Seconds 10; $used += (Cpu) - $from } while ($used[-1] -ge 0.1 -and $used.Count -lt 12)
     $p = $script:mixbar; $p.Refresh()
-    $least = ($used | Measure-Object -Minimum).Minimum
     Say ("      {0,-34} {1,5:0.0} MB | {2,3} threads | {3,4} handles | ms of CPU in 10 s: {4}" -f $what, ($p.PrivateMemorySize64 / 1MB), $p.Threads.Count, $p.HandleCount, (($used | ForEach-Object { $_.ToString('0.00') }) -join ', '))
-    $least
+    $used[-1]
 }
 # Ten programs start one after the other and stop again.
 function Get-Busy([string]$what) {
@@ -258,7 +278,7 @@ function Get-Busy([string]$what) {
 }
 
 try {
-    $trace = Start-Process "$Bin\rules.exe" "--trace `"$tones`" 400" -PassThru -WindowStyle Hidden -RedirectStandardOutput "$Work\trace.txt"
+    $trace = Start-Process "$Bin\rules.exe" "--trace `"$tones`" 650" -PassThru -WindowStyle Hidden -RedirectStandardOutput "$Work\trace.txt"
     if (-not (Wait-For { (Read-Shared "$Work\trace.txt") -match 'ready' } 5000)) { throw 'rules.exe does not trace' }
     $new = @(Get-ChildItem $tones -Filter new-*.exe | ForEach-Object { $_.BaseName } | Sort-Object)
     $kept = 1..5 | ForEach-Object { "kept$_" }
@@ -268,9 +288,11 @@ try {
 
     Say 'Everything off'
     Start-Mixbar
-    $restOff = Get-Rest 'at rest'
+    $null = Get-Rest 'at rest'
     Get-Busy 'ten programs start and stop'
     Check 'their volume stays as it was' ((Volumes (1..10 | ForEach-Object { "many$_" })) -eq ((1..10 | ForEach-Object { '1.00' }) -join ' ')) (Volumes (1..10 | ForEach-Object { "many$_" }))
+
+    Reset-Tones ($kept + 'insists')  # what they had in an earlier run
 
     Say 'The panel'
     Start-Tone alone 12
@@ -287,7 +309,7 @@ try {
     Check 'one that was playing is left alone' ((Volumes alone) -eq '1.00') (Volumes alone)
 
     Say 'New app volume'
-    foreach ($name in $new) { Start-Tone $name 2; Wait-Tone $name }
+    Play-Each $new
     Say-Late 'five new programs, one after the other, are at 50 %' $new 0.5
     Start-Tone $new[0] 8; Start-Sleep -Milliseconds 5500; Set-Tone $new[0] 0.8; Wait-Tone $new[0]
     Start-Tone $new[0] 2; Wait-Tone $new[0]
@@ -297,20 +319,22 @@ try {
     Check 'ten that have been heard before are left alone' ((Volumes (1..10 | ForEach-Object { "many$_" })) -notmatch '0.50') (Volumes (1..10 | ForEach-Object { "many$_" }))
 
     Say 'Keep app volumes'
-    foreach ($name in $kept) { Start-Tone $name 10 }
+    foreach ($name in $kept) { Start-Tone $name 12 }  # what is set has to stand for two seconds
     Start-Sleep -Milliseconds 6000
     foreach ($name in $kept) { Set-Tone $name 0.3 }
     foreach ($name in $kept) { Wait-Tone $name }
     $entries = @((State).rules.volumes | Where-Object { $_.app -match '\\kept\d\.exe' -and [Math]::Abs($_.volume - 0.3) -lt 0.005 }).Count
     Check 'five programs set to 30 % by hand are in state.json' ($entries -eq 5) "$entries"
     Stop-Process -Id $mixbar.Id -Force; $mixbar.WaitForExit()
-    foreach ($name in $kept) { Start-Tone $name 1.5 }
-    Start-Sleep -Milliseconds 700
-    foreach ($name in $kept) { Set-Tone $name 1 }
-    foreach ($name in $kept) { Wait-Tone $name }
+    Reset-Tones $kept
     Check 'Mixbar is killed: Windows has them at 100 % again' ((Volumes $kept) -eq '1.00 1.00 1.00 1.00 1.00') (Volumes $kept)
+    # From here on there is a limit for the current device as well, for what it costs. Nothing comes of it: it is nearly all
+    # there is, and this Mixbar may not change the volume.
+    $settings = (Read-Shared "$data\settings.json") | ConvertFrom-Json
+    $settings.rules | Add-Member volumeLimits ([pscustomobject]@{ [SoundWatch]::DefaultId(0) = 99 })
+    [IO.File]::WriteAllText("$data\settings.json", ($settings | ConvertTo-Json -Depth 8))
     Start-Mixbar
-    foreach ($name in $kept) { Start-Tone $name 2; Wait-Tone $name }
+    Play-Each $kept
     Say-Late 'with Mixbar, each is at 30 % when it starts' $kept 0.3
 
     Say 'A program that sets its own volume'
@@ -330,15 +354,16 @@ try {
     $now = @((State).rules.volumes | Where-Object { $_.app -match '\\insists\.exe' }).volume
     Check 'what is kept is still 30 %' ([Math]::Abs($now - 0.3) -lt 0.005) "$now"
 
-    Say 'Four rules on'
+    Say 'All rules on'
+    Check 'the limit as well' ((Read-Shared "$data\settings.json") -match '"volumeLimits"') ''
     $restOn = Get-Rest 'at rest'
     Check 'nothing is done at rest' ($restOn -lt 0.1) ("$($restOn.ToString('0.00')) ms in 10 s")
     Get-Busy 'ten programs start and stop'
 
     Say 'Off again'
     Switch-Overlay
-    if ((Read-Shared "$data\settings.json") -match 'keepAppVolumes') { Switch-Rules 1, 2, 3, 4 }
-    Check 'settings.json has none' ((Rules) -eq 'keys , keep , new , unplug ') (Rules)
+    if ((Read-Shared "$data\settings.json") -match 'keepAppVolumes') { Switch-Rules 0, 1, 2, 3, 4 }
+    Check 'settings.json has none' ((Rules) -eq 'keys , keep , new , unplug ' -and (Read-Shared "$data\settings.json") -notmatch 'volumeLimits') (Rules)
     [Win]::Shot((Overlay), "$Work\rules-off.png")
     Switch-Overlay
     $null = Get-Rest 'at rest'

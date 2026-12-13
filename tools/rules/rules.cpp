@@ -96,25 +96,32 @@ struct Events : Object<IAudioSessionEvents> {
     STDMETHODIMP OnSessionDisconnected(AudioSessionDisconnectReason) override { return S_OK; }
 };
 
+// A session that has just been made, with its volume at that moment.
+struct Arrival {
+    ComPtr<IAudioSessionControl> session;
+    ComPtr<ISimpleAudioVolume> volume;
+    DWORD pid = 0;
+    float level = -1;
+};
+
 struct Arrivals : Object<IAudioSessionNotification> {
     explicit Arrivals(std::wstring f) : folder(std::move(f)) {}
     const std::wstring folder;
-    std::vector<ComPtr<IUnknown>> kept;  // under the lock
+    const HANDLE came = CreateEventW(nullptr, FALSE, FALSE, nullptr);
+    std::vector<Arrival> fresh;  // under the lock
     STDMETHODIMP OnSessionCreated(IAudioSessionControl* session) override {
         const double now = Ms();
+        Arrival a{.session = session};
         ComPtr<IAudioSessionControl2> control;
-        ComPtr<ISimpleAudioVolume> volume;
-        DWORD pid = 0;
-        float level = -1;
-        if (FAILED(session->QueryInterface(IID_PPV_ARGS(&control))) || FAILED(session->QueryInterface(IID_PPV_ARGS(&volume)))) return S_OK;
-        if (FAILED(control->GetProcessId(&pid)) || !IsInside(pid, folder)) return S_OK;
-        volume->GetMasterVolume(&level);
-        Say(L"new %lu %.1f %.3f", pid, now, level);
-        const auto events = Microsoft::WRL::Make<Events>(pid);
-        session->RegisterAudioSessionNotification(events.Get());
-        std::lock_guard<std::mutex> hold(g_lock);
-        kept.push_back(session);
-        kept.push_back(events);
+        if (FAILED(session->QueryInterface(IID_PPV_ARGS(&control))) || FAILED(session->QueryInterface(IID_PPV_ARGS(&a.volume)))) return S_OK;
+        if (FAILED(control->GetProcessId(&a.pid)) || !IsInside(a.pid, folder)) return S_OK;
+        a.volume->GetMasterVolume(&a.level);
+        Say(L"new %lu %.1f %.3f", a.pid, now, a.level);
+        {
+            std::lock_guard<std::mutex> hold(g_lock);
+            fresh.push_back(std::move(a));
+        }
+        SetEvent(came);
         return S_OK;
     }
 };
@@ -147,7 +154,26 @@ int Trace(const std::wstring& folder, DWORD seconds) {
         if (SUCCEEDED(m->GetSessionEnumerator(&sessions))) sessions->GetCount(&count);
     }
     Say(L"ready 0 %.1f", Ms());
-    Sleep(seconds * 1000);
+    // Not from within the call that tells of a session: that one must not go back into the audio service.
+    std::vector<ComPtr<IUnknown>> kept;
+    const double end = Ms() + seconds * 1000.0;
+    for (double left; (left = end - Ms()) > 0;) {
+        WaitForSingleObject(arrivals->came, static_cast<DWORD>(left) + 1);
+        std::vector<Arrival> fresh;
+        {
+            std::lock_guard<std::mutex> hold(g_lock);
+            fresh.swap(arrivals->fresh);
+        }
+        for (const Arrival& a : fresh) {
+            const auto events = Microsoft::WRL::Make<Events>(a.pid);
+            a.session->RegisterAudioSessionNotification(events.Get());
+            float now = a.level;
+            // What has happened in between.
+            if (SUCCEEDED(a.volume->GetMasterVolume(&now)) && now != a.level) Say(L"volume %lu %.1f %.3f", a.pid, Ms(), now);
+            kept.push_back(a.session);
+            kept.push_back(events);
+        }
+    }
     fflush(stdout);
     ExitProcess(0);  // with the callbacks still there
 }
