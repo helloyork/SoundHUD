@@ -4,6 +4,7 @@
 #include <cmath>
 #include <utility>
 
+#include "audio/file_recorder.h"
 #include "audio/play_once.h"
 #include "core/log.h"
 
@@ -160,6 +161,7 @@ void MicTest::Enough() {
         const bool muted = microphone_->Silent();
         return End(muted ? std::optional(Str::Muted) : std::nullopt);
     }
+    audio::SoftenHoles(sound_.data(), static_cast<size_t>(kWaking * kRate));  // there may be late ones
     playback_ = parts_.play(sound_, [this, run = std::weak_ptr<int>(run_)](HRESULT result) {
         if (run.expired()) return;
         if (FAILED(result)) Log(L"microphone test: it could not be played (0x%08X)", static_cast<unsigned>(result));
