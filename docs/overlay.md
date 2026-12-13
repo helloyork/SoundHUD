@@ -20,9 +20,21 @@ The rail on the left opens and closes panels; the first time the overlay opens, 
 | Live sources | The apps playing now, the loudest first; those playing for more than 10 seconds show for how long |
 | Replay buffer | Keeps the last stretch of sound, and writes a WAV file only when you select Save; while it records, the line through the waveform has the accent color. The source (System audio or one app) is chosen on the title bar, the length in the Settings panel. The line under the button has the latest outcome: why saving failed, the sound from before the source changed (which can still be saved for a minute) or the file saved last (a click selects it in File Explorer). It records only while the panel is open, and closing the panel clears it |
 | Widgets | Select + to add a waveform or a countdown, a tile to open its settings; the switch on the title bar shows or hides all widgets |
+| Rules | What Mixbar does by itself, such as keeping an output device below a volume; see [Rules](#rules) |
 | Settings | The gear at the bottom of the rail. Overlay background: Dim or Blur; blur keeps the GPU busy while the overlay is shown, and without a discrete GPU you are asked first. Replay buffer length: 15 seconds to 2 minutes, at once while it records. Language / 语言: Auto (the Windows display language), English or 中文, at once |
 
 Sound history, Live sources and Replay buffer listen only while their panel is open, and use no processor time once it is closed.
+
+## Rules
+
+Every rule is off at first, and can be switched on and off at any time; what it has done by then stays as it is.
+
+- **Volume limit**: the output device gets no louder than this, whoever turns it up: the volume keys, Windows or an app. The limit is for the current device, whose icon is beside the name, and each device has its own. At 100% there is none. While the panel is open, raising the limit gives back what it took.
+- **Volume key notice**: the volume keys show a notice of Mixbar's, with the device, a bar and the percentage, in place of the one Windows has. A press changes the volume by 2%, and by 1% while Shift is held. Holding a key goes on.
+- **Keep app volumes**: an app starts at the volume it was last set to, in Mixbar or in the volume mixer of Windows. What an app does to its volume in its first 5 seconds is undone, at most three times. Set an app's volume in Mixbar if you want to change it in these seconds.
+- **New app volume**: an app heard for the first time starts at this volume. At 100% the rule is off.
+- **Pause when headphones are unplugged**: pauses every player when the headphones in use are unplugged or disconnect. Devices that say they are speakers, as some USB headsets do, don't count as headphones; nor do headphones at a jack that Windows shows as one device with the speakers.
+- **App notification sounds**: opens the list of the apps that send notifications; switch off those whose notifications should be silent. Windows keeps these switches, and they hold without Mixbar too.
 
 ## Widgets
 
@@ -34,7 +46,7 @@ Widgets are above other windows, out of the way of the mouse, and never take the
 
 ## Notices
 
-After muting, Solo, switching the output device or saving a replay, a line at the bottom of the screen says what happened, then goes away. Notices never take the focus and are out of the way of the mouse.
+After muting, Solo, switching the output device or saving a replay, and with the rule Volume key notice after pressing a volume key, a line at the bottom of the screen says what happened, then goes away. Notices never take the focus and are out of the way of the mouse.
 
 ## Known limitations
 
