@@ -1,8 +1,5 @@
 #include "widgets/panel.h"
 
-#include <d2d1_1.h>
-#include <wrl/client.h>
-
 #include <string>
 #include <vector>
 
@@ -17,7 +14,7 @@ namespace {
 
 using namespace ui;
 
-constexpr wchar_t kPin = 0xE718, kAdd = 0xE710, kMonitor = 0xE7F4;
+constexpr wchar_t kPin = 0xE718, kMonitor = 0xE7F4;
 constexpr float kTileWidth = 150, kTileHeight = 84;
 
 // One widget: what it looks like, and whose sound it shows.
@@ -81,20 +78,7 @@ private:
 class AddTile : public MenuButton {
 protected:
     void Paint(Canvas& canvas) override {
-        const Rect r = LocalBounds();
-        canvas.Fill(r, theme::kRadiusControl, Surface(White(0), theme::kRowHover, theme::kPress));
-        const float line = canvas.Hairline(), radius = theme::kRadiusControl - line / 2, dashes[] = {4 / line, 4 / line};
-        const Rect path = r.Inset(line / 2);
-        Microsoft::WRL::ComPtr<ID2D1Factory> factory;
-        Microsoft::WRL::ComPtr<ID2D1StrokeStyle> dashed;
-        canvas.D2D()->GetFactory(&factory);
-        auto style = D2D1::StrokeStyleProperties();
-        style.dashStyle = D2D1_DASH_STYLE_CUSTOM;
-        factory->CreateStrokeStyle(style, dashes, 2, &dashed);
-        if (ID2D1SolidColorBrush* brush = canvas.Brush(Mix(White(0.28f), White(0.5f), Light())))
-            canvas.D2D()->DrawRoundedRectangle({{path.x, path.y, path.Right(), path.Bottom()}, radius, radius}, brush, line, dashed.Get());
-        const Color ink = Mix(theme::kTextDim, theme::kText, Light());
-        canvas.Glyph(kAdd, r, 24, Down() ? ink.Alpha(ink.a * 0.7f) : ink);
+        PaintPlace(canvas, LocalBounds(), Light(), Down(), Surface(White(0), theme::kRowHover, theme::kPress));
     }
 };
 

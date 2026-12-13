@@ -1,5 +1,8 @@
 #include "ui/controls.h"
 
+#include <d2d1_1.h>
+#include <wrl/client.h>
+
 #include "ui/canvas.h"
 #include "ui/scene.h"
 #include "ui/scroll.h"
@@ -11,6 +14,7 @@ namespace {
 // Glyphs: Segoe Fluent Icons code points, all of them in Segoe MDL2 Assets too.
 constexpr wchar_t kChevronDown = 0xE70D;
 constexpr wchar_t kCheckMark = 0xE73E;
+constexpr wchar_t kPlus = 0xE710;
 
 constexpr float kTextPadding = 14;  // from a button's edge to its text
 constexpr float kMainIcon = 20;
@@ -317,6 +321,22 @@ void Tile::Paint(Canvas& canvas) {
         const float radius = theme::kRadiusControl - kLine / 2;
         canvas.D2D()->DrawRoundedRectangle({{path.x, path.y, path.Right(), path.Bottom()}, radius, radius}, brush, kLine);
     }
+}
+
+void PaintPlace(Canvas& canvas, const Rect& r, float light, bool down, Color fill) {
+    canvas.Fill(r, theme::kRadiusControl, fill);
+    const float line = canvas.Hairline(), radius = theme::kRadiusControl - line / 2, dashes[] = {4 / line, 4 / line};
+    const Rect path = r.Inset(line / 2);
+    Microsoft::WRL::ComPtr<ID2D1Factory> factory;
+    Microsoft::WRL::ComPtr<ID2D1StrokeStyle> dashed;
+    canvas.D2D()->GetFactory(&factory);
+    auto style = D2D1::StrokeStyleProperties();
+    style.dashStyle = D2D1_DASH_STYLE_CUSTOM;
+    factory->CreateStrokeStyle(style, dashes, 2, &dashed);
+    if (ID2D1SolidColorBrush* brush = canvas.Brush(Mix(White(0.28f), White(0.5f), light)))
+        canvas.D2D()->DrawRoundedRectangle({{path.x, path.y, path.Right(), path.Bottom()}, radius, radius}, brush, line, dashed.Get());
+    const Color ink = Mix(theme::kTextDim, theme::kText, light);
+    canvas.Glyph(kPlus, r, 24, down ? ink.Alpha(ink.a * 0.7f) : ink);
 }
 
 // ---- Toggle
