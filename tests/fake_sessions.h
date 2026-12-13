@@ -32,6 +32,7 @@ public:
         s.name = path.substr(path.find_last_of(L'\\') + 1);
         s.active = true;
         s.muted = remembered[s.identifier];
+        if (const auto v = volumes.find(s.identifier); v != volumes.end()) s.volume = v->second;
         world.push_back(s);
         return world.back();
     }
@@ -54,6 +55,16 @@ public:
         for (Session& s : world)
             if (s.pid == pid) Set(s, muted);
     }
+    // By the volume mixer, or by the program itself: nobody can tell.
+    void SetVolume(DWORD pid, float volume) {
+        for (Session& s : world)
+            if (s.pid == pid) volumes[s.identifier] = s.volume = volume;
+    }
+    float Volume(DWORD pid) const {
+        for (const Session& s : world)
+            if (s.pid == pid) return s.volume;
+        return -1;
+    }
     bool Muted(DWORD pid) const {
         for (const Session& s : world)
             if (s.pid == pid) return s.muted;
@@ -62,6 +73,7 @@ public:
 
     std::vector<Session> world;
     std::map<std::wstring, bool> remembered;  // by identifier
+    std::map<std::wstring, float> volumes;    // the same
     mixbar::audio::Target front;              // the program behind whatever window is asked about,
     std::map<HWND, mixbar::audio::Target> fronts;  // unless the window is here
     std::function<void(const std::vector<Change>&)> beforeApply;
@@ -188,7 +200,7 @@ private:
             for (Session& s : world) {
                 if (s.instance != c.instance) continue;
                 if (c.muted) Set(s, *c.muted);
-                if (c.volume) s.volume = *c.volume;
+                if (c.volume) volumes[s.identifier] = s.volume = *c.volume;
             }
         applied_ = j.ticket;
     }
