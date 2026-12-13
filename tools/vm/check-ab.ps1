@@ -1,14 +1,15 @@
 # A/B, the two groups of apps that take turns, with real keys and the real mouse, and Windows logging off while it is on.
 # For a virtual machine (see desk.ps1). In two parts, because the first one ends with the session:
 #
-#   check-ab.ps1 -Bin <programs> -Out <folder>            makes the groups, switches, and logs off with B heard
+#   check-ab.ps1 -Bin <programs> -Out <folder>            makes the groups, switches, and logs off with B heard; with
+#                                                         -Restart it restarts the machine
 #   check-ab.ps1 -Bin <programs> -Out <other> -After      in the next session of the same user
 #
 # Windows remembers a mute for each program by the path of its file, so both parts use the same copies of tone.exe. The
 # second one listens to them before Mixbar runs again: what is muted then was left so at the log-off. Mutes are read by
 # sessions.exe.
 # ASCII only: Windows PowerShell reads a file without a byte order mark in the code page of the machine.
-param([Parameter(Mandatory)][string]$Bin, [Parameter(Mandatory)][string]$Out, [switch]$After)
+param([Parameter(Mandatory)][string]$Bin, [Parameter(Mandatory)][string]$Out, [switch]$After, [switch]$Restart)
 . "$PSScriptRoot\desk.ps1" -Bin $Bin -Out $Out
 $VK.B = 0x42
 $Tones = 'C:\Users\Public\mixbar-ab'
@@ -97,9 +98,7 @@ try {
         Press-Ab
         Wait-Both $b 'the hotkey: B, and chat is heard'
         Say "$wrong wrong"
-        shutdown /l
-        Start-Sleep -Seconds 60
-        Say 'WRONG the session did not end'
+        Leave-Session -Restart:$Restart
         return
     }
     Check 'Mixbar does not run yet' (-not (Get-Process mixbar -ErrorAction SilentlyContinue)) ''
