@@ -83,7 +83,7 @@ void RegisterFeatures(Services& services, Actions& actions, Panels& panels, cons
     const std::shared_ptr<SoloStatus> solo = RegisterSolo(actions, silencer);
     const std::shared_ptr<AbStatus> ab = RegisterAb(services, actions, sessions, silencer);
     const std::shared_ptr<rules::Rules> rules = MakeRules(services, sessions);
-    panels.Add(MakeVolumePanel(services, rules->ByHand(), solo, outputs, audio::WindowsRoutes()));
+    panels.Add(MakeVolumePanel(services, rules->ByHand(), solo, ab, outputs, audio::WindowsRoutes()));
     panels.Add(MakeOutputPanel(services, outputs, audio::WindowsFormats()));
     panels.Add(MakeMediaPanel(services, players));
     panels.Add(MakeMicPanel(services, microphone, test));

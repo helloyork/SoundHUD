@@ -143,7 +143,7 @@ struct Mixer {
 
     std::unique_ptr<Panel> MakePanel(Surroundings& around) const {
         for (const FakeSessions::Session& s : sessions->world) routes->programs[s.pid] = s.path;
-        return MakeVolumePanel(around.services, sessions, solo, std::make_shared<Outputs>(around.services, system), routes,
+        return MakeVolumePanel(around.services, sessions, solo, std::make_shared<AbStatus>(), std::make_shared<Outputs>(around.services, system), routes,
                                [device = device] { return device; });
     }
     void Add(const std::wstring& name, const std::wstring& path, float level, float peak, bool muted = false) {

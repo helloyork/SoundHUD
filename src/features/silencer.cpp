@@ -225,6 +225,7 @@ void Silencer::SwitchTo(AbGroup group, HWND window) {
         if (group != *rules_.Active()) GoOver(group, false, window, last_);
         return;
     }
+    if (!rules_.Groups().Complete()) return;  // there is nothing to switch between
     Ask(startingAb_, nullptr, [this, group, window](const audio::Listing& l) { GoOver(group, false, window, l); });
     next_ = Other(group);  // whoever asks again before there is an answer means that one
     Tell();

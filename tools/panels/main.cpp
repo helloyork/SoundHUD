@@ -1,5 +1,6 @@
 // panels: draws the control panels of the overlay, Replay buffer, Rules and Settings into PNGs, the sectors of the timers,
-// the scenes and the microphone as the wheel shows them, and the notices of the scenes and the volume keys, with made-up data.
+// the scenes, A/B and the microphone as the wheel shows them, and the notices of the scenes, A/B and the volume keys, with
+// made-up data.
 //
 //   panels <folder> [name] [--lang en|zh-CN] [--cover <image file>]
 //
@@ -35,6 +36,7 @@
 #include "fake_players.h"
 #include "fake_replay.h"
 #include "fake_volume.h"
+#include "features/ab.h"
 #include "features/memo.h"
 #include "features/panels/media_panel.h"
 #include "features/panels/output_panel.h"
@@ -44,6 +46,7 @@
 #include "features/panels/settings_panel.h"
 #include "features/panels/timers_panel.h"
 #include "features/panels/volume_panel.h"
+#include "features/silencer.h"
 #include "mic_panel_at.h"
 #include "microphone_at.h"
 #include "panel_stage.h"
@@ -131,15 +134,16 @@ audio::OutputList UsualDevices() {
 struct PaintedSolo : SoloStatus::Control {
     void Start(const std::wstring&, HWND) override {}
     void End(HWND) override {}
-    bool Heard(const audio::Session& s) const override { return s.name == name; }
+    bool Heard(const audio::Session& s) const override { return s.name == name || s.name == with; }
     bool Silenced(const audio::Session& s) const override { return s.muted && s.name != byHand; }
-    std::wstring name, byHand;
+    std::wstring name, with, byHand;  // `with`: another one of the same group
 };
 
 struct World {
     std::shared_ptr<FakeSessions> sessions = std::make_shared<FakeSessions>();
     std::shared_ptr<PaintedSolo> painted = std::make_shared<PaintedSolo>();
     std::shared_ptr<SoloStatus> solo = std::make_shared<SoloStatus>();
+    std::shared_ptr<AbStatus> ab = std::make_shared<AbStatus>();
     Microsoft::WRL::ComPtr<FakeVolume> volume = Microsoft::WRL::Make<FakeVolume>();
     audio::VolumeEndpoint device{volume, Sample(L"Speakers (Realtek(R) Audio)", L"扬声器 (Realtek(R) Audio)"), audio::DeviceForm::Speakers};
     std::shared_ptr<FakeOutputs> system = std::make_shared<FakeOutputs>();
@@ -155,7 +159,7 @@ struct World {
     void Give(int app, const std::wstring& id) { routes->kept[sessions->world[app].path] = id; }
     std::unique_ptr<Panel> MakePanel(Surroundings& around) const {
         for (const FakeSessions::Session& s : sessions->world) routes->programs[s.pid] = s.path;
-        return MakeVolumePanel(around.services, sessions, solo, std::make_shared<Outputs>(around.services, system), routes,
+        return MakeVolumePanel(around.services, sessions, solo, ab, std::make_shared<Outputs>(around.services, system), routes,
                                [device = device] { return device; });
     }
     void Add(const std::wstring& name, const std::wstring& path, float volume_, float peak, bool muted = false) {
@@ -180,6 +184,21 @@ struct World {
         for (FakeSessions::Session& s : sessions->world) s.muted = s.name != name;
         solo->SetControl(painted.get());
         solo->Set(true, {100, path, name});
+    }
+    // These are in the groups, by their number, and this one of them is heard. What is muted besides is so by hand.
+    void Ab(const std::vector<int>& a, const std::vector<int>& b, std::optional<AbGroup> active) {
+        AbGroups groups;
+        for (const auto& [group, apps] : {std::pair{AbGroup::A, a}, {AbGroup::B, b}})
+            for (const int i : apps) {
+                const FakeSessions::Session& s = sessions->world[i];
+                groups.Put({s.name, s.path, s.system}, group);
+            }
+        painted->byHand.clear();
+        for (FakeSessions::Session& s : sessions->world)
+            if (const std::optional<AbGroup> group = groups.Of(s.program); active && group) s.muted = group != active;
+            else if (s.muted) painted->byHand = s.name;
+        solo->SetControl(painted.get());
+        ab->Set(groups, active, Other(active.value_or(AbGroup::A)));
     }
     Shot Make(const std::wstring& name) {
         Shot shot;
@@ -327,6 +346,37 @@ std::vector<Shot> VolumeShots() {
         solo.SoloFor(Sample(L"Notepad", L"记事本"), Sample(L"Windows Explorer", L"资源管理器"), Folder(L"%SystemRoot%") + L"\\System32\\notepad.exe");
         solo.sessions->front = {7, solo.solo->Target().path, Sample(L"Notepad", L"记事本")};
         shots.push_back(solo.Make(L"solo-soundless"));
+    }
+    {
+        // A/B: what it looks like with two groups and one of them heard, with both and none heard, with Solo as well, and
+        // with one group only. And for whoever points at an app that is in none of them.
+        const auto with = [](std::optional<AbGroup> active) {
+            World world = Programs(5);
+            world.Give(1, L"2");
+            world.Ab({0, 1}, {3, 5}, active);
+            return world;
+        };
+        shots.push_back(with(AbGroup::A).Make(L"ab"));
+        shots.push_back(with(AbGroup::B).Make(L"ab-other"));
+        shots.push_back(with(std::nullopt).Make(L"ab-off"));
+        World solo = with(AbGroup::A);
+        for (FakeSessions::Session& s : solo.sessions->world) s.muted |= s.name != L"Microsoft Edge" && s.name != L"Windows Media Player";
+        solo.painted->name = L"Microsoft Edge";
+        solo.painted->with = L"Windows Media Player";
+        solo.solo->Set(true, {100, solo.sessions->world[0].path, L"Microsoft Edge"});
+        shots.push_back(solo.Make(L"ab-solo"));
+        World one = Programs(5);
+        one.Ab({0}, {}, std::nullopt);
+        shots.push_back(one.Make(L"ab-one"));
+        const auto point = [](PanelStage& stage) {
+            if (ui::View* strip = SecondStrip(stage)) stage.scene.PointerMove(strip->WindowBounds().Center());
+        };
+        shots.push_back(Programs(5).Make(L"ab-hover"));
+        shots.back().pose = point;
+        World many = ManyPrograms();
+        many.Ab({0, 3, 6, 8, 9, 12, 15, 18}, {1, 2, 5, 10, 11, 14, 19}, AbGroup::B);
+        shots.push_back(many.Make(L"ab-many"));
+        shots.back().pose = point;
     }
     {
         // One fader is in the hand. Meanwhile one program has exited and another has come.
@@ -982,6 +1032,32 @@ bool DrawSceneSectors(const ScenesCase& c, const std::wstring& folder, int dpi) 
 }
 
 // scenes-notice-<dpi>.png: what is said when one comes or goes, one below the other.
+// One below the other.
+bool DrawNotices(const std::vector<ui::Notice>& all, const std::wstring& file, int dpi) {
+    constexpr float kLine = 72;
+    const ui::Size sheet{560, kLine * static_cast<float>(all.size()) + 40};
+    const float scale = dpi / 96.0f;
+    ui::Offscreen out(sheet, scale);
+    if (!out.Ok()) return false;
+    out.Backdrop();
+    ui::Scene scene;
+    scene.Resize(sheet, scale);
+    float y = 28;
+    for (const ui::Notice& notice : all) {
+        // Read before it is drawn: nobody waits for it here.
+        if (!notice.iconPath.empty()) ui::program_icons::Load(notice.iconPath, static_cast<int>(std::lround(ui::NoticeView::kPicture * scale)));
+        ui::Layer& layer = scene.AddLayer();
+        layer.SetOutset(ui::theme::kNoticeShadow.Extent());
+        layer.SetRoot<ui::NoticeView>().Set(notice);
+        const ui::Size size = layer.Measure({480, 48});
+        layer.SetBounds({std::round((sheet.w - size.w) / 2), y, size.w, size.h});
+        y += kLine;
+    }
+    scene.Layout();
+    out.Draw(scene, {0, 0});
+    return out.Save(file);
+}
+
 bool DrawSceneNotices(const std::wstring& folder, int dpi) {
     std::vector<ui::Notice> all;
     const auto said = [&](const wchar_t* id, const std::function<void(ScenesAt&)>& before) {
@@ -1010,26 +1086,126 @@ bool DrawSceneNotices(const std::wstring& folder, int dpi) {
     world->Run();
     all.push_back(around.notices.shown.back());
 
-    constexpr float kLine = 72;
-    const ui::Size sheet{560, kLine * static_cast<float>(all.size()) + 40};
-    const float scale = dpi / 96.0f;
-    ui::Offscreen out(sheet, scale);
-    if (!out.Ok()) return false;
-    out.Backdrop();
-    ui::Scene scene;
-    scene.Resize(sheet, scale);
-    float y = 28;
-    for (const ui::Notice& notice : all) {
-        ui::Layer& layer = scene.AddLayer();
-        layer.SetOutset(ui::theme::kNoticeShadow.Extent());
-        layer.SetRoot<ui::NoticeView>().Set(notice);
-        const ui::Size size = layer.Measure({480, 48});
-        layer.SetBounds({std::round((sheet.w - size.w) / 2), y, size.w, size.h});
-        y += kLine;
+    return DrawNotices(all, folder + Fmt(L"\\scenes-notice-%d.png", dpi), dpi);
+}
+
+// ---- A/B on the wheel, and what it says
+
+// Three apps play. With `groups`, two of them are in A and one is in B.
+struct AbWorld {
+    explicit AbWorld(bool groups = true) {
+        const auto play = [&](const std::wstring& path, const std::wstring& name) {
+            audio::Session& s = sessions->Play(path, static_cast<DWORD>(sessions->world.size() + 1));
+            s.name = name;
+        };
+        // Programs that are there, for their icons.
+        play(Folder(L"%SystemRoot%") + L"\\System32\\mmc.exe", LongName());
+        play(Folder(L"%SystemRoot%") + L"\\explorer.exe", Sample(L"Windows Explorer", L"资源管理器"));
+        play(Folder(L"%ProgramFiles(x86)%") + L"\\Microsoft\\Edge\\Application\\msedge.exe", L"Microsoft Edge");
+        // Nothing is muted before it is written down.
+        wchar_t folder[MAX_PATH] = L"", name[MAX_PATH] = L"";
+        GetTempPathW(MAX_PATH, folder);
+        GetTempFileNameW(folder, L"mxb", 0, name);
+        file = name;
+        DeleteFileW(name);
+        around.state.Load(file);
+        auto silencer = std::make_shared<Silencer>(around.services, sessions, [](const std::wstring&) { return true; });
+        RegisterSolo(actions, silencer);
+        ab = RegisterAb(around.services, actions, sessions, silencer);
+        if (!groups) return;
+        Put(1, AbGroup::A);
+        Put(2, AbGroup::A);
+        Put(0, AbGroup::B);
     }
-    scene.Layout();
-    out.Draw(scene, {0, 0});
-    return out.Save(folder + Fmt(L"\\scenes-notice-%d.png", dpi));
+    ~AbWorld() {
+        actions = {};
+        ab.reset();
+        DeleteFileW(file.c_str());
+    }
+    void Put(int app, AbGroup group) {
+        const audio::Session& s = sessions->world[app];
+        ab->Put({s.name, s.path}, group);
+    }
+    void Front(int app) {
+        sessions->front = {};
+        if (app >= 0) sessions->front = {sessions->world[app].pid, sessions->world[app].path, sessions->world[app].name};
+    }
+    // Runs the sector, and returns what it says about it.
+    ui::Notice Run(const wchar_t* sector = L"ab") {
+        around.notices.shown.clear();
+        actions.Find(sector)->Run(Window());
+        sessions->Pump();
+        return around.notices.shown.empty() ? ui::Notice{} : around.notices.shown.back();
+    }
+    wheel::Item Item() {
+        actions.Find(L"ab")->Describe(Window());
+        sessions->Pump();
+        return actions.Find(L"ab")->Describe(Window());
+    }
+    static HWND Window() { return reinterpret_cast<HWND>(1); }
+
+    std::wstring file;
+    Surroundings around;
+    std::shared_ptr<FakeSessions> sessions = std::make_shared<FakeSessions>();
+    Actions actions;
+    std::shared_ptr<AbStatus> ab;
+};
+
+// Turned off, the one group heard, the other one, about to be turned off, and with a group missing. In the middle what
+// the mouse wheel has picked.
+bool DrawAbSectors(const std::wstring& folder, int dpi, bool off) {
+    AbWorld world, none(false);
+    const wheel::Item idle = world.Item();
+    none.Front(0);
+    const wheel::Item first = none.Item();
+    none.Put(0, AbGroup::A);
+    none.Front(1);
+    none.actions.Find(L"ab")->Dismiss();
+    const wheel::Item second = none.Item();
+    world.Run();
+    const wheel::Item b = world.Item();
+    world.Run();
+    const wheel::Item a = world.Item();
+    wheel::Center center;
+    SectorAction& sector = *world.actions.Find(L"ab");
+    sector.Scroll(1, &center);
+    const wheel::Item ending = world.Item();
+    if (!off) sector.Scroll(-1, &center);
+    wheel::Wheel w;
+    if (!w.Create(GetModuleHandleW(nullptr))) return false;
+    w.SetItems({off ? ending : a, {Tr(Str::PlayPause), 0xE768}, b, {.label = Tr(Str::Solo), .iconText = kSoloIcon}, idle, first, off ? a : ending, second});
+    w.SetCenter(center);
+    std::wstring error;
+    return w.RenderPng(folder + (off ? L"\\wheel-ab-off" : L"\\wheel-ab") + Fmt(L"-%d.png", dpi), static_cast<UINT>(dpi), 0, 90, true, &error);
+}
+
+bool DrawAbNotices(const std::wstring& folder, int dpi) {
+    std::vector<ui::Notice> all;
+    AbWorld making(false);
+    making.Front(1);
+    all.push_back(making.Run());
+    all.push_back(making.Run());  // it is there already
+    making.Front(-1);
+    all.push_back(making.Run());
+    AbWorld world;
+    all.push_back(world.Run());
+    all.push_back(world.Run());
+    world.Front(1);
+    all.push_back(world.Run(L"solo"));
+    all.push_back(world.Run());
+    world.Run();
+    world.Run(L"solo");
+    for (const DWORD pid : {2, 3}) world.sessions->Quit(pid);
+    world.sessions->Pump();
+    all.push_back(world.around.notices.shown.back());
+    world.ab->SwitchTo(AbGroup::A, nullptr);  // nobody is there to be heard
+    world.sessions->Pump();
+    all.push_back(world.around.notices.shown.back());
+    AbWorld ends;
+    ends.Run();
+    ends.ab->TurnOff(nullptr);
+    all.push_back(ends.around.notices.shown.back());
+    return DrawNotices(all, folder + Fmt(L"\\ab-notice-%d.png", dpi), dpi);
 }
 
 // ---- The microphone, as a panel and as sectors of the wheel
@@ -1387,6 +1563,18 @@ int Render(const std::wstring& folder, const std::wstring& only) {
             ++failed;
             std::printf("failed: scenes-notice at %d\n", dpi);
         }
+    for (const int dpi : {96, 144, 192}) {
+        const std::pair<const wchar_t*, std::function<bool()>> pictures[] = {{L"wheel-ab", [&] { return DrawAbSectors(full, dpi, false); }},
+                                                                             {L"wheel-ab-off", [&] { return DrawAbSectors(full, dpi, true); }},
+                                                                             {L"ab-notice", [&] { return DrawAbNotices(full, dpi); }}};
+        for (const auto& [name, draw] : pictures) {
+            if (!only.empty() && std::wstring(name).find(only) == std::wstring::npos) continue;
+            ++drawn;
+            if (draw()) continue;
+            ++failed;
+            std::printf("failed: %ls at %d\n", name, dpi);
+        }
+    }
     if (only.empty() || std::wstring(L"volume-notice").find(only) != std::wstring::npos)
         for (const int dpi : {96, 144, 192}) {
             ++drawn;

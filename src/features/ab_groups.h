@@ -38,8 +38,8 @@ public:
     // The group that a program is in, by audio::Program::key. An update that has moved it into another folder for its
     // version does not change that.
     std::optional<AbGroup> Of(const std::wstring& program) const;
-    // Into that group and out of the other one, or out of both. False when that is how it is already, and for a program
-    // that has no name to know it by: one whose file nobody may know.
+    // Into that group and out of the other one, or out of both. False when that is how it is already, and for one that
+    // cannot be in a group.
     bool Put(const AbApp& app, std::optional<AbGroup> group);
 
     bool Complete() const { return !apps_[0].empty() && !apps_[1].empty(); }
@@ -51,8 +51,8 @@ private:
     std::map<std::wstring, AbGroup> by_;  // by what KeyOf says
 };
 
-// A program of a list as a member, and whether it can be one.
+// A program of a list as a member. It cannot be one if nobody may know its file: there is nothing to know it by again.
 AbApp AppOf(const audio::Program& program);
-bool CanBeInAGroup(const audio::Program& program);
+bool CanBeInAGroup(const AbApp& app);
 
 }  // namespace mixbar

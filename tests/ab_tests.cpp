@@ -1,5 +1,6 @@
 #include <windows.h>
 
+#include <cmath>
 #include <fstream>
 #include <iterator>
 #include <random>
@@ -11,6 +12,8 @@
 #include "features/mute.h"
 #include "features/silencer.h"
 #include "features/solo.h"
+#include "posted.h"
+#include "rules_at.h"
 
 using namespace mixbar;
 
@@ -128,6 +131,7 @@ struct AbBench {
         const std::optional<json::Value> saved = json::Parse(File());
         std::vector<audio::Session> world = sessions->world;
         for (const audio::Change& c : changes) {
+            if (!c.muted) continue;  // a volume, of somebody else
             for (audio::Session& s : world) {
                 if (s.instance != c.instance) continue;
                 bool recorded = false;
@@ -216,7 +220,7 @@ TEST(AbGroupsThatMakeNoSenseAreLeftOut) {
     // A process whose file nobody may know cannot be known again.
     audio::Program p;
     p.key = p.path = L"pid:12";
-    CHECK(!CanBeInAGroup(p));
+    CHECK(!CanBeInAGroup(AppOf(p)));
 }
 
 // ---------------------------------------------------------------- what is heard
@@ -990,4 +994,40 @@ TEST(AbThatIsOffDoesNothing) {
     CHECK(b.sessions->reads == 0 && b.Idle());
     b.ab->Put(b.App(kGame), AbGroup::A);
     CHECK(b.sessions->reads == 0 && b.Idle());
+}
+
+// The rules set volumes and no mutes: whoever comes into the silent group has the volume that is kept for it and is not
+// heard, and has that volume when its group is.
+TEST(AVolumeThatIsKeptComesToANewcomerOfTheSilentGroup) {
+    UiThread ui;
+    AbBench b;
+    b.sessions->Play(kMusic, Music);
+    b.sessions->Play(kChat, Chat);
+    RulesAt rules(*b.services);
+    rules.sessions = b.sessions;
+    rules.Start().KeepAppVolumes(true);
+    const auto run = [&](double seconds) {
+        for (; seconds > 0; seconds -= 0.05) {
+            HandlePosted();
+            rules.system->Pass(0.05);
+            b.sessions->Pump();
+        }
+    };
+    run(10);
+    rules.rules->ByHand()->Apply({{b.Of(Chat).instance, {}, 0.3f}});
+    run(10);
+    b.Switch(AbGroup::A);
+    CHECK(b.Of(Chat).muted);
+    const std::wstring chat = b.Of(Chat).identifier;
+    b.Quit(Chat);
+    run(10);
+    b.sessions->volumes[chat] = 1.0f;  // what Windows would start it with
+    b.Play(kChat, 20);
+    CHECK(b.Of(20).muted);  // at once, whatever the rules are still waiting for
+    run(10);
+    CHECK(b.Of(20).muted && std::fabs(b.Of(20).volume - 0.3f) < 0.01f);
+    b.Switch(AbGroup::B);
+    CHECK(!b.Of(20).muted && std::fabs(b.Of(20).volume - 0.3f) < 0.01f);
+    b.TurnOff();
+    CHECK(b.Heard() == (Who{Music, 20}) && b.OwesNothing());
 }

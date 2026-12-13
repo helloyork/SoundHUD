@@ -9,6 +9,7 @@
 #include "fake_routes.h"
 #include "fake_volume.h"
 #include "features/panels/volume_rows.h"
+#include "features/silencer.h"
 #include "panel_stage.h"
 #include "posted.h"
 
@@ -397,6 +398,8 @@ struct Bench {
     }
     ~Bench() { stage = nullptr; }
 
+    const std::shared_ptr<AbStatus> ab = std::make_shared<AbStatus>();
+
     // Where the panel gets the device from, with a copy of it: that happens on another thread, which may only come to it
     // when the test is over.
     std::function<audio::VolumeEndpoint()> Find() const {
@@ -405,7 +408,7 @@ struct Bench {
 
     void Open(ui::Size size = {}) {
         stage = nullptr;
-        if (!panel) panel = MakeVolumePanel(around.services, sessions, solo.status, outputs, routes, Find());
+        if (!panel) panel = MakeVolumePanel(around.services, sessions, solo.status, ab, outputs, routes, Find());
         stage = std::make_unique<PanelStage>(*panel, size.w > 0 ? size : panel->Info().size, 1.0f);
         Settle();
         // The device is found on another thread.
@@ -809,7 +812,7 @@ TEST(VolumePanelWithNothingToShowSaysSo) {
 TEST(VolumePanelAsksForPeaksOnlyWhileSomebodyPlaysAndItIsSeen) {
     Bench b;
     b.Play(kChat, 1);
-    b.panel = MakeVolumePanel(b.around.services, b.sessions, b.solo.status, b.outputs, b.routes, b.Find());
+    b.panel = MakeVolumePanel(b.around.services, b.sessions, b.solo.status, b.ab, b.outputs, b.routes, b.Find());
     b.panel->Start();
     CHECK(b.sessions->Subscribers() == 0 && b.sessions->reads == 0 && b.volume->Listeners() == 0);
     b.panel->Stop();
@@ -1038,7 +1041,7 @@ TEST(VolumePanelAsksWindowsAgainWhenTheSessionsChange) {
     CHECK(b.Out(kGame) && b.routes->reads == 4);
 }
 
-TEST(VolumePanelHasNoRoomForDevicesWhereWindowsKeepsNone) {
+TEST(VolumePanelHasNoButtonForDevicesWhereWindowsKeepsNone) {
     Bench b;
     b.Play(kChat, 1, 1, 0.5f);
     b.Open();
@@ -1046,8 +1049,123 @@ TEST(VolumePanelHasNoRoomForDevicesWhereWindowsKeepsNone) {
     b.stage = nullptr;
     b.routes->possible = false;
     b.Open();
-    CHECK(!b.Out(kChat) && b.Fader(b.Strip(kChat)).Bounds().h > with + 20);
+    // The row stays: the group of A/B is in it.
+    CHECK(!b.Out(kChat) && b.Fader(b.Strip(kChat)).Bounds().h == with);
     CHECK(b.Fader(b.Device()).Bounds().h == b.Fader(b.Strip(kChat)).Bounds().h);
+}
+
+// ---- A/B
+
+namespace {
+
+// The same with the real A/B, and Solo, which belongs to it.
+struct AbStage : Bench {
+    AbStage() {
+        auto silencer = std::make_shared<Silencer>(around.services, sessions, [](const std::wstring&) { return true; });
+        real = RegisterSolo(actions, silencer);
+        group = RegisterAb(around.services, actions, sessions, silencer);
+        Play(kChat, 1, 1, 0.5f);
+        Play(kGame, 2, 1, 0.5f);
+        Play(kMusic, 3, 1, 0.5f);
+        panel = MakeVolumePanel(around.services, sessions, real, group, outputs, routes, Find());
+        Open();
+    }
+    ~AbStage() {
+        stage = nullptr;
+        panel = nullptr;
+    }
+    ui::IconButton* Side(const std::wstring& key) {
+        const auto all = FindViews<ui::IconButton>(Strip(key));
+        ui::IconButton* last = all.back();
+        return last == &Solo(Strip(key)) || last == Out(key) ? nullptr : last;
+    }
+    void Point(ui::View& strip) {
+        stage->scene.PointerMove(strip.WindowBounds().Center());
+        stage->scene.Layout();
+    }
+    void Press(const std::wstring& key) {
+        Point(Strip(key));
+        stage->Click(*Side(key));
+        Settle();
+    }
+    std::vector<ui::IconButton*> Letters() { return FindViews<ui::IconButton>(*stage->bar); }
+    void PressLetter(int i) {
+        stage->Click(*Letters()[i]);
+        Settle();
+    }
+    Actions actions;
+    std::shared_ptr<SoloStatus> real;
+    std::shared_ptr<AbStatus> group;
+};
+
+}  // namespace
+
+TEST(VolumePanelShowsNothingOfAbToWhoHasNoGroups) {
+    AbStage b;
+    CHECK(b.Letters().empty() && !b.Side(kChat) && !b.Side(kGame));
+    // There is a place for it, for whoever points at a strip.
+    b.Point(b.Strip(kChat));
+    CHECK(b.Side(kChat) && b.Side(kChat)->IconText() == kAbIcon && b.Side(kChat)->Tip() == L"加入 A" && !b.Side(kGame));
+    CHECK(b.Side(kChat)->Bounds().w >= 28 && b.Side(kChat)->Bounds().h >= 28);
+    b.Point(b.Strip(kGame));
+    CHECK(!b.Side(kChat) && b.Side(kGame));
+}
+
+TEST(VolumePanelPutsAnAppIntoAGroup) {
+    AbStage b;
+    b.Press(kChat);
+    CHECK(b.group->Groups().Of(kChat) == AbGroup::A && b.Side(kChat)->IconText() == L"A" && b.Side(kChat)->Tip() == L"加入 B");
+    // One group: the letters are there, and there is nothing to switch between.
+    CHECK(b.Letters().size() == 2 && !b.Letters()[0]->Enabled() && !b.Letters()[1]->Enabled());
+    b.Press(kChat);
+    CHECK(b.group->Groups().Of(kChat) == AbGroup::B && b.Side(kChat)->IconText() == L"B" && b.Side(kChat)->Tip() == L"移出 B");
+    b.Press(kChat);
+    CHECK(b.group->Groups().Empty() && b.Letters().empty() && b.Side(kChat)->IconText() == kAbIcon);
+    // It is kept, by what it is called and where it is.
+    b.Press(kGame);
+    const json::Value& kept = b.around.settings.Root()[L"ab"][L"a"];
+    CHECK(kept.Items().size() == 1 && kept.Items()[0][L"path"].AsString() == kGame && kept.Items()[0][L"name"].AsString() == L"game.exe");
+}
+
+TEST(VolumePanelSwitchesBetweenTheGroups) {
+    AbStage b;
+    b.Press(kChat);
+    b.Press(kGame);
+    b.Press(kGame);
+    CHECK(b.Letters()[0]->Enabled() && !b.Letters()[0]->Filled() && !b.Letters()[1]->Filled() && b.Letters()[0]->Tip() == L"切换到 A");
+    b.PressLetter(0);
+    CHECK(b.group->Active() == AbGroup::A && b.Letters()[0]->Filled() && !b.Letters()[1]->Filled());
+    CHECK(b.Letters()[0]->Tip() == L"关闭 A/B" && b.Letters()[1]->Tip() == L"切换到 B");
+    CHECK(!b.Of(1).muted && b.Of(2).muted && !b.Of(3).muted);
+    // Silent because of A/B looks as it does under Solo: not as if somebody had muted it.
+    CHECK(b.Mute(b.Strip(kGame)).Tip() == L"取消静音" && !b.Solo(b.Strip(kChat)).Filled());
+    b.PressLetter(1);
+    CHECK(b.group->Active() == AbGroup::B && b.Of(1).muted && !b.Of(2).muted && b.Letters()[1]->Filled());
+    // Solo on a strip is for the whole group.
+    b.stage->Click(b.Solo(b.Strip(kGame)));
+    b.Settle();
+    CHECK(b.real->On() && b.Solo(b.Strip(kGame)).Filled() && !b.Solo(b.Strip(kChat)).Filled() && b.Of(3).muted && !b.Of(2).muted);
+    b.PressLetter(1);
+    CHECK(!b.group->Active() && b.real->On() && !b.Of(2).muted && b.Of(1).muted);
+    b.stage->Click(b.Solo(b.Strip(kGame)));
+    b.Settle();
+    CHECK(!b.real->On() && !b.Of(1).muted && !b.Of(2).muted && !b.Of(3).muted);
+}
+
+TEST(VolumePanelChangesTheGroupOfWhoIsHeard) {
+    AbStage b;
+    b.Press(kChat);
+    b.Press(kMusic);
+    b.Press(kGame);
+    b.Press(kGame);
+    b.PressLetter(0);
+    CHECK(!b.Of(1).muted && !b.Of(3).muted && b.Of(2).muted);
+    b.Press(kMusic);  // over to B, which is silent
+    CHECK(b.Of(3).muted && b.group->Active() == AbGroup::A);
+    b.Press(kMusic);  // out of both
+    CHECK(!b.Of(3).muted);
+    b.Press(kChat);  // the last one of A
+    CHECK(!b.group->Active() && !b.Of(1).muted && !b.Of(2).muted && !b.Letters()[0]->Enabled());
 }
 
 TEST(VolumePanelStripsHoldStillWhileAListIsOpen) {

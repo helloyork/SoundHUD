@@ -128,7 +128,7 @@ private:
             const auto program = std::find_if(l.programs.begin(), l.programs.end(), [&](const audio::Program& p) {
                 return !which.empty() && p.key == l.sessions[which.front()].program;
             });
-            if (program == l.programs.end() || !CanBeInAGroup(*program)) return say(l.front.name, Tr(Str::NotUsingAudio), l.front.path);
+            if (program == l.programs.end() || !CanBeInAGroup(AppOf(*program))) return say(l.front.name, Tr(Str::NotUsingAudio), l.front.path);
             if (ab_.Groups().Complete()) return;  // another way was quicker
             if (const std::optional<AbGroup> in = ab_.Groups().Of(program->key))
                 return say(program->name, Tr(Str::AlreadyInGroup, LetterOf(*in)), program->path);

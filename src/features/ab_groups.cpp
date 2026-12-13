@@ -65,6 +65,6 @@ bool AbGroups::Put(const AbApp& app, std::optional<AbGroup> group) {
 
 AbApp AppOf(const audio::Program& p) { return {p.name, p.system ? L"" : p.path, p.system}; }
 
-bool CanBeInAGroup(const audio::Program& p) { return !KeyOf(AppOf(p)).empty(); }
+bool CanBeInAGroup(const AbApp& app) { return !KeyOf(app).empty(); }
 
 }  // namespace mixbar

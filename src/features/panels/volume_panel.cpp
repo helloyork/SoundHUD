@@ -29,7 +29,8 @@ constexpr wchar_t kSounds = 0xE995, kMuted = 0xE74F;
 // ---- strips
 
 constexpr float kStrip = 76, kStripGap = 2, kEdge = 8;
-constexpr float kDeviceHeight = 28;  // of the button below the others
+constexpr float kButton = 32, kButtonGap = 4;  // two of them fill a strip
+constexpr float kBelow = 28;                   // the height of the row below Mute and Solo
 constexpr int kNameLines = 2;
 
 // Whose strip it is: a picture with the name under it, which has room for two lines whether it needs them or not, so that
@@ -93,10 +94,6 @@ public:
     std::function<void(float volume)> onVolume;  // in whole percents, which is what the strip says
     std::function<void(bool muted)> onMute;
 
-    // Whether there is room for the button of the output device. All strips have it or none, also those without a
-    // button, so that the faders are the same height.
-    void SetRoomBelow(bool room) { below_->SetVisible(room); }
-
 protected:
     Strip() : ListRow(0, Direction::Down) {
         SetWidth(kStrip);
@@ -113,19 +110,20 @@ protected:
         };
         percent_ = &Add<Label>(L"", TextStyle::Strong);
         percent_->SetTextAlign(TextAlign::Center);
-        buttons_ = &Add<Row>(4.0f);
+        buttons_ = &Add<Row>(kButtonGap);
         buttons_->SetAlign(Align::Center);
         buttons_->SetMargin({0, 6, 0, 0});
         mute_ = &AddButton();
         mute_->onClick = [this] { Call(onMute, !muted_); };
+        // All strips have this row, also those without a button in it, so that the faders are the same height.
         below_ = &Add<View>();
-        below_->SetHeight(kDeviceHeight);
+        below_->SetHeight(kBelow);
         below_->SetMargin({0, 2, 0, 0});
     }
 
     IconButton& AddButton() {
         IconButton& b = buttons_->Add<IconButton>();
-        b.SetSize(32, 30);
+        b.SetSize(kButton, 30);
         b.SetQuiet(true);
         return b;
     }
@@ -180,14 +178,33 @@ public:
 class ProgramStrip : public Strip {
 public:
     std::function<void(bool on)> onSolo;
+    std::function<void(std::optional<AbGroup> group)> onGroup;
     void SetDevices(std::function<MenuButton::Menu()> menu) { device_->menu = std::move(menu); }
 
     ProgramStrip() {
         solo_ = &AddButton();
         solo_->SetIconText(kSoloIcon);
         solo_->onClick = [this] { Call(onSolo, !solo_->Filled()); };
+        // Each in its place, also when the other one is not there: below Mute and below Solo.
         device_ = &below_->Add<MenuButton>();
+        device_->SetMargin({0, 0, kButton + kButtonGap, 0});
         device_->SetQuiet(true);
+        side_ = &below_->Add<IconButton>();
+        side_->SetMargin({kButton + kButtonGap, 0, 0, 0});
+        side_->SetQuiet(true);
+        side_->onClick = [this] { Call(onGroup, After(group_)); };
+    }
+
+    // The group of A/B that the app is in, whether that one is heard now, and whether it can be in one at all. A press goes
+    // from neither to A to B.
+    void BindGroup(std::optional<AbGroup> group, bool heard, bool possible) {
+        group_ = group;
+        possible_ = possible;
+        const std::optional<AbGroup> next = After(group);
+        side_->SetIconText(group ? LetterOf(*group) : kAbIcon);
+        side_->SetInk(heard ? std::optional<Color>(theme::Accent().bright) : group ? std::optional<Color>(theme::kTextDim) : std::nullopt);
+        side_->SetTip(next ? Tr(Str::AddToGroup, LetterOf(*next)) : Tr(Str::RemoveFromGroup, LetterOf(AbGroup::B)));
+        ShowGroup();
     }
 
     void Bind(const VolumeRow& row, const DeviceFace& face) {
@@ -212,9 +229,26 @@ public:
         else if (row.gone) percent_->SetText(Tr(Str::Closed));
     }
 
+protected:
+    void OnHoverChanged() override {
+        Strip::OnHoverChanged();
+        ShowGroup();
+    }
+
 private:
+    static std::optional<AbGroup> After(std::optional<AbGroup> group) {
+        if (!group) return AbGroup::A;
+        return group == AbGroup::A ? std::optional(AbGroup::B) : std::nullopt;
+    }
+    // For an app that is in neither it is only there while somebody points at the strip: whoever has no groups sees nothing
+    // of them.
+    void ShowGroup() { side_->SetVisible(possible_ && (group_ || Hovered())); }
+
     IconButton* solo_;
     MenuButton* device_;
+    IconButton* side_;  // A or B
+    std::optional<AbGroup> group_;
+    bool possible_ = false;
 };
 
 // Between the device and the programs.
@@ -239,7 +273,7 @@ protected:
 class VolumePanel : public Panel {
 public:
     VolumePanel(Services& services, std::shared_ptr<audio::Sessions> sessions, std::shared_ptr<SoloStatus> solo,
-                std::shared_ptr<Outputs> outputs, std::shared_ptr<audio::AppRoutes> routes,
+                std::shared_ptr<AbStatus> ab, std::shared_ptr<Outputs> outputs, std::shared_ptr<audio::AppRoutes> routes,
                 std::function<audio::VolumeEndpoint()> find)
         : Panel(services, {.id = L"volume",
                            .title = Str::AppVolume,
@@ -252,6 +286,7 @@ public:
                            .openAtFirst = true}),
           sessions_(std::move(sessions)),
           solo_(std::move(solo)),
+          ab_(std::move(ab)),
           outputs_(std::move(outputs)),
           routes_(std::move(routes)),
           master_(std::move(find)) {}
@@ -301,13 +336,36 @@ public:
         });
         master_.Watch([this] { ReadDevice(); });
         soloWatch_ = solo_->Watch([this] { Read(false); });
+        abWatch_ = ab_->Watch([this] {
+            ShowSwitch();
+            Read(false);
+        });
         ShowDevice();
         ShowPrograms();
         return content;
     }
 
+    // The two letters, as soon as there is a group: the one that is heard is filled, and pressing it once more ends that.
+    std::unique_ptr<View> CreateBar() override {
+        auto bar = std::make_unique<Row>(2.0f);
+        for (const AbGroup group : {AbGroup::A, AbGroup::B}) {
+            IconButton* letter = letters_[static_cast<size_t>(group)] = &bar->Add<IconButton>();
+            letter->SetIconText(LetterOf(group));
+            letter->SetSize(28, 28);
+            letter->onClick = [this, group] {
+                const HWND window = services_.shell.Foreground();
+                if (ab_->Active() == group) ab_->TurnOff(window);
+                else ab_->SwitchTo(group, window);
+            };
+        }
+        ShowSwitch();
+        return bar;
+    }
+
     void DestroyView() override {
+        letters_[0] = letters_[1] = nullptr;
         soloWatch_.reset();
+        abWatch_.reset();
         master_.Release();
         listening_.reset();
         outputsWatch_.reset();
@@ -384,11 +442,12 @@ private:
         divider_->SetVisible(!noDevice);
         if (noDevice) nothing_->Set(Tr(Str::NoOutputDevices));
         else if (none) nothing_->Set(Tr(Str::NoAppsUsingAudio));
-        device_->SetRoomBelow(routesPossible_);
         list_->Sync<ProgramStrip>(rows_.Rows(), [](const VolumeRow& r) { return r.key; },
                                   [this](ProgramStrip& strip, const VolumeRow& r) {
-                                      strip.SetRoomBelow(routesPossible_);
                                       strip.Bind(r, FaceOf(devicesKnown_ ? r.device : AppDevice(), devices_, named_));
+                                      const AbApp app{r.name, r.system ? L"" : r.path, r.system};
+                                      const std::optional<AbGroup> group = ab_->Groups().Of(r.key);
+                                      strip.BindGroup(group, group && group == ab_->Active(), CanBeInAGroup(app));
                                       if (strip.onVolume) return;  // it is for the same program as long as it lives
                                       strip.onVolume = [this, key = r.key](float volume) { Change(rows_.SetVolume(key, volume)); };
                                       strip.onMute = [this, key = r.key](bool muted) { Change(rows_.SetMuted(key, muted)); };
@@ -397,8 +456,22 @@ private:
                                           if (on) solo_->Start(key, window);
                                           else solo_->End(window);
                                       };
+                                      strip.onGroup = [this, app](std::optional<AbGroup> to) { ab_->Put(app, to); };
                                       strip.SetDevices([this, key = r.key] { return Devices(key); });
                                   });
+    }
+
+    void ShowSwitch() {
+        if (!letters_[0]) return;
+        const AbGroups& groups = ab_->Groups();
+        for (const AbGroup group : {AbGroup::A, AbGroup::B}) {
+            IconButton& letter = *letters_[static_cast<size_t>(group)];
+            const bool heard = ab_->Active() == group;
+            letter.SetVisible(!groups.Empty());
+            letter.SetEnabled(groups.Complete());
+            letter.SetFilled(heard);
+            letter.SetTip(heard ? Tr(Str::TurnOffAb) : Tr(Str::SwitchToGroup, LetterOf(group)));
+        }
     }
 
     // One change at a time is under way. A hand on a fader makes new ones faster than the audio service takes
@@ -452,7 +525,6 @@ private:
             if (alive.expired()) return;
             askingRoutes_ = false;
             if (askAgain_) return AskRoutes();
-            routesPossible_ = now.possible;
             named_ = now.named;
             rows_.SetRoutes(now.routes);
             ShowPrograms();
@@ -521,6 +593,7 @@ private:
 
     const std::shared_ptr<audio::Sessions> sessions_;
     const std::shared_ptr<SoloStatus> solo_;
+    const std::shared_ptr<AbStatus> ab_;
     const std::shared_ptr<Outputs> outputs_;
     const std::shared_ptr<audio::AppRoutes> routes_;
     audio::MasterVolume master_;
@@ -538,7 +611,6 @@ private:
     } shown_;
     audio::OutputList devices_, named_;  // those that are there, and those that programs have
     bool devicesKnown_ = false;
-    bool routesPossible_ = true;  // until Windows says that it is not
 
     // Only with a view.
     DeviceStrip* device_ = nullptr;
@@ -547,7 +619,8 @@ private:
     Placeholder* nothing_ = nullptr;
     std::shared_ptr<int> alive_;
     std::unique_ptr<audio::Subscription> listening_;
-    std::shared_ptr<void> soloWatch_;
+    std::shared_ptr<void> soloWatch_, abWatch_;
+    IconButton* letters_[2] = {};  // in the title bar
     HWND front_ = nullptr;  // the window last asked about
     bool asked_ = false;
     int reading_ = 0;       // answers on their way
@@ -568,9 +641,9 @@ private:
 }  // namespace
 
 std::unique_ptr<Panel> MakeVolumePanel(Services& services, std::shared_ptr<audio::Sessions> sessions,
-                                       std::shared_ptr<SoloStatus> solo, std::shared_ptr<Outputs> outputs,
+                                       std::shared_ptr<SoloStatus> solo, std::shared_ptr<AbStatus> ab, std::shared_ptr<Outputs> outputs,
                                        std::shared_ptr<audio::AppRoutes> routes, std::function<audio::VolumeEndpoint()> find) {
-    return std::make_unique<VolumePanel>(services, std::move(sessions), std::move(solo), std::move(outputs), std::move(routes),
+    return std::make_unique<VolumePanel>(services, std::move(sessions), std::move(solo), std::move(ab), std::move(outputs), std::move(routes),
                                          std::move(find));
 }
 
