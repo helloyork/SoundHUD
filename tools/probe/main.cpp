@@ -6,6 +6,15 @@
 //   probe outputs reapply                makes each default device the default once more: changes nothing
 //   probe outputs switch <id> [<roles>]  makes the device the default. CHANGES where sound comes out. <roles>
 //                                        as printed, "console+multimedia"; all three without it
+//   probe inputs                         the recording devices: defaults, level, mute, and the programs that record.
+//                                        Reads only, and opens none
+//   probe inputs watch <seconds>         the same, and again each time something changes
+//   probe inputs set <id> <level>|mute|unmute        CHANGES that device
+//   probe inputs mute <seconds> --microphone <id>    mutes the microphone as Mixbar does, says what happens for so long,
+//                                        and opens it again. --microphone may be there several times: no other recording
+//                                        device is seen or changed. With --open it is opened twice a second meanwhile, as
+//                                        with push to talk, and how long the calls take is printed
+//   probe inputs switch <id> [<roles>]   makes it the default. Only in a virtual machine
 //   probe volume watch <seconds>         the master volume, and again each time somebody changes it
 //   probe media [watch <seconds>]        the players Windows knows, once or each time they change
 //   probe media send <command> [<ms>]    play_pause, play, pause, next, previous, seek
@@ -25,12 +34,16 @@
 #include <cstdio>
 #include <functional>
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
 #include "audio/devices.h"
 #include "audio/master_volume.h"
+#include "audio/mic_mute.h"
+#include "audio/recorders.h"
 #include "core/log.h"
+#include "core/reach.h"
 #include "core/ui_thread.h"
 #include "media/app_name.h"
 #include "media/players.h"
@@ -181,8 +194,9 @@ unsigned ParseRoles(const std::wstring& text) {
     return roles ? roles : audio::kAllRoles;
 }
 
+constexpr const wchar_t* kForms[] = {L"speakers", L"headphones", L"headset", L"display", L"digital", L"other", L"microphone", L"line in", L"other input"};
+
 void PrintOutputs(const audio::OutputList& list) {
-    static const wchar_t* const kForms[] = {L"speakers", L"headphones", L"headset", L"display", L"digital", L"other"};
     Print(Fmt(L"%zu outputs", list.size()));
     for (const audio::OutputDevice& d : list)
         Print(audio::FullName(d) + L" | short: " + audio::OutputName(d, list) + L" | " + kForms[static_cast<int>(d.form)] +
@@ -226,6 +240,137 @@ int Outputs() {
     }
     PrintOutputs(list);
     return 0;
+}
+
+// ---- inputs ----
+
+void PrintInputs(const audio::InputList& list, const audio::RecorderList& recorders) {
+    Print(Fmt(L"%zu inputs", list.size()));
+    for (const audio::InputDevice& d : list) {
+        audio::InputVolume volume(d.id);
+        const bool there = volume.Acquire();
+        Print(audio::FullName(d) + L" | short: " + audio::InputName(d, list) + L" | " + kForms[static_cast<int>(d.form)] + L" | default for: " +
+              Roles(d.roles) + (there ? Fmt(L" | level %d%%%ls%ls", volume.Percent(), volume.Adjustable() ? L"" : L" (fixed)", volume.Muted() ? L" MUTED" : L"")
+                                      : std::wstring(L" | gone")) +
+              L" | " + d.id);
+        for (const audio::Recorder& r : recorders)
+            if (std::find(r.devices.begin(), r.devices.end(), d.id) != r.devices.end()) Print(Fmt(L"    recorded by %ls (pid %u)  %ls", r.name.c_str(), r.pid, r.path.c_str()));
+    }
+}
+
+int WatchInputs(double ms) {
+    audio::InputList list;
+    audio::RecorderList recorders;
+    std::vector<audio::Mic> mics;
+    bool listed = false, asked = false;
+    const double start = Now();
+    const auto print = [&] {
+        if (!listed || !asked) return;
+        Print(Fmt(L"[%.1f ms]", Now() - start));
+        PrintInputs(list, recorders);
+    };
+    audio::Recorders who;
+    audio::MicMute mute({}, {});
+    const audio::InputWatch watch([&](const audio::InputList& l) { list = l, listed = true, print(); });
+    const auto records = who.Watch([&](const audio::RecorderList& r) { recorders = r, asked = true, print(); });
+    const auto muted = mute.Watch([&] {
+        if (mics.empty()) mics = mute.Mics();
+        else if (mics != mute.Mics()) mics = mute.Mics(), print();
+    });
+    PumpUntil(ms, [&] { return ms <= 5000 && listed && asked; });
+    return listed && asked ? 0 : 1;
+}
+
+int MuteInputs() {
+    static const wchar_t* const kOutcomes[] = {L"done", L"no microphone", L"not kept", L"refused"};
+    const double start = Now();
+    const std::vector<std::wstring> only = MicrophonesIn(g_args);
+    if (only.empty()) {
+        Print(L"--microphone <id> is missing: without it there is nothing this may mute");
+        return 2;
+    }
+    LimitMicrophonesTo(only);
+    audio::MicMute mute({}, [&](const audio::MicHold& hold) {
+        static const wchar_t* const kStages[] = {L"open", L"muted", L"broken"};
+        std::wstring ids;
+        for (const std::wstring& id : hold.muted) ids += L" " + id;
+        Print(Fmt(L"%8.1f ms  keeps: %ls%ls", Now() - start, kStages[static_cast<int>(hold.stage)], ids.c_str()));
+        return true;
+    });
+    const auto watch = mute.Watch([&] {
+        std::wstring all;
+        for (const audio::Mic& m : mute.Mics()) all += Fmt(L"%ls%ls%ls", all.empty() ? L"" : L"; ", m.id.c_str(), m.muted ? L" MUTED" : L" open");
+        if (!mute.Talking() && !Flag(L"--open")) Print(Fmt(L"%8.1f ms  %ls", Now() - start, all.empty() ? L"none" : all.c_str()));
+    });
+    PumpUntil(5000, [&] { return mute.Known(); });
+    const auto set = [&](bool to) {
+        std::optional<audio::MicOutcome> said;
+        const double asked = Now();
+        mute.Set(to, [&](audio::MicOutcome o) { said = o; });
+        const double returned = Now();
+        PumpUntil(5000, [&] { return said.has_value(); });
+        Print(Fmt(L"%8.1f ms  %ls: %ls, after %.2f ms", Now() - start, to ? L"mute" : L"open", said ? kOutcomes[static_cast<int>(*said)] : L"no answer", returned - asked));
+        return said == audio::MicOutcome::Done;
+    };
+    if (!set(true)) return 1;
+    const double ms = _wtof(Arg(2).c_str()) * 1000;
+    if (Flag(L"--open")) {
+        std::vector<double> took;
+        for (const double end = Now() + ms; Now() < end;) {
+            for (const bool open : {true, false}) {
+                const double asked = Now();
+                mute.Talk(open);
+                took.push_back(Now() - asked);
+                if (mute.Muted() == open) Print(L"WRONG: it did not");
+                PumpUntil(250, [] { return false; });
+            }
+        }
+        std::sort(took.begin(), took.end());
+        Print(Fmt(L"%zu times opened or muted: median %.3f ms, worst %.3f ms", took.size(), took[took.size() / 2], took.back()));
+    } else {
+        PumpUntil(ms, [] { return false; });
+    }
+    return set(false) ? 0 : 1;
+}
+
+bool OnAVirtualMachine() {
+    wchar_t model[256] = {};
+    DWORD size = sizeof(model);
+    RegGetValueW(HKEY_LOCAL_MACHINE, L"HARDWARE\\DESCRIPTION\\System\\BIOS", L"SystemProductName", RRF_RT_REG_SZ, nullptr, model, &size);
+    for (const wchar_t* name : {L"Virtual", L"VMware", L"KVM", L"QEMU"})
+        if (wcsstr(model, name)) return true;
+    return false;
+}
+
+int Inputs() {
+    if (Arg(1) == L"watch") return WatchInputs(_wtof(Arg(2).c_str()) * 1000 + 5000);
+    if (Arg(1) == L"mute") return MuteInputs();
+    if (Arg(1) == L"set") {
+        if (Arg(2).empty() || Arg(3).empty()) return 2;
+        LimitMicrophonesTo(std::vector{Arg(2)});
+        audio::InputVolume volume(Arg(2));
+        if (!volume.Acquire()) {
+            Print(L"there is no such recording device");
+            return 1;
+        }
+        const bool done = Arg(3) == L"mute" ? volume.SetMuted(true) : Arg(3) == L"unmute" ? volume.SetMuted(false) : volume.Set(_wtoi(Arg(3).c_str()));
+        Print(Fmt(L"%ls: %d%%%ls", done ? L"done" : L"FAILED", volume.Percent(), volume.Muted() ? L" muted" : L""));
+        return done ? 0 : 1;
+    }
+    if (Arg(1) == L"switch") {
+        if (!OnAVirtualMachine()) {
+            Print(L"only in a virtual machine: here it would take somebody's microphone away from them");
+            return 2;
+        }
+        audio::InputDevice device;
+        device.name = L"(not listed)";
+        device.id = Arg(2);
+        for (const audio::InputDevice& d : audio::ListInputs())
+            if (d.id == device.id) device = d;
+        const unsigned roles = ParseRoles(Arg(3));
+        return Report(L"switched to", device, roles, audio::SetDefaultInput(device.id, roles));
+    }
+    return WatchInputs(5000);
 }
 
 int Volume() {
@@ -331,9 +476,10 @@ int wmain(int argc, wchar_t** argv) {
     ui_thread::Init();
     int rc = 2;
     if (Arg(0) == L"outputs") rc = Outputs();
+    else if (Arg(0) == L"inputs") rc = Inputs();
     else if (Arg(0) == L"volume") rc = Volume();
     else if (Arg(0) == L"media") rc = Media();
-    else Print(L"probe outputs|volume|media ...: see the top of tools/probe/main.cpp");
+    else Print(L"probe outputs|inputs|volume|media ...: see the top of tools/probe/main.cpp");
     ui_thread::Shutdown();
     CoUninitialize();
     return rc;

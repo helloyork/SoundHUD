@@ -4,7 +4,15 @@
 #include <windows.h>
 #include <mmreg.h>
 
+#include <functional>
+
 namespace mixbar::audio {
+
+// Runs `work` on a thread of its own, with this name and with COM ready for use, and lets go of it there. `urgent`: the
+// thread comes before everything but other sound. False if there can be no thread. They are counted: the way out of the
+// program waits for them with WaitForCapturesToEnd (capture.h).
+bool StartSoundThread(const wchar_t* name, bool urgent, std::function<void()> work);
+bool WaitForSoundThreads(DWORD ms);
 
 // Two channels of 32-bit float at kRate: a Frame each (ring.h). Windows converts from and to what the device has.
 WAVEFORMATEX FrameFormat();
@@ -19,16 +27,5 @@ Function* FromSystem(const wchar_t* dll, const char* name) {
     const HMODULE module = LoadLibraryExW(dll, nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
     return module ? reinterpret_cast<Function*>(reinterpret_cast<void*>(GetProcAddress(module, name))) : nullptr;
 }
-
-// While it exists, the thread that made it comes before everything but other sound.
-class SoundPriority {
-public:
-    SoundPriority();
-    ~SoundPriority();
-    SoundPriority(const SoundPriority&) = delete;
-
-private:
-    HANDLE priority_ = nullptr;
-};
 
 }  // namespace mixbar::audio

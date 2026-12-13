@@ -1,0 +1,162 @@
+#include "audio/bridge.h"
+
+#include <algorithm>
+#include <cmath>
+#include <numbers>
+
+namespace mixbar::audio {
+
+namespace {
+
+// Kept between what is needed next and what has come, for threads that wake up late by a little and times that waver.
+constexpr double kMargin = 0.002;
+// The newest sound there is may be this old when some is needed, as far as has been seen. That is forgotten again, this
+// much a second, so that one bad moment does not count for ever. What is older than the second number is no habit of the
+// device's: it has stood still.
+constexpr double kForget = 0.00002;
+constexpr double kMostLateness = 0.06;
+
+// How the speed follows the delay. The delay is averaged over kSmooth seconds first. An error of a millisecond changes
+// the speed by 0.03 %; what is left over after a few seconds is the difference of the clocks and is learnt.
+constexpr double kSmooth = 0.5, kFollow = 0.3, kLearn = 0.0225;
+constexpr double kMostDrift = 0.002, kMostChange = 0.004;  // 0.4 % is a fifteenth of a semitone
+
+constexpr double kTooLate = 0.012;  // beyond this the rest is left out instead
+constexpr double kFade = 0.005;
+
+double Bessel(double x) {  // I0
+    double sum = 1, term = 1;
+    for (int k = 1; k < 40; ++k) sum += term *= x * x / (4.0 * k * k);
+    return sum;
+}
+
+Frame Mix(Frame a, Frame b, float of) {  // `of` b
+    return {a.left + (b.left - a.left) * of, a.right + (b.right - a.right) * of};
+}
+
+}  // namespace
+
+Bridge::Bridge(int inRate, int outRate, double inPeriod, double outPeriod)
+    : inRate_(inRate), outRate_(outRate), outPeriod_(outPeriod), lateness_(inPeriod) {
+    held_.resize(static_cast<size_t>(inRate));  // a second
+    // A low pass at the lower of the two limits, cut to kTaps with a Kaiser window; a row for each of kPhases places
+    // between two input frames. Places in between are interpolated.
+    const double cut = std::min(1.0, outRate_ / inRate_) * 0.92;
+    constexpr double kBeta = 8;
+    filter_.resize((kPhases + 1) * kTaps);
+    for (int p = 0; p <= kPhases; ++p) {
+        double sum = 0;
+        for (int t = 0; t < kTaps; ++t) {
+            const double x = t - (kTaps / 2 - 1) - static_cast<double>(p) / kPhases;
+            const double w = x / (kTaps / 2.0);
+            const double window = std::abs(w) >= 1 ? 0 : Bessel(kBeta * std::sqrt(1 - w * w)) / Bessel(kBeta);
+            const double a = std::numbers::pi * x * cut;
+            const double v = (std::abs(a) < 1e-9 ? 1 : std::sin(a) / a) * cut * window;
+            filter_[static_cast<size_t>(p * kTaps + t)] = static_cast<float>(v);
+            sum += v;
+        }
+        for (int t = 0; t < kTaps; ++t) filter_[static_cast<size_t>(p * kTaps + t)] /= static_cast<float>(sum);
+    }
+}
+
+double Bridge::Wanted() const { return outPeriod_ + lateness_ + kMargin + kTaps / 2 / inRate_; }
+
+void Bridge::Write(Ticks at, const Frame* frames, size_t count) {
+    const int64_t room = static_cast<int64_t>(held_.size());
+    for (size_t i = 0; i < count; ++i) held_[static_cast<size_t>(end_++ % room)] = frames ? frames[i] : Frame{};
+    first_ = std::max(first_, end_ - room);
+    endTime_ = at + static_cast<Ticks>(static_cast<double>(count) / inRate_ * kSecond);
+}
+
+Frame Bridge::At(double position) const {
+    const int64_t whole = static_cast<int64_t>(std::floor(position));
+    const double phase = (position - static_cast<double>(whole)) * kPhases;
+    const int row = static_cast<int>(phase);
+    const float between = static_cast<float>(phase - row);
+    const float* a = &filter_[static_cast<size_t>(row) * kTaps];
+    const float* b = a + kTaps;
+    const int64_t room = static_cast<int64_t>(held_.size());
+    Frame sum;
+    for (int t = 0; t < kTaps; ++t) {
+        const int64_t i = whole - (kTaps / 2 - 1) + t;
+        if (i < first_ || i >= end_) continue;
+        const float k = a[t] + (b[t] - a[t]) * between;
+        const Frame f = held_[static_cast<size_t>(i % room)];
+        sum.left += f.left * k;
+        sum.right += f.right * k;
+    }
+    return sum;
+}
+
+void Bridge::Render(double& position, double step, Frame* out, size_t count) const {
+    for (size_t i = 0; i < count; ++i, position += step) out[i] = At(position);
+}
+
+void Bridge::Read(Ticks now, size_t queued, Frame* out, size_t count) {
+    if (!count) return;
+    const double passed = static_cast<double>(count) / outRate_;
+    const double before = static_cast<double>(queued) / outRate_;
+    // The age of the newest sound there is; what comes next is younger, and not here yet.
+    const double newest = end_ ? static_cast<double>(now - endTime_) / kSecond : 0;
+    // How old it gets before there is newer sound is known once that has come.
+    lateness_ = std::max(lateness_ - kForget * passed, 0.0);
+    if (end_ != seen_ && oldest_ <= kMostLateness) lateness_ = std::max(lateness_, oldest_);
+    oldest_ = end_ != seen_ ? newest : std::max(oldest_, newest);
+    seen_ = end_;
+
+    const double nominal = inRate_ / outRate_;
+    const auto delayAt = [&](double position) { return newest + (static_cast<double>(end_) - position) / inRate_ + before; };
+    const double needed = static_cast<double>(count) * nominal * (1 + kMostChange) + kTaps / 2 + 1;
+    const size_t fade = std::min(count, static_cast<size_t>(kFade * outRate_));
+
+    if (!flowing_) {
+        std::fill(out, out + count, Frame{});
+        if (!end_) return;
+        // From where the delay is what it should be, if that much has come.
+        const double start = static_cast<double>(end_) - (Wanted() - newest - before) * inRate_;
+        if (start < static_cast<double>(first_) || static_cast<double>(end_) - start < needed) return;
+        position_ = start;
+        flowing_ = true;
+        delay_ = Wanted();
+        Render(position_, nominal * (1 + drift_), out, count);
+        for (size_t i = 0; i < fade; ++i) out[i] = Mix({}, out[i], static_cast<float>(i) / static_cast<float>(fade));
+        last_ = out[count - 1];
+        return;
+    }
+
+    const double is = delayAt(position_);
+    delay_ += (is - delay_) * std::min(1.0, passed / kSmooth);
+    const double late = delay_ - Wanted();
+    const double learnt = std::clamp(drift_ + late * kLearn * passed, -kMostDrift, kMostDrift);
+    const double step = nominal * (1 + std::clamp(learnt + late * kFollow, -kMostChange, kMostChange));
+
+    if (static_cast<double>(end_) - position_ < static_cast<double>(count) * step + kTaps / 2 + 1 || position_ < static_cast<double>(first_)) {
+        // Not enough. The sound dies away from where it was, and begins anew when there is.
+        for (size_t i = 0; i < count; ++i) out[i] = i < fade ? Mix(last_, {}, static_cast<float>(i + 1) / static_cast<float>(fade)) : Frame{};
+        flowing_ = false;
+        first_ = end_;  // what is left is too old to be heard after the silence
+        last_ = {};
+        ++gaps_;
+        return;
+    }
+    if (is - Wanted() > kTooLate && late > 0) {
+        double from = position_;
+        position_ += (is - Wanted()) * inRate_;
+        if (static_cast<double>(end_) - position_ >= needed) {
+            std::vector<Frame> old(fade);
+            Render(from, nominal, old.data(), fade);
+            Render(position_, nominal, out, count);
+            for (size_t i = 0; i < fade; ++i) out[i] = Mix(old[i], out[i], static_cast<float>(i + 1) / static_cast<float>(fade));
+            delay_ = Wanted();
+            last_ = out[count - 1];
+            ++jumps_;
+            return;
+        }
+        position_ = from;
+    }
+    drift_ = learnt;
+    Render(position_, step, out, count);
+    last_ = out[count - 1];
+}
+
+}  // namespace mixbar::audio

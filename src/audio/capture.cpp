@@ -8,9 +8,6 @@
 #include <wrl/implements.h>
 
 #include <algorithm>
-#include <chrono>
-#include <condition_variable>
-#include <mutex>
 #include <vector>
 
 #include "audio/devices.h"
@@ -272,19 +269,6 @@ CaptureState::Kind Describe(HRESULT hr, bool microphone) {
     return hr == AUDCLNT_E_DEVICE_IN_USE ? CaptureState::Kind::InUse : CaptureState::Kind::Failed;
 }
 
-// ---------------------------------------------------------------- the threads there are
-
-// Never destroyed: a thread may be on its last steps when the program ends.
-struct Threads {
-    std::mutex lock;
-    std::condition_variable ended;
-    int running = 0;
-};
-Threads& AllThreads() {
-    static Threads* const threads = new Threads;
-    return *threads;
-}
-
 }  // namespace
 
 Ticks Now() {
@@ -379,40 +363,9 @@ struct Capture::Engine : std::enable_shared_from_this<Engine> {
     }
 
     void StartThread() {
-        {
-            std::lock_guard<std::mutex> hold(AllThreads().lock);
-            ++AllThreads().running;
-        }
-        auto* param = new std::shared_ptr<Engine>(shared_from_this());
-        const HANDLE thread = CreateThread(nullptr, 0, ThreadMain, param, 0, nullptr);
-        if (thread) {
-            CloseHandle(thread);
-            return;
-        }
+        if (StartSoundThread(L"Mixbar capture", true, [self = shared_from_this()] { self->Run(); })) return;  // urgent: see kBuffer
         state.kind = CaptureState::Kind::Failed;
         state.error = HRESULT_FROM_WIN32(GetLastError());
-        delete param;
-        ThreadEnded();
-    }
-
-    static void ThreadEnded() {
-        std::lock_guard<std::mutex> hold(AllThreads().lock);
-        --AllThreads().running;
-        AllThreads().ended.notify_all();
-    }
-
-    static DWORD WINAPI ThreadMain(void* param) {
-        std::unique_ptr<std::shared_ptr<Engine>> engine(static_cast<std::shared_ptr<Engine>*>(param));
-        SetThreadDescription(GetCurrentThread(), L"Mixbar capture");
-        {
-            const SoundPriority priority;  // see kBuffer
-            const HRESULT com = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
-            (*engine)->Run();
-            engine.reset();
-            if (SUCCEEDED(com)) CoUninitialize();
-        }
-        ThreadEnded();
-        return 0;
     }
 
     std::function<void()> Marker(unsigned mark) {
@@ -541,10 +494,6 @@ const CaptureState& Capture::State() const {
     return engine_->state;
 }
 
-bool WaitForCapturesToEnd(DWORD ms) {
-    Threads& threads = AllThreads();
-    std::unique_lock<std::mutex> hold(threads.lock);
-    return threads.ended.wait_for(hold, std::chrono::milliseconds(ms), [&] { return threads.running == 0; });
-}
+bool WaitForCapturesToEnd(DWORD ms) { return WaitForSoundThreads(ms); }
 
 }  // namespace mixbar::audio
