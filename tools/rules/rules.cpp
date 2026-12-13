@@ -10,6 +10,9 @@
 //       Runs the rule "Pause when headphones are unplugged" over output devices made up here and the real list of players,
 //       of which it sees those with an id that begins with "Mixbar.Test." (tools/player). Says how long it takes from the
 //       news to the answer of the last player.
+//   rules --devices
+//       What the output devices of this computer are, what each is connected by, and whether that rule counts it. Without
+//       their names. Reads only.
 //   rules --sounds
 //       The apps that send notifications as the Rules panel lists them, and whether each makes a sound. Reads only.
 //   rules --sound <name> on|off
@@ -23,8 +26,10 @@
 #include <wrl/client.h>
 #include <wrl/implements.h>
 
+#include <algorithm>
 #include <cstdarg>
 #include <cstdio>
+#include <iterator>
 #include <memory>
 #include <mutex>
 #include <string>
@@ -247,6 +252,15 @@ int Unplug(int times) {
     return 0;
 }
 
+int Devices() {
+    const wchar_t* const forms[] = {L"speakers", L"headphones", L"headset", L"display", L"digital", L"other"};
+    for (const audio::OutputDevice& d : audio::ListOutputs())
+        Say(L"%-10ls  by %-12ls  %ls%ls", forms[std::min<size_t>(static_cast<size_t>(d.form), std::size(forms) - 1)],
+            d.bus.empty() ? L"(not said)" : d.bus.c_str(), rules::CanBeUnplugged(d) ? L"counts" : L"does not count",
+            d.IsDefault() ? L"  default" : L"");
+    return 0;
+}
+
 int Sounds(const std::wstring& name, const std::wstring& to) {
     if (!name.empty() && !OnAVirtualMachine()) return Say(L"this is not a virtual machine, so nothing is switched"), 2;
     const double from = Ms();
@@ -271,6 +285,7 @@ int wmain(int argc, wchar_t** argv) {
     if (args.size() == 3 && args[0] == L"--trace") return Trace(args[1], _wtoi(args[2].c_str()));
     if (args.size() == 6 && args[0] == L"--insist")
         return Insist(args[1], _wtoi(args[2].c_str()), static_cast<float>(_wtof(args[3].c_str())), _wtof(args[4].c_str()), _wtof(args[5].c_str()));
+    if (args.size() == 1 && args[0] == L"--devices") return Devices();
     if (args.size() == 1 && args[0] == L"--sounds") return Sounds(L"", L"");
     if (args.size() == 3 && args[0] == L"--sound" && (args[2] == L"on" || args[2] == L"off")) return Sounds(args[1], args[2]);
     if (args.size() == 2 && args[0] == L"--unplug") {
@@ -280,6 +295,6 @@ int wmain(int argc, wchar_t** argv) {
         return result;
     }
     wprintf(L"usage: rules --trace <folder> <seconds> | --insist <folder> <pid> <volume> <times a second> <seconds> | --unplug <times> |\n"
-            L"             --sounds | --sound <name> on|off\n");
+            L"             --devices | --sounds | --sound <name> on|off\n");
     return 1;
 }

@@ -25,6 +25,7 @@ namespace {
 constexpr GUID kDeviceProps = {0xa45c254e, 0xdf1c, 0x4efd, {0x80, 0x20, 0x67, 0xd1, 0x46, 0xa8, 0x50, 0xe0}};
 constexpr PROPERTYKEY kDescription = {kDeviceProps, 2};    // PKEY_Device_DeviceDesc: Speakers
 constexpr PROPERTYKEY kFriendlyName = {kDeviceProps, 14};  // PKEY_Device_FriendlyName: Speakers (Realtek(R) Audio)
+constexpr PROPERTYKEY kBus = {kDeviceProps, 24};           // PKEY_Device_EnumeratorName: USB
 constexpr PROPERTYKEY kAdapterName = {  // PKEY_DeviceInterface_FriendlyName: Realtek(R) Audio
     {0x026e516e, 0xb814, 0x414b, {0x83, 0xcd, 0x85, 0x6d, 0x6f, 0xef, 0x48, 0x22}}, 2};
 constexpr PROPERTYKEY kFormFactor = {  // PKEY_AudioEndpoint_FormFactor
@@ -190,6 +191,7 @@ DeviceList List(EDataFlow flow) {
         d.adapter = Text(props.Get(), kAdapterName);
         if (d.name.empty() && d.adapter.empty()) d.name = Text(props.Get(), kFriendlyName);
         d.form = ReadForm(props.Get(), flow);
+        d.bus = Text(props.Get(), kBus);
         for (size_t r = 0; r < std::size(kRoles); ++r)
             if (defaults[r] == d.id) d.roles |= kRoles[r].second;
         list.push_back(std::move(d));
@@ -237,6 +239,7 @@ std::optional<OutputDevice> FindOutput(const std::wstring& id) {
     ComPtr<IPropertyStore> props;
     if (!devices || FAILED(devices->GetDevice(id.c_str(), &device)) || FAILED(device->OpenPropertyStore(STGM_READ, &props))) return std::nullopt;
     OutputDevice d{id, Text(props.Get(), kDescription), Text(props.Get(), kAdapterName), ReadForm(props.Get(), eRender)};
+    d.bus = Text(props.Get(), kBus);
     if (d.name.empty() && d.adapter.empty()) d.name = Text(props.Get(), kFriendlyName);
     if (d.name.empty() && d.adapter.empty()) return std::nullopt;
     return d;

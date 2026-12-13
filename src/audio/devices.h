@@ -43,6 +43,9 @@ struct Device {
     std::wstring adapter;  // 「Realtek(R) Audio」: what it is plugged into
     DeviceForm form = DeviceForm::Other;
     unsigned roles = 0;    // Role bits it is the default for
+    // What it is connected by, as Windows calls it: "USB", "HDAUDIO" (on the mainboard, and displays), "BTHENUM" and others
+    // that begin with BTH (Bluetooth), "ROOT" (a program that says it is a device). Empty when Windows does not say.
+    std::wstring bus;
 
     // Where sound goes that no program has sent anywhere else, or comes from when none has chosen.
     bool IsDefault() const { return (roles & kConsole) != 0; }

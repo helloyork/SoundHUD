@@ -17,6 +17,19 @@ const OutputDevice kSpeakers{L"s", L"Speakers", L"Realtek(R) Audio", DeviceForm:
 const OutputDevice kPhones{L"h", L"Headphones", L"WH-1000XM5", DeviceForm::Headphones};
 const OutputDevice kHeadset{L"g", L"Headset", L"Gaming Headset", DeviceForm::Headset};
 
+OutputDevice By(const std::wstring& bus, DeviceForm form = DeviceForm::Speakers) { return {L"b", L"Speakers", L"Something", form, 0, bus}; }
+
+// It was the default device and is not there any more, while the speakers still are.
+bool PausesWhenItGoes(const OutputDevice& device) {
+    Unplugged u;
+    u.Look({[&] { OutputDevice d = device; d.roles = audio::kAllRoles; return d; }(), kSpeakers}, 10);
+    OutputDevice speakers = kSpeakers;
+    speakers.roles = audio::kAllRoles;
+    const bool gone = u.Look({speakers}, 20).gone.has_value();
+    CHECK(gone == rules::CanBeUnplugged(device));
+    return gone;
+}
+
 OutputList List(std::vector<OutputDevice> devices, const std::wstring& current) {
     for (OutputDevice& d : devices) d.roles = d.id == current ? audio::kAllRoles : 0;
     return devices;
@@ -60,6 +73,35 @@ TEST(OnlyHeadphonesAndOnlyTheDefaultDeviceCount) {
     u.Look(List({kPhones, kSpeakers}, L"s"), 30);
     CHECK(!u.Look(List({kPhones}, L"h"), 40).gone);  // the speakers went
     CHECK(u.Look(List({kSpeakers}, L"s"), 50).gone);
+}
+
+TEST(HeadphonesCountWhateverTheyAreConnectedBy) {
+    for (const wchar_t* bus : {L"", L"HDAUDIO", L"INTELAUDIO", L"USB", L"BTHENUM", L"ROOT"})
+        CHECK(PausesWhenItGoes(By(bus, DeviceForm::Headphones)) && PausesWhenItGoes(By(bus, DeviceForm::Headset)));
+}
+
+TEST(WhatIsConnectedByUsbOrBluetoothCountsWhateverItSaysItIs) {
+    for (const wchar_t* bus : {L"USB", L"usb", L"BTHENUM", L"BTHHFENUM", L"BTHLE", L"BTHLEDevice"})
+        for (const DeviceForm form : {DeviceForm::Speakers, DeviceForm::Digital, DeviceForm::Other}) CHECK(PausesWhenItGoes(By(bus, form)));
+}
+
+TEST(WhatIsBuiltInAndVirtualDevicesDoNotCount) {
+    for (const wchar_t* bus : {L"", L"HDAUDIO", L"INTELAUDIO", L"PCI", L"ROOT", L"SWD", L"USBSTOR"})
+        for (const DeviceForm form : {DeviceForm::Speakers, DeviceForm::Digital, DeviceForm::Other}) CHECK(!PausesWhenItGoes(By(bus, form)));
+}
+
+TEST(ADisplayThatGoesToSleepPausesNothing) {
+    // By a cable to the graphics card, and by USB as with a docking station.
+    CHECK(!PausesWhenItGoes(By(L"HDAUDIO", DeviceForm::Display)) && !PausesWhenItGoes(By(L"USB", DeviceForm::Display)));
+    // The music was on the display, and Windows goes on with a headset that says it is a speaker; that one counts again.
+    Unplugged u;
+    const OutputDevice headset{L"g", L"Speakers", L"Gaming Headset", DeviceForm::Speakers, 0, L"USB"};
+    const OutputDevice display{L"d", L"Display", L"Display Audio", DeviceForm::Display, 0, L"HDAUDIO"};
+    CHECK(!u.Look(List({display, headset, kSpeakers}, L"d"), 10).gone);
+    CHECK(!u.Look(List({headset, kSpeakers}, L"g"), 20).gone);
+    CHECK(!u.Look(List({display, headset, kSpeakers}, L"g"), 30).gone);
+    CHECK(!u.Look(List({headset, kSpeakers}, L"g"), 40).gone);  // asleep again, while the music is on the headset
+    CHECK(u.Look(List({kSpeakers}, L"s"), 50).gone->id == L"g");
 }
 
 TEST(FromOneHeadphonesToTheOther) {

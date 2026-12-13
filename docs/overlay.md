@@ -36,7 +36,7 @@ The rules are off at first, and can be switched on and off at any time; what one
 - **Volume key notice**: the volume keys show a notice of Mixbar's, with the device, a bar and the percentage, in place of the one Windows has. A press changes the volume by 2%, and by 1% while Shift is held. Holding a key goes on.
 - **Keep app volumes**: an app starts at the volume it was last set to, in Mixbar or in the volume mixer of Windows. What an app does to its volume in its first 5 seconds is undone, at most three times. Set an app's volume in Mixbar if you want to change it in these seconds.
 - **New app volume**: an app heard for the first time starts at this volume. At 100% the rule is off.
-- **Pause when headphones are unplugged**: pauses every player when the headphones in use are unplugged or disconnect. Devices that say they are speakers, as some USB headsets do, don't count as headphones; nor do headphones at a jack that Windows shows as one device with the speakers.
+- **Pause when headphones are unplugged**: pauses every player when the headphones in use are unplugged or disconnect. So does any other device connected by USB or Bluetooth, such as USB speakers; displays don't count. Headphones at a jack that Windows shows as one device with the speakers can't be told apart.
 - **App notification sounds**: opens the list of the apps that send notifications; switch off those whose notifications should be silent. Windows keeps these switches, and they hold without Mixbar too.
 
 ## Widgets
