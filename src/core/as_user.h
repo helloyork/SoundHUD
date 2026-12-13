@@ -23,6 +23,9 @@
 // - It fails closed. When there is no such token, or the thread cannot take it, the scope is false and the file is left
 //   alone; whoever wanted it reports what it reports when access is denied. Never go on without it.
 // - What is opened in a scope can be read and written outside: a handle keeps the rights it was opened with.
+// - It reaches files on this computer only, on any drive, and nothing by way of the network (\\server\share): access is
+//   denied there. A network path can lead back to this computer, where signing in anew would give the thread the full
+//   rights again.
 // - It is for the calling thread only. Threads and thread pool work started in it do not get it.
 // - Where Mixbar is not elevated, or the user has no lesser rights (UAC is off), it does nothing.
 #pragma once
@@ -57,8 +60,9 @@ DWORD MakeFolder(const std::wstring& path);
 
 // The token that scopes put on the thread, made from an elevated one that is open for TOKEN_QUERY, TOKEN_DUPLICATE and
 // TOKEN_ADJUST_DEFAULT: the same user in the same logon session, medium integrity, the administrators' groups only to
-// deny, no privilege but the one everybody has to pass through folders, and what it makes belongs to the user. Each of
-// these is read back from the finished token. Null if one is not so; GetLastError says why.
+// deny, no privilege but the one everybody has to pass through folders, restricted, so that the network does not take it,
+// and what it makes belongs to the user. Each of these is read back from the finished token. Null if one is not so;
+// GetLastError says why.
 HANDLE MakeToken(HANDLE elevated);
 
 // For tests: while it lives, scopes on every thread take this token, or fail when it is null.

@@ -21,7 +21,7 @@ Most settings are changed in the panels. These are in `%LOCALAPPDATA%\Mixbar\set
 | `output.skip` | Output devices left out of the wheel's switching; changed in the Output devices panel | None |
 | `media.player` | The player the wheel controls; changed in the Media panel | The current player of Windows |
 | `replay.seconds` | How long the replay buffer is, 5 to 300 seconds; the usual lengths are chosen in the Settings panel | 30 |
-| `replay.folder` | Where replays are saved; a folder you can write to without administrator permission, also when Mixbar is installed and runs with administrator rights | `Mixbar` in Music |
+| `replay.folder` | Where replays are saved. When Mixbar is installed and runs with administrator rights, only a folder on this computer that you can write to without administrator permission, not a network folder | `Mixbar` in Music |
 
 Backslashes are written twice. When the file has an error, the settings before it apply, and a notice at the bottom of the screen says on which line it is; an invalid sector or hotkey gets a notice too. Before Mixbar writes the file, a version with an error, or one edited by hand while Mixbar ran, is kept as `settings.json.bak`.
 

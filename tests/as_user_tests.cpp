@@ -158,6 +158,19 @@ TEST(TheTokenForTheUsersFilesIsTheUserWithoutAdministrators) {
     for (DWORD i = 0; i < g->GroupCount; ++i)
         if (EqualSid(g->Groups[i].Sid, administrators)) CHECK((g->Groups[i].Attributes & SE_GROUP_USE_FOR_DENY_ONLY) != 0);
 
+    // Restricted to what it has: all the same on this computer, and nothing on the network.
+    CHECK(IsTokenRestricted(made.token) != FALSE);
+    const std::vector<BYTE> restricting = Ask(made.token, TokenRestrictedSids);
+    const auto* r = reinterpret_cast<const TOKEN_GROUPS*>(restricting.data());
+    const auto names = [&](PSID sid) {
+        for (DWORD i = 0; i < r->GroupCount; ++i)
+            if (EqualSid(r->Groups[i].Sid, sid)) return true;
+        return false;
+    };
+    CHECK(names(reinterpret_cast<const TOKEN_USER*>(user.data())->User.Sid) && !names(administrators));
+    for (DWORD i = 0; i < g->GroupCount; ++i)
+        CHECK(names(g->Groups[i].Sid) == ((g->Groups[i].Attributes & (SE_GROUP_ENABLED | SE_GROUP_INTEGRITY)) == SE_GROUP_ENABLED));
+
     // Passing through folders, which everybody has, and nothing else.
     const std::vector<BYTE> privileges = Ask(made.token, TokenPrivileges);
     const auto* p = reinterpret_cast<const TOKEN_PRIVILEGES*>(privileges.data());
@@ -178,6 +191,9 @@ TEST(TheTokenForTheUsersFilesIsTheUserWithoutAdministrators) {
         const std::wstring who = Text(&static_cast<ACCESS_ALLOWED_ACE*>(ace)->SidStart);
         CHECK(who == Me() || who == L"S-1-5-18");
     }
+
+    const std::vector<BYTE> policy = Ask(made.token, TokenMandatoryPolicy);
+    CHECK((reinterpret_cast<const TOKEN_MANDATORY_POLICY*>(policy.data())->Policy & TOKEN_MANDATORY_POLICY_NO_WRITE_UP) != 0);
 
     const std::vector<BYTE> virtualized = Ask(made.token, TokenVirtualizationEnabled);
     CHECK(*reinterpret_cast<const DWORD*>(virtualized.data()) == 0);
@@ -281,6 +297,10 @@ TEST(FilesMadeInAScopeBelongToTheUser) {
     store.Finish();
     CHECK(Read(folder / L"state.json").find("\"x\": 1") != std::string::npos);
     CHECK(OwnerOf(folder / L"state.json") == Me());
+    Write(folder / L"settings.json", "{\"a\": ");  // makes no sense, so it is kept under another name
+    CHECK(!store.Load(folder / L"settings.json"));
+    store.Section(L"a").Set(L"x", 1);
+    CHECK(store.Save() && Read(folder / L"settings.json.bak") == "{\"a\": " && OwnerOf(folder / L"settings.json.bak") == Me());
     const audio::WavFile wav = audio::WriteWav(folder / L"new\\below", L"x", kTime, std::vector<uint8_t>(6));
     CHECK(!wav.path.empty() && OwnerOf(wav.path) == Me() && OwnerOf(folder / L"new") == Me());
     LogInit(folder / L"mixbar.log");

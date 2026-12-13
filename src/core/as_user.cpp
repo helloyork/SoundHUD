@@ -53,6 +53,16 @@ const SID_AND_ATTRIBUTES* FindGroup(const TOKEN_GROUPS& groups, PSID sid) {
     return nullptr;
 }
 
+// The user, and the groups that give the token any rights.
+std::vector<SID_AND_ATTRIBUTES> Counting(PSID user, const TOKEN_GROUPS& groups) {
+    std::vector<SID_AND_ATTRIBUTES> sids{{user, 0}};
+    for (DWORD i = 0; i < groups.GroupCount; ++i) {
+        const DWORD is = groups.Groups[i].Attributes;
+        if ((is & SE_GROUP_ENABLED) && !(is & (SE_GROUP_USE_FOR_DENY_ONLY | SE_GROUP_INTEGRITY))) sids.push_back({groups.Groups[i].Sid, 0});
+    }
+    return sids;
+}
+
 bool Denied() {
     SetLastError(ERROR_ACCESS_DENIED);
     return false;
@@ -61,18 +71,21 @@ bool Denied() {
 // Whether the finished token is what MakeToken says. `lesser` are the groups of the user's other programs, if known.
 bool IsAsPromised(HANDLE token, PSID user, const TOKEN_GROUPS* lesser) {
     const Answer type(token, TokenType), level(token, TokenImpersonationLevel), who(token, TokenUser), groups(token, TokenGroups),
+        restricting(token, TokenRestrictedSids),
         privileges(token, TokenPrivileges), label(token, TokenIntegrityLevel), owner(token, TokenOwner), dacl(token, TokenDefaultDacl),
-        virtualized(token, TokenVirtualizationEnabled);
+        virtualized(token, TokenVirtualizationEnabled), policy(token, TokenMandatoryPolicy);
     const auto* t = type.As<TOKEN_TYPE>();
     const auto* l = level.As<SECURITY_IMPERSONATION_LEVEL>();
     const auto* w = who.As<TOKEN_USER>();
     const auto* g = groups.As<TOKEN_GROUPS>();
+    const auto* r = restricting.As<TOKEN_GROUPS>();
     const auto* p = privileges.As<DWORD>();  // the count: a token without any is shorter than TOKEN_PRIVILEGES
     const auto* i = label.As<TOKEN_MANDATORY_LABEL>();
     const auto* o = owner.As<TOKEN_OWNER>();
     const auto* d = dacl.As<TOKEN_DEFAULT_DACL>();
     const auto* v = virtualized.As<DWORD>();
-    if (!t || !l || !w || !g || !p || !i || !o || !d || !v) return Denied();
+    const auto* m = policy.As<TOKEN_MANDATORY_POLICY>();
+    if (!t || !l || !w || !g || !r || !p || !i || !o || !d || !v || !m) return Denied();
 
     if (*t != TokenImpersonation || *l != SecurityImpersonation) return Denied();
     if (!EqualSid(w->User.Sid, user) || !EqualSid(o->Owner, user)) return Denied();
@@ -87,6 +100,12 @@ bool IsAsPromised(HANDLE token, PSID user, const TOKEN_GROUPS* lesser) {
     for (DWORD n = 0; lesser && n < lesser->GroupCount; ++n)
         if ((lesser->Groups[n].Attributes & SE_GROUP_USE_FOR_DENY_ONLY) && !onlyDenies(lesser->Groups[n].Sid)) return Denied();
 
+    // Without any the token would not be a restricted one, which is what keeps it off the network.
+    const std::vector<SID_AND_ATTRIBUTES> counting = Counting(user, *g);
+    if (!IsTokenRestricted(token) || r->GroupCount != counting.size()) return Denied();
+    for (const SID_AND_ATTRIBUTES& one : counting)
+        if (!FindGroup(*r, one.Sid)) return Denied();
+
     LUID passThrough{};
     if (!LookupPrivilegeValueW(nullptr, SE_CHANGE_NOTIFY_NAME, &passThrough)) return false;
     for (DWORD n = 0; n < *p; ++n) {
@@ -94,7 +113,7 @@ bool IsAsPromised(HANDLE token, PSID user, const TOKEN_GROUPS* lesser) {
         if (has.LowPart != passThrough.LowPart || has.HighPart != passThrough.HighPart) return Denied();
     }
 
-    if (!EqualSid(i->Label.Sid, medium)) return Denied();
+    if (!EqualSid(i->Label.Sid, medium) || !(m->Policy & TOKEN_MANDATORY_POLICY_NO_WRITE_UP)) return Denied();
     // Or files in places for administrators would be written to a copy in the user's profile, and nobody told.
     if (*v) return Denied();
 
@@ -196,9 +215,19 @@ HANDLE MakeToken(HANDLE elevated) {
     for (DWORD i = 0; groups && i < groups->GroupCount; ++i)
         if (groups->Groups[i].Attributes & SE_GROUP_USE_FOR_DENY_ONLY) taken.push_back({groups->Groups[i].Sid, 0});
 
-    Handle restricted;
+    Handle lesserRights, restricted;
     if (!CreateRestrictedToken(elevated, LUA_TOKEN | DISABLE_MAX_PRIVILEGE, static_cast<DWORD>(taken.size()), taken.data(), 0, nullptr, 0,
-                               nullptr, &restricted.h))
+                               nullptr, &lesserRights.h))
+        return nullptr;
+
+    // The token is still of the logon session that has the administrator's rights, and on the network only the session
+    // counts: \\localhost\C$ signs in to this very computer anew, and there the session has them all. Windows' network file
+    // systems serve no restricted token, which is one that names the SIDs it may use. It names all it has, so that for
+    // files on this computer nothing changes.
+    const Answer left(lesserRights.h, TokenGroups);
+    if (!left.As<TOKEN_GROUPS>()) return nullptr;
+    std::vector<SID_AND_ATTRIBUTES> counting = Counting(user, *left.As<TOKEN_GROUPS>());
+    if (!CreateRestrictedToken(lesserRights.h, 0, 0, nullptr, 0, nullptr, static_cast<DWORD>(counting.size()), counting.data(), &restricted.h))
         return nullptr;
 
     Sid medium(WinMediumLabelSid);
