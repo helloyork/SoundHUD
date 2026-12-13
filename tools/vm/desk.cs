@@ -297,6 +297,51 @@ public static class Sound {
         if (e != 0 || f == IntPtr.Zero) return "0x" + e.ToString("X8");
         return Marshal.ReadInt32(f, 4) + " Hz, " + Marshal.ReadInt16(f, 14) + " bit, " + Marshal.ReadInt16(f, 2) + " channels";
     }
+    // The same as "48000/24": the bits that count, which are fewer than those of the container where 24 come in 32.
+    public static string RateAndBits(string id) {
+        IntPtr f;
+        int e = ((IPolicy)new PolicyClient()).GetDeviceFormat(id, 0, out f);
+        if (e != 0 || f == IntPtr.Zero) return "0x" + e.ToString("X8");
+        return Marshal.ReadInt32(f, 4) + "/" + Marshal.ReadInt16(f, Marshal.ReadInt16(f, 16) >= 22 ? 18 : 14);
+    }
+    // The two boxes under "Exclusive Mode" in the properties of a device, "1 1" where both are ticked: that a program may
+    // take it for itself, and that it goes before the others then. "-" for one that nobody has touched yet.
+    public static string ExclusiveBoxes(string id) {
+        IDevice d; IStore s;
+        if (All().GetDevice(id, out d) != 0) return "no device";
+        d.OpenPropertyStore(0, out s);
+        var boxes = new string[2];
+        for (int i = 0; i < 2; i++) {
+            var key = new PROPERTYKEY { fmtid = new Guid("b3f8fa53-0004-438e-9003-51a46e139bfc"), pid = 3 + i };
+            PROPVARIANT v;
+            s.GetValue(ref key, out v);
+            boxes[i] = v.vt == 0 ? "-" : ((long)v.p & 0xFFFFFFFF).ToString();
+        }
+        return boxes[0] + " " + boxes[1];
+    }
+    [ComImport, Guid("1CB9AD4C-DBFA-4C32-B178-C2F568A703B2"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    interface IClient {
+        [PreserveSig] int Initialize(int mode, int flags, long buffer, long period, IntPtr format, IntPtr session);
+        [PreserveSig] int GetBufferSize(out uint frames);
+        [PreserveSig] int GetStreamLatency(out long latency);
+        [PreserveSig] int GetCurrentPadding(out uint frames);
+        [PreserveSig] int IsFormatSupported(int mode, IntPtr format, IntPtr closest);
+        [PreserveSig] int GetMixFormat(out IntPtr format);
+        [PreserveSig] int GetDevicePeriod(out long shared, out long least);
+    }
+    // What comes of taking the device for oneself, in the format it has: 0x00000000, or 0x8889000E where that is not
+    // allowed. Given back at once.
+    public static string TakeAlone(string id) {
+        var client = Get<IClient>(id);
+        IntPtr format;
+        long shared, least;
+        if (client == null) return "no device";
+        ((IPolicy)new PolicyClient()).GetDeviceFormat(id, 0, out format);
+        client.GetDevicePeriod(out shared, out least);
+        int e = client.Initialize(1, 0, shared, 0, format, IntPtr.Zero);
+        Marshal.FinalReleaseComObject(client);
+        return "0x" + e.ToString("X8");
+    }
     // A WAVEFORMATEXTENSIBLE with two channels.
     static IntPtr Extensible(int rate, int container, int bits, string kind) {
         IntPtr f = Marshal.AllocCoTaskMem(40);

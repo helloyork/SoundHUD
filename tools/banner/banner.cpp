@@ -68,7 +68,7 @@ const std::vector<Tile> kWall[kColumns] = {
     {Panel(Piece::VolumeMuted, 360), Panel(Piece::MediaLive, 199), Panel(Piece::LiveHours, 240), Panel(Piece::HistoryMany, 400),
      Panel(Piece::OutputsMany, 300)},
     {Panel(Piece::ReplayBegun, 240), Panel(Piece::MediaLong, 470), Panel(Piece::Settings, 230), Panel(Piece::VolumeSolo, 360)},
-    {Panel(Piece::MediaArt, 470), Panel(Piece::Outputs, 246), Panel(Piece::History, 317), Panel(Piece::Settings, 230)},
+    {Panel(Piece::MediaArt, 470), Panel(Piece::Outputs, 290), Panel(Piece::History, 317), Panel(Piece::Settings, 230)},
     {Panel(Piece::Replay, 340), NoticeAt(0), Panel(Piece::Widgets, 324), Panel(Piece::Media, 199), Panel(Piece::Live, 320)},
     {Panel(Piece::VolumeSolo, 360), kWheel, Panel(Piece::WidgetCard, 0), Panel(Piece::OutputsMany, 300)},
     {Panel(Piece::Volume, 360), Panel(Piece::OutputsMany, 300), NoticeAt(1), Panel(Piece::HistoryMany, 400), Panel(Piece::MediaLive, 199)},

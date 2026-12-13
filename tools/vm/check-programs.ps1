@@ -6,7 +6,7 @@ param([Parameter(Mandatory)][string]$Bin, [Parameter(Mandatory)][string]$Out)
 . "$PSScriptRoot\desk.ps1" -Bin $Bin -Out $Out
 try {
     $null = Stop-Mixbar
-    Set-Panels @('volume') @{ volume = 100, 60, 575, 400 }
+    Set-Panels @('volume') @{ volume = 100, 60, 575, 430 }
     Remove-Item "$MixbarData\mixbar.log" -ErrorAction SilentlyContinue
     Start-Mixbar
     $music = Start-Tone 'music' '--seconds 900 --hz 500'
@@ -39,7 +39,7 @@ try {
     Wait-All 'game 1.000, music 1.000, chat 1.000, alarm 1.000' 'and back to the end'
     Click-Solo 1
     Wait-All 'game 1.000, music 1.000 MUTED, chat 1.000 MUTED, alarm 1.000 MUTED' 'the headphones on it are Solo for it'
-    Look 'programs-strip-solo' 'the headphones of Game are filled, and the others are dim' @(100, 60, 575, 400)
+    Look 'programs-strip-solo' 'the headphones of Game are filled, and the others are dim' @(100, 60, 575, 430)
     Click-Solo 1
     Wait-All 'game 1.000, music 1.000, chat 1.000, alarm 1.000' 'and end it'
     Check 'Esc puts the overlay away' (Hide-Overlay) ''

@@ -183,6 +183,17 @@ OutputList ListOutputs() {
     return list;
 }
 
+std::optional<OutputDevice> FindOutput(const std::wstring& id) {
+    const ComPtr<IMMDeviceEnumerator> devices = Enumerator();
+    ComPtr<IMMDevice> device;
+    ComPtr<IPropertyStore> props;
+    if (!devices || FAILED(devices->GetDevice(id.c_str(), &device)) || FAILED(device->OpenPropertyStore(STGM_READ, &props))) return std::nullopt;
+    OutputDevice d{id, Text(props.Get(), kDescription), Text(props.Get(), kAdapterName), ReadForm(props.Get())};
+    if (d.name.empty() && d.adapter.empty()) d.name = Text(props.Get(), kFriendlyName);
+    if (d.name.empty() && d.adapter.empty()) return std::nullopt;
+    return d;
+}
+
 SwitchResult SetDefaultOutput(const std::wstring& id, unsigned roles) {
     SwitchResult result;
     for (const auto& [role, bit] : kRoles) {

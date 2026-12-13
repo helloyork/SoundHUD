@@ -6,11 +6,14 @@
 //   sessions --watch <seconds>   the same again each time something changes
 //   sessions --cycles <n>        subscribes and unsubscribes n times; what that costs in handles and memory
 //   sessions --describe <n>      how long the sectors take to answer, n times
+//   sessions --routes            the output device each program has of its own, if any, as Windows keeps it
 //   sessions --recording <seconds>  takes the sound of the default output, as Mixbar does when it records, and throws
 //                                it away. Windows then has a session of this very process; Mixbar must not.
 //
 // Changes the sound, and only that of programs inside the folder given with --under:
 //   sessions --under <folder> --set <pid> mute|unmute|<volume>     as if by hand in the volume mixer
+//   sessions --under <folder> --route <pid> <device id>|default    an output device of its own for this process, and so
+//                                                                  for every one of the same executable
 //   sessions --under <folder> --run <n> <window>                   how long muting the program of this
 //                                                                  window and its Solo take, n times each
 
@@ -33,6 +36,7 @@
 #include <string>
 #include <vector>
 
+#include "audio/app_routes.h"
 #include "audio/sessions.h"
 #include "core/log.h"
 #include "core/ui_thread.h"
@@ -385,6 +389,42 @@ int Recording(int seconds) {
     return own >= 0 && !listed && !followed ? 0 : 1;
 }
 
+// The processes that have a session, and where they go. What --under hides is left out.
+int PrintRoutes() {
+    const auto sessions = audio::OpenSessions();
+    bool done = false;
+    audio::Listing l;
+    sessions->Read(nullptr, [&](const audio::Listing& now) {
+        l = now;
+        done = true;
+    });
+    if (!PumpUntil([&] { return done; }, 5000)) return 1;
+    std::map<DWORD, const audio::Session*> all;
+    for (const audio::Session& s : l.sessions) all[s.pid] = &s;
+    std::vector<DWORD> pids;
+    for (const auto& [pid, s] : all) pids.push_back(pid);
+    const double start = Ms();
+    const audio::RoutesNow now = audio::ReadRoutes(pids);
+    const double took = Ms() - start;
+    if (!now.possible) wprintf(L"this Windows keeps no device for a program\n");
+    for (const auto& [pid, s] : all) {
+        const auto route = now.routes.find(pid);
+        std::wstring device = route == now.routes.end() ? L"no answer" : route->second.empty() ? L"default" : route->second;
+        for (const audio::OutputDevice& d : now.named)
+            if (d.id == device) device += L"  " + audio::FullName(d);
+        wprintf(L"pid %-6u  %ls  %ls\n", pid, device.c_str(), s->system ? L"(system sounds)" : s->path.c_str());
+    }
+    wprintf(L"%zu processes asked about in %.1f ms\n", pids.size(), took);
+    return 0;
+}
+
+int Route(DWORD pid, const std::wstring& device) {
+    const double start = Ms();
+    const bool ok = audio::SetRoutes({pid}, device == L"default" ? L"" : device);
+    wprintf(L"%ls: pid %u to %ls, %.1f ms\n", ok ? L"ok" : L"FAILED", pid, device.c_str(), Ms() - start);
+    return ok ? 0 : 1;
+}
+
 int Set(DWORD pid, const std::wstring& what) {
     const auto sessions = audio::OpenSessions();
     int changed = -1;
@@ -436,10 +476,12 @@ int Main(std::vector<std::wstring> args) {
     if (args[0] == L"--cycles" && n > 0) return Cycles(n);
     if (args[0] == L"--describe" && n > 0) return Describe(n);
     if (args[0] == L"--recording" && n > 0) return Recording(n);
+    if (args[0] == L"--routes") return PrintRoutes();
+    if (args[0] == L"--route" && args.size() == 3 && limited) return Route(n, args[2]);
     if (args[0] == L"--set" && args.size() == 3 && limited) return Set(n, args[2]);
     if (args[0] == L"--run" && args.size() == 3 && n > 0 && limited)
         return RunActions(n, reinterpret_cast<HWND>(static_cast<ULONG_PTR>(_wcstoui64(args[2].c_str(), nullptr, 0))));
-    fwprintf(stderr, L"sessions: see the top of tools\\sessions\\sessions.cpp; --set and --run need --under <folder>\n");
+    fwprintf(stderr, L"sessions: see the top of tools\\sessions\\sessions.cpp; --set, --route and --run need --under <folder>\n");
     return 2;
 }
 

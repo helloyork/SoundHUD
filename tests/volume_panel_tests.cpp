@@ -5,6 +5,8 @@
 #include <cmath>
 
 #include "check.h"
+#include "fake_outputs.h"
+#include "fake_routes.h"
 #include "fake_volume.h"
 #include "features/panels/volume_rows.h"
 #include "panel_stage.h"
@@ -403,7 +405,7 @@ struct Bench {
 
     void Open(ui::Size size = {}) {
         stage = nullptr;
-        if (!panel) panel = MakeVolumePanel(around.services, sessions, solo.status, Find());
+        if (!panel) panel = MakeVolumePanel(around.services, sessions, solo.status, outputs, routes, Find());
         stage = std::make_unique<PanelStage>(*panel, size.w > 0 ? size : panel->Info().size, 1.0f);
         Settle();
         // The device is found on another thread.
@@ -436,6 +438,28 @@ struct Bench {
     ui::Fader& Fader(ui::View& strip) { return *FindView<ui::Fader>(strip); }
     ui::IconButton& Mute(ui::View& strip) { return *FindViews<ui::IconButton>(strip)[0]; }
     ui::IconButton& Solo(ui::View& strip) { return *FindViews<ui::IconButton>(strip)[1]; }
+    // The button of the output device, if there is one.
+    ui::MenuButton* Out(const std::wstring& key) { return FindView<ui::MenuButton>(Strip(key)); }
+    // Opens its list, and takes the entry with this text; without one, the list stays open.
+    void Choose(const std::wstring& key, const std::wstring& text) {
+        stage->Click(*Out(key));
+        Take(text);
+    }
+    void Take(const std::wstring& text) {
+        const auto menu = Out(OpenKey())->menu();
+        for (size_t i = 0; i < menu.choices.size(); ++i)
+            if (menu.choices[i].text == text) stage->Click(*Entries()[i]);
+    }
+    std::wstring OpenKey() {
+        for (const audio::Session& s : sessions->world)
+            if (!s.system && List().RowFor(s.program) && Out(s.program) && Out(s.program)->IsOpen()) return s.program;
+        return {};
+    }
+    std::vector<ui::View*> Entries() {
+        std::vector<ui::View*> entries;
+        for (const auto& e : FindView<ui::ScrollView>(stage->scene.Popup()->Root())->Content().Children()) entries.push_back(e.get());
+        return entries;
+    }
     std::wstring Percent(ui::View& strip) { return Texts(strip)[1]; }
     ui::Point Cap(ui::Fader& f, float value) { return f.WindowBounds().Origin() + f.CapAt(value); }
     std::wstring Order() {
@@ -453,6 +477,9 @@ struct Bench {
     SoloOver solo{around, sessions};
     Microsoft::WRL::ComPtr<FakeVolume> volume = Microsoft::WRL::Make<FakeVolume>();
     audio::VolumeEndpoint device{volume, L"扬声器 (Realtek(R) Audio)", audio::DeviceForm::Speakers};
+    std::shared_ptr<FakeRoutes> routes = std::make_shared<FakeRoutes>();
+    std::shared_ptr<FakeOutputs> system = std::make_shared<FakeOutputs>();
+    std::shared_ptr<Outputs> outputs = std::make_shared<Outputs>(around.services, system);
     std::unique_ptr<Panel> panel;
     std::unique_ptr<PanelStage> stage;
 };
@@ -767,7 +794,7 @@ TEST(VolumePanelWithNothingToShowSaysSo) {
 TEST(VolumePanelAsksForPeaksOnlyWhileSomebodyPlaysAndItIsSeen) {
     Bench b;
     b.Play(kChat, 1);
-    b.panel = MakeVolumePanel(b.around.services, b.sessions, b.solo.status, b.Find());
+    b.panel = MakeVolumePanel(b.around.services, b.sessions, b.solo.status, b.outputs, b.routes, b.Find());
     b.panel->Start();
     CHECK(b.sessions->Subscribers() == 0 && b.sessions->reads == 0 && b.volume->Listeners() == 0);
     b.panel->Stop();
@@ -808,4 +835,221 @@ TEST(VolumePanelAsksForPeaksOnlyWhileSomebodyPlaysAndItIsSeen) {
         ui_thread::Post([] {});  // keeps the loop turning: the device is let go of on another thread
         return b.volume->Listeners() == 0;
     }));
+}
+
+// ---- the output device of an app
+
+namespace {
+
+const audio::OutputDevice kBoxes{L"s", L"扬声器", L"Realtek(R) Audio", audio::DeviceForm::Speakers};
+const audio::OutputDevice kEars{L"h", L"头戴式耳机", L"WH-1000XM5", audio::DeviceForm::Headphones};
+const audio::OutputDevice kScreen{L"m", L"UHD Monitor", L"NVIDIA High Definition Audio", audio::DeviceForm::Display};
+
+std::vector<std::wstring> Words(const DeviceMenu& menu) {
+    std::vector<std::wstring> words;
+    for (const ui::Choice& c : menu.choices) words.push_back(c.text + (c.note.empty() ? L"" : L"/" + c.note));
+    return words;
+}
+
+}  // namespace
+
+TEST(AppDeviceIsThatOfTheFirstOfItsProcessesThatHasOne) {
+    CHECK(!DeviceOf({}, {{1, L"h"}}).known && !DeviceOf({1}, {}).known && !DeviceOf({1}, {{2, L"h"}}).known);
+    CHECK(DeviceOf({1, 2}, {{1, L""}, {2, L""}}) == (AppDevice{true, L"", false}));
+    CHECK(DeviceOf({1, 2}, {{1, L"h"}, {2, L"h"}}) == (AppDevice{true, L"h", false}));
+    // Windows has no answer for one of them: the others say it.
+    CHECK(DeviceOf({1, 2}, {{2, L"h"}}) == (AppDevice{true, L"h", false}));
+    // They differ: the one that plays comes first, but one that has a device of its own is what there is to see.
+    CHECK(DeviceOf({2, 1}, {{1, L"h"}, {2, L"m"}}) == (AppDevice{true, L"m", true}));
+    CHECK(DeviceOf({1, 2}, {{1, L""}, {2, L"m"}}) == (AppDevice{true, L"m", true}));
+    CHECK(DeviceOf({1, 2}, {{1, L"m"}, {2, L""}}) == (AppDevice{true, L"m", true}));
+}
+
+TEST(AppDeviceShowsInItsIconAndTheTipNamesItInFull) {
+    const audio::OutputList there{kBoxes, kEars};
+    using State = DeviceFace::State;
+    DeviceFace f = FaceOf({true, L""}, there, {});
+    CHECK(f.state == State::Default && f.glyph == 0xE7F5 && f.tip == L"输出设备：跟随默认");
+    f = FaceOf({true, L"h"}, there, {kEars});
+    CHECK(f.state == State::Own && f.glyph == audio::Glyph(audio::DeviceForm::Headphones) && f.tip == L"输出到 " + audio::FullName(kEars));
+    f = FaceOf({true, L"m"}, there, {kScreen});
+    CHECK(f.state == State::Away && f.glyph == audio::Glyph(audio::DeviceForm::Display) && f.tip == audio::FullName(kScreen) + L"，已断开");
+    // One that Windows no longer knows.
+    f = FaceOf({true, L"x"}, there, {});
+    CHECK(f.state == State::Away && f.glyph == 0xE7F5 && f.tip == L"设备已断开");
+}
+
+TEST(AppDeviceMenuHasTheDefaultFirstAndWhatIsNotThereLast) {
+    const audio::OutputList there{kEars, kBoxes};
+    using Lines = std::vector<std::wstring>;
+    DeviceMenu menu = MenuOf({true, L""}, there, {});
+    CHECK(Words(menu) == (Lines{L"跟随默认", audio::OutputName(kEars, there), audio::OutputName(kBoxes, there)}));
+    CHECK(menu.selected == 0 && menu.ids == (Lines{L"", L"h", L"s"}) && menu.choices[1].glyph == audio::Glyph(audio::DeviceForm::Headphones));
+    menu = MenuOf({true, L"s"}, there, {kBoxes});
+    CHECK(menu.selected == 2 && menu.choices.size() == 3);
+    menu = MenuOf({true, L"m"}, there, {kScreen});
+    CHECK(menu.selected == 3 && menu.ids[3] == L"m" && Words(menu)[3] == L"UHD Monitor/已断开");
+    menu = MenuOf({true, L"x"}, there, {});
+    CHECK(menu.selected == 3 && Words(menu)[3] == L"设备已断开");
+    // Nothing plugged in at all.
+    menu = MenuOf({true, L""}, {}, {});
+    CHECK(Words(menu) == Lines{L"跟随默认"} && menu.selected == 0);
+}
+
+TEST(VolumeRowsGiveEveryProcessOfAnAppTheSameDevice) {
+    Table t;
+    t.Add(kChat, 1);
+    t.Add(kChat, 2, 0.5f);
+    t.Add(kGame, 3, 0.5f);
+    t.sessions.PlaySystemSounds();
+    t.rows.SetFront({});
+    t.Read();
+    CHECK(!t.Row(kChat).device.known && t.rows.SetDevice(kChat, L"h").empty());  // Windows has not been asked yet
+    t.rows.SetRoutes({{1, L"h"}, {2, L"m"}, {3, L""}, {0, L"h"}});
+    CHECK(t.Row(kChat).device == (AppDevice{true, L"m", true}) && t.Row(kGame).device == (AppDevice{true, L"", false}));
+    for (const VolumeRow& r : t.rows.Rows()) CHECK(r.system != r.device.known);
+
+    // The one it shows is worth choosing while another process has another; after that it is not.
+    CHECK(t.rows.SetDevice(kChat, L"m") == (std::vector<DWORD>{2, 1}));
+    CHECK(t.Row(kChat).device == (AppDevice{true, L"m", false}));
+    // What Windows said before it was told is not believed, and what it says afterwards is.
+    t.rows.SetRoutes({{1, L"h"}, {2, L"m"}});
+    CHECK(t.Row(kChat).device == (AppDevice{true, L"m", false}) && !t.Row(kGame).device.known);
+    t.rows.DeviceSet(kChat);
+    t.rows.SetRoutes({{1, L"h"}, {2, L"h"}});
+    CHECK(t.Row(kChat).device.id == L"h" && t.rows.SetDevice(kChat, L"h").empty());
+    CHECK(t.rows.SetDevice(kChat, L"") == (std::vector<DWORD>{2, 1}) && t.rows.SetDevice(L"nobody", L"h").empty());
+
+    // Gone, with its strip still there: it keeps what it showed, and nothing can be set.
+    t.rows.DeviceSet(kChat);
+    t.sessions.Quit(1);
+    t.sessions.Quit(2);
+    t.Read(true);
+    CHECK(t.Row(kChat).gone);
+    t.rows.SetRoutes({});
+    CHECK(t.Row(kChat).device.known && t.rows.SetDevice(kChat, L"h").empty());
+}
+
+TEST(VolumePanelGivesAnAppADevice) {
+    Bench b;
+    b.Play(kChat, 1, 1, 0.5f);
+    b.Play(kGame, 2, 1, 0.5f);
+    b.routes->programs = {{1, kChat}, {2, kGame}};
+    b.routes->devices = {kBoxes, kEars, kScreen};
+    b.routes->kept[kGame] = L"m";
+    b.system->Set({kBoxes, kEars}, L"s");
+    b.Open();
+    b.system->Tell();
+    b.stage->Step();
+    const auto& system = b.Strip(L"system");
+    CHECK(FindViews<ui::IconButton>(const_cast<ui::View&>(system)).size() == 2);  // no device for the system sounds
+    CHECK(b.Out(kChat)->Tip() == L"输出设备：跟随默认" && b.Out(kGame)->Tip() == audio::FullName(kScreen) + L"，已断开");
+    // Every fader has the same height, with and without the button.
+    CHECK(b.Fader(b.Strip(L"system")).WindowBounds().h == b.Fader(b.Strip(kChat)).WindowBounds().h);
+    CHECK(b.Fader(b.Device()).WindowBounds().h == b.Fader(b.Strip(kChat)).WindowBounds().h);
+
+    b.Choose(kChat, audio::OutputName(kEars, b.system->devices));
+    CHECK(b.routes->sets.size() == 1 && b.routes->sets[0] == std::pair(std::vector<DWORD>{1}, std::wstring(L"h")));
+    CHECK(b.Out(kChat)->Tip() == L"输出到 " + audio::FullName(kEars) && b.around.notices.shown.empty());
+    CHECK(b.routes->kept[kGame] == L"m");  // nobody else's
+    b.Choose(kGame, L"跟随默认");
+    CHECK(b.routes->kept[kGame].empty() && b.Out(kGame)->Tip() == L"输出设备：跟随默认");
+    // The one it has already.
+    b.Choose(kGame, L"跟随默认");
+    CHECK(b.routes->sets.size() == 2);
+}
+
+TEST(VolumePanelTakesADeviceBackThatWindowsRefuses) {
+    Bench b;
+    b.Play(kChat, 1, 1, 0.5f);
+    b.routes->programs = {{1, kChat}};
+    b.routes->devices = {kBoxes, kEars};
+    b.system->Set({kBoxes, kEars}, L"s");
+    b.Open();
+    b.system->Tell();
+    b.around.shell.front = reinterpret_cast<HWND>(0x30);
+    b.routes->wait = b.routes->refuse = true;
+    const std::wstring ears = audio::OutputName(kEars, b.system->devices), plays = L"输出到 " + audio::FullName(kEars);
+    b.Choose(kChat, ears);
+    CHECK(b.Out(kChat)->Tip() == plays);  // at once
+    b.sessions->Tell();
+    b.stage->Step();
+    CHECK(b.Out(kChat)->Tip() == plays);
+    b.routes->Finish();  // the answer, and what the panel asks afterwards
+    b.routes->Finish();
+    CHECK(b.Out(kChat)->Tip() == L"输出设备：跟随默认");
+    CHECK(b.around.notices.shown.size() == 1);
+    const ui::Notice& n = b.around.notices.shown[0];
+    CHECK(n.title == L"chat.exe" && n.text == L"切换失败" && n.iconPath == kChat && n.window == reinterpret_cast<HWND>(0x30));
+
+    // Put away before it is done: what was chosen last still goes to Windows.
+    b.routes->refuse = false;
+    b.Choose(kChat, ears);
+    b.Choose(kChat, audio::OutputName(kBoxes, b.system->devices));
+    b.stage->Hide();
+    b.routes->Finish();
+    CHECK(b.routes->kept[kChat] == L"s" && b.around.notices.shown.size() == 1);
+}
+
+TEST(VolumePanelAsksWindowsAgainWhenTheSessionsChange) {
+    Bench b;
+    b.Play(kChat, 1, 1, 0.5f);
+    b.routes->programs = {{1, kChat}, {2, kChat}, {3, kGame}};
+    b.routes->devices = {kBoxes, kEars};
+    b.system->Set({kBoxes, kEars}, L"s");
+    b.Open();
+    b.system->Tell();
+    b.stage->Run(1);
+    const int reads = b.routes->reads;
+    CHECK(reads == 1);
+    // In the volume mixer of Windows: its session moves, which is what tells.
+    b.routes->kept[kChat] = L"h";
+    b.stage->Run(1);
+    CHECK(b.Out(kChat)->Tip() == L"输出设备：跟随默认");
+    b.Of(1).device = L"h";
+    b.sessions->Tell();
+    b.stage->Step();
+    CHECK(b.routes->reads == 2 && b.Out(kChat)->Tip() == L"输出到 " + audio::FullName(kEars));
+    // Another program while the question about the one before is on its way: asked again, and only that is shown.
+    b.routes->wait = true;
+    b.Play(kGame, 3);
+    b.sessions->Tell();
+    b.Play(kChat, 2);
+    b.sessions->Tell();
+    CHECK(b.routes->reads == 3);
+    b.routes->Finish();
+    CHECK(b.routes->reads == 4 && !b.Out(kGame));
+    b.routes->Finish();
+    CHECK(b.Out(kGame) && b.routes->reads == 4);
+}
+
+TEST(VolumePanelHasNoRoomForDevicesWhereWindowsKeepsNone) {
+    Bench b;
+    b.Play(kChat, 1, 1, 0.5f);
+    b.Open();
+    const float with = b.Fader(b.Strip(kChat)).Bounds().h;
+    b.stage = nullptr;
+    b.routes->possible = false;
+    b.Open();
+    CHECK(!b.Out(kChat) && b.Fader(b.Strip(kChat)).Bounds().h > with + 20);
+    CHECK(b.Fader(b.Device()).Bounds().h == b.Fader(b.Strip(kChat)).Bounds().h);
+}
+
+TEST(VolumePanelStripsHoldStillWhileAListIsOpen) {
+    Bench b;
+    b.Play(kChat, 1, 1, 0.5f);
+    b.Play(kGame, 2, 1, 0.5f);
+    b.routes->programs = {{1, kChat}, {2, kGame}};
+    b.system->Set({kBoxes, kEars}, L"s");
+    b.Open();
+    b.system->Tell();
+    const std::wstring order = b.Order();
+    b.stage->Click(*b.Out(kGame));
+    CHECK(b.stage->scene.Popup());
+    b.stage->scene.PointerMove({1, 1});
+    b.Play(kMusic, 3, 1, 0.9f);
+    b.sessions->Quit(1);
+    b.sessions->Tell();
+    b.Settle();
+    CHECK(b.stage->scene.Popup() && b.Out(kGame)->IsOpen() && b.Order().starts_with(order));
 }

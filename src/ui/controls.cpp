@@ -679,11 +679,12 @@ namespace {
 class MenuItem : public View {
 public:
     MenuItem(const Choice& choice, bool selected, std::function<void()> choose)
-        : text_(choice.text, TextStyle::Body), glyph_(choice.glyph), selected_(selected), choose_(std::move(choose)) {}
+        : text_(choice.text, TextStyle::Body), note_(choice.note, TextStyle::Body), glyph_(choice.glyph), selected_(selected),
+          choose_(std::move(choose)) {}
 
 protected:
     Size OnMeasure(Size available) override {
-        const float extra = kLeft + (glyph_ ? theme::kIcon + 10 : 0) + kRight;
+        const float extra = kLeft + (glyph_ ? theme::kIcon + 10 : 0) + NoteRoom() + kRight;
         return {text_.Measure(available.w - extra).w + extra, kMenuItemHeight};
     }
     bool TakesPointer() const override { return true; }
@@ -702,17 +703,46 @@ protected:
             canvas.Glyph(glyph_, {x, 0, theme::kIcon, r.h}, theme::kIcon, selected_ ? ink : White(0.8f));
             x += theme::kIcon + 10;
         }
-        canvas.Text(text_, {x, (r.h - LineHeight(TextStyle::Body)) / 2}, r.w - x - kRight, ink);
+        const float y = (r.h - LineHeight(TextStyle::Body)) / 2, note = NoteRoom(), room = r.w - x - note - kRight;
+        canvas.Text(text_, {x, y}, room, ink);
+        if (note > 0)
+            canvas.Text(note_, {canvas.Snap(x + std::min(room, text_.Measure(kUnbounded).w) + kNoteGap), y}, note - kNoteGap, theme::kTextFaint);
         if (selected_) canvas.Glyph(kCheckMark, {r.w - kRight, 0, kRight, r.h}, 12, ink);
     }
 
 private:
-    static constexpr float kLeft = 10, kRight = 34;
-    TextBlock text_;
+    static constexpr float kLeft = 10, kRight = 34, kNoteGap = 10;
+    float NoteRoom() { return note_.Text().empty() ? 0 : std::ceil(note_.Measure(kUnbounded).w) + kNoteGap; }
+
+    TextBlock text_, note_;
     wchar_t glyph_;
     bool selected_;
     std::function<void()> choose_;
 };
+
+// Opens the list of these at the view that was pressed for it. `choose` gets the index, once the list has closed.
+void OpenList(View& at, const std::vector<Choice>& choices, int selected, const std::function<void(int)>& choose, std::function<void()> closed) {
+    Scene& scene = *at.GetScene();
+    auto card = std::make_unique<Card>(theme::kBodyRaised, theme::kRadiusControl + 3, theme::kPopupShadow);
+    card->SetPadding(kMenuPadding);
+    card->SetMinWidth(at.Bounds().w);
+    auto& list = card->Add<ScrollView>();
+    list.SetGrow(1);
+    View* current = nullptr;
+    for (int i = 0; i < static_cast<int>(choices.size()); ++i) {
+        auto& item = list.Content().Add<MenuItem>(choices[i], i == selected, [&scene, choose, i] {
+            scene.ClosePopup();
+            Call(choose, i);
+        });
+        if (i == selected) current = &item;
+    }
+    card->SetMaxHeight(kMenuMaxHeight);
+    // Give the pointer up, so that a button still held can be dragged into the list.
+    scene.ReleasePointer(at);
+    scene.OpenPopup(std::move(card), at.WindowBounds(), theme::kPopupShadow, std::move(closed));
+    scene.Layout();
+    if (current) list.ScrollIntoView(*current);
+}
 
 }  // namespace
 
@@ -773,37 +803,21 @@ Size DropDown::OnMeasure(Size available) {
 }
 
 void DropDown::OnPress(const PointerEvent&) {
-    Open();
+    const auto ask = onOpening;
+    if (!ask || ask()) Open();
 }
 
 void DropDown::Open() {
-    Scene* scene = GetScene();
-    if (!scene || choices_.empty()) return;
-    auto card = std::make_unique<Card>(theme::kBodyRaised, theme::kRadiusControl + 3, theme::kPopupShadow);
-    card->SetPadding(kMenuPadding);
-    card->SetMinWidth(Bounds().w);
-    auto& list = card->Add<ScrollView>();
-    list.SetGrow(1);
-    View* current = nullptr;
-    for (int i = 0; i < static_cast<int>(choices_.size()); ++i) {
-        auto& item = list.Content().Add<MenuItem>(choices_[i], i == selected_, [this, i] { Choose(i); });
-        if (i == selected_) current = &item;
-    }
-    card->SetMaxHeight(kMenuMaxHeight);
+    if (!GetScene() || choices_.empty() || open_) return;
     open_ = true;
     Invalidate();
-    // Give the pointer up, so that a button still held can be dragged into the list.
-    scene->ReleasePointer(*this);
-    scene->OpenPopup(std::move(card), WindowBounds(), theme::kPopupShadow, [this] {
+    OpenList(*this, choices_, selected_, [this](int i) { Choose(i); }, [this] {
         open_ = false;
         Invalidate();
     });
-    scene->Layout();
-    if (current) list.ScrollIntoView(*current);
 }
 
 void DropDown::Choose(int index) {
-    if (Scene* scene = GetScene()) scene->ClosePopup();
     if (index == selected_) return;
     SetSelected(index);
     Call(onSelect, index);
@@ -835,6 +849,33 @@ void DropDown::Paint(Canvas& canvas) {
     canvas.Text(text_, {x, (r.h - LineHeight(TextStyle::Body)) / 2}, r.w - x - right, ink);
     const float chevron = compact_ ? 8.0f : 10.0f;
     canvas.Glyph(kChevronDown, {r.w - right + (compact_ ? 2 : 4), 0, right - 4, r.h}, chevron, White(open_ ? 0.9f : 0.6f));
+}
+
+// ---- MenuButton
+
+void MenuButton::OnPress(const PointerEvent&) {
+    const auto ask = menu;
+    if (!GetScene() || !ask || open_) return;
+    const Menu offer = ask();
+    if (offer.choices.empty()) return;
+    open_ = true;
+    Invalidate();
+    OpenList(*this, offer.choices, offer.selected, offer.onSelect, [this] {
+        open_ = false;
+        Invalidate();
+    });
+}
+
+void MenuButton::OnReset() {
+    IconButton::OnReset();
+    if (!std::exchange(open_, false)) return;
+    if (Scene* scene = GetScene()) scene->ClosePopup();
+}
+
+void MenuButton::Paint(Canvas& canvas) {
+    // The pointer has gone to the list, and this is what the list belongs to.
+    if (open_) canvas.Fill(LocalBounds(), theme::kRadiusControl, theme::kHover);
+    IconButton::Paint(canvas);
 }
 
 }  // namespace mixbar::ui

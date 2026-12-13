@@ -34,9 +34,9 @@ try {
             $k = $percent / 100
             $p = { param($x, $y, $w, $h) @($x, $y, [int]($w * $k), [int]($h * $k)) }
             $sets = @(if ($percent -eq 100) {
-                , @('all', @{ volume = & $p 100 40 560 400; output = & $p 680 40 344 244; media = & $p 1044 40 360 290; who = & $p 1424 40 440 420; noise = & $p 100 460 380 340; replay = & $p 500 460 380 340; widgets = & $p 900 350 340 231 })
+                , @('all', @{ volume = & $p 100 40 560 430; output = & $p 680 40 344 290; media = & $p 1044 40 360 290; who = & $p 1424 40 440 420; noise = & $p 100 490 380 340; replay = & $p 500 490 380 340; widgets = & $p 900 350 340 231 })
             } else {
-                @('control', @{ volume = & $p 150 20 560 400; output = & $p 1010 20 344 244; media = & $p 150 640 360 250; widgets = & $p 1010 406 340 231 }),
+                @('control', @{ volume = & $p 150 20 560 430; output = & $p 1010 20 344 290; media = & $p 150 640 360 250; widgets = & $p 1010 406 340 231 }),
                 @('listen', @{ who = & $p 150 20 440 420; noise = & $p 830 20 340 420; replay = & $p 1360 20 360 420 })
             })
             foreach ($set in $sets) {
@@ -62,7 +62,7 @@ try {
         }
         Note "scaling $([Desk]::SetScale(0, 100))"
     } else {
-        Open-With @('volume', 'output') @{ volume = 100, 60, 560, 400; output = 680, 60, 344, 244 } 96
+        Open-With @('volume', 'output') @{ volume = 100, 60, 560, 430; output = 680, 60, 344, 290 } 96
         Add-Type -AssemblyName System.Windows.Forms
         foreach ($s in [Windows.Forms.Screen]::AllScreens) { Note "monitor $($s.DeviceName) $($s.Bounds) primary $($s.Primary)" }
         $second = @([Windows.Forms.Screen]::AllScreens | Where-Object { -not $_.Primary })[0]

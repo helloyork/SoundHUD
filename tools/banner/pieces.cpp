@@ -21,9 +21,11 @@
 #include "core/store.h"
 #include "core/tr.h"
 #include "fake_listening.h"
+#include "fake_formats.h"
 #include "fake_outputs.h"
 #include "fake_players.h"
 #include "fake_replay.h"
+#include "fake_routes.h"
 #include "fake_sessions.h"
 #include "fake_volume.h"
 #include "features/panels/media_panel.h"
@@ -135,7 +137,14 @@ struct Mixer {
     std::shared_ptr<SoloStatus> solo = std::make_shared<SoloStatus>();
     Microsoft::WRL::ComPtr<FakeVolume> volume = Microsoft::WRL::Make<FakeVolume>();
     audio::VolumeEndpoint device{volume, L"Speakers", audio::DeviceForm::Speakers};
+    std::shared_ptr<FakeOutputs> system = std::make_shared<FakeOutputs>();
+    std::shared_ptr<FakeRoutes> routes = std::make_shared<FakeRoutes>();
 
+    std::unique_ptr<Panel> MakePanel(Surroundings& around) const {
+        for (const FakeSessions::Session& s : sessions->world) routes->programs[s.pid] = s.path;
+        return MakeVolumePanel(around.services, sessions, solo, std::make_shared<Outputs>(around.services, system), routes,
+                               [device = device] { return device; });
+    }
     void Add(const std::wstring& name, const std::wstring& path, float level, float peak, bool muted = false) {
         FakeSessions::Session& s = sessions->Play(path, static_cast<DWORD>(sessions->world.size() + 100));
         s.name = name;
@@ -167,8 +176,11 @@ Mixer ThreeApps() {
 float DrawVolume(Sheet& sheet, Point at, Size size, float scale, const Mixer& m) {
     return DrawPanel(
         sheet, at, size, scale,
-        [m](Surroundings& around) { return MakeVolumePanel(around.services, m.sessions, m.solo, [device = m.device] { return device; }); },
-        [s = m.sessions] { s->Pump(); });
+        [m](Surroundings& around) { return m.MakePanel(around); },
+        [s = m.sessions, d = m.system] {
+            s->Pump();
+            d->Tell();
+        });
 }
 
 // ---- Output devices
@@ -178,6 +190,8 @@ float DrawVolume(Sheet& sheet, Point at, Size size, float scale, const Mixer& m)
 float DrawOutputs(Sheet& sheet, Point at, Size size, float scale, bool many) {
     using audio::DeviceForm;
     const auto system = std::make_shared<FakeOutputs>();
+    const auto formats = std::make_shared<FakeFormats>();
+    formats->devices[L"2"] = {{48000, 24, 24}, 2, 3, true};
     std::vector<std::wstring> skipped;
     if (!many) {
         system->Set({{L"1", L"Speakers", L"Realtek Audio", DeviceForm::Speakers},
@@ -201,12 +215,15 @@ float DrawOutputs(Sheet& sheet, Point at, Size size, float scale, bool many) {
     }
     return DrawPanel(
         sheet, at, size, scale,
-        [system, skipped](Surroundings& around) {
+        [system, formats, skipped](Surroundings& around) {
             auto outputs = std::make_shared<Outputs>(around.services, system);
             for (const std::wstring& id : skipped) outputs->SetSkipped(id, true);
-            return MakeOutputPanel(around.services, outputs);
+            return MakeOutputPanel(around.services, outputs, formats);
         },
-        [system] { system->Tell(); });
+        [system, formats] {
+            system->Tell();
+            formats->Tell();
+        });
 }
 
 // ---- Media

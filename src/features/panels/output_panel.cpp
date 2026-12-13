@@ -3,6 +3,7 @@
 #include <algorithm>
 
 #include "core/tr.h"
+#include "features/panels/device_line.h"
 #include "ui/controls.h"
 #include "ui/layout.h"
 #include "ui/scroll.h"
@@ -102,24 +103,27 @@ private:
 
 class OutputPanel : public Panel {
 public:
-    OutputPanel(Services& services, std::shared_ptr<Outputs> outputs)
+    OutputPanel(Services& services, std::shared_ptr<Outputs> outputs, std::shared_ptr<audio::DeviceFormats> formats)
         : Panel(services, {.id = L"output",
                            .title = Str::OutputDevices,
                            .railName = Str::RailOutputDevices,
                            .glyph = kSpeakers,
                            .intent = Intent::Control,
-                           .size = {344, 246},   // four devices
-                           .least = {200, 146},  // one
+                           .size = {344, 290},   // four devices, and the line below them
+                           .least = {200, 234},  // one, the edge of the next, and the line in two parts
                            .openAtFirst = true}),
-          outputs_(std::move(outputs)) {}
+          outputs_(std::move(outputs)),
+          formats_(std::move(formats)) {}
 
     std::unique_ptr<View> CreateView() override {
         auto content = std::make_unique<Column>();
         tiles_ = &content->Add<TileList>(kTileWidth, kTileHeight);
         tiles_->SetGrow(1);
-        tiles_->Content().SetPadding({theme::kPadding, 0, theme::kPadding, theme::kPadding - 1});
+        tiles_->Content().SetPadding({theme::kPadding, 0, theme::kPadding, 8});
         nothing_ = &content->Add<Placeholder>(Tr(Str::NoOutputDevices));
         nothing_->SetGrow(1);
+        line_ = &content->Add<DeviceLine>(services_, formats_);
+        line_->SetMargin({theme::kPadding, 6, theme::kPadding, 12});
 
         alive_ = std::make_shared<int>(0);
         watch_ = outputs_->Watch([this](const audio::OutputList& devices) {
@@ -136,6 +140,7 @@ public:
         switching_.clear();
         tiles_ = nullptr;
         nothing_ = nullptr;
+        line_ = nullptr;
     }
 
     void Refresh() override {
@@ -159,6 +164,10 @@ public:
                     Refresh();
                 };
             });
+        const auto current = std::find_if(devices_.begin(), devices_.end(), [&](const audio::OutputDevice& d) {
+            return switching ? d.id == switching_ : d.IsDefault();
+        });
+        line_->Follow(current == devices_.end() ? nullptr : &*current, devices_);
     }
 
 private:
@@ -179,6 +188,7 @@ private:
     }
 
     const std::shared_ptr<Outputs> outputs_;
+    const std::shared_ptr<audio::DeviceFormats> formats_;
 
     // What was last known stays from one view to the next, and is corrected a moment after it is shown.
     audio::OutputList devices_;
@@ -189,14 +199,16 @@ private:
     std::wstring switching_;  // the device that was clicked last, until that is done
     TileList* tiles_ = nullptr;
     Placeholder* nothing_ = nullptr;
+    DeviceLine* line_ = nullptr;
     std::shared_ptr<int> alive_;
     std::shared_ptr<void> watch_;
 };
 
 }  // namespace
 
-std::unique_ptr<Panel> MakeOutputPanel(Services& services, std::shared_ptr<Outputs> outputs) {
-    return std::make_unique<OutputPanel>(services, std::move(outputs));
+std::unique_ptr<Panel> MakeOutputPanel(Services& services, std::shared_ptr<Outputs> outputs,
+                                       std::shared_ptr<audio::DeviceFormats> formats) {
+    return std::make_unique<OutputPanel>(services, std::move(outputs), std::move(formats));
 }
 
 }  // namespace mixbar

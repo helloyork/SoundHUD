@@ -895,4 +895,9 @@ void LimitSessionsTo(const std::wstring& folder) {
     if (!g_onlyUnder.empty() && g_onlyUnder.back() != L'\\') g_onlyUnder += L'\\';
 }
 
+bool InSight(const std::wstring& path, bool* limited) {
+    *limited = !g_onlyUnder.empty();
+    return _wcsnicmp(path.c_str(), g_onlyUnder.c_str(), g_onlyUnder.size()) == 0;
+}
+
 }  // namespace mixbar::audio
