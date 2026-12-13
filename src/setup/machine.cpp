@@ -286,7 +286,11 @@ private:
 }  // namespace
 
 Places RealPlaces() {
-    return {KnownFolder(FOLDERID_ProgramFiles) + L"\\Mixbar", KnownFolder(FOLDERID_CommonPrograms) + L"\\Mixbar.lnk"};
+    const auto in = [](REFKNOWNFOLDERID id, const wchar_t* name) {
+        const std::wstring folder = KnownFolder(id);
+        return folder.empty() ? folder : folder + name;
+    };
+    return {in(FOLDERID_ProgramFiles, L"\\Mixbar"), in(FOLDERID_CommonPrograms, L"\\Mixbar.lnk")};
 }
 
 std::unique_ptr<Machine> RealMachine() { return std::make_unique<Computer>(); }

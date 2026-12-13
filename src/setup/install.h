@@ -23,7 +23,8 @@
 
 namespace mixbar::setup {
 
-// Where everything goes.
+// Where everything goes. A place is empty when Windows does not say where it is, as for the Start menu after the user has
+// pointed the variable ProgramData to a folder that is not there.
 struct Places {
     std::wstring folder;    // %ProgramFiles%\Mixbar
     std::wstring shortcut;  // the Start menu entry, for all users
