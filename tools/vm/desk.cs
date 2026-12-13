@@ -250,17 +250,21 @@ public static class Sound {
         return All().GetDevice(id, out d) == 0 && d.Activate(ref iid, 23, IntPtr.Zero, out o) == 0 ? (T)o : null;
     }
     // Of the default outputs for console, multimedia and communications; "" where there is none.
-    public static string[] Defaults() {
+    public static string[] Defaults() { return Defaults(0); }
+    public static string[] InputDefaults() { return Defaults(1); }  // and of the recording devices
+    static string[] Defaults(int flow) {
         var ids = new string[3];
-        for (int role = 0; role < 3; role++) { IDevice d; ids[role] = All().GetDefaultAudioEndpoint(0, role, out d) == 0 ? IdOf(d) : ""; }
+        for (int role = 0; role < 3; role++) { IDevice d; ids[role] = All().GetDefaultAudioEndpoint(flow, role, out d) == 0 ? IdOf(d) : ""; }
         return ids;
     }
     // "id|name" of each output that is there, sorted by id.
-    public static string[] Outputs() {
+    public static string[] Outputs() { return Devices(0); }
+    public static string[] Inputs() { return Devices(1); }
+    static string[] Devices(int flow) {
         ICollection c;
         uint n;
         var all = new List<string>();
-        if (All().EnumAudioEndpoints(0, 1, out c) != 0) return all.ToArray();
+        if (All().EnumAudioEndpoints(flow, 1, out c) != 0) return all.ToArray();
         c.GetCount(out n);
         for (uint i = 0; i < n; i++) {
             IDevice d; IStore s; PROPVARIANT v;

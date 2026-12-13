@@ -1,0 +1,242 @@
+# Mixbar's microphone functions while recording devices change, go away and come back, and while Windows keeps them from desktop
+# apps. For a virtual machine with Steam's two virtual devices (see add-device.ps1: SteamStreamingMicrophone.inf and
+# SteamStreamingSpeakers.inf) and with admin.ps1 running there.
+#
+#   check-microphone.ps1 -Bin <programs> -Out <folder> [-Only <parts>]
+#
+# What is played into the output of the virtual microphone comes in at its recording end. All other recording
+# devices of the machine are only muted and opened again. probe.exe and record.exe use the same code as Mixbar;
+# what Windows says is read here without it. A device goes away by being disabled, as in the sound settings. The results are
+# in result.txt; everything is put back at the end. ASCII only, see desk.ps1.
+#
+# Best with a second recording device in the machine (VMware: the sound card has one). Without, the parts that need it
+# say so.
+param([Parameter(Mandatory)][string]$Bin, [Parameter(Mandatory)][string]$Out, [string]$Only = '')
+. "$PSScriptRoot\desk.ps1" -Bin $Bin -Out $Out
+
+function Find-Device([string[]]$all, [string]$name) { @($all | Where-Object { $_ -like "*|*($name)" } | ForEach-Object { ($_ -split '\|')[0] })[0] }
+function Get-Inputs { @([Sound]::Inputs() | ForEach-Object { ($_ -split '\|')[0] }) }
+function Wait-Input([string]$id, [bool]$there) { $null = Wait-For { ((Get-Inputs) -contains $id) -eq $there } 20000; Start-Sleep -Milliseconds 500 }
+$script:mine = @()
+function Start-Mine([string]$program, [string]$arguments, [string]$said) {
+    $p = Start-Process "$Bin\$program.exe" $arguments -PassThru -WindowStyle Hidden -RedirectStandardOutput "$Out\$said.txt"
+    $null = $p.Handle
+    $script:mine += $p
+    $p
+}
+function Stop-Mine { foreach ($p in $script:mine) { if (-not $p.HasExited) { Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue } }; $script:mine = @(); Start-Sleep -Milliseconds 300 }
+# Into the virtual microphone, in the format of its recording end: it hands on bytes, not sound.
+function Start-Voice([int]$seconds, [string]$more = '--hz 1000 --db -55') {
+    $null = Start-Mine 'tone' "--device $into --exclusive 44100x1 --seconds $seconds $more" 'tone'
+    Start-Sleep -Milliseconds 1500
+}
+function Say-Said([string]$said) { foreach ($l in (Read-Shared "$Out\$said.txt") -split "`r?`n") { if ($l) { Say "             $said  $l" } } }
+# For each tenth of a second of a recording: # with the tone in it, . for silence, ? for anything else.
+Add-Type -TypeDefinition @'
+using System;
+public static class Tenths {
+    public static string Of(string path) {
+        byte[] b = System.IO.File.ReadAllBytes(path);
+        const int header = 80;  // kWavHeaderBytes in src\audio\wav.h
+        var all = new char[(b.Length - header) / 6 / 4800];
+        for (int i = 0; i < all.Length; i++) {
+            int most = 0;
+            for (int k = 0; k < 4800; k++) {
+                int at = header + (i * 4800 + k) * 6;
+                most = Math.Max(most, Math.Abs((b[at] << 8 | b[at + 1] << 16 | b[at + 2] << 24) >> 8));
+            }
+            double db = most > 0 ? 20 * Math.Log10(most / 8388608.0) : -200;
+            all[i] = db < -120 ? '.' : Math.Abs(db + 55) < 1 ? '#' : '?';
+        }
+        return new string(all);
+    }
+}
+'@
+function Do-Part([string]$name, [scriptblock]$what) {
+    if ($Only -and $Only -notmatch $name) { return }
+    Say "---- $name, $(@(Get-Inputs).Count) recording devices, default $(([Sound]::InputDefaults()[0] -split '\.')[-1])"
+    try { . $what } catch { Check "$name came to its end: $_ at line $($_.InvocationInfo.ScriptLineNumber)" $false '' }
+    Stop-Mine
+}
+$consent = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\microphone\NonPackaged'
+
+$microphone = Find-Device ([Sound]::Inputs()) 'Steam Streaming Microphone'
+$into = Find-Device ([Sound]::Outputs()) 'Steam Streaming Microphone'
+$silent = Find-Device ([Sound]::Outputs()) 'Steam Streaming Speakers'
+if (-not $microphone -or -not $into -or -not $silent) { throw 'the virtual devices of Steam are not there: see add-device.ps1' }
+$inputs = Get-Inputs
+$others = @($inputs | Where-Object { $_ -ne $microphone })
+$level = [Sound]::Volume($microphone)
+$wasDefault = [Sound]::InputDefaults()
+$allowed = (Get-ItemProperty $consent -ErrorAction SilentlyContinue).Value
+$all = ($inputs | ForEach-Object { "--microphone $_" }) -join ' '
+try {
+    foreach ($id in $inputs) { if ([Sound]::Muted($id)) { [Sound]::SetMuted($id, $false) } }
+    # An output of its own, so that what is played here never comes in at the microphone.
+    $ordinary = @([Sound]::Outputs() | ForEach-Object { ($_ -split '\|')[0] } | Where-Object { $_ -ne $into -and $_ -ne $silent })[0]
+    if ($ordinary) { [Sound]::SetDefault($ordinary) }
+    foreach ($l in & "$Bin\probe.exe" inputs) { Note $l }
+
+    Do-Part 'default' {
+        foreach ($to in @($microphone) + $others + @($microphone)) {
+            $said = @(& "$Bin\probe.exe" inputs switch $to)
+            $is = [Sound]::InputDefaults()
+            Check 'another default, for all three roles' (($is | Select-Object -Unique) -eq $to) "$($said -join '; ') | Windows: $($is -join ' ')"
+        }
+        if ($others) {
+            $said = @(& "$Bin\probe.exe" inputs switch $others[0] communications)
+            $is = [Sound]::InputDefaults()
+            Check 'another for communications alone' ($is[0] -eq $microphone -and $is[1] -eq $microphone -and $is[2] -eq $others[0]) "$($said -join '; ') | Windows: $($is -join ' ')"
+            # Recording follows the default device: from the virtual one, which hums, to the other and back.
+            $null = & "$Bin\probe.exe" inputs switch $microphone
+            Start-Voice 20
+            $r = Start-Mine 'record' "file input:default 12 `"$Out\follows.wav`"" 'follows'
+            Start-Sleep -Milliseconds 4000
+            $null = & "$Bin\probe.exe" inputs switch $others[0]
+            Start-Sleep -Milliseconds 3000
+            $null = & "$Bin\probe.exe" inputs switch $microphone
+            $null = $r.WaitForExit(20000)
+            $t = [Tenths]::Of("$Out\follows.wav")
+            Check 'a recording follows the default device, there and back' ($t -match '#{10,}[^#]{15,}#{10,}' -and $t.Length -ge 118) $t
+            Say-Said 'follows'
+        } else { Note 'there is no second recording device: following the default one is not checked' }
+    }
+    Do-Part 'mute' {
+        $null = & "$Bin\probe.exe" inputs switch $microphone
+        $p = Start-Mine 'probe' "inputs mute 3 $all" 'mute'
+        Start-Sleep -Milliseconds 1500
+        Check 'every recording device is muted' (-not @($inputs | Where-Object { -not [Sound]::Muted($_) })) (($inputs | ForEach-Object { [Sound]::Muted($_) }) -join ' ')
+        $null = $p.WaitForExit(9000)
+        Check 'and every one is open again' (-not @($inputs | Where-Object { [Sound]::Muted($_) })) (($inputs | ForEach-Object { [Sound]::Muted($_) }) -join ' ')
+        Say-Said 'mute'
+        if ($others) {
+            [Sound]::SetMuted($others[0], $true)
+            $p = Start-Mine 'probe' "inputs mute 2 $all" 'mute2'
+            $null = $p.WaitForExit(9000)
+            Check 'one the user had muted stays muted' ([Sound]::Muted($others[0]) -and -not [Sound]::Muted($microphone))
+            Say-Said 'mute2'
+            [Sound]::SetMuted($others[0], $false)
+        }
+    }
+    Do-Part 'arrives' {
+        # A device that comes while everything is muted is muted as well. One that is away when the rest is opened is opened when it
+        # comes back: nobody is left with a microphone that has been muted by a program they have forgotten.
+        if (-not $others) { Note 'there is no second recording device: Mixbar has nothing to mute while the virtual one is away'; return }
+        $null = & "$Bin\probe.exe" inputs switch $others[0]
+        $null = Ask-Admin "off $microphone"
+        Wait-Input $microphone $false
+        $p = Start-Mine 'probe' "inputs mute 8 $all" 'arrives'
+        Start-Sleep -Milliseconds 1500
+        $null = Ask-Admin "on $microphone"
+        Wait-Input $microphone $true
+        Check 'a device that arrives meanwhile is muted' (Wait-For { [Sound]::Muted($microphone) } 2000)
+        $null = $p.WaitForExit(20000)
+        Check 'and opened with the others' (-not [Sound]::Muted($microphone) -and -not [Sound]::Muted($others[0]))
+        Say-Said 'arrives'
+        $p = Start-Mine 'probe' "inputs mute 4 --after 12 $all" 'returns'
+        Start-Sleep -Milliseconds 1500
+        $null = Ask-Admin "off $microphone"
+        Wait-Input $microphone $false
+        Start-Sleep -Milliseconds 5000
+        Check 'the rest is open' (-not [Sound]::Muted($others[0]))
+        $null = Ask-Admin "on $microphone"
+        Wait-Input $microphone $true
+        Check 'one that was away is opened when it comes back' (Wait-For { -not [Sound]::Muted($microphone) } 2000)
+        $null = $p.WaitForExit(20000)
+        Say-Said 'returns'
+    }
+    Do-Part 'unplugged' {
+        Start-Voice 25
+        $r = Start-Mine 'record' "file input:$microphone 14 `"$Out\unplugged.wav`"" 'unplugged'
+        Start-Sleep -Milliseconds 4000
+        $null = Ask-Admin "off $microphone"
+        Wait-Input $microphone $false
+        Start-Sleep -Milliseconds 2000
+        $null = Ask-Admin "on $microphone"
+        Wait-Input $microphone $true
+        $null = $r.WaitForExit(25000)
+        $t = [Tenths]::Of("$Out\unplugged.wav")
+        Check 'a recording goes on when the device comes back, with silence for the time between' ($t -match '#{10,}.?\.{15,}.{0,6}#{10,}' -and $t.Length -ge 138) $t
+        Say-Said 'unplugged'
+    }
+    Do-Part 'listening' {
+        Start-Voice 60 '--hz 1000 --on 900 --off 100 --db -50'
+        $p = Start-Mine 'record' "listen $microphone $silent 50" 'listening'
+        Start-Sleep -Milliseconds 8000
+        foreach ($id in $microphone, $silent) {
+            $null = Ask-Admin "off $id"
+            Start-Sleep -Milliseconds 4000
+            $null = Ask-Admin "on $id"
+            Start-Sleep -Milliseconds 6000
+        }
+        $peak = [Sound]::Peak($silent, 1500)
+        Check 'the microphone is heard again after both devices were away' ($peak -gt 0.0028 -and $peak -lt 0.0036) "$peak, and -50 dBFS is 0.0032"
+        $null = $p.WaitForExit(60000)
+        $said = Read-Shared "$Out\listening.txt"
+        Check 'and it said so each time' ($said -match '(?s)running.*no microphone.*running.*no output.*running')
+        Note 'the tool counts the pulses that were lost meanwhile as wrong, which is right'
+        Say-Said 'listening'
+    }
+    Do-Part 'permission' {
+        # "Let desktop apps access your microphone" in the privacy settings.
+        Start-Voice 40
+        $null = New-Item -Force $consent
+        Set-ItemProperty $consent Value 'Deny'
+        Start-Sleep -Milliseconds 1500
+        $r = Start-Mine 'record' "file input:$microphone 12 `"$Out\permission.wav`"" 'permission'
+        Start-Sleep -Milliseconds 5000
+        $denied = Read-Shared "$Out\permission.txt"
+        Set-ItemProperty $consent Value 'Allow'
+        $null = $r.WaitForExit(25000)
+        Check 'without the permission, it says so' ($denied -match 'no permission')
+        $t = if (Test-Path "$Out\permission.wav") { [Tenths]::Of("$Out\permission.wav") }
+        Check 'and it records as soon as there is one' ($t -match '\.{20,}.*#{20,}') $t
+        Say-Said 'permission'
+        # Windows may also take it away while somebody records.
+        $r = Start-Mine 'record' "file input:$microphone 9 `"$Out\revoked.wav`"" 'revoked'
+        Start-Sleep -Milliseconds 4000
+        Set-ItemProperty $consent Value 'Deny'
+        $null = $r.WaitForExit(25000)
+        Note "taken away after four seconds: $([Tenths]::Of("$Out\revoked.wav"))"
+        Say-Said 'revoked'
+        Set-ItemProperty $consent Value 'Allow'
+    }
+    Do-Part 'service' {
+        Start-Voice 60
+        $r = Start-Mine 'record' "file input:$microphone 25 `"$Out\service.wav`"" 'service'
+        $w = Start-Mine 'probe' 'inputs watch 20' 'watching'
+        Start-Sleep -Milliseconds 5000
+        Note "audiosrv restarted: $(Ask-Admin 'restart-audio')"
+        Start-Sleep -Milliseconds 4000
+        Start-Voice 30
+        $null = $r.WaitForExit(40000)
+        $t = [Tenths]::Of("$Out\service.wav")
+        Check 'a recording survives a restart of the audio service' ($t -match '#{20,}.*\.{5,}.*#{20,}' -and $t.Length -ge 245) $t
+        Say-Said 'service'
+        $null = $w.WaitForExit(20000)
+        Say-Said 'watching'
+    }
+    Do-Part 'format' {
+        # The virtual pair hands on bytes, so after this its sound is another; what counts is that it goes on.
+        $was = [Sound]::Format($microphone)
+        Start-Voice 25
+        $r = Start-Mine 'record' "file input:$microphone 12 `"$Out\format.wav`"" 'format'
+        Start-Sleep -Milliseconds 4000
+        Note "format was $was, now $([Sound]::SetFormat($microphone, 48000, 16))"
+        $null = $r.WaitForExit(25000)
+        $t = [Tenths]::Of("$Out\format.wav")
+        Check 'a recording goes on when the format of the device changes' ($t.Length -ge 118 -and $t.Substring($t.Length - 20) -notmatch '\.{10}') $t
+        Say-Said 'format'
+    }
+} catch {
+    Check "the script came to its end: $_ at line $($_.InvocationInfo.ScriptLineNumber)" $false ''
+} finally {
+    Stop-Mine
+    foreach ($id in @($microphone, $silent)) { try { $null = Ask-Admin "on $id" } catch { } }
+    Wait-Input $microphone $true
+    foreach ($id in Get-Inputs) { if ([Sound]::Muted($id)) { [Sound]::SetMuted($id, $false) } }
+    [Sound]::SetVolume($microphone, $level)
+    if ($wasDefault[0]) { $null = & "$Bin\probe.exe" inputs switch $wasDefault[0] }
+    if ($allowed) { Set-ItemProperty $consent Value $allowed }
+    Say "$script:wrong wrong"
+}

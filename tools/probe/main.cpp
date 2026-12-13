@@ -13,7 +13,9 @@
 //   probe inputs mute <seconds> --microphone <id>    mutes the microphone as Mixbar does, says what happens for so long,
 //                                        and opens it again. --microphone may be there several times: no other recording
 //                                        device is seen or changed. With --open it is opened twice a second meanwhile, as
-//                                        with push to talk, and how long the calls take is printed
+//                                        with push to talk, and how long the calls take is printed. With --after <seconds> it
+//                                        goes on watching for so long after it has opened it: a device that was away
+//                                        then is opened when it comes back
 //   probe inputs switch <id> [<roles>]   makes it the default. Only in a virtual machine
 //   probe volume watch <seconds>         the master volume, and again each time somebody changes it
 //   probe media [watch <seconds>]        the players Windows knows, once or each time they change
@@ -47,6 +49,7 @@
 #include "core/ui_thread.h"
 #include "media/app_name.h"
 #include "media/players.h"
+#include "../virtual_machine.h"
 
 using namespace mixbar;
 
@@ -330,16 +333,9 @@ int MuteInputs() {
     } else {
         PumpUntil(ms, [] { return false; });
     }
-    return set(false) ? 0 : 1;
-}
-
-bool OnAVirtualMachine() {
-    wchar_t model[256] = {};
-    DWORD size = sizeof(model);
-    RegGetValueW(HKEY_LOCAL_MACHINE, L"HARDWARE\\DESCRIPTION\\System\\BIOS", L"SystemProductName", RRF_RT_REG_SZ, nullptr, model, &size);
-    for (const wchar_t* name : {L"Virtual", L"VMware", L"KVM", L"QEMU"})
-        if (wcsstr(model, name)) return true;
-    return false;
+    const bool opened = set(false);
+    if (const double after = _wtof(Option(L"--after").c_str())) PumpUntil(after * 1000, [] { return false; });
+    return opened ? 0 : 1;
 }
 
 int Inputs() {
