@@ -188,10 +188,18 @@ TEST(ASceneIsWhatThereIsNow) {
     CHECK(SceneOf(now, kNobody).muted == true);
 }
 
+// An update puts many programs into another folder.
 TEST(AProgramIsKnownAcrossItsVersions) {
-    CHECK(AppKey(L"C:\\Chat\\app-1.0.9163\\Chat.exe") == AppKey(L"C:\\chat\\app-1.0.9200\\chat.exe"));
-    CHECK(AppKey(L"C:\\Game 2\\game.exe") != AppKey(L"C:\\Game 3\\game.exe"));
-    CHECK(AppKey(L"C:\\a\\tool-1.2.exe") != AppKey(L"C:\\a\\tool-1.3.exe"));
+    const auto set = [](const wchar_t* inScene, const wchar_t* plays) {
+        SceneApps apps;
+        apps.Want(std::vector<SoundScene::App>{{.path = inScene, .volume = 0.3f}});
+        FakeSessions fake;
+        fake.Play(plays, 1);
+        return apps.Look(fake.world, kNobody, {.output = L"speakers"}).size();
+    };
+    CHECK(set(L"C:\\Chat\\app-1.0.9163\\Chat.exe", L"C:\\chat\\app-1.0.9200\\chat.exe") == 1);
+    CHECK(set(L"C:\\Game 2\\game.exe", L"C:\\Game 3\\game.exe") == 0);
+    CHECK(set(L"C:\\a\\tool-1.2.exe", L"C:\\a\\tool-1.3.exe") == 0);
 }
 
 TEST(WhoHasChangedTheDefaultDevice) {

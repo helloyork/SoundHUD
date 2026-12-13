@@ -6,6 +6,8 @@
 #include <cmath>
 #include <utility>
 
+#include "rules/program_id.h"
+
 namespace mixbar {
 
 using audio::Change;
@@ -158,8 +160,8 @@ void WriteDefaults(json::Value& scene, const wchar_t* name, const std::optional<
     else part->Set(L"calls", defaults->calls);
 }
 
-std::wstring KeyOf(const SoundScene::App& app) { return app.system ? L"system" : AppKey(app.path); }
-std::wstring KeyOf(const Session& s) { return s.system ? L"system" : s.ownerPath.empty() ? L"" : AppKey(s.ownerPath); }
+std::wstring KeyOf(const SoundScene::App& app) { return app.system ? L"system" : rules::WithoutVersions(app.path); }
+std::wstring KeyOf(const Session& s) { return s.system ? L"system" : s.ownerPath.empty() ? L"" : rules::WithoutVersions(s.ownerPath); }
 
 void WriteApp(json::Value* to, const SoundScene::App& app) {
     to->Set(L"name", app.name);
@@ -297,26 +299,6 @@ Defaults DefaultsIn(const DeviceList& devices) {
         if (one.roles & audio::kCommunications) d.calls = one.id;
     }
     return d;
-}
-
-std::wstring AppKey(const std::wstring& path) {
-    const std::wstring lower = Lower(path);
-    const size_t file = lower.find_last_of(L'\\');
-    if (file == std::wstring::npos) return lower;
-    const auto digit = [&](size_t i) { return i < file && lower[i] >= L'0' && lower[i] <= L'9'; };
-    std::wstring out;
-    for (size_t i = 0; i < file;) {
-        if (!digit(i)) {
-            out += lower[i++];
-            continue;
-        }
-        size_t end = i;
-        bool dot = false;  // a version is at least two numbers with a dot in between
-        while (digit(end) || (end < file && lower[end] == L'.' && digit(end + 1))) dot |= lower[end++] == L'.';
-        out += dot ? L"#" : lower.substr(i, end - i);
-        i = end;
-    }
-    return out + lower.substr(file);
 }
 
 namespace {

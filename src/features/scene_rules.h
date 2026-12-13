@@ -123,10 +123,6 @@ SoundScene SceneOf(const Present& now, const Silenced& silenced);
 // That as well, for whoever switches it on.
 void AddMicrophone(const Present& now, SoundScene* scene);
 
-// By what a program is known in a scene: its path in lower case, without the numbers of versions in the names of folders
-// (an update puts many programs into another folder).
-std::wstring AppKey(const std::wstring& path);
-
 // ---------------------------------------------------------------- what a scene has taken
 
 // What something was before the first scene, and what the scene has set it to. `last` is what the scene before has set it
