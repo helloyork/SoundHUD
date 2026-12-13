@@ -1,7 +1,7 @@
 // tone: plays a quiet sine, so that checks have a program of their own to find, mute and record.
 //
 //   tone [--seconds 5] [--db -60] [--hz 440] [--on ms --off ms] [--device <part of its id>]
-//        [--streams N] [--window | --visible-window] [--helper <program>]
+//        [--streams N] [--window | --visible-window] [--helper <program>] [--exclusive <rate>x<channels>]
 //
 //   --db         peak level in dBFS. Above -50 is refused: somebody may be listening to this computer.
 //   --on, --off  a pulsed tone
@@ -12,6 +12,9 @@
 //                Refused on the desktop people look at: use tools\run-hidden.ps1.
 //   --helper     plays nothing itself and starts this program (a copy of tone, say) with the same level
 //                and length, without a window: the way a browser plays through a helper
+//   --exclusive  takes the device for itself and plays 32 bits in this format, 44100x1 for example. For virtual cables:
+//                some hand the bytes they get to the recording side as they are, and what is played has to be in the
+//                format that side has. Refused for the device that is the default
 //   --say-when   prints "heard <from> <to>" at the end: when the first stream came out of the device, in
 //                milliseconds of QueryPerformanceCounter, which is the same clock for every process. And
 //                "slipped <ms>" if it was interrupted, so that what came after was later than it should be
@@ -39,7 +42,8 @@ constexpr double kLoudestDb = -50, kPi = 3.14159265358979323846;
 
 struct Options {
     double seconds = 5, db = -60, hz = 440, onMs = 0, offMs = 0;
-    int streams = 1;
+    int streams = 1, rate = 48000, channels = 2;
+    bool exclusive = false;
     bool window = false, visible = false, sayWhen = false;
     std::wstring device, helper;
 };
@@ -50,8 +54,6 @@ struct Stream {
     UINT32 frames = 0;
     unsigned long long position = 0;  // in frames since the start
 };
-
-constexpr int kRate = 48000, kChannels = 2;
 
 int Fail(const wchar_t* what, HRESULT hr) {
     fwprintf(stderr, L"tone: %ls failed (0x%08X)\n", what, static_cast<unsigned>(hr));
@@ -80,17 +82,57 @@ HRESULT FindDevice(const std::wstring& part, ComPtr<IMMDevice>* out) {
     return HRESULT_FROM_WIN32(ERROR_NOT_FOUND);
 }
 
-HRESULT OpenStream(IMMDevice* device, int index, Stream* s) {
+HRESULT OpenExclusive(const Options& o, IMMDevice* device, Stream* s) {
+    WAVEFORMATEXTENSIBLE f{};
+    f.Format.wFormatTag = WAVE_FORMAT_EXTENSIBLE;
+    f.Format.nChannels = static_cast<WORD>(o.channels);
+    f.Format.nSamplesPerSec = static_cast<DWORD>(o.rate);
+    f.Format.wBitsPerSample = 32;
+    f.Format.nBlockAlign = static_cast<WORD>(o.channels * 4);
+    f.Format.nAvgBytesPerSec = f.Format.nSamplesPerSec * f.Format.nBlockAlign;
+    f.Format.cbSize = 22;
+    f.Samples.wValidBitsPerSample = 32;
+    f.dwChannelMask = o.channels == 1 ? 4 : 3;
+    f.SubFormat = {1, 0, 0x10, {0x80, 0, 0, 0xAA, 0, 0x38, 0x9B, 0x71}};
+    HRESULT hr = E_FAIL;
+    for (const REFERENCE_TIME buffer : {10000000, 5000000, 2000000, 1000000}) {
+        if (FAILED(hr = device->Activate(__uuidof(IAudioClient), CLSCTX_INPROC_SERVER, nullptr,
+                                         reinterpret_cast<void**>(s->client.ReleaseAndGetAddressOf()))))
+            return hr;
+        if (SUCCEEDED(hr = s->client->Initialize(AUDCLNT_SHAREMODE_EXCLUSIVE, 0, buffer, 0, &f.Format, nullptr))) break;
+    }
+    if (FAILED(hr) || FAILED(hr = s->client->GetBufferSize(&s->frames))) return hr;
+    return s->client->GetService(IID_PPV_ARGS(&s->render));
+}
+
+bool IsDefault(IMMDevice* device) {
+    ComPtr<IMMDeviceEnumerator> all;
+    if (FAILED(CoCreateInstance(__uuidof(MMDeviceEnumerator), nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&all)))) return true;
+    LPWSTR id = nullptr;
+    if (FAILED(device->GetId(&id))) return true;
+    bool is = false;
+    for (const ERole role : {eConsole, eMultimedia, eCommunications}) {
+        ComPtr<IMMDevice> d;
+        LPWSTR other = nullptr;
+        if (SUCCEEDED(all->GetDefaultAudioEndpoint(eRender, role, &d)) && SUCCEEDED(d->GetId(&other))) is |= wcscmp(id, other) == 0;
+        CoTaskMemFree(other);
+    }
+    CoTaskMemFree(id);
+    return is;
+}
+
+HRESULT OpenStream(const Options& o, IMMDevice* device, int index, Stream* s) {
+    if (o.exclusive) return IsDefault(device) ? E_ACCESSDENIED : OpenExclusive(o, device, s);
     HRESULT hr = device->Activate(__uuidof(IAudioClient), CLSCTX_INPROC_SERVER, nullptr,
                                   reinterpret_cast<void**>(s->client.ReleaseAndGetAddressOf()));
     if (FAILED(hr)) return hr;
     WAVEFORMATEX f{};
     f.wFormatTag = WAVE_FORMAT_IEEE_FLOAT;
-    f.nChannels = kChannels;
-    f.nSamplesPerSec = kRate;
+    f.nChannels = static_cast<WORD>(o.channels);
+    f.nSamplesPerSec = static_cast<DWORD>(o.rate);
     f.wBitsPerSample = 32;
-    f.nBlockAlign = kChannels * 4;
-    f.nAvgBytesPerSec = kRate * f.nBlockAlign;
+    f.nBlockAlign = static_cast<WORD>(o.channels * 4);
+    f.nAvgBytesPerSec = f.nSamplesPerSec * f.nBlockAlign;
     // The first stream goes into the program's default session, the others into sessions named by a
     // number of their own, always the same ones, because Windows remembers volumes by it.
     GUID session = {0x7d3a1c00, 0x52be, 0x4f19, {0x8a, 0x10, 0x3e, 0x96, 0x0b, 0xd4, 0x27, static_cast<BYTE>(index)}};
@@ -123,11 +165,15 @@ HRESULT Fill(const Options& o, Stream* s) {
     BYTE* data = nullptr;
     if (FAILED(hr = s->render->GetBuffer(room, &data))) return hr;
     auto* out = reinterpret_cast<float*>(data);
+    auto* whole = reinterpret_cast<int32_t*>(data);
     const double peak = std::pow(10.0, o.db / 20);
     for (UINT32 i = 0; i < room; ++i, ++s->position) {
-        const double t = static_cast<double>(s->position) / kRate;
-        const auto v = static_cast<float>(peak * Envelope(o, t * 1000) * std::sin(2 * kPi * o.hz * t));
-        for (int c = 0; c < kChannels; ++c) *out++ = v;
+        const double t = static_cast<double>(s->position) / o.rate;
+        const double v = peak * Envelope(o, t * 1000) * std::sin(2 * kPi * o.hz * t);
+        for (int c = 0; c < o.channels; ++c) {
+            if (o.exclusive) *whole++ = static_cast<int32_t>(std::lround(v * 2147483647));
+            else *out++ = static_cast<float>(v);
+        }
     }
     return s->render->ReleaseBuffer(room, 0);
 }
@@ -215,9 +261,13 @@ bool Read(int argc, wchar_t** argv, Options* o) {
         else if (a == L"--streams") o->streams = std::clamp(_wtoi(argv[++i]), 1, 16);
         else if (a == L"--device") o->device = argv[++i];
         else if (a == L"--helper") o->helper = argv[++i];
+        else if (a == L"--exclusive") {
+            o->exclusive = swscanf_s(argv[++i], L"%dx%d", &o->rate, &o->channels) == 2;
+            if (!o->exclusive || o->rate < 8000 || o->rate > 192000 || o->channels < 1 || o->channels > 2 || o->device.empty()) return false;
+        }
         else return false;
     }
-    return o->seconds > 0 && o->hz > 0;
+    return o->seconds > 0 && o->hz > 0 && !(o->exclusive && o->streams > 1);
 }
 
 }  // namespace
@@ -226,7 +276,8 @@ int wmain(int argc, wchar_t** argv) {
     Options o;
     if (!Read(argc, argv, &o)) {
         fwprintf(stderr, L"usage: tone [--seconds 5] [--db -60] [--hz 440] [--on ms --off ms] [--device id] [--streams N]\n"
-                         L"            [--window | --visible-window] [--helper program] [--say-when]\n");
+                         L"            [--window | --visible-window] [--helper program] [--say-when]\n"
+                         L"            [--exclusive 44100x1]\n");
         return 2;
     }
     // Several streams add up.
@@ -252,7 +303,7 @@ int wmain(int argc, wchar_t** argv) {
         if (FAILED(hr = FindDevice(o.device, &device))) return Fail(L"finding the output device", hr);
         std::vector<Stream> streams(static_cast<size_t>(o.streams));
         for (int i = 0; i < o.streams; ++i) {
-            if (FAILED(hr = OpenStream(device.Get(), i, &streams[i]))) return Fail(L"opening the stream", hr);
+            if (FAILED(hr = OpenStream(o, device.Get(), i, &streams[i]))) return Fail(L"opening the stream", hr);
             if (FAILED(hr = Fill(o, &streams[i]))) return Fail(L"playing", hr);
         }
         for (Stream& s : streams) s.client->Start();

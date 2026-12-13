@@ -1,7 +1,9 @@
 // record: Mixbar's recording and its replay buffer from the command line, and what is in the files it makes.
 //
 // <source> is `default` for everything that plays, `output:<part of its id>` for one device, or `pid:<n>` for a
-// program. What comes out of the first two is the sound of whoever uses the computer: delete it.
+// program. What comes out of the first two is the sound of whoever uses the computer: delete it. `input:<id>` is a
+// recording device, by its whole id (`probe inputs` lists them). No other is ever opened, and there is no word for the
+// default one: whoever uses the computer may be sitting in front of it. Use a virtual one.
 //
 //   record save <source> <seconds> <folder> [--saves N] [--every ms] [--keep s]
 //        runs the replay buffer for so long and then saves N times, so many ms apart. --keep is replay.seconds
@@ -47,6 +49,7 @@
 #include "audio/capture.h"
 #include "audio/devices.h"
 #include "core/log.h"
+#include "core/reach.h"
 #include "core/ui_thread.h"
 #include "features/replay.h"
 
@@ -109,6 +112,12 @@ bool ReadSource(const std::wstring& text, audio::CaptureSource* source) {
         source->pid = wcstoul(text.c_str() + 4, nullptr, 10);
         return true;
     }
+    if (text.starts_with(L"input:") && text.size() > 6) {
+        source->kind = audio::CaptureSource::Kind::Input;
+        source->device = text.substr(6);
+        LimitMicrophonesTo(std::vector{source->device});
+        return true;
+    }
     if (!text.starts_with(L"output:")) return false;
     source->kind = audio::CaptureSource::Kind::Output;
     for (const audio::OutputDevice& d : audio::ListOutputs())
@@ -117,7 +126,7 @@ bool ReadSource(const std::wstring& text, audio::CaptureSource* source) {
 }
 
 std::wstring Describe(const audio::CaptureState& s) {
-    static const wchar_t* const kKinds[] = {L"starting", L"recording", L"no device", L"in use by another program", L"unsupported", L"failed"};
+    static const wchar_t* const kKinds[] = {L"starting", L"recording", L"no device", L"in use by another program", L"unsupported", L"failed", L"no permission"};
     return Fmt(L"%ls%ls%ls%ls (0x%08X)", kKinds[static_cast<int>(s.kind)], s.device.empty() ? L"" : (L" " + s.device).c_str(),
                s.silenced ? L", silenced" : L"", s.ended ? L", program ended" : L"", static_cast<unsigned>(s.error));
 }
@@ -611,6 +620,7 @@ int Exclusive() {
 
 int wmain(int argc, wchar_t** argv) {
     g_args.assign(argv + 1, argv + argc);
+    LimitMicrophonesTo(std::vector<std::wstring>());  // see <source> above
     SetConsoleOutputCP(CP_UTF8);
     CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
     ui_thread::Init();

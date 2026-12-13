@@ -43,6 +43,8 @@ void LimitMicrophonesTo(std::optional<std::vector<std::wstring>> ids);
 // Whether this recording device exists for us. Asked where they are listed and again right where one is opened.
 bool KnowsMicrophone(const std::wstring& id);
 bool KnowsAllMicrophones();  // there is no limit
+// Whether it may be opened and listened to.
+bool MayOpenMicrophone(const std::wstring& id);
 // Whether this recording device may be muted, unmuted or turned up and down; `what` as below: "the mute".
 bool MayChangeMicrophone(const std::wstring& id, const wchar_t* what);
 // Whether another recording device may become the default: for nobody's check on a computer in use.

@@ -58,6 +58,12 @@ bool KnowsMicrophone(const std::wstring& id) {
     return std::find(g_microphones->begin(), g_microphones->end(), id) != g_microphones->end();
 }
 
+bool MayOpenMicrophone(const std::wstring& id) {
+    if (KnowsMicrophone(id)) return true;
+    Log(L"refused to listen to the microphone %ls: this Mixbar runs for a check", id.c_str());
+    return false;
+}
+
 bool MayChangeMicrophone(const std::wstring& id, const wchar_t* what) {
     return KnowsMicrophone(id) || Refuse(std::wstring(what) + L" of the microphone " + id);
 }

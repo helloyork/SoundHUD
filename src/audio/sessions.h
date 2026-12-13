@@ -136,8 +136,8 @@ public:
 };
 
 std::shared_ptr<Sessions> OpenSessions();
-// The same for the sessions programs have on recording devices: an active one is a program that is recording. What a
-// program records is its own affair, so Apply changes nothing here. See recorders.h.
+// The same for the sessions programs have on recording devices: an active one is a program that is recording. Apply
+// changes nothing here: the volume and the mute of such a session are those of the microphone itself. See recorders.h.
 std::shared_ptr<Sessions> OpenRecordingSessions();
 
 // The process to record for a program: one that is playing, or else any that has a session. Not `exited`.

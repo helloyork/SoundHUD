@@ -3,7 +3,6 @@
 #include <audioclient.h>
 #include <audioclientactivationparams.h>
 #include <audiopolicy.h>
-#include <avrt.h>
 #include <mmdeviceapi.h>
 #include <wrl/client.h>
 #include <wrl/implements.h>
@@ -15,7 +14,9 @@
 #include <vector>
 
 #include "audio/devices.h"
+#include "audio/streams.h"
 #include "core/log.h"
+#include "core/reach.h"
 #include "core/ui_thread.h"
 
 namespace mixbar::audio {
@@ -34,6 +35,10 @@ constexpr DWORD kActivationMs = 5000;
 // Recording a device makes Windows list a session for us in its volume mixer, as if we played. Its volume and
 // mute apply to what we get: muted, we would record silence. So it is a session apart from any other
 // Mixbar may have, not shown, not remembered, and put right when somebody turns it down all the same.
+//
+// With a recording device it is another matter altogether. The volume and the mute of a session there are those of the
+// device (measured on Windows 11): to set ours to full would turn the user's microphone all the way up and unmute it,
+// in all programs. So for a microphone they are neither set nor followed.
 const GUID kSession = {0x2f4e8b16, 0x6a0d, 0x4c37, {0x95, 0x1e, 0xd0, 0x73, 0xb8, 0x2c, 0x4f, 0xa9}};
 constexpr DWORD kSessionFlags =
     AUDCLNT_STREAMFLAGS_NOPERSIST | AUDCLNT_SESSIONFLAGS_DISPLAY_HIDE | AUDCLNT_SESSIONFLAGS_EXPIREWHENUNOWNED;
@@ -41,55 +46,6 @@ constexpr DWORD kSessionFlags =
 const GUID kEventContext = {0x83b5d0c2, 0x1f69, 0x4ea4, {0xa7, 0x38, 0x5b, 0x9e, 0x06, 0xcd, 0x71, 0x4b}};
 
 using Rings = std::vector<std::shared_ptr<Ring>>;
-
-WAVEFORMATEX Format() {
-    WAVEFORMATEX f{};
-    f.wFormatTag = WAVE_FORMAT_IEEE_FLOAT;
-    f.nChannels = 2;
-    f.nSamplesPerSec = kRate;
-    f.wBitsPerSample = 32;
-    f.nBlockAlign = sizeof(Frame);
-    f.nAvgBytesPerSec = kRate * sizeof(Frame);
-    return f;
-}
-
-// A function of a system DLL that is loaded when it is first needed: most of the time Mixbar records nothing,
-// and then does without these. The DLL stays loaded. Null if there is no such function.
-template <typename Function>
-Function* FromSystem(const wchar_t* dll, const char* name) {
-    const HMODULE module = LoadLibraryExW(dll, nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
-    return module ? reinterpret_cast<Function*>(reinterpret_cast<void*>(GetProcAddress(module, name))) : nullptr;
-}
-
-// While it exists, the thread that made it comes before everything but other sound.
-class SoundPriority {
-public:
-    SoundPriority() {
-        static const auto set = FromSystem<decltype(AvSetMmThreadCharacteristicsW)>(L"avrt.dll", "AvSetMmThreadCharacteristicsW");
-        DWORD task = 0;
-        if (set) priority_ = set(L"Pro Audio", &task);
-    }
-    ~SoundPriority() {
-        static const auto revert = FromSystem<decltype(AvRevertMmThreadCharacteristics)>(L"avrt.dll", "AvRevertMmThreadCharacteristics");
-        if (priority_ && revert) revert(priority_);
-    }
-    SoundPriority(const SoundPriority&) = delete;
-
-private:
-    HANDLE priority_ = nullptr;
-};
-
-DWORD WindowsBuild() {
-    static const DWORD build = [] {
-        OSVERSIONINFOW v{sizeof(v)};
-        using Get = LONG(WINAPI*)(OSVERSIONINFOW*);
-        const HMODULE ntdll = GetModuleHandleW(L"ntdll.dll");
-        // GetVersionEx answers with what the manifest claims to know.
-        const auto get = ntdll ? reinterpret_cast<Get>(reinterpret_cast<void*>(GetProcAddress(ntdll, "RtlGetVersion"))) : nullptr;
-        return get && get(&v) == 0 ? v.dwBuildNumber : 0;
-    }();
-    return build;
-}
 
 // ---------------------------------------------------------------- what Windows calls
 
@@ -176,13 +132,13 @@ public:
 
 private:
     HRESULT OpenDevice(const CaptureSource& source);
-    HRESULT Initialize(DWORD flags, const GUID* session);
+    HRESULT Initialize(DWORD flags, const GUID* session, bool loopback = true);
 
     HANDLE ready_ = nullptr;
     std::wstring device_;
     ComPtr<IAudioClient> client_;
     ComPtr<IAudioCaptureClient> capture_;
-    ComPtr<ISimpleAudioVolume> volume_;  // of our session; null for a program, which makes none
+    ComPtr<ISimpleAudioVolume> volume_;  // of our session; null for a program, which makes none, and for a microphone
     ComPtr<IAudioSessionControl> control_;
     ComPtr<VolumeListener> listener_;
     bool program_ = false;
@@ -191,6 +147,11 @@ private:
 };
 
 HRESULT FindDevice(const CaptureSource& source, ComPtr<IMMDevice>* device, std::wstring* id) {
+    if (source.FromMicrophone()) {
+        const bool any = source.kind == CaptureSource::Kind::DefaultInput;
+        if (!any && source.device.empty()) return HRESULT_FROM_WIN32(ERROR_NOT_FOUND);
+        return FindInput(any ? std::wstring() : source.device, eConsole, device, id);
+    }
     ComPtr<IMMDeviceEnumerator> devices;
     HRESULT hr = CoCreateInstance(__uuidof(MMDeviceEnumerator), nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&devices));
     if (FAILED(hr)) return hr;
@@ -208,10 +169,10 @@ HRESULT FindDevice(const CaptureSource& source, ComPtr<IMMDevice>* device, std::
     return S_OK;
 }
 
-HRESULT Stream::Initialize(DWORD flags, const GUID* session) {
-    const WAVEFORMATEX format = Format();
+HRESULT Stream::Initialize(DWORD flags, const GUID* session, bool loopback) {
+    const WAVEFORMATEX format = FrameFormat();
     HRESULT hr = client_->Initialize(AUDCLNT_SHAREMODE_SHARED,
-                                     AUDCLNT_STREAMFLAGS_LOOPBACK | AUDCLNT_STREAMFLAGS_EVENTCALLBACK |
+                                     (loopback ? AUDCLNT_STREAMFLAGS_LOOPBACK : 0) | AUDCLNT_STREAMFLAGS_EVENTCALLBACK |
                                          AUDCLNT_STREAMFLAGS_AUTOCONVERTPCM | AUDCLNT_STREAMFLAGS_SRC_DEFAULT_QUALITY | flags,
                                      kBuffer, 0, &format, session);
     if (FAILED(hr)) return hr;
@@ -225,9 +186,10 @@ HRESULT Stream::OpenDevice(const CaptureSource& source) {
     ComPtr<IMMDevice> device;
     HRESULT hr = FindDevice(source, &device, &device_);
     if (FAILED(hr)) return hr;
+    if (source.FromMicrophone() && !MayOpenMicrophone(device_)) return HRESULT_FROM_WIN32(ERROR_NOT_FOUND);
     hr = device->Activate(__uuidof(IAudioClient), CLSCTX_INPROC_SERVER, nullptr,
                           reinterpret_cast<void**>(client_.ReleaseAndGetAddressOf()));
-    return FAILED(hr) ? hr : Initialize(kSessionFlags, &kSession);
+    return FAILED(hr) ? hr : Initialize(kSessionFlags, &kSession, !source.FromMicrophone());
 }
 
 HRESULT Stream::Open(const CaptureSource& source, std::function<void()> volumeChanged) {
@@ -240,7 +202,7 @@ HRESULT Stream::Open(const CaptureSource& source, std::function<void()> volumeCh
     } else {
         hr = OpenDevice(source);
         // Listen first and set it right afterwards, so that no change falls in between.
-        if (SUCCEEDED(hr) && SUCCEEDED(client_->GetService(IID_PPV_ARGS(&volume_))) &&
+        if (SUCCEEDED(hr) && !source.FromMicrophone() && SUCCEEDED(client_->GetService(IID_PPV_ARGS(&volume_))) &&
             SUCCEEDED(client_->GetService(IID_PPV_ARGS(&control_)))) {
             listener_ = Microsoft::WRL::Make<VolumeListener>(std::move(volumeChanged));
             if (listener_ && FAILED(control_->RegisterAudioSessionNotification(listener_.Get()))) listener_.Reset();
@@ -304,7 +266,8 @@ HRESULT Stream::Drain(const Rings& rings) {
     }
 }
 
-CaptureState::Kind Describe(HRESULT hr) {
+CaptureState::Kind Describe(HRESULT hr, bool microphone) {
+    if (microphone && hr == E_ACCESSDENIED) return CaptureState::Kind::NoPermission;
     if (hr == HRESULT_FROM_WIN32(ERROR_NOT_FOUND) || hr == AUDCLNT_E_DEVICE_INVALIDATED) return CaptureState::Kind::NoDevice;
     return hr == AUDCLNT_E_DEVICE_IN_USE ? CaptureState::Kind::InUse : CaptureState::Kind::Failed;
 }
@@ -477,7 +440,7 @@ struct Capture::Engine : std::enable_shared_from_this<Engine> {
 };
 
 void Capture::Engine::Run() {
-    const bool program = source.kind == CaptureSource::Kind::Program;
+    const bool program = source.kind == CaptureSource::Kind::Program, microphone = source.FromMicrophone();
     if (program && WindowsBuild() < kProgramsSince) {
         CaptureState unsupported;
         unsupported.kind = CaptureState::Kind::Unsupported;
@@ -488,7 +451,7 @@ void Capture::Engine::Run() {
 
     // Listening starts before the default device is looked up, so that no change falls in between.
     std::unique_ptr<DeviceEvents> events;
-    if (!program) events = DeviceEvents::Register([mark = Marker(kDevices)](DeviceEvents::What) { mark(); });
+    if (!program) events = DeviceEvents::Register([mark = Marker(kDevices)](DeviceEvents::What) { mark(); }, microphone ? eCapture : eRender);
     HANDLE process = program ? OpenProcess(SYNCHRONIZE, FALSE, source.pid) : nullptr;
 
     Stream stream;
@@ -502,7 +465,7 @@ void Capture::Engine::Run() {
         if (const Rings* r = next.exchange(nullptr)) rings.reset(r);
         const unsigned marked = marks.exchange(0);
 
-        if ((marked & kDevices) && stream.IsOpen() && source.kind == CaptureSource::Kind::DefaultOutput) {
+        if ((marked & kDevices) && stream.IsOpen() && source.FollowsDefault()) {
             ComPtr<IMMDevice> device;
             std::wstring id;
             if (SUCCEEDED(FindDevice(source, &device, &id)) && id != stream.Device()) {
@@ -521,7 +484,7 @@ void Capture::Engine::Run() {
 
         if (!stream.IsOpen()) {
             const HRESULT hr = stream.Open(source, Marker(kVolume));
-            now.kind = SUCCEEDED(hr) ? CaptureState::Kind::Recording : Describe(hr);
+            now.kind = SUCCEEDED(hr) ? CaptureState::Kind::Recording : Describe(hr, microphone);
             now.error = SUCCEEDED(hr) ? S_OK : hr;
             now.device = stream.Device();
             now.silenced = false;
@@ -530,7 +493,7 @@ void Capture::Engine::Run() {
         }
         if (now != told) {
             if (now.kind != told.kind || now.device != told.device || now.silenced != told.silenced)
-                Log(L"capture of %ls: %ls%ls (0x%08X)", program ? Fmt(L"process %u", source.pid).c_str() : L"output",
+                Log(L"capture of %ls: %ls%ls (0x%08X)", program ? Fmt(L"process %u", source.pid).c_str() : microphone ? L"microphone" : L"output",
                     now.kind == CaptureState::Kind::Recording ? (program ? L"recording" : now.device.c_str()) : L"not recording",
                     now.silenced ? L", turned down by somebody who insists" : L"", static_cast<unsigned>(now.error));
             told = now;
