@@ -40,12 +40,15 @@ private:
 
 }  // namespace
 
-std::shared_ptr<SoloStatus> RegisterSolo(Services& services, Actions& actions, std::shared_ptr<audio::Sessions> sessions,
-                                         std::function<bool(const std::wstring&)> exists) {
-    auto silencer = std::make_shared<Silencer>(services, std::move(sessions), std::move(exists));
+std::shared_ptr<SoloStatus> RegisterSolo(Actions& actions, std::shared_ptr<Silencer> silencer) {
     const std::shared_ptr<SoloStatus> status = silencer->Solo();
     actions.Add(L"solo", std::make_unique<SoloSector>(std::move(silencer)));
     return status;
+}
+
+std::shared_ptr<SoloStatus> RegisterSolo(Services& services, Actions& actions, std::shared_ptr<audio::Sessions> sessions,
+                                         std::function<bool(const std::wstring&)> exists) {
+    return RegisterSolo(actions, std::make_shared<Silencer>(services, std::move(sessions), std::move(exists)));
 }
 
 }  // namespace mixbar

@@ -37,7 +37,8 @@ public:
     bool On() const { return on_; }
     const audio::Target& Target() const { return target_; }  // while it is on
 
-    // For all of one program (audio::Program::key) and nothing else. If Solo is on, it goes over to that one. As from the
+    // For all of one program (audio::Program::key) and nothing else; or while A/B is on and the program is in one of its
+    // groups, for that group. If Solo is on, it goes over to that one. As from the
     // wheel, what has to be restored is in state.json before anybody is muted, and the card comes up on the monitor of
     // `window`. Nothing happens if the program has gone meanwhile.
     void Start(const std::wstring& program, HWND window) {
@@ -50,7 +51,7 @@ public:
 
     // Whether this session is of the program that Solo is for.
     bool Heard(const audio::Session& session) const { return control_ && control_->Heard(session); }
-    // Whether it is muted because of Solo, and by nobody else. Also for a moment after Solo has ended.
+    // Whether it is muted because of Solo or of A/B (ab.h), and by nobody else. Also for a moment after they have ended.
     bool Silenced(const audio::Session& session) const { return control_ && control_->Silenced(session); }
 
     // Calls `changed` when Solo goes on or off, or over to another program or another process of the same, for as long as
@@ -68,7 +69,11 @@ private:
     std::vector<std::weak_ptr<std::function<void()>>> watchers_;
 };
 
-// `exists` tells whether an executable is still there; tests have executables of their own.
+class Silencer;
+
+std::shared_ptr<SoloStatus> RegisterSolo(Actions& actions, std::shared_ptr<Silencer> silencer);
+// With a silencer of its own, where there is no A/B. `exists` tells whether an executable is still there; tests have
+// executables of their own.
 std::shared_ptr<SoloStatus> RegisterSolo(Services& services, Actions& actions, std::shared_ptr<audio::Sessions> sessions,
                                          std::function<bool(const std::wstring&)> exists = {});
 

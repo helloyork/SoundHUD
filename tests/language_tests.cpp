@@ -50,7 +50,8 @@ bool ChineseInTheHouseStyle(const std::wstring& text) {
 bool Proper(const std::wstring& word) {
     static const std::set<std::wstring> names{L"Windows", L"Mixbar", L"Solo", L"GPU", L"English", L"Win", L"Shift", L"Ctrl", L"Alt",
                                               L"Jan", L"Feb", L"Mar", L"Apr", L"May", L"Jun", L"Jul", L"Aug", L"Sep", L"Oct",
-                                              L"Nov", L"Dec", L"Log", L"Start"};
+                                              L"Nov", L"Dec", L"Log", L"Start",
+                                              L"A"};  // of A/B
     return names.contains(word);
 }
 
