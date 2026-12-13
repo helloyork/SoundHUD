@@ -28,7 +28,7 @@ Most settings are changed in the panels. These are in `%LOCALAPPDATA%\Mixbar\set
 | `rules.volumeKeys` | `true`: the volume keys show a notice of Mixbar's | `false` |
 | `rules.keepAppVolumes` | `true`: an app starts at the volume it was last set to | `false` |
 | `rules.newAppVolume` | The volume of an app heard for the first time, 1 to 99 | None |
-| `rules.pauseOnUnplug` | `true`: pauses what plays when the headphones in use are unplugged | `false` |
+| `rules.pauseOnUnplug` | `true`: pauses what plays when the headphones in use are unplugged; see [Rules](overlay.md#rules) | `false` |
 
 Backslashes are written twice. When the file has an error, the settings before it apply, and a notice at the bottom of the screen says on which line it is; an invalid sector or hotkey gets a notice too. Before Mixbar writes the file, a version with an error, or one edited by hand while Mixbar ran, is kept as `settings.json.bak`.
 
