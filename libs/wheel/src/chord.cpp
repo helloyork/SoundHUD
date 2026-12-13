@@ -5,6 +5,8 @@
 #include <cwctype>
 #include <utility>
 
+#include "wheel/keys.h"
+
 namespace wheel {
 
 namespace {
@@ -27,6 +29,11 @@ int ModifierBit(uint32_t vk) {
     }
 }
 
+// What a chord can end with.
+bool IsTriggerKey(uint32_t vk) {
+    return (vk >= 'A' && vk <= 'Z') || (vk >= '0' && vk <= '9') || (vk >= VK_F1 && vk <= VK_F24);
+}
+
 }  // namespace
 
 bool ParseChord(const std::wstring& text, Chord* out) {
@@ -42,16 +49,8 @@ bool ParseChord(const std::wstring& text, Chord* out) {
         else if (tok == L"alt") c.mods |= kModAlt;
         else if (tok == L"shift") c.mods |= kModShift;
         else if (tok == L"win") c.mods |= kModWin;
-        else if (tok.size() >= 2 && tok[0] == L'f' && std::iswdigit(tok[1])) {
-            const int n = _wtoi(tok.c_str() + 1);
-            if (n < 1 || n > 24 || c.vk) return false;
-            c.vk = VK_F1 + n - 1;
-        } else if (tok.size() == 1 && std::iswalnum(tok[0]) && tok[0] < 0x80) {
-            if (c.vk) return false;
-            c.vk = std::towupper(tok[0]);
-        } else {
-            return false;
-        }
+        else if (const uint32_t key = ParseKey(tok); IsTriggerKey(key) && !c.vk) c.vk = key;
+        else return false;
         if (plus == std::wstring::npos) break;
         start = plus + 1;
     }
@@ -66,9 +65,7 @@ std::wstring FormatChord(const Chord& chord) {
     if (chord.mods & kModCtrl) s += L"Ctrl+";
     if (chord.mods & kModAlt) s += L"Alt+";
     if (chord.mods & kModShift) s += L"Shift+";
-    if (chord.vk >= VK_F1 && chord.vk <= VK_F24) s += L"F" + std::to_wstring(chord.vk - VK_F1 + 1);
-    else s += static_cast<wchar_t>(chord.vk);
-    return s;
+    return s + KeyName(chord.vk);
 }
 
 ChordTracker::ChordTracker(Chord chord, SteerKeys keys, std::vector<Chord> hotkeys)

@@ -3,6 +3,7 @@
 # as it is and open a wheel of its own.
 add_library(wheel STATIC
     src/geometry.cpp
+    src/keys.cpp
     src/chord.cpp
     src/hook.cpp
     src/paint.cpp
