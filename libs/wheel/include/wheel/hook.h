@@ -9,16 +9,43 @@
 #include <windows.h>
 
 #include <atomic>
+#include <cstdint>
 #include <vector>
 
 #include "wheel/chord.h"
 
 namespace wheel {
 
-class KeyboardHook {
+// What a program can ask of the hook about single keys, as ChordTracker describes it. Apart from KeyboardHook so that tests
+// can stand in for it. From the thread that starts the hook; keys asked for before that are watched and taken from the start.
+//
+// Asking does not wait for the hook's thread, so events from before can still be on their way. Each event says how many
+// requests had reached the hook when it happened (KeyNews::asked); one that says less than Asked() did after a request is
+// older than that request and not an answer to it.
+class KeyRequests {
+public:
+    virtual ~KeyRequests() = default;
+    virtual void Watch(uint32_t vk, bool on) = 0;
+    virtual void Take(uint32_t vk, bool on) = 0;
+    // The answer is Event::Picked, whatever it is, and it comes at once while the wheel is open or there is no hook; after
+    // Pick(false) there is none.
+    virtual void Pick(bool on) = 0;
+    virtual uint32_t Asked() const = 0;
+};
+
+// What the lParam of Down, Up, Taken and Picked says.
+struct KeyNews {
+    uint32_t key = 0;     // 0 with Picked: none
+    bool repeat = false;  // with Taken
+    uint32_t asked = 0;
+};
+LPARAM PackKeyNews(const KeyNews& news);
+KeyNews UnpackKeyNews(LPARAM lp);
+
+class KeyboardHook : public KeyRequests {
 public:
     KeyboardHook() = default;
-    ~KeyboardHook() { Stop(); }
+    ~KeyboardHook() override { Stop(); }
     KeyboardHook(const KeyboardHook&) = delete;
     KeyboardHook& operator=(const KeyboardHook&) = delete;
 
@@ -27,6 +54,7 @@ public:
     //           anything of ours can appear, so actions aimed at "the current program" hit the right one
     //   Hotkey  the same; the high word of wParam is the hotkey's place in `hotkeys`
     //   Steer   the Direction, as an int
+    //   Down, Up, Taken, Picked   see UnpackKeyNews
     // Only one hook may run per process. Returns false if the hook could not be installed.
     bool Start(const Chord& chord, HWND target, UINT message, SteerKeys keys = {}, std::vector<Chord> hotkeys = {});
     void Stop();
@@ -44,12 +72,21 @@ public:
     // Tells the tracker the wheel was closed some other way, from any thread.
     void CloseWheel();
 
+    void Watch(uint32_t vk, bool on) override;
+    void Take(uint32_t vk, bool on) override;
+    void Pick(bool on) override;
+    uint32_t Asked() const override { return asked_; }
+
 private:
     static LRESULT CALLBACK Proc(int code, WPARAM wp, LPARAM lp);
     static DWORD WINAPI ThreadMain(void* param);
     void Dispatch(const Verdict& v);
+    void DispatchKey(Event event, uint32_t key, bool repeat = false);
+    void Ask(WORD what, uint32_t vk, bool on);
+    void Answer(WORD what, uint32_t vk, bool on);
     void SyncModifiers();
-    void WatchWhileOpen();
+    void LookAgain();
+    void CheckWhileNeeded();
     bool EscapeIsOurs() const;
 
     ChordTracker tracker_{Chord{}};
@@ -61,7 +98,12 @@ private:
     bool installed_ = false;
     std::atomic<HWND> escapeFor_ = nullptr;
     std::atomic<HWND> escapeFrom_ = nullptr;
-    UINT_PTR watch_ = 0;  // hook thread's timer, only while the wheel is open
+    // The starting thread's: what has been asked for, for Start.
+    bool watched_[256] = {}, taken_[256] = {};
+    uint32_t asked_ = 0;
+    // The hook thread's.
+    uint32_t heard_ = 0;   // how many requests have arrived
+    UINT_PTR checks_ = 0;  // its timer, only while ChordTracker::NeedsChecks
 };
 
 }  // namespace wheel

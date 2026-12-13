@@ -1,8 +1,9 @@
-# The radial menu: input model (chord, steering keys, mouse flick), the keyboard hook that feeds it,
+# The radial menu: input model (chord, steering keys, mouse flick; hotkeys and single keys beside it), the keyboard hook that feeds it,
 # and the window that draws it. Nothing in here may depend on Mixbar, so another tool can take it
 # as it is and open a wheel of its own.
 add_library(wheel STATIC
     src/geometry.cpp
+    src/keys.cpp
     src/chord.cpp
     src/hook.cpp
     src/paint.cpp

@@ -5,12 +5,20 @@
 #include <cwctype>
 #include <utility>
 
+#include "wheel/keys.h"
+
 namespace wheel {
 
 namespace {
 
 // A key that is held repeats, the first time after a second at most. (Filter Keys can be set to take two.)
 constexpr uint32_t kLongestRepeatMs = 2500;
+
+// How long "press a key" waits.
+constexpr uint32_t kPickMs = 10000;
+
+// The scan code of the left Ctrl that Windows makes up in front of the right Alt where that is AltGr. Nobody pressed it.
+constexpr uint32_t kAltGrCtrl = 0x21D;
 
 // Which bit of ChordTracker::modDown_ a modifier key sets, or -1 if it is not a modifier.
 int ModifierBit(uint32_t vk) {
@@ -25,6 +33,17 @@ int ModifierBit(uint32_t vk) {
     case VK_RWIN: return 7;
     default: return -1;
     }
+}
+
+// What a chord can end with.
+bool IsTriggerKey(uint32_t vk) {
+    return (vk >= 'A' && vk <= 'Z') || (vk >= '0' && vk <= '9') || (vk >= VK_F1 && vk <= VK_F24);
+}
+
+// Text that a program types without a key, the code that programs press to hide a Win key from the Start menu, and what
+// Windows has no code for (a laptop's Fn).
+bool IsNoKey(uint32_t vk) {
+    return vk == VK_PACKET || vk == 0xE8 || vk >= 0xFF;
 }
 
 }  // namespace
@@ -42,16 +61,8 @@ bool ParseChord(const std::wstring& text, Chord* out) {
         else if (tok == L"alt") c.mods |= kModAlt;
         else if (tok == L"shift") c.mods |= kModShift;
         else if (tok == L"win") c.mods |= kModWin;
-        else if (tok.size() >= 2 && tok[0] == L'f' && std::iswdigit(tok[1])) {
-            const int n = _wtoi(tok.c_str() + 1);
-            if (n < 1 || n > 24 || c.vk) return false;
-            c.vk = VK_F1 + n - 1;
-        } else if (tok.size() == 1 && std::iswalnum(tok[0]) && tok[0] < 0x80) {
-            if (c.vk) return false;
-            c.vk = std::towupper(tok[0]);
-        } else {
-            return false;
-        }
+        else if (const uint32_t key = ParseKey(tok); IsTriggerKey(key) && !c.vk) c.vk = key;
+        else return false;
         if (plus == std::wstring::npos) break;
         start = plus + 1;
     }
@@ -66,9 +77,7 @@ std::wstring FormatChord(const Chord& chord) {
     if (chord.mods & kModCtrl) s += L"Ctrl+";
     if (chord.mods & kModAlt) s += L"Alt+";
     if (chord.mods & kModShift) s += L"Shift+";
-    if (chord.vk >= VK_F1 && chord.vk <= VK_F24) s += L"F" + std::to_wstring(chord.vk - VK_F1 + 1);
-    else s += static_cast<wchar_t>(chord.vk);
-    return s;
+    return s + KeyName(chord.vk);
 }
 
 ChordTracker::ChordTracker(Chord chord, SteerKeys keys, std::vector<Chord> hotkeys)
@@ -109,32 +118,17 @@ int ChordTracker::SteerIndex(uint32_t vk) const {
     return -1;
 }
 
-bool ChordTracker::Owned(uint32_t vk) const {
-    for (uint32_t k : owned_)
-        if (k == vk) return true;
-    return false;
-}
-
-void ChordTracker::Own(uint32_t vk) {
-    if (Owned(vk)) return;
-    for (uint32_t& k : owned_)
-        if (!k) {
-            k = vk;
-            return;
-        }
-}
-
-void ChordTracker::Disown(uint32_t vk) {
-    for (uint32_t& k : owned_)
-        if (k == vk) k = 0;
-}
-
 void ChordTracker::SyncModifier(uint32_t vk, bool down) {
     const int bit = ModifierBit(vk);
-    if (bit < 0) return;
-    held_[vk] = down;
-    if (down) modDown_ |= static_cast<uint8_t>(1u << bit);
-    else modDown_ &= static_cast<uint8_t>(~(1u << bit));
+    // One that was picked is down, and the system was never told.
+    if (bit < 0 || Is(vk, kOurs)) return;
+    if (down) {
+        Set(vk, kDown);
+        modDown_ |= static_cast<uint8_t>(1u << bit);
+    } else {
+        Clear(vk, kDown);
+        modDown_ &= static_cast<uint8_t>(~(1u << bit));
+    }
 }
 
 Event ChordTracker::CheckHeld() {
@@ -143,10 +137,8 @@ Event ChordTracker::CheckHeld() {
     // The releases of the keys we took are lost as well. Still waiting for them would swallow the next press
     // of each, and the chord would not open the next time. Keys that belong to the foreground program are
     // left as they are.
-    for (uint32_t& k : owned_) {
-        if (k < 256) held_[k] = false;
-        k = 0;
-    }
+    for (uint32_t vk = 0; vk < 256; ++vk)
+        if (Is(vk, kOurs)) Clear(vk, kDown | kOurs | kTakenDown);
     return Event::Cancel;
 }
 
@@ -155,25 +147,122 @@ void ChordTracker::Close() {
     for (bool& s : steer_) s = false;
 }
 
-Verdict ChordTracker::OnKey(uint32_t vk, bool down, uint32_t time) {
-    Verdict v;
-    bool wasHeld = false;
-    if (vk < 256) {
-        // Down again, but too late for a repeat: it was let go of where the hook could not see it, as happens
-        // when a hotkey brings an elevated window to the front. Ours or not, this is a new press.
-        if (!open_ && down && time && held_[vk] && downAt_[vk] && time - downAt_[vk] > kLongestRepeatMs) {
-            held_[vk] = false;
-            Disown(vk);
-        }
-        wasHeld = held_[vk];
-        held_[vk] = down;
-        if (down) downAt_[vk] = time;
+void ChordTracker::Watch(uint32_t vk, bool on) {
+    if (vk >= 256) return;
+    if (on) return Set(vk, kWatched);
+    WatchedWasKept(vk);
+    Clear(vk, kWatched);
+}
+
+uint32_t ChordTracker::NextWatchedDown(uint32_t after) const {
+    if (watchedDown_)
+        for (uint32_t vk = after + 1; vk < 256; ++vk)
+            if (Is(vk, kWatchedDown)) return vk;
+    return 0;
+}
+
+bool ChordTracker::CheckWatched(uint32_t vk, bool down) {
+    if (!IsWatchedDown(vk)) return false;
+    const bool first = !Is(vk, kWatchedSeen);
+    Set(vk, kWatchedSeen);
+    if (down || first) return false;
+    WatchedWasKept(vk);
+    Clear(vk, kDown);
+    SyncModifier(vk, false);
+    return true;
+}
+
+void ChordTracker::WatchedWasKept(uint32_t vk) {
+    if (!IsWatchedDown(vk)) return;
+    Clear(vk, kWatchedDown | kWatchedSeen);
+    --watchedDown_;
+}
+
+void ChordTracker::Take(uint32_t vk, bool on) {
+    if (vk >= 256 || IsModifier(vk)) return;
+    if (on) Set(vk, kTaken);
+    else Clear(vk, kTaken | kTakenDown);
+}
+
+bool ChordTracker::Pick(uint32_t now, bool mouse) {
+    if (open_) return false;
+    picking_ = true;
+    pickFrom_ = now;
+    mouse_ = mouse;
+    return true;
+}
+
+Event ChordTracker::CheckPick(uint32_t now, bool mouse) {
+    if (!picking_) return Event::None;
+    // The button that was down at the beginning is the click that asked for the pick.
+    const bool clicked = mouse && !mouse_;
+    mouse_ = mouse;
+    if (!clicked && now - pickFrom_ < kPickMs) return Event::None;
+    picking_ = false;
+    return Event::Picked;
+}
+
+bool ChordTracker::TooLateForARepeat(uint32_t vk, uint32_t time) const {
+    return time && downAt_[vk] && time - downAt_[vk] > kLongestRepeatMs;
+}
+
+// One key of the keyboard can come up as another than it went down as. The 0 of the numeric keypad is Insert once Shift is
+// held or Num Lock is off, and a letter is another one in a window with another layout. All that comes from that key until
+// it is up belongs to the press it began with: nothing else will ever tell of its release, and the system goes on saying
+// that the key it was is down.
+uint32_t ChordTracker::AsItWentDown(uint32_t vk, bool down, uint32_t time, uint32_t scan) {
+    if (!scan || scan >= 512) return vk;
+    const uint32_t was = wentDownAs_[scan];
+    // Programs that press keys do not always say which: one that is down itself is the one that is meant.
+    const bool other = was && was != vk && Is(was, kDown) && !Is(vk, kDown);
+    const uint32_t meant = other && !(down && TooLateForARepeat(was, time)) ? was : vk;
+    wentDownAs_[scan] = down ? static_cast<uint8_t>(meant) : uint8_t{0};
+    return meant;
+}
+
+Verdict ChordTracker::OnKey(uint32_t vk, bool down, uint32_t time, uint32_t scan) {
+    if (!vk || vk >= 256) return {};
+    vk = AsItWentDown(vk, down, time, scan);
+    // Down again, but too late for a repeat: it was let go of where the hook could not see it, as happens
+    // when a hotkey brings an elevated window to the front. Ours or not, this is a new press.
+    if (!open_ && down && Is(vk, kDown) && TooLateForARepeat(vk, time)) Clear(vk, kDown | kOurs | kTakenDown);
+    const bool fresh = down && !Is(vk, kDown);
+    if (down) {
+        Set(vk, kDown);
+        downAt_[vk] = time;
+    } else {
+        Clear(vk, kDown);
     }
-    const bool fresh = down && !wasHeld;
+
+    Verdict v = Decide(vk, down, fresh, scan);
+    if (fresh && !v.swallow && Is(vk, kWatched) && !Is(vk, kWatchedDown) && scan != kAltGrCtrl) {
+        Set(vk, kWatchedDown);
+        ++watchedDown_;
+        v.watched = Event::Down;
+        v.key = vk;
+    } else if (!down && Is(vk, kWatchedDown)) {
+        WatchedWasKept(vk);
+        v.watched = Event::Up;
+        v.key = vk;
+    }
+    return v;
+}
+
+Verdict ChordTracker::Decide(uint32_t vk, bool down, bool fresh, uint32_t scan) {
+    Verdict v;
+    if (picking_ && fresh && !IsNoKey(vk) && scan != kAltGrCtrl) {
+        picking_ = false;
+        Set(vk, kOurs);
+        v.swallow = true;
+        v.event = Event::Picked;
+        v.key = vk == VK_ESCAPE ? 0 : vk;
+        return v;
+    }
 
     // Modifiers are never swallowed: the system has to see them go up as well as down, or it
-    // would think they are still held. Letting go of one the chord needs is what commits.
-    if (const int bit = ModifierBit(vk); bit >= 0) {
+    // would think they are still held. (One that was picked it has not seen go down either.) Letting go of
+    // one the chord needs is what commits.
+    if (const int bit = ModifierBit(vk); bit >= 0 && !Is(vk, kOurs)) {
         if (down) modDown_ |= static_cast<uint8_t>(1u << bit);
         else modDown_ &= static_cast<uint8_t>(~(1u << bit));
         if (open_ && !down && !ChordModsHeld()) {
@@ -197,35 +286,29 @@ Verdict ChordTracker::OnKey(uint32_t vk, bool down, uint32_t time) {
             v.event = Event::Escape;
         }
         if (v.event != Event::None) {
-            Own(vk);
+            Set(vk, kOurs);
             v.swallow = true;
             return v;
         }
     }
-
-    // A key whose press was swallowed, whatever it was for: its repeats and its release are ours too.
-    if (Owned(vk)) {
-        if (!down) Disown(vk);
-        v.swallow = true;
-    }
-    return v;
+    return TakeOrPass(vk, down, fresh);
 }
 
 Verdict ChordTracker::OnKeyWhileOpen(uint32_t vk, bool down, bool fresh) {
     Verdict v;
-    if (vk == chord_.vk && Owned(vk)) {
+    if (vk == chord_.vk && Is(vk, kOurs)) {
         v.swallow = true;
         if (!down) {
-            Disown(vk);
+            Clear(vk, kOurs);
             Close();
             v.event = Event::Commit;
         }
         return v;
     }
-    if (const int i = SteerIndex(vk); i >= 0 && (fresh || Owned(vk))) {
+    if (const int i = SteerIndex(vk); i >= 0 && (fresh || Is(vk, kOurs))) {
         v.swallow = true;
         if (down) {
-            Own(vk);
+            Set(vk, kOurs);
             if (!steer_[i]) {
                 // Only presses change the direction. Releases do not: two keys are never let
                 // go of at exactly the same moment, and the diagonal they spelled must survive.
@@ -235,24 +318,40 @@ Verdict ChordTracker::OnKeyWhileOpen(uint32_t vk, bool down, bool fresh) {
             }
         } else {
             steer_[i] = false;
-            Disown(vk);
+            Clear(vk, kOurs | kTakenDown);
         }
         return v;
     }
     if (vk == VK_ESCAPE && fresh) {
         Close();
-        Own(vk);
+        Set(vk, kOurs);
         v.swallow = true;
         v.event = Event::Cancel;
         return v;
     }
     // One thing at a time: a hotkey does nothing now, but the program in front is not to get its key either.
-    if (fresh && HotkeyIndex(vk) >= 0) Own(vk);
-    if (Owned(vk)) {
-        if (!down) Disown(vk);
+    if (fresh && HotkeyIndex(vk) >= 0) {
+        Set(vk, kOurs);
         v.swallow = true;
+        return v;
     }
-    return v;  // anything else passes through, so a game keeps getting its movement keys
+    return TakeOrPass(vk, down, fresh);  // anything else passes through, so a game keeps getting its movement keys
+}
+
+Verdict ChordTracker::TakeOrPass(uint32_t vk, bool down, bool fresh) {
+    Verdict v;
+    if (fresh && Is(vk, kTaken)) Set(vk, kOurs | kTakenDown);
+    if (!Is(vk, kOurs)) return v;
+    // A key whose press was swallowed, whatever it was for: its repeats and its release are ours too.
+    v.swallow = true;
+    if (!down) {
+        Clear(vk, kOurs | kTakenDown);
+    } else if (Is(vk, kTakenDown)) {
+        v.event = Event::Taken;
+        v.key = vk;
+        v.repeat = !fresh;
+    }
+    return v;
 }
 
 }  // namespace wheel

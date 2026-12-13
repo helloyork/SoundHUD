@@ -47,7 +47,7 @@ function Wait-For([scriptblock]$what, [int]$ms = 4000) {
     [bool](& $what)
 }
 
-# ---- Mixbar, started as a user starts it: no arguments, its data in the profile
+# ---- Mixbar, started as a user starts it: its data in the profile
 
 $MixbarData = "$env:LOCALAPPDATA\Mixbar"
 $script:logRead = 0
@@ -69,8 +69,10 @@ function Find-Mixbar {
     $script:hostWindow = if ($script:mixbar) { @([Desk]::Windows($script:mixbar.Id, 'Mixbar.Host'))[0] }
     [bool]$script:hostWindow
 }
-function Start-Mixbar {
-    Start-Process "$Bin\mixbar.exe" -WorkingDirectory $env:USERPROFILE
+# With arguments only for what has to be seen from inside, such as --check-keys.
+function Start-Mixbar([string]$arguments = '') {
+    $more = if ($arguments) { @{ ArgumentList = $arguments } } else { @{} }
+    Start-Process "$Bin\mixbar.exe" -WorkingDirectory $env:USERPROFILE @more
     if (-not (Wait-For { Find-Mixbar } 15000)) { throw 'Mixbar did not start' }
     Start-Sleep -Milliseconds 1000
     Note "Mixbar runs, $([Desk]::Elevation($script:mixbar.Id))"

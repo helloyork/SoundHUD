@@ -25,7 +25,9 @@ public static class Desk {
         if (SendInput(1, new[] { i }, Marshal.SizeOf(typeof(INPUT))) != 1) throw new Exception("SendInput: " + Marshal.GetLastWin32Error());
     }
     static void Key(int vk, bool up) {
-        bool extended = vk == 0x5B || vk == 0x5C || (vk >= 0x21 && vk <= 0x2E);
+        // The Win keys, the arrows and their neighbours, right Ctrl and right Alt, the volume and media keys. Without the
+        // flag Windows takes a right Ctrl for the left one.
+        bool extended = vk == 0x5B || vk == 0x5C || (vk >= 0x21 && vk <= 0x2E) || vk == 0xA3 || vk == 0xA5 || (vk >= 0xAD && vk <= 0xB3);
         Send(new INPUT { type = 1, key = new KEYBDINPUT { vk = (ushort)vk, scan = (ushort)MapVirtualKeyW((uint)vk, 0), flags = (up ? 2u : 0u) | (extended ? 1u : 0u) } });
     }
     public static void Down(int vk) { Key(vk, false); }
