@@ -27,6 +27,7 @@ if (-not $Bin) { $Bin = Join-Path $PSScriptRoot '..\build\x64\bin\Release' }
 $Bin = (Resolve-Path -LiteralPath $Bin).Path
 Add-Type -ReferencedAssemblies System.Drawing -TypeDefinition ([IO.File]::ReadAllText("$PSScriptRoot\vm\desk.cs"))
 . "$PSScriptRoot\sound-watch.ps1"
+. "$PSScriptRoot\rail.ps1"
 # Read with desk.cs: .NET has one wrapper for the list of devices in each process, and it is of the class that asked first.
 function Get-Sound {
     $ids = [Sound]::Defaults()
@@ -123,7 +124,7 @@ function By-Mixbar { (Recorded-By) -match "pid $($script:mixbar.Id)\b" }
 function Start-Mixbar([string]$settings, [string]$open = '"mic"') {
     Set-Content -LiteralPath "$data\settings.json" -Encoding ascii -Value $settings
     Set-Content -LiteralPath "$data\state.json" -Encoding ascii -Value ('{ "overlay": { "open": [' + $open + '], "places": [ { "width": 1920, "height": 1080, "dpi": 96, "panels": [' +
-        ' { "id": "mic", "x": 100, "y": 12, "w": 340, "h": 232, "collapsed": false } ] } ] } }')
+        ' { "id": "mic", "x": 100, "y": 12, "w": 340, "h": 228, "collapsed": false } ] } ] } }')
     Run-Mixbar
 }
 function Run-Mixbar {
@@ -156,7 +157,6 @@ function Click([int]$x, [int]$y) {
     Start-Sleep -Milliseconds 400
 }
 $mute = 270, 76; $listen = 185, 174; $test = 355, 174  # on the panel, as it is above
-$rail = 50, 429
 Add-Type -ReferencedAssemblies System.Drawing -TypeDefinition @'
 using System;
 using System.Drawing;
@@ -278,7 +278,7 @@ try {
     # What draws the overlay is kept from the first time on. What grows with each time would be lost. Opened from the rail:
     # each use of the wheel leaves a thread waiting for the next, up to some number of them.
     $handles = foreach ($i in 1..8) {
-        Hook 5; $null = Wait-For { Seen }; Click @rail
+        Hook 5; $null = Wait-For { Seen }; $rail = Get-RailButton "$data\mixbar.log" 'mic'; Click @rail
         if (-not (Wait-For { By-Mixbar })) { throw 'the rail did not open the panel' }
         Click @test; Click @listen; Start-Sleep -Milliseconds 300; Click 420 32
         Hook 5; $null = Wait-For { -not (Seen) -and -not (By-Mixbar) }

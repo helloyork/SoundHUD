@@ -2,16 +2,16 @@
 # overlay with every panel, a widget, a restart, and Windows logging off in the middle of a Solo. The other checks look
 # at one part closely; this one looks at whether the parts get along.
 #
-#   tools\check-day.ps1 -Work D:\tmp\mixbar-day [-Screen 3840x2160@192] [-Openings 800] [-Language en|zh-CN]
+#   tools\check-day.ps1 -Work D:\tmp\mixbar-day [-Screen 3840x2160@96] [-Openings 800] [-Language en|zh-CN]
 #
 # Mixbar runs on a hidden desktop with data of its own and sees no programs but copies of tone.exe (--sessions-under),
 # at 90 dB below full scale. Its windows get the messages that the keyboard hook and the mouse would send. It does not
 # touch the output device or the master volume (src\core\reach.h), and the sector of the devices is not in this wheel.
 #
 # -Openings measures each panel alone, then opens everything that many times, the wheel, the overlay, every panel, a
-# notice and the widget, and says now and then what Mixbar holds. The screen must have room for all panels side by
-# side, as the one above and the usual one have; the rail brings a panel behind another forward instead of closing it.
-# 800 take about a quarter of an hour. These numbers are for reading, not checked.
+# notice and the widget, and says now and then what Mixbar holds. Use it with -Screen 3840x2160@96, which has room for all
+# panels side by side: the rail brings a panel behind another forward instead of closing it. 800 take about half an hour.
+# These numbers are for reading, not checked.
 #
 # Prints a line for each step and ends with the number of steps that went wrong. Pictures are in <Work>\*.png.
 param(
