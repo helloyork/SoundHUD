@@ -3,7 +3,7 @@
 # (prepare.ps1 does all of that). Mute and sound are read from Core Audio by desk.cs, which has none of Mixbar's code.
 #
 #   check-mic-panel.ps1 -Bin <programs> -Out <folder>                 seven minutes; results in <folder>\result.txt
-#   check-mic-panel.ps1 -Bin <programs> -Out <folder> -Step talk      one part of it: wheel, talk, secure, gone, killed, key
+#   check-mic-panel.ps1 -Bin <programs> -Out <folder> -Step talk      one part of it: wheel, talk, secure, gone, killed, first, key
 #                                                                     or privacy
 #   check-mic-panel.ps1 -Bin <programs> -Out <folder> -Step signoff   with push to talk on, signs out of Windows; with
 #                                                                     -Restart it restarts the machine
@@ -18,7 +18,7 @@
 param(
     [Parameter(Mandatory)][string]$Bin,
     [Parameter(Mandatory)][string]$Out,
-    [ValidateSet('all', 'wheel', 'talk', 'secure', 'gone', 'killed', 'key', 'privacy', 'signoff', 'signed-on')][string]$Step = 'all',
+    [ValidateSet('all', 'wheel', 'talk', 'secure', 'gone', 'killed', 'first', 'key', 'privacy', 'signoff', 'signed-on')][string]$Step = 'all',
     [switch]$Restart
 )
 . "$PSScriptRoot\desk.ps1" -Bin $Bin -Out $Out
@@ -244,6 +244,39 @@ function Test-Killed {
     [Sound]::SetMuted($microphone, $false)
 }
 
+# The key is down while Mixbar starts, and again as a keyboard repeats it; then somebody lets go of it, early or late. Whatever
+# Mixbar has heard of that, the microphone must not stay open, and the next press has to work.
+function Test-First {
+    Say '-- the key in the first second'
+    Set-Up 'f13'
+    foreach ($letGo in 60, 200, 500, 1200, 2500) {
+        $clock = [Diagnostics.Stopwatch]::StartNew()
+        $was = Is-Muted
+        $said = @()
+        [Desk]::Down($F13)
+        Start-Process "$Bin\mixbar.exe" -WorkingDirectory $env:USERPROFILE
+        $started = $clock.ElapsedMilliseconds
+        $next = 500
+        $down = $true
+        while ($clock.ElapsedMilliseconds -lt $started + $letGo + 1500) {
+            $at = $clock.ElapsedMilliseconds - $started
+            if ($down -and $at -ge $letGo) { [Desk]::Up($F13); $down = $false; $said += "let go $at" }
+            if ($down -and $at -ge $next) { [Desk]::Down($F13); $next = $at + 33 }
+            $now = Is-Muted
+            if ($now -ne $was) { $said += "$(if ($now) { 'muted' } else { 'open' }) $at"; $was = $now }
+            Start-Sleep -Milliseconds 2
+        }
+        Check "held from before the start, let go of after $letGo ms: muted" (Is-Muted) "ms after the start: $($said -join ', ')"
+        $null = Find-Mixbar
+        [Desk]::Down($F13)
+        Wait-Muted $false 'the next press opens it'
+        [Desk]::Up($F13)
+        Wait-Muted $true 'and letting go mutes it'
+        $null = Stop-Mixbar
+        Wait-Muted $false 'Mixbar has ended: it is open'
+    }
+}
+
 # The key for push to talk is chosen in the panel Settings, by pressing it.
 function Test-Key {
     Say '-- choosing the key'
@@ -343,6 +376,7 @@ try {
     if ($Step -in 'all', 'secure') { Test-Secure }
     if ($Step -in 'all', 'gone') { Test-Gone }
     if ($Step -in 'all', 'killed') { Test-Killed }
+    if ($Step -in 'all', 'first') { Test-First }
     if ($Step -in 'all', 'key') { Test-Key }
     if ($Step -in 'all', 'privacy') { Test-Privacy }
     $log = Read-Shared "$MixbarData\mixbar.log"
