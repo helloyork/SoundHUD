@@ -4,6 +4,8 @@
 //   sessions                     every session with its volume and mute, read without any of Mixbar's code
 //   sessions --programs          the same, as Mixbar groups it
 //   sessions --watch <seconds>   the same again each time something changes
+//   sessions --compare <seconds> whether what is told about each change comes to the same as reading everything anew,
+//                                which it does twice a second; let programs start and stop meanwhile
 //   sessions [--under <folder>] --mutes <seconds>  when each session is muted and unmuted, as Windows announces it, without
 //                                any of Mixbar's code: "<ms> pid <n> MUTED|heard", with the milliseconds of
 //                                QueryPerformanceCounter, which is the same clock for every process. First how all are
@@ -258,6 +260,55 @@ void Print(const audio::Listing& l) {
     }
     wprintf(L"%zu programs, %zu sessions\n", l.programs.size(), l.sessions.size());
     fflush(stdout);
+}
+
+// What a list says about each session but its peak, in an order of its own.
+std::vector<std::wstring> Told(const audio::Listing& l) {
+    std::vector<std::wstring> lines;
+    for (const audio::Session& s : l.sessions) {
+        wchar_t text[64];
+        swprintf_s(text, L"pid %u of %u  %ls  %.3f  %ls  ", s.pid, s.owner, s.muted ? L"MUTED" : L"-", s.volume, s.active ? L"playing" : L"-");
+        lines.push_back(text + s.name + L"  " + s.ownerPath + L"  " + s.instance);
+    }
+    std::sort(lines.begin(), lines.end());
+    return lines;
+}
+
+int Compare(int seconds) {
+    // Each has a thread of its own, and the second has nobody subscribed, so it reads everything each time.
+    const auto followed = audio::OpenSessions(), anew = audio::OpenSessions();
+    std::vector<std::wstring> told, read;
+    int changes = -1, compared = 0, wrong = 0;
+    const auto watch = followed->Subscribe([&](const audio::Listing& l) {
+        told = Told(l);
+        ++changes;
+    });
+    const auto same = [&] {
+        bool done = false;
+        anew->Read(nullptr, [&](const audio::Listing& l) {
+            read = Told(l);
+            done = true;
+        });
+        PumpUntil([&] { return done; }, 5000);
+        return done && read == told;
+    };
+    for (const double end = Ms() + seconds * 1000.0; Ms() < end; ++compared) {
+        PumpUntil([] { return false; }, 500);
+        // Something may just be changing, so what differs is looked at again.
+        bool is = same();
+        for (int i = 0; i < 5 && !is; ++i) {
+            PumpUntil([] { return false; }, 100);
+            is = same();
+        }
+        if (is) continue;
+        ++wrong;
+        for (const std::wstring& line : told)
+            if (!std::binary_search(read.begin(), read.end(), line)) wprintf(L"told:  %ls\n", line.c_str());
+        for (const std::wstring& line : read)
+            if (!std::binary_search(told.begin(), told.end(), line)) wprintf(L"there: %ls\n", line.c_str());
+    }
+    wprintf(L"%d changes told, compared %d times with %zu sessions, %d wrong\n", changes, compared, read.size(), wrong);
+    return wrong ? 1 : 0;
 }
 
 struct Usage {
@@ -590,6 +641,7 @@ int Main(std::vector<std::wstring> args) {
         PumpUntil([] { return false; }, n * 1000);
         return 0;
     }
+    if (args[0] == L"--compare" && n > 0) return Compare(n);
     if (args[0] == L"--mutes" && n > 0) return Mutes(n, under);
     if (args[0] == L"--cycles" && n > 0) return Cycles(n);
     if (args[0] == L"--describe" && n > 0) return Describe(n);

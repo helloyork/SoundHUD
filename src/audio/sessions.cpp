@@ -11,6 +11,7 @@
 #include <cwctype>
 #include <future>
 #include <mutex>
+#include <set>
 #include <utility>
 
 #include "core/log.h"
@@ -77,9 +78,12 @@ std::wstring ExecutableIn(const std::wstring& identifier) {
 
 enum Stale : unsigned {
     kValues = 1,    // a volume or a mute
-    kSessions = 2,  // which sessions there are, or which are playing
+    kSessions = 2,  // which sessions there are
     kDevices = 4,   // the devices, or the audio service itself
     kMutes = 8,     // whether a device is muted
+    // Programs start and stop all day, and listing every session takes some milliseconds. So what they do is told apart:
+    kStreams = 16,  // which of the sessions we have are playing, and whether one has ended
+    kCreated = 32,  // there is a new one, which has been announced
 };
 
 // Set from Windows' threads, read by ours. Shared, because Windows may let go of a listener late.
@@ -95,8 +99,7 @@ struct Signal {
         SetEvent(wake);
     }
 
-    // New sessions as Windows announces them, kept only while somebody cannot wait for them to turn up in
-    // the next list of all sessions.
+    // New sessions as Windows announces them, kept while we listen.
     void KeepAnnounced(bool keep) {
         std::vector<ComPtr<IAudioSessionControl>> dropped;  // let go of after the lock
         std::lock_guard<std::mutex> hold(lock_);
@@ -136,7 +139,7 @@ public:
     // IAudioSessionNotification
     IFACEMETHODIMP OnSessionCreated(IAudioSessionControl* session) override {
         signal_->Announce(session);
-        return Mark(kSessions);
+        return Mark(kCreated);
     }
 
     // IAudioSessionEvents
@@ -145,7 +148,7 @@ public:
     IFACEMETHODIMP OnSimpleVolumeChanged(float, BOOL, LPCGUID) override { return Mark(kValues); }
     IFACEMETHODIMP OnChannelVolumeChanged(DWORD, float*, DWORD, LPCGUID) override { return S_OK; }
     IFACEMETHODIMP OnGroupingParamChanged(LPCGUID, LPCGUID) override { return S_OK; }
-    IFACEMETHODIMP OnStateChanged(AudioSessionState) override { return Mark(kSessions); }
+    IFACEMETHODIMP OnStateChanged(AudioSessionState) override { return Mark(kStreams); }
     IFACEMETHODIMP OnSessionDisconnected(AudioSessionDisconnectReason reason) override {
         return Mark(reason == DisconnectReasonDeviceRemoval || reason == DisconnectReasonServerShutdown ? kDevices : kSessions);
     }
@@ -181,11 +184,13 @@ public:
     void Apply(const std::vector<Change>& changes);
     std::vector<Session> Sessions() const;
 
+    // Takes on the sessions that have been announced, without going through all the others. False if there is one whose
+    // device only a list of all of them can tell.
+    bool TakeAnnounced();
+
     // ---- for SubscribeLevels: reading the meters, between Meter(true) and Meter(false)
 
     void Meter(bool on);
-    // Takes on the sessions that have just been announced, without going through all the others.
-    void TakeAnnounced();
     // Reads the meters of the sessions that are playing. With `all` those of the others too: a stream has
     // started or stopped, and which one has not been found out yet.
     void ReadMeters(bool all);
@@ -221,9 +226,12 @@ private:
     static bool Begin(IAudioSessionControl* session, Held& h);
     bool Take(Held& h, const Device& d, RunningProcesses& processes);
     void ReadSessions();
+    void ReadStreams();
     void ListenToMute(Device& d);
     void ReadMutes();
     void Follow(Held& h, double at, float heard, bool running);
+    static bool Lives(const Held& h);
+    static bool ReadState(Held& h);
     static void ReadValues(Held& h);
     static void ReadPeak(Held& h);
     static void Identify(Session& s, RunningProcesses& processes);
@@ -235,6 +243,7 @@ private:
     ComPtr<Listener> listener_;
     std::vector<Device> open_;
     std::vector<Held> held_;
+    std::set<std::wstring> unplaced_;  // announced, by instance, and on none of our devices as far as its name says
     bool incomplete_ = false;
     uint32_t numbers_ = 0;
     bool metering_ = false;
@@ -251,6 +260,7 @@ void Mixer::Open(bool listen) {
     }
     if (listen) {
         // Everywhere below, listening starts before reading, so that no change falls in between.
+        signal_->KeepAnnounced(true);
         listener_ = Microsoft::WRL::Make<Listener>(signal_);
         devices_->RegisterEndpointNotificationCallback(listener_.Get());
     }
@@ -288,8 +298,10 @@ void Mixer::Close() {
             if (d.volume) d.volume->UnregisterControlChangeNotify(listener_.Get());
         }
         devices_->UnregisterEndpointNotificationCallback(listener_.Get());
+        signal_->KeepAnnounced(false);
     }
     open_.clear();
+    unplaced_.clear();
     listener_.Reset();
     devices_.Reset();
     incomplete_ = false;
@@ -305,8 +317,11 @@ void Mixer::ReadAgain(unsigned stale) {
     // a change of devices starts from nothing. It is rare.
     if (stale & kDevices) Open(Listening());
     else if (stale & kSessions) ReadSessions();
-    else if (stale & kValues)
-        for (Held& h : held_) ReadValues(h);
+    else {
+        if (stale & kStreams) ReadStreams();
+        if (stale & kValues)
+            for (Held& h : held_) ReadValues(h);
+    }
     if (stale & kMutes) ReadMutes();
 }
 
@@ -370,11 +385,8 @@ void Mixer::ReadSessions() {
             if (FAILED(sessions->GetSession(i, &control)) || !Begin(control.Get(), h)) continue;
 
             // Keep the object we have of a session we know: it is the one the listener hangs on.
-            const auto known = std::find_if(before.begin(), before.end(), [&](const Held& b) {
-                AudioSessionState now = AudioSessionStateExpired;
-                return b.control && b.info.instance == h.info.instance && SUCCEEDED(b.control->GetState(&now)) &&
-                       now != AudioSessionStateExpired;
-            });
+            const auto known = std::find_if(before.begin(), before.end(),
+                                            [&](const Held& b) { return b.info.instance == h.info.instance && Lives(b); });
             if (known != before.end()) {
                 h = std::move(*known);
                 before.erase(known);
@@ -386,12 +398,30 @@ void Mixer::ReadSessions() {
             h.deviceMuted = d.muted;
             // Again for the ones we know: a window may have opened since and changed whose helper it is.
             Identify(h.info, processes);
+            ReadState(h);
             ReadValues(h);
             ReadPeak(h);
             held_.push_back(std::move(h));
         }
     }
     for (Held& h : before) LetGo(h);
+}
+
+void Mixer::ReadStreams() {
+    RunningProcesses processes;
+    std::erase_if(held_, [&](Held& h) {
+        const bool was = h.info.active;
+        if (!ReadState(h)) {
+            LetGo(h);
+            return true;
+        }
+        // As in ReadSessions: a window may have opened since. Who is silent is looked at again when it plays.
+        if (h.info.active) Identify(h.info, processes);
+        if (h.info.active == was) return false;
+        ReadValues(h);
+        ReadPeak(h);
+        return false;
+    });
 }
 
 void Mixer::Identify(Session& s, RunningProcesses& processes) {
@@ -409,10 +439,21 @@ void Mixer::Identify(Session& s, RunningProcesses& processes) {
     s.name = s.ownerPath.empty() ? Tr(Str::ProcessNumber, s.owner) : FriendlyName(s.ownerPath);
 }
 
+bool Mixer::Lives(const Held& h) {
+    AudioSessionState state = AudioSessionStateExpired;
+    return h.control && SUCCEEDED(h.control->GetState(&state)) && state != AudioSessionStateExpired;
+}
+
+// False when it has ended.
+bool Mixer::ReadState(Held& h) {
+    AudioSessionState state = AudioSessionStateExpired;
+    if (FAILED(h.control->GetState(&state)) || state == AudioSessionStateExpired) return false;
+    h.info.active = state == AudioSessionStateActive;
+    return true;
+}
+
 void Mixer::ReadValues(Held& h) {
-    AudioSessionState state = AudioSessionStateInactive;
     BOOL muted = FALSE;
-    if (SUCCEEDED(h.control->GetState(&state))) h.info.active = state == AudioSessionStateActive;
     if (SUCCEEDED(h.volume->GetMute(&muted))) h.info.muted = muted != FALSE;
     h.volume->GetMasterVolume(&h.info.volume);
 }
@@ -442,7 +483,6 @@ void Mixer::Apply(const std::vector<Change>& changes) {
 void Mixer::Meter(bool on) {
     if (on == metering_) return;
     metering_ = on;
-    signal_->KeepAnnounced(on);
     if (on) {
         for (Device& d : open_) ListenToMute(d);
         for (Held& h : held_)
@@ -481,22 +521,31 @@ void Mixer::ReadMutes() {
     }
 }
 
-void Mixer::TakeAnnounced() {
-    if (!metering_) return;
+bool Mixer::TakeAnnounced() {
+    bool all = true;
     RunningProcesses processes;
     for (const ComPtr<IAudioSessionControl>& session : signal_->TakeAnnounced()) {
         Held h;
         if (!Begin(session.Get(), h)) continue;
-        if (std::any_of(held_.begin(), held_.end(), [&](const Held& k) { return k.info.instance == h.info.instance; })) continue;
+        // One that we have is announced again when we list them all. One that has ended can have the name of the next.
+        if (std::any_of(held_.begin(), held_.end(), [&](const Held& k) { return k.info.instance == h.info.instance && Lives(k); })) continue;
         // Nobody says which device it is on, but its name begins with the device's.
         const auto d = std::find_if(open_.begin(), open_.end(),
                                     [&](const Device& o) { return h.info.instance.rfind(o.id + L"|", 0) == 0; });
-        if (d == open_.end() || !Take(h, *d, processes)) continue;
+        if (d == open_.end()) {
+            // Once for each: the list may announce it again.
+            if (unplaced_.insert(h.info.instance).second) all = false;
+            continue;
+        }
+        if (!Take(h, *d, processes)) continue;
         h.deviceMuted = d->muted;
         Identify(h.info, processes);
+        ReadState(h);
         ReadValues(h);
+        ReadPeak(h);
         held_.push_back(std::move(h));
     }
+    return all;
 }
 
 void Mixer::ReadMeters(bool all) {
@@ -652,10 +701,9 @@ void Work(Shared& shared) {
         // Nobody tells us what changed since the last job. A change finds its session all the same.
         if (!listen && std::any_of(jobs.begin(), jobs.end(), [](const Job& j) { return !j.ticket || j.wait; })) stale |= kSessions;
         const bool open = !mixer.IsOpen() || listen != mixer.Listening();
-        if (!open && (stale & kSessions)) {
-            // Before going through all the sessions, which takes a while: a short sound may be over by then,
-            // and the program that made it gone.
-            mixer.TakeAnnounced();
+        if (!open && (stale & (kSessions | kStreams | kCreated))) {
+            // Before anything else that takes a while: a short sound may be over by then, and the program that made it gone.
+            if (!mixer.TakeAnnounced()) stale |= kSessions;
             mixer.ReadMeters(true);
         }
         if (open) mixer.Open(listen);
