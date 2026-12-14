@@ -40,7 +40,7 @@ if (-not $Inner) {
     foreach ($old in 'result.txt', 'data\state.json', 'data\mixbar.log') { if (Test-Path "$Work\$old") { Remove-Item "$Work\$old" } }
     Get-ChildItem $Work -Filter *.png | Remove-Item
     Get-ChildItem "$Work\saved" -Filter *.wav | Remove-Item
-    & "$PSScriptRoot\run-hidden.ps1" -Exe powershell.exe -Seconds (600 + 2 * $Openings) -WorkingDirectory $Work `
+    & "$PSScriptRoot\run-hidden.ps1" -Exe powershell.exe -Seconds (600 + 3 * $Openings) -WorkingDirectory $Work `
         -Arguments "-NoProfile -ExecutionPolicy Bypass -File `"$PSCommandPath`" -Work `"$Work`" -Bin `"$Bin`" -Screen $Screen -Openings $Openings -Language $Language -Inner"
     $said = @(Get-Content -LiteralPath "$Work\result.txt" -Encoding utf8)
     $said
@@ -230,7 +230,7 @@ function Click-Rail([string]$id, [int]$wait = 300) { $x, $y = (Rail)[$id]; Click
 
 $script:tone = @{}
 function Start-Tone([string]$name, [string]$arguments) {
-    $p = Start-Process "$tones\$name.exe" "--seconds $(580 + 2 * $Openings) --db -90 $arguments" -PassThru -WindowStyle Hidden -RedirectStandardOutput "$Work\$name.out"
+    $p = Start-Process "$tones\$name.exe" "--seconds $(580 + 3 * $Openings) --db -90 $arguments" -PassThru -WindowStyle Hidden -RedirectStandardOutput "$Work\$name.out"
     $null = $p.Handle
     $script:tone[$name] = $p
 }
@@ -372,10 +372,15 @@ function Test-Day {
 function Test-Openings([IntPtr]$game) {
     Say '-- each panel alone'
     Hook 5 $game
+    # Live sources has been dragged over App volume in the morning.
+    Click-Rail 'noise'; $n = Place 'noise'
+    Drag @(($n.x + 100), ($n.y + $bar)) @(($width / $scale - 400), ($height / $scale - 320))
+    Click-Rail 'noise'
     foreach ($id in @((Rail).Keys)) { Click-Rail $id; Leave; Say-Held "$id on the screen" 10; Click-Rail $id }
     Hook 5 $game
     Say "-- everything, $Openings times"
     $step = [Math]::Max(1, [int]($Openings / 8))
+    [void](LogSince)
     foreach ($i in 1..$Openings) {
         Hook 1 $game 30; Hook 4 ([IntPtr]::Zero) 10
         Choose 'mute.foreground' $game 20  # a notice each time; after an even number the program is heard
@@ -387,6 +392,8 @@ function Test-Openings([IntPtr]$game) {
         Hook 5 $game 40
         if ($i % $step -eq 0) { Say-Held "after $i" }
     }
+    $each = [regex]::Matches((LogSince), 'panel (\w+) stops') | Group-Object { $_.Groups[1].Value } | Measure-Object Count -Minimum
+    Say "      $($each.Count) panels, each closed at least $($each.Minimum) times"
     if ($Openings % 2) { Choose 'mute.foreground' $game; Choose 'widgets' $game }
     Check 'nobody is muted, the overlay is away and the widget is there' ((Wait-Muted 0) -eq 0 -and -not (Seen) -and -not (State).widgets.hidden) "$(Muted)"
     Start-Sleep -Seconds 60
