@@ -71,7 +71,14 @@ function Get-All {
 # Which microphone is the default one, for the console, for multimedia and for calls: "112" when calls use the second.
 function Get-Roles { -join ([Sound]::InputDefaults() | ForEach-Object { if ($_ -eq $microphone) { '1' } elseif ($_ -eq $second) { '2' } else { '?' } }) }
 $with = { param($open, $roles = '111') if ($microphone) { ", microphone $(if ($open) { 'open' } else { 'muted' })$(if ($second) { ", input $roles" })" } }
-function Wait-All([string]$wanted, [string]$what, [int]$ms = 5000) { $null = Wait-For { (Get-All) -eq $wanted } $ms; $now = Get-All; Check $what ($now -eq $wanted) $now }
+function Wait-All([string]$wanted, [string]$what, [int]$ms = 5000) {
+    $null = Wait-For { (Get-All) -eq $wanted } $ms
+    $now = Get-All
+    Check $what ($now -eq $wanted) $now
+    if ($now -eq $wanted) { return }
+    Note "wanted: $wanted"
+    foreach ($row in & "$Bin\sessions.exe" --under $Tones) { Note "session: $($row.Trim())" }  # on every device
+}
 function Reset-All {
     [Sound]::SetDefault($here)
     Start-Sleep -Milliseconds 700
