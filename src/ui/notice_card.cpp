@@ -22,22 +22,58 @@ constexpr float kAboveTaskbar = 48;
 constexpr float kRise = 12;  // how far below its place it starts
 constexpr float kHeight = 48;
 constexpr float kMaxWidth = 480;
-constexpr float kGlyphSize = 20;
+constexpr float kPaddingLeft = 12, kPaddingRight = 18, kGaps = 12;
+constexpr float kGlyphSize = 20, kGlyphMargin = 2;
 constexpr float kBetween = 10;  // the title and the text
 constexpr float kLowHeight = 36, kLowWidth = 360;  // of what stays
 
 }  // namespace
 
+// How wide the title may be where both have this much room: it is cut short first, but not below half of it.
+static float TitleWidth(float room, float title, float text) {
+    return std::min(title, std::max(room - (text > 0 ? kBetween + text : 0), text > 0 ? room / 2 : room));
+}
+
+std::wstring FitNames(const std::wstring& text, const std::vector<std::wstring>& names, const std::function<bool(const std::wstring&)>& fits) {
+    if (names.empty() || fits(text)) return text;
+    const auto cut = [&](size_t length) {
+        std::wstring out = text;
+        size_t from = 0;
+        for (const std::wstring& name : names) {
+            const size_t at = out.find(name, from);
+            if (name.empty() || at == std::wstring::npos) continue;
+            std::wstring less = name;
+            if (length < name.size()) {
+                size_t end = length;
+                if (end && IS_HIGH_SURROGATE(name[end - 1])) --end;
+                while (end && name[end - 1] == L' ') --end;
+                less = name.substr(0, end) + L"\x2026";
+            }
+            out.replace(at, name.size(), less);
+            from = at + less.size();
+        }
+        return out;
+    };
+    // The most that fits. Not less than a few letters: then the end of it all is cut off as ever.
+    size_t least = 4, most = std::ranges::max(names, {}, &std::wstring::size).size();
+    while (least < most) {
+        const size_t middle = (least + most + 1) / 2;
+        if (fits(cut(middle))) least = middle;
+        else most = middle - 1;
+    }
+    return cut(least);
+}
+
 NoticeView::NoticeView() : Card(theme::kBody, theme::kRadiusPanel, theme::kNoticeShadow) {
     SetHeight(kHeight);
     SetMaxWidth(kMaxWidth);
-    auto& row = Add<Row>(12.0f);
-    row.SetPadding({12, 0, 18, 0});
+    auto& row = Add<Row>(kGaps);
+    row.SetPadding({kPaddingLeft, 0, kPaddingRight, 0});
     row.SetGrow(1);
     icon_ = &row.Add<Picture>();
     icon_->SetSize(kPicture, kPicture);
     glyph_ = &row.Add<Icon>(L'\0', kGlyphSize);
-    glyph_->SetMargin({2, 0, 0, 0});  // it is as far from the side as from the top
+    glyph_->SetMargin({kGlyphMargin, 0, 0, 0});  // it is as far from the side as from the top
     words_ = &row.Add<Words>();
     words_->SetGrow(1);
     bar_ = &row.Add<Bar>();
@@ -57,7 +93,12 @@ void NoticeView::Set(const Notice& n) {
     glyph_->SetIconText(n.iconText);
     glyph_->SetColor(off ? theme::kOff : n.tone == Notice::Tone::Quiet ? theme::kTextDim : theme::kText);
     words_->title->SetText(n.title);
-    words_->text->SetText(n.text);
+    const auto width = [](const std::wstring& text, TextStyle style) { return text.empty() ? 0 : std::ceil(TextBlock(text, style).Measure(kUnbounded).w); };
+    const float room = kMaxWidth - kPaddingLeft - kPaddingRight - (icon ? kPicture : kGlyphSize + kGlyphMargin) - kGaps, title = width(n.title, TextStyle::Strong);
+    words_->text->SetText(FitNames(n.text, n.names, [&](const std::wstring& text) {
+        const float w = width(text, TextStyle::Body);
+        return TitleWidth(room, title, w) + kBetween + w <= room;
+    }));
     words_->text->SetVisible(!n.text.empty());
     words_->text->SetColor(off ? theme::kOff : theme::kTextDim);
     bar_->SetVisible(n.level.has_value());
@@ -94,8 +135,7 @@ Size NoticeView::Words::OnMeasure(Size available) {
 
 void NoticeView::Words::OnLayout() {
     const Size size = GetSize(), a = title->Measure({kUnbounded, size.h}), b = text->Measure({kUnbounded, size.h});
-    const float rest = text->Visible() ? kBetween + b.w : 0;
-    const float width = std::min(a.w, std::max(size.w - rest, text->Visible() ? size.w / 2 : size.w));
+    const float width = TitleWidth(size.w, a.w, text->Visible() ? b.w : 0);
     title->Arrange({0, (size.h - a.h) / 2, width, a.h});
     if (text->Visible()) text->Arrange({width + kBetween, (size.h - b.h) / 2, std::max(0.0f, size.w - width - kBetween), b.h});
 }

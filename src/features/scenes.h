@@ -124,7 +124,7 @@ private:
     void Open();
     void End();
     void Next();
-    void Say(const std::wstring& text, ui::Notice::Tone tone);
+    void Say(const std::wstring& text, ui::Notice::Tone tone, std::vector<std::wstring> names = {});
     // Sets the volumes of devices and goes on once that is done.
     void SetVolumes(std::vector<SoundChange> changes, std::function<void()> then);
 

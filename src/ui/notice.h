@@ -9,6 +9,7 @@
 #include <functional>
 #include <optional>
 #include <string>
+#include <vector>
 
 #include "core/tr.h"
 
@@ -28,6 +29,8 @@ struct Notice {
     Tone tone = Tone::Plain;
     HWND window = nullptr;   // shown on this window's monitor; null for the cursor's
     std::wstring iconText;   // a letter or two in place of the glyph (Solo's S); empty for the glyph
+    // Names that are in `text`. Where there is no room for all of it they are cut short, and what is said about them stays.
+    std::vector<std::wstring> names;
 
     // How loud something is now, in percent: a bar with the number behind it, in place of `text`. `most` is how loud it can
     // get; 100 when there is no limit. With Tone::Off it is muted. Shown again and again while a key is held, as one notice

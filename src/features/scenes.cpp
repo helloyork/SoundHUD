@@ -240,7 +240,9 @@ void Scenes::Switched() {
     if (plan.mute && !*plan.mute && !parts_.microphone.microphone->TalkKey()) text = And(text, Tr(Str::MicrophoneUnmutedInSentence));
     for (const std::wstring& name : going_->failed) text = And(text, Tr(Str::CouldNotSwitchToInSentence, name));
     for (const std::wstring& name : plan.away) text = And(text, Tr(Str::DisconnectedInSentence, name));
-    Say(text, Notice::Tone::Plain);
+    std::vector<std::wstring> names = going_->failed;
+    names.insert(names.end(), plan.away.begin(), plan.away.end());
+    Say(text, Notice::Tone::Plain, std::move(names));
     if (plan.mute.value_or(false)) parts_.microphone.microphone->SayIfNot(true, *going_->microphone, going_->window);
     SetApps();
 }
@@ -328,8 +330,13 @@ void Scenes::Next() {
     for (const std::function<void()>& then : std::exchange(whenStill_, {})) WhenStill(then);
 }
 
-void Scenes::Say(const std::wstring& text, Notice::Tone tone) {
-    services_.notices.Show({.title = going_->about.Label(), .text = text, .glyph = going_->about.Glyph(), .tone = tone, .window = going_->window});
+void Scenes::Say(const std::wstring& text, Notice::Tone tone, std::vector<std::wstring> names) {
+    services_.notices.Show({.title = going_->about.Label(),
+                            .text = text,
+                            .glyph = going_->about.Glyph(),
+                            .tone = tone,
+                            .window = going_->window,
+                            .names = std::move(names)});
 }
 
 void Scenes::SetVolumes(std::vector<SoundChange> changes, std::function<void()> then) {

@@ -60,6 +60,9 @@ private:
     Label* percent_;
 };
 
+// `text`, with the names that are in it, in this order, cut short as far as it takes to fit.
+std::wstring FitNames(const std::wstring& text, const std::vector<std::wstring>& names, const std::function<bool(const std::wstring&)>& fits);
+
 // "0:45", "12:05", "1:02:33". Whole seconds that have passed.
 std::wstring RunningTime(double seconds);
 

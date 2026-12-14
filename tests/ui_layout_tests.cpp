@@ -273,3 +273,14 @@ TEST(UiNoticeStaysAsLongAsItTakesToRead) {
     const float longest = NoticeCard::Hold({kNames[2], kNames[3]});
     CHECK(longest >= device && longest < 3);
 }
+
+// What is said about a name in a notice is not cut off because the name is long.
+TEST(NamesInANoticeGiveWayToWhatIsSaidAboutThem) {
+    const auto upTo = [](size_t length) { return [length](const std::wstring& text) { return text.size() <= length; }; };
+    const std::wstring text = L"On, A rather long name of a device gone, couldn't switch to Short";
+    const std::vector<std::wstring> names{L"A rather long name of a device", L"Short"};
+    CHECK(FitNames(text, names, upTo(100)) == text);
+    CHECK(FitNames(text, names, upTo(text.size() - 10)) == L"On, A rather long name\x2026 gone, couldn't switch to Short");
+    CHECK(FitNames(text, names, upTo(10)) == L"On, A ra\x2026 gone, couldn't switch to Shor\x2026");  // and the rest is cut off as ever
+    CHECK(FitNames(text, {}, upTo(10)) == text);
+}
