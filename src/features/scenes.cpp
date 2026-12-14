@@ -63,6 +63,10 @@ struct Scenes::Going {
 Scenes::Scenes(Services& services, Parts parts)
     : services_(services), parts_(std::move(parts)),
       silenced_([solo = parts_.solo](const audio::Session& s) { return solo->Silenced(s); }) {
+    // Who is to be heard again may have waited for the end of Solo. That changes no session where everybody was muted anyway.
+    soloWatch_ = parts_.solo->Watch(Alive([this] {
+        if (listening_ && !parts_.solo->On()) ReadSessions();
+    }));
     Load();
 }
 
@@ -485,7 +489,8 @@ void Scenes::OnSessions(const Listing& list) {
 bool Scenes::Act(const Listing& list) {
     std::vector<audio::Change> changes =
         apps_.Look(list.sessions, silenced_,
-                   {.output = DefaultsIn(going_ ? going_->now.outputs : outputs_).device, .now = Now(), .startsAt = parts_.startsAt, .moving = going_ ? &going_->moving : nullptr});
+                   {.output = DefaultsIn(going_ ? going_->now.outputs : outputs_).device, .now = Now(), .startsAt = parts_.startsAt, .moving = going_ ? &going_->moving : nullptr,
+                    .solo = parts_.solo->On()});
     if (!Write()) {
         Log(L"scenes: %zu apps are left as they are, because state.json could not be written", changes.size());
         apps_.TakeBack();
@@ -682,7 +687,7 @@ void Scenes::Tell() {
 void Scenes::Close() {
     if (std::exchange(closed_, true)) return;
     alive_.reset();
-    outputWatch_.reset(), inputWatch_.reset(), microphoneWatch_.reset(), hearing_.reset(), listening_.reset();
+    outputWatch_.reset(), inputWatch_.reset(), microphoneWatch_.reset(), soloWatch_.reset(), hearing_.reset(), listening_.reset();
     if (!going_) return;
     Log(L"scenes: Mixbar exits while %ls", going_->to ? L"a scene comes on" : L"a scene goes");
     going_->timeout.reset();
@@ -695,7 +700,7 @@ void Scenes::Close() {
         devices_.Raised(*now);
         Write();
     } else {
-     Log(L"scenes: the audio service does not answer; the device gets its volume at the next start");
+        Log(L"scenes: the audio service does not answer; the device gets its volume at the next start");
     }
 }
 

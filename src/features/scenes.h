@@ -179,7 +179,7 @@ private:
     std::vector<std::function<void()>> whenStill_;
 
     audio::OutputList outputs_;
-    std::shared_ptr<void> hearing_, outputWatch_, inputWatch_, microphoneWatch_;
+    std::shared_ptr<void> hearing_, outputWatch_, inputWatch_, microphoneWatch_, soloWatch_;
     bool heard_ = false;  // sounds_ is of now
     DeviceSounds sounds_;
     uint64_t asked_ = 0;  // the ticket of the last change of a device

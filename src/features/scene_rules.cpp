@@ -23,9 +23,10 @@ constexpr float kNoticed = 0.004f;  // for devices: a change that is somebody's 
 
 bool Same(float a, float b) { return std::fabs(a - b) < 0.002f; }
 bool Same(bool a, bool b) { return a == b; }
+// Also while it is to be as before already, but may still be what the scene before has made of it.
 template <class T>
 bool Owed(const std::optional<Held<T>>& held) {
-    return held && !held->theirs && !Same(held->before, held->set);
+    return held && !held->theirs && (!Same(held->before, held->set) || (held->last && !Same(held->before, *held->last)));
 }
 bool SameLevel(float a, float b) { return std::fabs(a - b) < kNoticed; }
 
@@ -709,6 +710,8 @@ void SceneApps::Want(const std::optional<std::vector<SoundScene::App>>& apps) {
         if (r.volume && r.volume->theirs) r.volume.reset();
         if (r.muted && r.muted->theirs) r.muted.reset();
     }
+    // What the scene has left as it was is nothing to give back.
+    if (!on_) std::erase_if(records_, [](const Record& r) { return !Owed(r.volume) && !Owed(r.muted); });
     first_ = true;
     loaded_ = false;
 }
@@ -865,7 +868,6 @@ std::vector<Change> SceneApps::Look(const std::vector<Session>& sessions, const 
         if (!isNew) at->second = at->second && muted;
     }
 
-    const bool anybody = std::any_of(sessions.begin(), sessions.end(), [&](const Session& s) { return s.muted && silenced(s); });
     std::vector<std::pair<int, Change>> changes;
     for (const Session& s : sessions) {
         const std::wstring key = KeyOf(s);
@@ -907,7 +909,6 @@ std::vector<Change> SceneApps::Look(const std::vector<Session>& sessions, const 
                                                            back, loaded_, mayUndo, appears, there.undone, there.tries})) {
             if (!volume && r->volume && r->volume->wished) forGood_.insert(s.instance);
             changes.emplace_back(Turn({.volume = to}, s.volume), Change{s.instance, {}, to});
-
         }
 
         const bool forAWhile = s.muted && silenced(s);
@@ -916,7 +917,7 @@ std::vector<Change> SceneApps::Look(const std::vector<Session>& sessions, const 
         if (app && app->muted) muted = *app->muted || (MutedBySomebody(s, silenced) && !silent[key]);
         if (const std::optional<bool> to = Decide<bool>({r->muted, there.muted, MutedBySomebody(s, silenced), muted, startMuted, {}, theirs.muted,
                                                          back, loaded_, mayUndo, false, there.undone, there.triesToMute})) {
-            if (*to ? forAWhile : anybody) {
+            if (*to ? forAWhile : around.solo) {
                 there.muted.reset();  // asked for again with each list, until it can be done
                 there.triesToMute = 0;
             } else {

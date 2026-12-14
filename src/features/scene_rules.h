@@ -247,14 +247,16 @@ public:
         // the scene.
         std::function<std::optional<float>(const audio::Session&)> startsAt;
         const std::set<DWORD>* moving = nullptr;  // processes that go along to another device just now: they do not start
+        bool solo = false;                        // Solo is on
     };
     // These are there already. Whatever else comes is new.
     void Known(const std::vector<audio::Session>& sessions);
     // What to change now, in an order in which nothing is louder in between than before and after. The records are complete
     // when it returns: store them, then carry the changes out.
     //
-    // As long as Mixbar keeps programs silent for a while, nobody is unmuted here: it may be one of those that are to be
-    // silent. And one that is muted already cannot be muted by a scene as well, so that waits for the end of it too.
+    // As long as Solo is on, nobody is unmuted here: it may be one of those that are to be silent, and they may all be muted
+    // anyway. And one that Mixbar keeps silent for a while cannot be muted by a scene as well, so that waits for the end of
+    // it too.
     std::vector<audio::Change> Look(const std::vector<audio::Session>& sessions, const Silenced& silenced, const Around& around);
     // Those among the changes of the last Look that give back what somebody has wanted before he wanted something else. The
     // rules of Mixbar that keep the volumes of programs have to be told that it counts again.

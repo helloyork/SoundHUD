@@ -65,6 +65,42 @@ TEST(WhatASceneHasMutedStaysSilentAsLongAsSoloIsOn) {
     CHECK(Same(before, b.at.Now()) && b.OwesNothing() && b.at.sessions->Subscribers() == 0);
 }
 
+// Another scene comes under Solo and goes again, before anybody could be unmuted for it.
+TEST(WhatTheSceneBeforeHasMutedComesBackAfterSolo) {
+    for (const wchar_t* whom : {kGame, kChat}) {
+        Bench b;
+        const Moment before = b.at.Now();
+        b.Go(L"quiet");
+        b.at.solo->Start(whom, kWindow);
+        b.at.Run();
+        b.Go(L"party");
+        b.Off();
+        CHECK(b.Of(3).muted && !b.OwesNothing());
+        b.at.solo->End(kWindow);
+        b.at.Run();
+        CHECK(Same(before, b.at.Now()) && b.OwesNothing() && b.at.sessions->Subscribers() == 0);
+    }
+}
+
+// Somebody has muted them all but one, so Solo for that one has nothing to mute. They are to be silent all the same.
+TEST(ASceneUnmutesNobodyBesideSolo) {
+    Bench b;
+    b.SetMuted(2, true);
+    b.SetMuted(3, true);
+    const Moment before = b.at.Now();
+    b.at.solo->Start(kGame, kWindow);
+    b.at.Run();
+    b.at.noting = true;
+    b.Go(L"party");
+    CHECK(b.Of(2).muted && b.Of(3).muted && Near(b.Of(2).volume, 1.0f));
+    for (const Moment& m : b.at.moments) CHECK(m.Loudness(kMusic) == 0 && m.Loudness(kChat) == 0);
+    b.at.solo->End(kWindow);
+    b.at.Run();
+    CHECK(!b.Of(2).muted && !b.Of(3).muted);  // as the scene has it
+    b.Off();
+    CHECK(Same(before, b.at.Now()) && b.OwesNothing());
+}
+
 // Mixbar is killed at any moment: Solo ends then, and the scene does not.
 TEST(KilledWhileASceneComesUnderSolo) {
     for (const wchar_t* to : {L"quiet", L""}) {
@@ -415,6 +451,17 @@ TEST(TheLastSceneAskedForWins) {
 }
 
 // ---------------------------------------------------------------- nothing while nothing is on
+
+// A scene that finds everything as it has it.
+TEST(ASceneThatChangesNothingLeavesNothingBehind) {
+    Bench b;
+    b.SetVolume(2, 0.2f);
+    b.SetVolume(3, 0.4f);
+    b.SetMuted(3, true);
+    b.Go(L"quiet");
+    b.Off();
+    CHECK(b.OwesNothing() && b.at.sessions->Subscribers() == 0);
+}
 
 TEST(WithoutASceneNothingIsListenedTo) {
     Bench b;
