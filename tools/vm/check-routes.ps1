@@ -8,6 +8,9 @@
 param([Parameter(Mandatory)][string]$Bin, [Parameter(Mandatory)][string]$Out, [ValidateSet('all', 'restart', 'restarted')][string]$Step = 'all')
 . "$PSScriptRoot\desk.ps1" -Bin $Bin -Out $Out
 $Kept = 'HKCU:\Software\Microsoft\Multimedia\Audio\DefaultEndpoint'
+# Windows 11 starts every program on the device it has been given. Windows 10 keeps the device and names it when it is asked, but
+# starts a program like tone.exe on the default one, also when its own Settings gave the device.
+$StartsThere = [Environment]::OSVersion.Version.Build -ge 22000
 try {
     $devices = @(& "$Bin\probe.exe" outputs | Select-Object -Skip 1 | ForEach-Object { ($_ -split ' \| ')[-1].Trim() })
     Note "$([Environment]::OSVersion.Version), $env:USERNAME"
@@ -46,7 +49,8 @@ try {
     function Get-Both { "music $(Get-Where $music.Id), chat $(Get-Where $chat.Id)" }
     function Wait-Both([string]$wanted, [string]$what) { $null = Wait-For { (Get-Both) -eq $wanted } 5000; $now = Get-Both; Check $what ($now -eq $wanted) $now }
     if ($Step -eq 'restarted') {
-        Wait-Both "music $there, chat $here" 'after a restart of the machine music still goes to its device'
+        if ($StartsThere) { Wait-Both "music $there, chat $here" 'after a restart of the machine music still goes to its device' }
+        else { Start-Sleep -Seconds 2; Note "after a restart of the machine, on Windows 10: $(Get-Both)" }
         Check-Kept "music: 000_000 $there, 001_000 $there" 'and Windows keeps it'
         $null = Show-Overlay
         Look 'routes-restarted' 'the button of music in the accent color, with the icon of its device' @(100, 60, 760, 800)
@@ -82,7 +86,8 @@ try {
     # ---- it lasts
     $second = Start-Tone 'music' '--seconds 900 --hz 520'
     $null = Wait-For { (Get-Where $second.Id) -eq $there } 5000
-    Check 'a new process of music goes there too' ((Get-Where $second.Id) -eq $there) (Get-Where $second.Id)
+    if ($StartsThere) { Check 'a new process of music goes there too' ((Get-Where $second.Id) -eq $there) (Get-Where $second.Id) }
+    else { Note "a new process of music, on Windows 10: $(Get-Where $second.Id)" }
     Check 'Mixbar ends' (Stop-Mixbar) ''
     Start-Sleep -Milliseconds 500
     Wait-Both "music $there, chat $here" 'and music stays there'
