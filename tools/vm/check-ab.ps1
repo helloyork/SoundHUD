@@ -39,6 +39,8 @@ try {
         Check 'the hotkey is there' ($started -match 'A/B on Win\+Shift\+B') $started
         $game = Start-Program 'game' '--hz 700 --at 1100,200 --title Game'
         Wait-Both $none 'both can be heard'
+        # Before the panel opens: its strip would push the others aside under the mouse.
+        Check 'and the game too' (Wait-For { (Get-Session $game.Id) -eq '1.000' } 15000) (Get-Session $game.Id)
 
         # ---- the panel at 100,60. The strips, 78 apart, are game, chat and music. The button is below that of Solo, and
         # only there while the pointer is on the strip. The letters are on the title bar.
