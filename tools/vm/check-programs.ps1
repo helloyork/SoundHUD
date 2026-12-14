@@ -83,7 +83,7 @@ try {
     Check 'Mixbar was killed, and the others are still muted' ((Get-All) -match 'music 1.000 MUTED') (Get-All)
     Start-Mixbar
     Wait-All $before 'started again, it gives the sound back'
-    Check 'and says so in the log' ((Read-Shared "$MixbarData\mixbar.log") -match 'still to be unmuted from an earlier run') ''
+    Check 'and says so in the log' ((Read-Shared "$MixbarData\mixbar.log") -match 'still to be put back from an earlier run') ''
 
     # ---- a program in front that has no sound
     $quiet = Start-Program 'quiet' '--at 1100,500 --title Quiet'
