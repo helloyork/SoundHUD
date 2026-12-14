@@ -428,8 +428,8 @@ void TellStories(bool byHand) {
     int wrong = 0;
     for (unsigned seed = first; seed < first + count && wrong < 3; ++seed) {
         const Story story = Invent(seed, byHand);
-        const std::string first = WhatIsWrong(story);
-        if (first.empty()) continue;
+        const std::string atFirst = WhatIsWrong(story);
+        if (atFirst.empty()) continue;
         ++wrong;
         CHECK(!"everything is as before");
         const Story least = Shortest(story);
@@ -439,7 +439,7 @@ void TellStories(bool byHand) {
         std::string told;
         const std::string wrongs = WhatIsWrong(least, &told);
         std::printf("    after each\n%s    in the end\n%s", told.c_str(), wrongs.c_str());
-        if (wrongs.empty()) std::printf("    not every time, though: the first time it was\n%s", first.c_str());
+        if (wrongs.empty()) std::printf("    not every time, though: the first time it was\n%s", atFirst.c_str());
     }
 }
 
