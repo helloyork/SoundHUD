@@ -138,8 +138,9 @@ try {
     Check-Sound 'after others had the device for themselves:'
 
     $null = Hide-Overlay
-    # 0x8889000A: the replay buffer says that somebody has the device for himself, which is so.
-    $bad = @((Get-NewLog) -split "`n" | Where-Object { $_ -match 'fail|could not|cannot|0x8' -and $_ -notmatch 'not recording \(0x8889000A\)' })
+    # What the replay buffer says is so: 0x8889000A, somebody has the device for himself; 0x88890004, it was gone for a moment,
+    # as on Windows 11 whenever its format changes. That it goes on recording has been checked after each change.
+    $bad = @((Get-NewLog) -split "`n" | Where-Object { $_ -match 'fail|could not|cannot|0x8' -and $_ -notmatch 'not recording \(0x888900(0A|04)\)' })
     Check 'nothing in the log is a failure' (-not $bad) ($bad -join ' / ')
     Check 'Mixbar is still the same process' ((Get-Process mixbar).Id -eq $mixbar.Id) ''
 } catch {
