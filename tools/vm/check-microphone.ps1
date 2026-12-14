@@ -181,8 +181,14 @@ try {
         $null = $p.WaitForExit(60000)
         $said = Read-Shared "$Out\listening.txt"
         Check 'and it said so each time' ($said -match '(?s)running.*no microphone.*running.*no output.*running')
-        Note 'the tool counts the pulses that were lost meanwhile as wrong, which is right'
         Say-Said 'listening'
+        # The tool calls every pulse wrong that did not come out, also those for which there was no output. What else it calls
+        # wrong counts; a break that is there "going in" as well is one of the virtual cable.
+        $lines = @($said -split "`r?`n")
+        $off = @($lines | Where-Object { $_ -match '^\s*(\d+) ms\s+no output' } | ForEach-Object { [int]($_.Trim() -split ' ')[0] })[0]
+        $on = @($lines | Where-Object { $_ -match '^\s*(\d+) ms\s+running' } | ForEach-Object { [int]($_.Trim() -split ' ')[0] } | Where-Object { $_ -gt $off })[0]
+        $bad = @($lines | Where-Object { $_ -match 'WRONG' -and -not ($_ -match 'the pulse at (\d+) ms did not come out' -and [int]$Matches[1] -gt $off - 1200 -and [int]$Matches[1] -lt $on + 1200) })
+        Check "every pulse came out, but for those between $off and $on ms, always as late and without a click" (-not $bad.Count) ($bad -join ' / ')
     }
     Do-Part 'service' {
         Start-Voice 60
