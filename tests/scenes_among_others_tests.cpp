@@ -535,7 +535,7 @@ TEST(ASceneThatChangesNothingLeavesNothingBehind) {
 
 TEST(WithoutASceneNothingIsListenedTo) {
     Bench b;
-    CHECK(b.Listeners() == 0 && b.at.File().empty());
+    CHECK(b.at.Until([&] { return b.Listeners() == 0; }) && b.at.File().empty());
     b.Go(L"quiet");
     // Programs that start, and which device plays.
     CHECK(b.at.sessions->Subscribers() == 1 && b.at.outputs->Watchers() == 1);

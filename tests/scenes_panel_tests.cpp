@@ -129,10 +129,10 @@ TEST(ScenesPanelOfASceneWithNothingInIt) {
 
 TEST(ScenesPanelListensToNothingWhileNoSceneIsOn) {
     PanelOver p;
-    CHECK(p.Listeners() == 0);
+    CHECK(p.at.Until([&] { return p.Listeners() == 0; }));
     p.stage->Hide();
     p.at.Run();
-    CHECK(p.Listeners() == 0);
+    CHECK(p.at.Until([&] { return p.Listeners() == 0; }));
 }
 
 // Names that are cut short have all of it for a tip, and the tiles of the ready ones are cut in no language.

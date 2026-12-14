@@ -230,7 +230,7 @@ private:
         at.Run(seconds);
         const auto known = std::make_shared<bool>(false);
         at.microphone.microphone->WhenKnown([known] { *known = true; });
-        LookUntil([&] { return *known; });
+        at.Until([&] { return *known; });
         at.Run(0.05);
     }
 

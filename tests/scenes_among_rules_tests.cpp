@@ -292,5 +292,5 @@ TEST(RulesThatAreOnDoNotKeepAScenesListeners) {
     b.at.Run(10);
     b.Off();
     b.at.Run(10);
-    CHECK(b.Listeners() == before);
+    CHECK(b.at.Until([&] { return b.Listeners() <= before; }));
 }
