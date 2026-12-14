@@ -270,6 +270,11 @@ void Microphone::GiveBack(std::function<void(MicOutcome)> done) {
     Act([&] { mute_->GiveBack(std::move(done)); });
 }
 
+void Microphone::GiveBackRest() {
+    if (closed_ || talk_.Key() || mute_->Hold().stage != MicHold::Stage::Broken) return;
+    Act([&] { mute_->GiveBack(); });
+}
+
 void Microphone::Toggle(HWND window) {
     WhenKnown([this, window] {
         const State now = Now();
@@ -299,19 +304,18 @@ void Microphone::SetTalkKey(uint32_t key) {
     WriteTalkKey(services_.settings, key);
     Log(L"microphone: push to talk with %ls", key ? Fmt(L"key 0x%02X", key).c_str() : L"no key");
     const bool was = talk_.Key() != 0;
-    talk_.SetKey(key);  // one that is held ends there
-    if (key && !was) {
-        byHand_ = mute_->Hold().stage == MicHold::Stage::Muted;
-        Begin();
-    } else if (!key) {
-        if (!std::exchange(byHand_, false))
-            Act([&] {
-                mute_->GiveBack([this](MicOutcome outcome) {
-                    if (outcome != MicOutcome::NoMicrophone) SayIfNot(false, outcome, nullptr);
-                });
+    // One change for those who watch: in between it would look as if somebody had muted it.
+    Act([&] {
+        talk_.SetKey(key);  // one that is held ends there
+        if (key && !was) {
+            byHand_ = mute_->Hold().stage == MicHold::Stage::Muted;
+            Begin();
+        } else if (!key && !std::exchange(byHand_, false)) {
+            mute_->GiveBack([this](MicOutcome outcome) {
+                if (outcome != MicOutcome::NoMicrophone) SayIfNot(false, outcome, nullptr);
             });
-    }
-    Tell();
+        }
+    });
     Settle();
 }
 

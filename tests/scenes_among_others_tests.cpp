@@ -372,6 +372,23 @@ TEST(AMicrophoneMutedByHandStaysMuted) {
     CHECK(!b.at.mics->Muted(L"headset"));
 }
 
+// A program, or Windows, opens the one it needs. The other one is open again after the scene, as it was; unless somebody has
+// muted them since.
+TEST(AMicrophoneOpenedElsewhereUnderASceneLeavesNoOtherMuted) {
+    for (const bool mutedSince : {false, true}) {
+        Bench b;
+        b.Go(L"night");
+        CHECK(b.at.mics->Muted(L"headset") && b.at.mics->Muted(L"desk"));
+        b.at.mics->ByHand(L"headset", false);
+        b.at.Run();
+        CHECK(!b.at.mics->Muted(L"headset") && b.at.mics->Muted(L"desk"));
+        if (mutedSince) b.MuteMicrophone(true);
+        b.Off();
+        CHECK(b.at.mics->Muted(L"headset") == mutedSince && b.at.mics->Muted(L"desk") == mutedSince);
+        CHECK(b.OwesNothing() && (b.at.File().find("\"stage\"") != std::string::npos) == mutedSince);
+    }
+}
+
 // Only a scene that somebody has told to opens a microphone that was muted, and it says so.
 TEST(ASceneThatOpensTheMicrophoneSaysSo) {
     Bench b;
@@ -398,6 +415,25 @@ TEST(WhoMutesTheMicrophoneWhileASceneHasItOpenWins) {
     CHECK(b.at.mics->Muted(L"headset"));
     b.Off();
     CHECK(b.at.mics->Muted(L"headset"));
+}
+
+// Push to talk is switched off under such a scene, with the key held: that is nobody's mute.
+TEST(TheEndOfPushToTalkIsNoMuteForAScene) {
+    Bench b;
+    b.at.mics->ByHand(L"headset", true);
+    b.at.mics->ByHand(L"desk", true);
+    b.Go(L"party");
+    CHECK(!b.at.mics->Muted(L"headset"));
+    b.at.microphone.microphone->SetTalkKey(VK_RCONTROL);
+    b.at.Run();
+    b.keyboard.Press(VK_RCONTROL);
+    b.at.Run();
+    CHECK(b.at.microphone.microphone->Now() == Microphone::State::Talking);
+    b.at.microphone.microphone->SetTalkKey(0);
+    b.at.Run();
+    CHECK(!b.at.mics->Muted(L"headset"));
+    b.Off();
+    CHECK(b.at.mics->Muted(L"headset") && b.at.mics->Muted(L"desk"));
 }
 
 TEST(PushToTalkGoesOnAfterAScene) {

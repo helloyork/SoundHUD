@@ -80,6 +80,9 @@ public:
     // Takes back a mute for whoever has asked for it by SetMuted(true) and wants everything as it was before. A device that
     // somebody had muted earlier stays muted, also the default one, which SetMuted(false) would open.
     void GiveBack(std::function<void(audio::MicOutcome)> done = {});
+    // The same for whoever has asked for a mute that is over, because somebody else has opened one of the devices: the others
+    // are open again as well. Nothing while a mute is on, or a key for push to talk is to mute them all again.
+    void GiveBackRest();
     // Whichever of the two it is not, and says what came of it on the monitor of `window`.
     void Toggle(HWND window);
     // Says that it is muted; or why nothing could be muted or opened, if that is so.

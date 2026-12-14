@@ -474,6 +474,8 @@ SceneDevices::Plan SceneDevices::Turn(const SoundScene* to, const Present& now, 
     } else if (microphone_ && !microphone_->theirs && microphone_->before != now.muted.value_or(!microphone_->before)) {
         plan.mute = microphone_->before;
         plan.asBefore = true;
+    } else if (microphone_ && microphone_->theirs && microphone_->set && !microphone_->before) {
+        plan.rest = true;
     }
     return plan;
 }
@@ -527,6 +529,8 @@ void SceneDevices::LookAtInputs(const audio::InputList& devices, double now) { L
 // want it opened one day because a scene goes.
 void SceneDevices::LookAtMicrophone(std::optional<bool> muted) {
     if (!microphone_ || !muted) return;
+    // Opened by somebody, and then muted by somebody: nothing of it is the scene's any more.
+    if (microphone_->theirs && *muted == microphone_->set) return microphone_.reset();
     Arrive(*microphone_, *muted, std::equal_to<bool>());
     if (*muted != microphone_->set) microphone_->theirs = true;
 }

@@ -159,6 +159,7 @@ public:
         // In this order. The volumes that go down, the defaults, then the volumes that go up.
         std::optional<bool> mute;  // true: first of all. False: last of all
         bool asBefore = false;     // the mute is taken back, rather than the microphone opened
+        bool rest = false;         // somebody has opened one of those that a scene has muted: the others are to be open too
         std::vector<SoundChange> down, up;
         std::optional<Defaults> output, input;
         // The output device is at no volume from `down` until `up`.

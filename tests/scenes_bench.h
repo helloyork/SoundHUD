@@ -12,6 +12,7 @@
 
 #include "check.h"
 #include "core/language.h"
+#include "fake_keyboard.h"
 #include "scenes_at.h"
 
 inline const HWND kWindow = reinterpret_cast<HWND>(0x1234);
@@ -39,7 +40,8 @@ struct Bench {
     mixbar::Store settings, state;
     FakeNotices notices;
     SeenShell shell;
-    mixbar::Services services{settings, state, notices, shell};
+    FakeKeyboard keyboard;
+    mixbar::Services services{.settings = settings, .state = state, .notices = notices, .shell = shell, .keys = keyboard.keys};
     ScenesAt at{services, state};
     const mixbar::SpeakingIn english{mixbar::Language::English};
 

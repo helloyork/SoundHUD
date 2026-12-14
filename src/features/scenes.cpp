@@ -291,6 +291,7 @@ void Scenes::Raise() {
 
 void Scenes::Open() {
     const SceneDevices::Plan& plan = going_->plan;
+    if (plan.rest) parts_.microphone.microphone->GiveBackRest();
     if (plan.mute.value_or(true)) return End();
     const auto done = Alive([this](audio::MicOutcome outcome) {
         going_->microphone = outcome;
