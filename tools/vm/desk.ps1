@@ -38,11 +38,22 @@ function Check([string]$what, $ok, [string]$saw = '') {
     if (-not $ok) { $script:wrong++ }
     Say ("{0} {1,-5} {2}{3}" -f (Get-Date -Format HH:mm:ss.fff), $(if ($ok) { 'ok' } else { 'WRONG' }), $what, $(if ($saw) { "   [$saw]" }))
 }
+function Refuse([string]$why) { Check "this cannot run here: $why" $false; Say "$script:wrong wrong"; throw $why }
 function Note([string]$what) { Say ("{0} note  {1}" -f (Get-Date -Format HH:mm:ss.fff), $what) }
 # A picture for somebody to look at, and what it has to show. $part is x, y, width, height; all of it without.
 function Look([string]$name, [string]$shows, [int[]]$part = @(0, 0, 0, 0)) {
     [Desk]::Shot("$Out\$name.png", $part[0], $part[1], $part[2], $part[3])
     Say ("{0} look  {1}.png: {2}" -f (Get-Date -Format HH:mm:ss.fff), $name, $shows)
+}
+# The same when a notice with this text is on the screen: the log says when it came.
+function Look-WhenSaid([string]$name, [string]$said, [string]$shows, [int[]]$part = @(0, 0, 0, 0)) {
+    $there = Wait-For {
+        $last = @((Read-Shared "$MixbarData\mixbar.log") -split "`r?`n" | Where-Object { $_ -match '  notice: ' })[-1]
+        $last -match $said -and ((Get-Date) - [datetime]$last.Substring(0, 23)).TotalSeconds -lt 3
+    } 5000
+    if (-not $there) { Note "there was no notice with '$said'" }
+    Start-Sleep -Milliseconds 350
+    Look $name $shows $part
 }
 function Wait-For([scriptblock]$what, [int]$ms = 4000) {
     $clock = [Diagnostics.Stopwatch]::StartNew()
@@ -190,6 +201,29 @@ function Get-Session([int[]]$ids) {
     $rows = @(& "$Bin\sessions.exe" | Where-Object { $_ -match 'pid (\d+) ' -and $ids -contains [int]$Matches[1] })
     if (-not $rows) { return 'gone' }
     ($rows | ForEach-Object { [regex]::Match($_, 'volume (\S+)').Groups[1].Value + $(if ($_ -match 'MUTED') { ' MUTED' }) } | Sort-Object -Unique) -join ' / '
+}
+
+# A UAC prompt. Always from a program that is not elevated: one that is does not have to ask. Whether it came.
+function Show-Prompt {
+    $line = '-NoProfile -WindowStyle Hidden -Command "Start-Process cmd.exe /c -Verb RunAs"'
+    if ($Elevated) { $null = Start-AsUser "$PSHOME\powershell.exe" $line } else { Start-Process powershell.exe $line -WindowStyle Hidden }
+    Wait-For { Get-Process consent -ErrorAction SilentlyContinue } 15000
+}
+# What somebody outside has to do (outside.ps1): uac, an answer to the prompt, or locked, signing in again. Whether it is done.
+function Wait-Outside([string]$what, [int]$seconds = 120) {
+    $name = @{ uac = 'consent'; locked = 'LogonUI' }[$what]
+    [IO.File]::WriteAllText("$Out\$what.txt", 'let go of the keys there first')
+    $done = Wait-For { -not (Get-Process $name -ErrorAction SilentlyContinue) } ($seconds * 1000)
+    Remove-Item "$Out\$what.txt" -ErrorAction SilentlyContinue
+    Start-Sleep -Milliseconds 1500
+    $done
+}
+
+# The end of the session: signs out, or restarts the machine.
+function Leave-Session([switch]$Restart) {
+    if ($Restart) { shutdown /r /t 0 } else { shutdown /l }
+    Start-Sleep -Seconds 90
+    throw 'the session did not end'
 }
 
 # ---- what needs an administrator is asked of admin.ps1

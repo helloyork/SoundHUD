@@ -5,6 +5,10 @@
 // Windows remembers the device by the executable (for a package, by its app id) in the user's registry. So all processes
 // of it have the same one, those that run and those that will. But it is asked and told about processes, and it
 // answers only for those that have used sound.
+//
+// Seen on 26200: a new process starts on that device. On 19045 it depends on the program: one that plays with the MediaPlayer
+// of WinRT or of WPF does, one that opens the default device itself starts on the default one, also when Windows' own
+// Settings chose the device. A process that plays already goes over if it follows changes of the device, on both.
 #pragma once
 
 #include <windows.h>

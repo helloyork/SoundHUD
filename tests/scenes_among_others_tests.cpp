@@ -539,7 +539,7 @@ TEST(WithoutASceneNothingIsListenedTo) {
     b.Go(L"quiet");
     // Programs that start, and which device plays.
     CHECK(b.at.sessions->Subscribers() == 1 && b.at.outputs->Watchers() == 1);
-    CHECK(LookUntil([&] { return b.Listeners() == 2; }));
+    CHECK(b.at.Until([&] { return b.Listeners() == 2; }));
     b.Go(L"night");
     CHECK(b.at.sessions->Subscribers() == 1 && b.at.outputs->Watchers() == 1 && b.at.inputs->Watchers() == 1);
     CHECK(b.at.system->Watchers() == 0 && b.at.system->Alarms() == 0 && b.at.mics->Registered() > 0);
@@ -547,7 +547,7 @@ TEST(WithoutASceneNothingIsListenedTo) {
     b.at.Run(30);
     CHECK(b.at.sessions->applies == applies && b.at.sessions->reads == reads && b.at.system->rings == rings);
     b.Off();
-    CHECK(LookUntil([&] { return b.Listeners() == 0; }));
+    CHECK(b.at.Until([&] { return b.Listeners() == 0; }));
     CHECK(b.at.File().find("\"last\": \"night\"") != std::string::npos);
 }
 
@@ -558,7 +558,7 @@ TEST(ASceneIsMadeOfTheMoment) {
     int told = 0;
     const auto watch = b.scenes().Watch([&] { ++told; });
     b.scenes().Add(Icon(L"game"));
-    b.at.Run();
+    CHECK(b.at.Until([&] { return b.scenes().Find(L"game").has_value(); }));
     CHECK(told == 1);
     const std::vector<SoundScene> all = b.scenes().All();
     CHECK(all.size() == 4 && all[3].id == L"game" && all[3].Label() == L"Game");
@@ -571,8 +571,7 @@ TEST(ASceneIsMadeOfTheMoment) {
     b.SetVolume(2, 0.4f);
     b.at.SwitchOutput(L"headphones");
     b.scenes().Update(L"game");
-    b.at.Run();
-    CHECK(WordsFor(*b.scenes().Find(L"game")) == L"WH-1000XM5 80%, WH-1000XM5, 3 apps");
+    CHECK(b.at.Until([&] { return WordsFor(*b.scenes().Find(L"game")) == L"WH-1000XM5 80%, WH-1000XM5, 3 apps"; }));
     // Everything is the scene's now, and goes back with it.
     b.Off();
     CHECK(b.at.Output() == L"speakers" && Near(b.Of(2).volume, 0.9f));
@@ -584,11 +583,11 @@ TEST(TheMicrophoneIsInASceneOnlyWhenItIsMutedOrAskedFor) {
     b.MuteMicrophone(true);
     b.scenes().Add(Icon(L"movie"));
     b.at.Run();
-    CHECK(LookUntil([&] { return b.scenes().Find(L"movie").has_value(); }) && b.scenes().Find(L"movie")->muted == true);
+    CHECK(b.at.Until([&] { return b.scenes().Find(L"movie").has_value(); }) && b.scenes().Find(L"movie")->muted == true);
     b.MuteMicrophone(false);
     b.scenes().AddPart(L"quiet", ScenePart::Microphone);
     b.at.Run();
-    CHECK(LookUntil([&] { return b.scenes().Find(L"quiet")->muted.has_value(); }) && b.scenes().Find(L"quiet")->muted == false);
+    CHECK(b.at.Until([&] { return b.scenes().Find(L"quiet")->muted.has_value(); }) && b.scenes().Find(L"quiet")->muted == false);
     CHECK(json::Dump(b.settings.Root()).find("\"microphone\": \"open\"") != std::string::npos);
 }
 

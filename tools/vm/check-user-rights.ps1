@@ -166,6 +166,8 @@ function Do-Case([string]$name, [string]$what, [scriptblock]$arrange, [scriptblo
 }
 function Set-UserFolder([string]$name, [string]$path) { Set-ItemProperty $Folders $name $path -Type ExpandString; Note "$name is $path" }
 
+# Part of the level of what is recorded from a device is how loud the device is.
+[Sound]::SetVolume([Sound]::Defaults()[0], 1); [Sound]::SetMuted([Sound]::Defaults()[0], $false)
 try {
     Check 'this check runs elevated' $Elevated ([Desk]::Elevation($PID))
     $explorer = @(Get-Process explorer -ErrorAction SilentlyContinue)[0]

@@ -1,5 +1,5 @@
-# Pictures of everything Mixbar draws, on the real screen: the wheel, a notice, the overlay with each panel, at 100 % and at
-# 150 %, with programs that make a sound and a player. With -Two also what it does with a second monitor to the right of the
+# Pictures of everything Mixbar draws, on the real screen: the wheel, a notice, the widgets, the overlay with each panel, at
+# 100 % and at 150 %, with programs that make a sound and a player. With -Two also what it does with a second monitor to the right of the
 # first. For a virtual machine with a screen of 1920x1080 (see desk.ps1). To be looked at; little is checked here.
 #
 #   look.ps1 -Bin <programs> -Out <folder> [-Two]
@@ -16,11 +16,33 @@ function Get-Place([int]$width) {
     $at = (ConvertFrom-Json (Read-Shared "$MixbarData\state.json")).overlay.places | Where-Object { $_.width -eq $width } | ForEach-Object { $_.panels } | Where-Object { $_.id -eq 'output' }
     if ($at) { "$($at.x),$($at.y)" }
 }
-function Open-With([string[]]$open, [hashtable]$places, [int]$dpi, [int[]]$waveform = @()) {
+# With one widget of each kind, $widgets from the upper left corner of the waveform on.
+function Open-With([string[]]$open, [hashtable]$places, [int]$dpi, [int[]]$widgets = @()) {
     $null = Stop-Mixbar
-    Set-Panels $open $places 1920 1080 $dpi $waveform
+    Set-Panels $open $places 1920 1080 $dpi
+    if ($widgets) {
+        $k = $dpi / 96
+        $x, $y = $widgets[0, 1]
+        $state = Read-Shared "$MixbarData\state.json" | ConvertFrom-Json
+        $sizes = [ordered]@{ waveform = 360, 96; countdown = 216, 72; microphone = 136, 48 }
+        $all = @(); $at = @(); $n = 0
+        foreach ($type in $sizes.Keys) {
+            $n++
+            $w, $h = $sizes[$type] | ForEach-Object { [int]($_ * $k) }
+            $all += @{ id = $n; type = $type; settings = $(if ($type -eq 'microphone') { @{ show = 'always' } } else { @{} }) }
+            $at += @{ id = $n; monitor = 0; x = $x; y = $y; w = $w; h = $h }
+            $x += $w + 24
+        }
+        $state | Add-Member widgets @{ hidden = $false; all = $all; arrangements = @(@{ monitors = @(@{ x = 0; y = 0; width = 1920; height = 1080; dpi = $dpi }); places = $at }) }
+        [IO.File]::WriteAllText("$MixbarData\state.json", ($state | ConvertTo-Json -Depth 9))
+    }
+    $device = [Sound]::Defaults()[0]
+    $scenes = @(foreach ($icon in 'meeting', 'game', 'music', 'movie', 'night', 'work', 'streaming') { @{ id = $icon; icon = $icon; volume = @{ device = $device; name = 'this'; percent = 40 } } })
+    $sectors = @($mine) + @('none') * (8 - @($mine).Count)
+    [IO.File]::WriteAllText("$MixbarData\settings.json", (@{ scenes = $scenes; rules = @{ volumeLimits = @{ $device = 70 }; newAppVolume = 40 } } + $(if ($mine) { @{ wheel = @{ sectors = $sectors } } } else { @{} }) | ConvertTo-Json -Depth 8))
     Start-Mixbar
 }
+$mine = @()  # the sectors of the wheel, where they are not those it has at first
 try {
     Note "scaling $([Desk]::SetScale(0, 0))"
     $ding = Start-Tone 'ding' '--seconds 600 --hz 880 --on 400 --off 3000 --db -55'
@@ -34,10 +56,12 @@ try {
             $k = $percent / 100
             $p = { param($x, $y, $w, $h) @($x, $y, [int]($w * $k), [int]($h * $k)) }
             $sets = @(if ($percent -eq 100) {
-                , @('all', @{ volume = & $p 100 40 560 430; output = & $p 680 40 344 290; media = & $p 1044 40 360 290; who = & $p 1424 40 440 420; noise = & $p 100 490 380 340; replay = & $p 500 490 380 340; widgets = & $p 900 350 340 231; timers = & $p 1424 490 360 268 })
+                @('all', @{ volume = & $p 100 40 560 430; output = & $p 680 40 344 290; media = & $p 1044 40 360 290; who = & $p 1424 40 440 420; noise = & $p 100 490 380 340; replay = & $p 500 490 380 340; widgets = & $p 900 350 340 231; timers = & $p 1424 490 360 268 }),
+                @('new', @{ mic = & $p 120 40 340 232; scenes = & $p 490 40 344 274; rules = & $p 860 40 380 290; settings = & $p 1270 40 380 280; timers = & $p 120 360 360 268 })
             } else {
                 @('control', @{ volume = & $p 150 20 560 430; output = & $p 1010 20 344 290; media = & $p 150 640 360 250; widgets = & $p 1010 406 340 231 }),
-                @('listen', @{ who = & $p 150 20 440 420; noise = & $p 830 20 340 420; replay = & $p 1360 20 360 420; timers = & $p 150 660 360 268 })
+                @('listen', @{ who = & $p 150 20 440 420; noise = & $p 830 20 340 420; replay = & $p 1360 20 360 420; timers = & $p 150 660 360 268 }),
+                @('new', @{ mic = & $p 150 20 340 232; scenes = & $p 690 20 344 274; rules = & $p 1230 20 380 290; settings = & $p 150 450 380 280 })
             })
             foreach ($set in $sets) {
                 Open-With @($set[1].Keys) $set[1] ([int](96 * $k)) (& $p 760 840 360 96)
@@ -52,13 +76,24 @@ try {
             [Desk]::MoveTo(960, 520)
             Hold-Wheel
             Steer 6
-            Look "look-$percent-wheel" "the wheel at $percent %, the overlay's sector chosen" @(560, 140, 800, 760)
+            Look "look-$percent-wheel" "the wheel at $percent %, the sector to the left chosen" @(560, 140, 800, 760)
             [Desk]::Tap($VK.Esc); Release-Wheel; Start-Sleep -Milliseconds 400
+            Look "look-$percent-widgets" "the widgets at $percent %, beside each other" @(0, 740, 1920, 340)
             Use-Sector 3
             Start-Sleep -Milliseconds 400
             Look "look-$percent-notice" "a notice at $percent %"
             Use-Sector 3
             Start-Sleep -Milliseconds 2500
+            # The sectors that are not on the wheel at first, and what is said when each is chosen.
+            $mine = 'mute.timed', 'sleep.timer', 'scene', 'scene.night', 'mic.test', 'memo', 'input', 'overlay'
+            Open-With @() @{ timers = & $p 100 40 360 268 } ([int](96 * $k)) (& $p 480 840 360 96)
+            Hold-Wheel; Look "look-$percent-wheel-others" "the wheel at $percent %: Timed mute, Sleep timer, Scene, Night, Test mic, Voice memo, Input, Overlay" @(560, 140, 800, 760); [Desk]::Tap($VK.Esc); Release-Wheel; Start-Sleep -Milliseconds 400
+            foreach ($n in 0, 1, 3) {
+                Use-Sector $n; Start-Sleep -Milliseconds 500
+                Look "look-$percent-notice-$($mine[$n])" "what is said at $percent % when $($mine[$n]) is chosen, and the countdown"
+                Use-Sector $n; Start-Sleep -Milliseconds 2500
+            }
+            $mine = @()
         }
         Note "scaling $([Desk]::SetScale(0, 100))"
     } else {

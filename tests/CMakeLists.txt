@@ -6,4 +6,5 @@ target_sources(mixbar_tests PRIVATE ${PROJECT_SOURCE_DIR}/src/app/actions.cpp ${
     ${PROJECT_SOURCE_DIR}/src/app/keys.cpp ${PROJECT_SOURCE_DIR}/src/app/words.cpp)
 target_link_libraries(mixbar_tests PRIVATE wheel mixbar_core mixbar_audio mixbar_ui mixbar_overlay mixbar_features)
 target_link_libraries(mixbar_tests PRIVATE mixbar_widgets mixbar_setup shell32 dwrite d2d1)
+target_compile_definitions(mixbar_tests PRIVATE MIXBAR_SOURCE=L"${PROJECT_SOURCE_DIR}/src")  # looked through for signs
 add_test(NAME mixbar_tests COMMAND mixbar_tests)

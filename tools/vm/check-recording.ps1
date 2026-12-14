@@ -49,7 +49,7 @@ try {
     [Sound]::SetDefault($all[0])
     foreach ($id in $all) { [Sound]::SetVolume($id, 1) }
     Set-Panels @('who', 'noise', 'replay', 'output', 'volume') $places
-    Remove-Item "$MixbarData\mixbar.log" -ErrorAction SilentlyContinue
+    Remove-Item "$MixbarData\settings.json", "$MixbarData\mixbar.log" -ErrorAction SilentlyContinue
     Start-Mixbar
     Start-Sleep -Milliseconds 1500
 

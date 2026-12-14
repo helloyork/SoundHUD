@@ -1,25 +1,25 @@
 # The rules that change what is the user's, on real devices: the volume limit, the notice of the volume keys, the pause when
 # headphones are unplugged and the sounds of notifications. For a virtual machine with two outputs or more (see desk.ps1),
 # and with admin.ps1 running there. What is loud, muted and playing is read without any of Mixbar's code. The rules for the
-# volumes of apps are checked by tools\check-rules.ps1, on any computer.
+# volumes of apps are checked by tools\check-rules.ps1, on any computer; what the Settings app makes of the sounds of
+# notifications, by check-settings.ps1.
 #
 #   check-rules.ps1 -Bin <programs> -Out <folder>                 about four minutes; results in <folder>\result.txt
 #   check-rules.ps1 -Bin <programs> -Out <folder> -Step limit     one part of it: limit, keys, unplug or sounds
-#   check-rules.ps1 -Bin <programs> -Out <folder> -Step watch     writes down for five minutes what changes in the registry
-#                                                                 below Notifications; meanwhile somebody switches "Play a
-#                                                                 sound when a notification arrives" of one app in
-#                                                                 Settings off, and on again
 #   check-rules.ps1 -Bin <programs> -Out <folder> -Step sleep     a player plays on headphones; then let the machine sleep
 #   check-rules.ps1 -Bin <programs> -Out <folder> -Step woken     and wake it: it must still play
 #
-# Mixbar runs with --change-sound, or it would refuse to touch a device (src\core\reach.h).
+# Mixbar runs as a user starts it, without arguments. The sound of notifications is a quiet one of this script's while they
+# are checked: the machine is heard in the room of its host.
 # ASCII only: Windows PowerShell reads a file without a byte order mark in the code page of the machine.
 param(
     [Parameter(Mandatory)][string]$Bin,
     [Parameter(Mandatory)][string]$Out,
-    [ValidateSet('all', 'limit', 'keys', 'unplug', 'sounds', 'watch', 'sleep', 'woken')][string]$Step = 'all'
+    [ValidateSet('all', 'limit', 'keys', 'unplug', 'sounds', 'sleep', 'woken')][string]$Step = 'all'
 )
 . "$PSScriptRoot\desk.ps1" -Bin $Bin -Out $Out
+. "$PSScriptRoot\notifications.ps1"
+. "$PSScriptRoot\settings.ps1"
 $VK.Up = 0xAF; $VK.Down = 0xAE; $VK.Mute = 0xAD
 Add-Type -TypeDefinition @'
 using System;
@@ -42,7 +42,7 @@ public static class Hang {
 }
 '@
 
-function Start-Ruled { Start-Mixbar '--change-sound' }
+function Start-Ruled { Start-Mixbar }
 # The rules that are on, as settings.json has them, and the panel where it can be seen.
 function Set-Up([hashtable]$rules) {
     $null = Stop-Mixbar
@@ -86,30 +86,37 @@ function Test-Limit {
     Look 'rules-limit' 'the panel: a limit of 50 percent beside an icon of the device' $screen
     $null = Hide-Overlay
 
+    # Before somebody insists: after that the limit waits for up to ten seconds of calm.
+    foreach ($i in 1..4) {
+        Note "restart-audio: $(Ask-Admin 'restart-audio')"
+        Start-Sleep -Seconds 3
+        [Sound]::SetVolume($here, 0.9)
+        Wait-Level 50 'the audio service has been restarted: the limit still holds' 2000
+    }
+    Note "off: $(Ask-Admin "off $here")"; Start-Sleep -Seconds 1
+    Note "on: $(Ask-Admin "on $here")"; Start-Sleep -Seconds 2
+    [Sound]::SetVolume($here, 0.9)
+    Wait-Level 50 'the device was away and is back: the limit still holds' 2000
+
     # Somebody who insists: a hundred times a second, for eight seconds.
     $null = Get-NewLog
     $mixbar.Refresh(); $cpu = $mixbar.TotalProcessorTime.TotalMilliseconds
-    $clock = [Diagnostics.Stopwatch]::StartNew(); $turns = 0; $was = $false
+    $clock = [Diagnostics.Stopwatch]::StartNew(); $turns = 0; $was = $false; $said = ''; $asked = 0
     while ($clock.ElapsedMilliseconds -lt 8000) {
         [Sound]::SetVolume($here, 0.9)
         Start-Sleep -Milliseconds 10
         $down = [Sound]::Volume($here) -lt 0.6
         if ($down -ne $was) { $turns++; $was = $down }
-        if ($turns -and $clock.ElapsedMilliseconds -gt 5000 -and -not $seen) { $seen = $true; Look 'rules-insists' 'a notice: Volume limit, Keeps being turned up' $bottom }
+        if ($said -notmatch 'Keeps being' -and $clock.ElapsedMilliseconds -gt $asked) {
+            $said += Get-NewLog; $asked = $clock.ElapsedMilliseconds + 200
+            if ($said -match 'Keeps being') { Look-WhenSaid 'rules-insists' 'Keeps being turned up' 'a notice: Volume limit, Keeps being turned up' $bottom }
+        }
     }
     $mixbar.Refresh(); $cpu = $mixbar.TotalProcessorTime.TotalMilliseconds - $cpu
     Check 'against somebody who insists it costs next to nothing' ($cpu -lt 400) "$($cpu.ToString('0')) ms of CPU in 8 s; the volume went up or down $turns times"
-    Check 'and it says so' ((Get-NewLog) -match 'keeps turning') ''
+    Check 'and it says so' ($said -match 'keeps turning') ''
     Wait-Level 50 'when they stop, the limit holds again' 12000
 
-    Note "restart-audio: $(Ask-Admin 'restart-audio')"
-    Start-Sleep -Seconds 4
-    [Sound]::SetVolume($here, 0.9)
-    Wait-Level 50 'the audio service has been restarted: the limit still holds' 5000
-    Note "off: $(Ask-Admin "off $here")"; Start-Sleep -Seconds 1
-    Note "on: $(Ask-Admin "on $here")"; Start-Sleep -Seconds 2
-    [Sound]::SetVolume($here, 0.9)
-    Wait-Level 50 'the device was away and is back: the limit still holds' 5000
     Check 'Mixbar ends' (Stop-Mixbar)
     Check 'and the volume stays at the limit' ((Level) -eq 50) "$(Level)%"
     [Sound]::SetVolume($here, 0.9); Start-Sleep -Milliseconds 500
@@ -211,29 +218,13 @@ function Test-Unplug {
     Note "form: $(Ask-Admin "form $here $was")"
 }
 
-# ---- notifications, from Windows PowerShell: it is in Start, so it may send them
-
-$Sender = '{1AC14E77-02E7-4E5D-B744-2EB1AE5198B7}\WindowsPowerShell\v1.0\powershell.exe'
-$SenderKey = "Software\Microsoft\Windows\CurrentVersion\Notifications\Settings\$($Sender -replace '\\', '/')"  # as Windows names it
-function Send-Notification([string]$text) {
-    $null = [Windows.UI.Notifications.ToastNotificationManager, Windows.UI.Notifications, ContentType = WindowsRuntime]
-    $null = [Windows.Data.Xml.Dom.XmlDocument, Windows.Data.Xml.Dom, ContentType = WindowsRuntime]
-    $xml = New-Object Windows.Data.Xml.Dom.XmlDocument
-    $xml.LoadXml("<toast><visual><binding template=`"ToastGeneric`"><text>$text</text></binding></visual></toast>")
-    [Windows.UI.Notifications.ToastNotificationManager]::CreateToastNotifier($Sender).Show((New-Object Windows.UI.Notifications.ToastNotification $xml))
-}
-# How loud the device is in the three seconds after one is sent.
-function Hear-Notification([string]$text) { Send-Notification $text; $peak = [Sound]::Peak([Sound]::Defaults()[0], 3000); Start-Sleep -Seconds 4; $peak }
-# Opened by its name: the provider of the shell takes the slashes for a path.
-function Get-SoundFile {
-    $key = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey($SenderKey)
-    if (-not $key) { return 'no key' }
-    try { if ($key.GetValueNames() -contains 'SoundFile') { "'$($key.GetValue('SoundFile'))'" } else { 'none' } } finally { $key.Close() }
-}
 function Test-Sounds {
     Say '-- sounds of notifications'
     Set-Up @{}
-    [Sound]::SetVolume([Sound]::Defaults()[0], 0.5); [Sound]::SetMuted([Sound]::Defaults()[0], $false)
+    if (-not (Test-Kept)) { Check 'Windows can keep what is set for a sender' $false 'not in this session: sign in again, then -Step sounds'; return }
+    Allow-Notifications
+    Use-QuietSound
+    [Sound]::SetVolume([Sound]::Defaults()[0], 1); [Sound]::SetMuted([Sound]::Defaults()[0], $false)
     $null = Hear-Notification 'The first one'  # from now on Windows knows the sender
     $loud = Hear-Notification 'With a sound'
     Check 'a notification makes a sound' ($loud -gt 0.001) "peak $($loud.ToString('0.0000')); if there is none, see whether notifications or their sounds are off altogether"
@@ -249,44 +240,21 @@ function Test-Sounds {
     Check 'PowerShell is in the list' ([bool]$name) $name
     Note (& "$Bin\rules.exe" --sound $name off | Select-Object -First 1)
     $quiet = Hear-Notification 'Without a sound'
-    Check 'switched off, the next one is silent' ($quiet -lt 0.0005 -and (Get-SoundFile) -eq "''") "peak $($quiet.ToString('0.0000')), SoundFile $(Get-SoundFile)"
+    Check 'switched off, the next one is silent' ($loud -gt 0.001 -and $quiet -lt 0.0005 -and (Get-SoundFile) -eq "''") "peak $($quiet.ToString('0.0000')), SoundFile $(Get-SoundFile)"
     Start-Process 'ms-settings:notifications'
     Start-Sleep -Seconds 5
     Look 'sounds-settings' 'Settings: open Windows PowerShell in the list. "Play a sound when a notification arrives" has to be off'
+    Get-Process SystemSettings -ErrorAction SilentlyContinue | Stop-Process -Force  # or it stays in front and gets the keys of what comes next
     Note (& "$Bin\rules.exe" --sound $name on | Select-Object -First 1)
     $loud = Hear-Notification 'With a sound again'
     Check 'switched on, the next one makes a sound' ($loud -gt 0.001 -and (Get-SoundFile) -eq 'none') "peak $($loud.ToString('0.0000')), SoundFile $(Get-SoundFile)"
+    Use-NoSound
     Check 'Mixbar ends' (Stop-Mixbar)
 }
-function Watch-Registry {
-    $read = {
-        $all = @{}
-        $look = {
-            param($key, $name)
-            foreach ($v in $key.GetValueNames()) { $all["$name\$v"] = "$($key.GetValueKind($v)) '$($key.GetValue($v))'" }
-            foreach ($sub in $key.GetSubKeyNames()) { $next = $key.OpenSubKey($sub); if ($next) { & $look $next "$name\$sub"; $next.Close() } }
-        }
-        $root = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey('Software\Microsoft\Windows\CurrentVersion\Notifications')
-        & $look $root ''
-        $root.Close()
-        $all
-    }
-    $before = & $read
-    Note "watching $($before.Count) values: switch the sound of one app off in Settings, wait a little, and on again"
-    $until = (Get-Date).AddMinutes(5)
-    while ((Get-Date) -lt $until) {
-        Start-Sleep -Milliseconds 500
-        $now = & $read
-        foreach ($k in $now.Keys) { if ($before[$k] -ne $now[$k]) { Note "$k is $($now[$k]), was $(if ($before.ContainsKey($k)) { $before[$k] } else { 'not there' })" } }
-        foreach ($k in $before.Keys) { if (-not $now.ContainsKey($k)) { Note "$k is gone, was $($before[$k])" } }
-        $before = $now
-    }
-}
-
 try {
     $devices = @(& "$Bin\probe.exe" outputs | Select-Object -Skip 1 | ForEach-Object { ($_ -split ' \| ')[-1].Trim() })
     foreach ($o in [Sound]::Outputs()) { Note "output $o" }
-    if ($devices.Count -lt 2 -and $Step -ne 'watch') { throw "$($devices.Count) outputs, and two are needed" }
+    if ($devices.Count -lt 2) { throw "$($devices.Count) outputs, and two are needed" }
     $here = $devices[0]; $there = $devices[1]
     Note "$([Environment]::OSVersion.Version), $env:USERNAME, step $Step"
     switch ($Step) {
@@ -295,7 +263,6 @@ try {
         'keys' { Test-Keys }
         'unplug' { Test-Unplug }
         'sounds' { Test-Sounds }
-        'watch' { Watch-Registry }
         'sleep' {
             if (Use-Headphones) {
                 Set-Up @{ pauseOnUnplug = $true; volumeLimits = @{ $here = 50 } }

@@ -5,19 +5,22 @@
 # tools\check-scenes.ps1, on any computer.
 #
 #   check-scenes.ps1 -Bin <programs> -Out <folder>                    five minutes; results in <folder>\result.txt
-#   check-scenes.ps1 -Bin <programs> -Out <folder> -Step signoff      turns a scene on, and signs out of Windows
+#   check-scenes.ps1 -Bin <programs> -Out <folder> -Step signoff      turns a scene on, and signs out of Windows; with
+#                                                                     -Restart it restarts the machine
 #   check-scenes.ps1 -Bin <programs> -Out <folder> -Step signed-on    in the next session: it is still on, and can be undone
 #
 # The microphone takes part only where the virtual one of Steam is the only recording device (see add-device.ps1): another
-# one can be somebody's real microphone, by way of the host. Without it those steps are left out, and a note says so.
+# one can be somebody's real microphone, by way of the host. Without it those steps are left out, and a note says so. With
+# two virtual ones, the scenes choose another recording device as well.
 #
-# Mixbar runs with --change-sound, or it would refuse to touch a device (src\core\reach.h). The pictures (look) are for
-# somebody who looks at them: above all the glyphs of the scenes, which Windows 10 has in another font.
+# Mixbar runs as a user starts it, without arguments: with any, it would know no microphone (src\core\reach.h). The pictures
+# (look) are for somebody who looks at them: above all the glyphs of the scenes, which Windows 10 has in another font.
 # ASCII only: Windows PowerShell reads a file without a byte order mark in the code page of the machine.
 param(
     [Parameter(Mandatory)][string]$Bin,
     [Parameter(Mandatory)][string]$Out,
-    [ValidateSet('all', 'signoff', 'signed-on')][string]$Step = 'all'
+    [ValidateSet('all', 'signoff', 'signed-on')][string]$Step = 'all',
+    [switch]$Restart
 )
 . "$PSScriptRoot\desk.ps1" -Bin $Bin -Out $Out
 $any = 0; $night = 1; $party = 2; $solo = 3; $mute = 4  # the sectors, clockwise from the top
@@ -26,9 +29,11 @@ $bottom = 560, 860, 800, 200  # where the notice is
 
 $virtual = @([Sound]::Inputs() | Where-Object { $_ -match '\|.*\((\d+- )?Steam Streaming Microphone\)$' })
 $microphone = if ($virtual -and @([Sound]::Inputs()).Count -eq $virtual.Count) { ($virtual[0] -split '\|')[0] }
+$second = if ($microphone -and $virtual.Count -gt 1) { ($virtual[1] -split '\|')[0] }
 
-function Start-Scened { Start-Mixbar '--change-sound' }
-# Night: on the other device, at 20 percent and with the microphone muted. Party: on this one, loud and with it open.
+function Start-Scened { Start-Mixbar }
+# Night: on the other device, at 20 percent and with the microphone muted. Party: on this one, loud and with it open. With
+# a second microphone, Night records with that one, and Party has it for calls only.
 function Set-Up([hashtable]$rules = @{}) {
     $null = Stop-Mixbar
     Set-Panels @('scenes') @{ scenes = 100, 60, 344, 274 }
@@ -37,6 +42,7 @@ function Set-Up([hashtable]$rules = @{}) {
     $one = @{ id = 'night'; icon = 'night'; output = & $device $there; volume = (& $device $there) + @{ percent = 20 }; apps = @((& $app music 30 $false), (& $app chat 40 $true)) }
     $two = @{ id = 'party'; icon = 'music'; name = 'Party'; output = & $device $here; volume = (& $device $here) + @{ percent = 80 }; apps = @(, (& $app music 100 $false)) }
     if ($microphone) { $one.microphone = 'muted'; $two.microphone = 'open' }
+    if ($second) { $one.input = & $device $second; $two.input = (& $device $microphone) + @{ calls = $second } }
     $settings = @{ language = 'en'; wheel = @{ sectors = 'scene', 'scene.night', 'scene.party', 'solo', 'mute.timed', 'output', 'overlay', 'none' }; scenes = @($one, $two); rules = $rules }
     [IO.File]::WriteAllText("$MixbarData\settings.json", ($settings | ConvertTo-Json -Depth 8))
     $script:logRead = 0
@@ -60,21 +66,30 @@ function Get-All {
     $now = [Sound]::Defaults()[0]
     $level = { param($id) ('{0:0.00}' -f [Sound]::Volume($id)) + $(if ([Sound]::Muted($id)) { ' MUTED' }) }
     "$(if ($now -eq $here) { 'here' } elseif ($now -eq $there) { 'there' } else { $now }), here $(& $level $here), there $(& $level $there), music $(Get-App music $now), chat $(Get-App chat $now)" +
-        $(if ($microphone) { ", microphone $(if ([Sound]::Muted($microphone)) { 'muted' } else { 'open' })" })
+        $(if ($microphone) { ", microphone $(if ([Sound]::Muted($microphone)) { 'muted' } else { 'open' })" }) + $(if ($second) { ", input $(Get-Roles)" })
 }
-$with = { param($open) if ($microphone) { ", microphone $(if ($open) { 'open' } else { 'muted' })" } }
-function Wait-All([string]$wanted, [string]$what, [int]$ms = 5000) { $null = Wait-For { (Get-All) -eq $wanted } $ms; $now = Get-All; Check $what ($now -eq $wanted) $now }
+# Which microphone is the default one, for the console, for multimedia and for calls: "112" when calls use the second.
+function Get-Roles { -join ([Sound]::InputDefaults() | ForEach-Object { if ($_ -eq $microphone) { '1' } elseif ($_ -eq $second) { '2' } else { '?' } }) }
+$with = { param($open, $roles = '111') if ($microphone) { ", microphone $(if ($open) { 'open' } else { 'muted' })$(if ($second) { ", input $roles" })" } }
+function Wait-All([string]$wanted, [string]$what, [int]$ms = 5000) {
+    $null = Wait-For { (Get-All) -eq $wanted } $ms
+    $now = Get-All
+    Check $what ($now -eq $wanted) $now
+    if ($now -eq $wanted) { return }
+    Note "wanted: $wanted"
+    foreach ($row in & "$Bin\sessions.exe" --under $Tones) { Note "session: $($row.Trim())" }  # on every device
+}
 function Reset-All {
     [Sound]::SetDefault($here)
     Start-Sleep -Milliseconds 700
     foreach ($p in @($here, 0.5), @($there, 0.7)) { [Sound]::SetVolume($p[0], $p[1]); [Sound]::SetMuted($p[0], $false) }
-    if ($microphone) { [Sound]::SetMuted($microphone, $false) }
+    if ($microphone) { [Sound]::SetDefault($microphone); foreach ($v in $virtual) { [Sound]::SetMuted(($v -split '\|')[0], $false) } }
     Set-App music 0.9; Set-App music unmute; Set-App chat 0.6; Set-App chat unmute
     Start-Sleep -Milliseconds 500
 }
 $before = 'here, here 0.50, there 0.70, music 0.90, chat 0.60' + (& $with $true)
-$atNight = 'there, here 0.50, there 0.20, music 0.30, chat 0.40 MUTED' + (& $with $false)
-$atParty = 'here, here 0.80, there 0.70, music 1.00, chat 0.60' + (& $with $true)
+$atNight = 'there, here 0.50, there 0.20, music 0.30, chat 0.40 MUTED' + (& $with $false '222')
+$atParty = 'here, here 0.80, there 0.70, music 1.00, chat 0.60' + (& $with $true '112')
 function Scenes-State { $s = Read-Shared "$MixbarData\state.json"; if ($s) { ($s | ConvertFrom-Json).scenes } }
 function Check-Nothing { Start-Sleep -Milliseconds 700; $s = Scenes-State; Check 'state.json owes nothing' (-not ($s.on -or $s.turning -or $s.output -or $s.volumes -or $s.apps)) (($s | ConvertTo-Json -Compress -Depth 6)) }
 
@@ -101,7 +116,7 @@ function Test-Turning {
     Start-Scened
     Check 'the programs are as they are to be' ((Get-All) -eq $before) (Get-All)
     $way = Use-Watched $night
-    Look 'scenes-on' 'a notice: Night, Scene on' $bottom
+    Look-WhenSaid 'scenes-on' 'Night: Scene on' 'a notice: Night, Scene on' $bottom
     Wait-All $atNight 'Night: the other device, quieter, and all that plays on it'
     $loud = @($way | Where-Object { $_.there -and $_.b -gt 0.205 })
     Check 'the new device was never above the 20 percent of the scene while it played' (-not $loud) (Say-Way $way)
@@ -114,7 +129,7 @@ function Test-Turning {
     Wait-All $atParty 'Party: back on this device, and louder'
     $early = @($way | Where-Object { -not $_.there -and $_.a -gt 0.805 })
     Check 'nor was this one above its 80 percent' (-not $early) (Say-Way $way)
-    if ($microphone) { Look 'scenes-microphone' 'a notice: Party, Scene on, microphone unmuted' $bottom }
+    if ($microphone) { Look-WhenSaid 'scenes-microphone' 'Party: Scene on' 'a notice: Party, Scene on, microphone unmuted' $bottom }
     $way = Use-Watched $any
     Wait-All $before 'off: everything is as it was before the first one'
     Check 'and was not louder than before or after' (-not @($way | Where-Object { $_.a -gt 0.805 -or $_.b -gt 0.705 })) (Say-Way $way)
@@ -239,8 +254,7 @@ try {
             Use-Sector $night; Wait-All $atNight 'Night'
             Note 'signing out'
             [IO.File]::WriteAllText("$Out\log.txt", (Read-Shared "$MixbarData\mixbar.log"))
-            shutdown /l
-            Start-Sleep -Seconds 30
+            Leave-Session -Restart:$Restart
         }
         'signed-on' {
             Check 'the scene outlives the session, without Mixbar' ([Sound]::Defaults()[0] -eq $there -and [Math]::Abs([Sound]::Volume($there) - 0.2) -lt 0.005) "$([Sound]::Defaults()[0]) at $([Sound]::Volume($there))"

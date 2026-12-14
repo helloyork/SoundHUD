@@ -6,7 +6,8 @@
 #   check-timers.ps1 -Bin <programs> -Out <folder> -Step sleep        starts both timers; then let the machine sleep for
 #                                                                     three minutes or more, and wake it
 #   check-timers.ps1 -Bin <programs> -Out <folder> -Step woken        both must be over, with nothing left muted
-#   check-timers.ps1 -Bin <programs> -Out <folder> -Step signoff      mutes, takes the volume down, and signs out
+#   check-timers.ps1 -Bin <programs> -Out <folder> -Step signoff      mutes, takes the volume down, and signs out; with
+#                                                                     -Restart it restarts the machine
 #   check-timers.ps1 -Bin <programs> -Out <folder> -Step signed-on    in the next session: Windows gave it all back
 #
 # Mixbar runs with --short-minutes, so a minute of a timer takes a second; the volume falls for half a minute as ever. And
@@ -15,7 +16,8 @@
 param(
     [Parameter(Mandatory)][string]$Bin,
     [Parameter(Mandatory)][string]$Out,
-    [ValidateSet('all', 'sleep', 'woken', 'signoff', 'signed-on')][string]$Step = 'all'
+    [ValidateSet('all', 'sleep', 'woken', 'signoff', 'signed-on')][string]$Step = 'all',
+    [switch]$Restart
 )
 . "$PSScriptRoot\desk.ps1" -Bin $Bin -Out $Out
 $mute = 0; $sleep = 1  # the sectors: at the top, and to the right of it
@@ -112,6 +114,14 @@ function Test-Mute {
     Check 'until the time is up' (-not [Sound]::Muted($there)) (Get-Level $there)
     Note "on: $(Ask-Admin "on $here")"
     Wait-Levels $quiet 'back again, the first can be heard as well' 6000
+    Check-Nothing
+
+    Use-Sector $mute
+    Wait-Levels '0.60 MUTED; 0.50' 'muted'
+    Note "restart-audio: $(Ask-Admin 'restart-audio')"
+    Start-Sleep -Milliseconds 1500
+    Wait-Levels '0.60 MUTED; 0.50' 'the audio service has been restarted: it is muted as before'
+    Wait-Levels $quiet 'and can be heard when the time is up' 17000
     Check-Nothing
     Check 'Mixbar ends' (Stop-Mixbar)
 }
@@ -216,9 +226,7 @@ try {
             $null = Wait-For { [Sound]::Muted($here) } 3000
             Check 'the device is muted, and its volume falls' ([Sound]::Muted($here) -and [Sound]::Volume($here) -lt 0.55) (Get-Levels)
             Say "$script:wrong wrong"
-            shutdown /l
-            Start-Sleep -Seconds 60
-            throw 'the session did not end'
+            Leave-Session -Restart:$Restart
         }
         'signed-on' {
             Check 'Mixbar does not run yet' (-not (Get-Process mixbar -ErrorAction SilentlyContinue)) ''

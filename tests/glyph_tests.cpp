@@ -1,0 +1,50 @@
+// The signs of the interface come from Segoe Fluent Icons on Windows 11 and from Segoe MDL2 Assets on Windows 10. What the
+// second one lacks is a box there, and nothing on a computer with Windows 11 shows it: its own Segoe MDL2 Assets is newer.
+// So this looks for such signs in the source, if it is where it was when the tests were built.
+#include <algorithm>
+#include <filesystem>
+#include <fstream>
+#include <iterator>
+#include <regex>
+#include <string>
+
+#include "check.h"
+
+namespace {
+
+// In either font of Windows 11, and not in the one of Windows 10 22H2 (version 1.79).
+constexpr struct { int first, last; } kNotOnWindows10[] = {
+    {0xE733, 0xE733}, {0xE794, 0xE794}, {0xE7A1, 0xE7A1}, {0xE7AA, 0xE7AA}, {0xE7C2, 0xE7C2}, {0xE800, 0xE800}, {0xE833, 0xE833}, {0xE917, 0xE917},
+    {0xE93A, 0xE93A}, {0xE99C, 0xE99C}, {0xE9A3, 0xE9A4}, {0xE9E3, 0xE9E3}, {0xEA07, 0xEA07}, {0xEA1A, 0xEA1A}, {0xEA6B, 0xEA6B}, {0xEA85, 0xEA85},
+    {0xEAA1, 0xEABE}, {0xEAC7, 0xEAD8}, {0xEB17, 0xEB3B}, {0xEB77, 0xEB78}, {0xEBC8, 0xEBC9}, {0xEBD3, 0xEBD3}, {0xEC34, 0xEC34}, {0xEC83, 0xEC83},
+    {0xEC91, 0xEC91}, {0xEC94, 0xEC9C}, {0xECAF, 0xECAF}, {0xECF6, 0xECF6}, {0xED1A, 0xED1A}, {0xED21, 0xED21}, {0xED37, 0xED37}, {0xED6A, 0xED74},
+    {0xEDD5, 0xEDD5}, {0xEDD7, 0xEDD8}, {0xEE1A, 0xEE1B}, {0xEE47, 0xEE49}, {0xEE4D, 0xEE51}, {0xEE7E, 0xEE7E}, {0xEE95, 0xEEA1}, {0xEF42, 0xEF42},
+    {0xEF60, 0xEF60}, {0xEF91, 0xEF91}, {0xEFDA, 0xEFFF}, {0xF012, 0xF06C}, {0xF08A, 0xF08A}, {0xF08D, 0xF090}, {0xF0C5, 0xF0C5}, {0xF0F6, 0xF0F6},
+    {0xF112, 0xF117}, {0xF120, 0xF120}, {0xF15F, 0xF160}, {0xF178, 0xF179}, {0xF196, 0xF196}, {0xF19E, 0xF1A2}, {0xF1B1, 0xF1BE}, {0xF1D4, 0xF1D6},
+    {0xF1DB, 0xF207}, {0xF232, 0xF232}, {0xF277, 0xF2AE}, {0xF2C1, 0xF305}, {0xF353, 0xF353}, {0xF39B, 0xF39B}, {0xF3BF, 0xF3C0}, {0xF405, 0xF405},
+    {0xF40B, 0xF40B}, {0xF427, 0xF432}, {0xF470, 0xF470}, {0xF47F, 0xF47F}, {0xF4A5, 0xF4A5}, {0xF4BD, 0xF4BD}, {0xF539, 0xF53F}, {0xF54C, 0xF54C},
+    {0xF5B4, 0xF5CA}, {0xF67B, 0xF69B}, {0xF6A9, 0xF6B8}, {0xF6C4, 0xF6C7}, {0xF736, 0xF736}, {0xF760, 0xF763}, {0xF7DB, 0xF7EC}, {0xF8B4, 0xF8CC},
+};
+
+}  // namespace
+
+TEST(EverySignIsOnWindows10Too) {
+    const std::filesystem::path source = MIXBAR_SOURCE;
+    if (!std::filesystem::exists(source)) return;
+    const std::regex sign("0x([EF][0-9A-F]{3})\\b", std::regex::icase);
+    int found = 0;
+    for (const auto& file : std::filesystem::recursive_directory_iterator(source)) {
+        const std::wstring kind = file.path().extension();
+        if (kind != L".cpp" && kind != L".h") continue;
+        std::ifstream in(file.path(), std::ios::binary);
+        const std::string text((std::istreambuf_iterator<char>(in)), {});
+        for (std::sregex_iterator at(text.begin(), text.end(), sign), end; at != end; ++at) {
+            const int code = std::stoi((*at)[1], nullptr, 16);
+            ++found;
+            const bool there = std::ranges::none_of(kNotOnWindows10, [code](const auto& r) { return code >= r.first && code <= r.last; });
+            if (!there) printf("    %s: %s\n", file.path().filename().string().c_str(), at->str().c_str());
+            CHECK(there);
+        }
+    }
+    CHECK(found > 50);
+}

@@ -58,7 +58,7 @@ function Test-One {
     $editor = Start-Program 'editor' '--at 700,420 --title Editor'
     $null = Stop-Mixbar
     Set-Panels @() @{ widgets = $panel }
-    Remove-Item "$MixbarData\mixbar.log" -ErrorAction SilentlyContinue
+    Remove-Item "$MixbarData\settings.json", "$MixbarData\mixbar.log" -ErrorAction SilentlyContinue
     Start-Mixbar
     Set-Front $editor.MainWindowHandle
 
