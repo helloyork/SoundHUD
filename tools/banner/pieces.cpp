@@ -32,16 +32,19 @@
 #include "features/panels/noise_panel.h"
 #include "features/panels/output_panel.h"
 #include "features/panels/replay_panel.h"
+#include "features/panels/scenes_panel.h"
 #include "features/panels/settings_panel.h"
+#include "features/panels/timers_panel.h"
 #include "features/panels/volume_panel.h"
 #include "features/panels/who_panel.h"
 #include "microphone_at.h"
 #include "panel_stage.h"
+#include "scenes_at.h"
+#include "timers_at.h"
 #include "ui/notice_card.h"
 #include "ui/panel_frame.h"
 #include "ui/picture.h"
 #include "wheel/wheel.h"
-#include "widgets/card.h"
 #include "widgets/host.h"
 #include "widgets/panel.h"
 #include "widgets/wave.h"
@@ -136,6 +139,7 @@ struct Mixer {
     std::shared_ptr<FakeSessions> sessions = std::make_shared<FakeSessions>();
     std::shared_ptr<PaintedSolo> painted = std::make_shared<PaintedSolo>();
     std::shared_ptr<SoloStatus> solo = std::make_shared<SoloStatus>();
+    std::shared_ptr<AbStatus> ab = std::make_shared<AbStatus>();
     Microsoft::WRL::ComPtr<FakeVolume> volume = Microsoft::WRL::Make<FakeVolume>();
     audio::VolumeEndpoint device{volume, L"Speakers", audio::DeviceForm::Speakers};
     std::shared_ptr<FakeOutputs> system = std::make_shared<FakeOutputs>();
@@ -143,7 +147,7 @@ struct Mixer {
 
     std::unique_ptr<Panel> MakePanel(Surroundings& around) const {
         for (const FakeSessions::Session& s : sessions->world) routes->programs[s.pid] = s.path;
-        return MakeVolumePanel(around.services, sessions, solo, std::make_shared<AbStatus>(), std::make_shared<Outputs>(around.services, system), routes,
+        return MakeVolumePanel(around.services, sessions, solo, ab, std::make_shared<Outputs>(around.services, system), routes,
                                [device = device] { return device; });
     }
     void Add(const std::wstring& name, const std::wstring& path, float level, float peak, bool muted = false) {
@@ -161,6 +165,18 @@ struct Mixer {
         for (FakeSessions::Session& s : sessions->world) s.muted = s.name != name;
         solo->SetControl(painted.get());
         solo->Set(true, {100, path, name});
+    }
+    // The first app is in A, which is heard, and the second in B.
+    void Groups() {
+        std::vector<FakeSessions::Session>& all = sessions->world;
+        AbGroups groups;
+        groups.Put({all[0].name, all[0].path, false}, AbGroup::A);
+        groups.Put({all[1].name, all[1].path, false}, AbGroup::B);
+        all[1].muted = true;
+        painted->name = all[0].name;
+        painted->byHand = all[2].name;
+        solo->SetControl(painted.get());
+        ab->Set(groups, AbGroup::A, AbGroup::B);
     }
 };
 
@@ -182,6 +198,54 @@ float DrawVolume(Sheet& sheet, Point at, Size size, float scale, const Mixer& m)
             s->Pump();
             d->Tell();
         });
+}
+
+// ---- Timers and Scenes
+
+// A panel over a computer that does not exist, which goes with it.
+template <typename World>
+struct PanelOf : Panel {
+    PanelOf(Services& services, std::unique_ptr<World> w, std::unique_ptr<Panel> p)
+        : Panel(services, p->Info()), world(std::move(w)), panel(std::move(p)) {}
+    std::unique_ptr<ui::View> CreateView() override { return panel->CreateView(); }
+    std::unique_ptr<ui::View> CreateBar() override { return panel->CreateBar(); }
+    void DestroyView() override { panel->DestroyView(); }
+    void Refresh() override { panel->Refresh(); }
+    std::unique_ptr<World> world;
+    std::unique_ptr<Panel> panel;
+};
+
+// The sleep timer in the middle of its time.
+float DrawTimers(Sheet& sheet, Point at, Size size, float scale) {
+    return DrawPanel(sheet, at, size, scale, [](Surroundings& around) {
+        auto world = std::make_unique<TimersAt>(around.services, around.state);
+        world->Start(TimerKind::Sleep, 45);
+        world->Pass(20 * 60);
+        std::unique_ptr<Panel> panel = MakeTimersPanel(around.services, world->timers);
+        return std::make_unique<PanelOf<TimersAt>>(around.services, std::move(world), std::move(panel));
+    });
+}
+
+// Four scenes, and the one for games is on.
+float DrawScenes(Sheet& sheet, Point at, Size size, float scale) {
+    return DrawPanel(sheet, at, size, scale, [](Surroundings& around) {
+        around.settings.Set(L"scenes", json::Parse(R"([
+            {"id": "meeting", "icon": "meeting", "microphone": "open"},
+            {"id": "game", "icon": "game", "output": {"device": "headphones", "name": "WH-1000XM5"},
+             "volume": {"device": "headphones", "name": "WH-1000XM5", "percent": 62},
+             "apps": [{"name": "Racing Game", "path": "C:\\Games\\game.exe", "volume": 100}, {"name": "Spotify", "path": "C:\\Music\\music.exe", "volume": 18}]},
+            {"id": "music", "icon": "music", "volume": {"device": "speakers", "name": "Realtek Audio", "percent": 45}},
+            {"id": "night", "icon": "night", "volume": {"device": "speakers", "name": "Realtek Audio", "percent": 12}}
+        ])").value_or(json::Value()));
+        auto world = std::make_unique<ScenesAt>(around.services, around.state);
+        world->sessions->Play(kGame, 1).name = L"Racing Game";
+        world->sessions->Play(kMusic, 2).name = L"Spotify";
+        world->Start();
+        world->scenes->TurnOn(L"game", nullptr);
+        world->Run();
+        std::unique_ptr<Panel> panel = MakeScenesPanel(around.services, world->scenes);
+        return std::make_unique<PanelOf<ScenesAt>>(around.services, std::move(world), std::move(panel));
+    });
 }
 
 // ---- Output devices
@@ -555,24 +619,6 @@ float DrawWidgets(Sheet& sheet, Point at, Size size, float scale) {
     return std::round(size.h * scale);
 }
 
-// The settings of a waveform of everything that plays, as the card beside it has them, as tall as the card wants.
-float DrawWidgetCard(Sheet& sheet, Point at, Size size, float scale) {
-    using namespace widgets;
-    const auto type = MakeWaveform(std::make_shared<FakeSessions>(), {});
-    double time = 100;
-    ui::Scene scene;
-    scene.clock = [&time] { return time; };
-    ui::Layer& layer = scene.AddLayer();
-    auto& card = layer.SetRoot<SettingsCard>(*type, WidgetLook{}, SaveWave({.style = WaveStyle::Filled, .lineWidth = 1.5f}));
-    layer.SetOutset(card.GetShadow().Extent());
-    const float height = std::ceil(layer.Measure({size.w, ui::kUnbounded}).h);
-    scene.Resize({size.w + 2 * kRoom, height + 2 * kRoom}, scale);
-    layer.SetBounds({kRoom, kRoom, size.w, height});
-    Settle({&scene}, time);
-    sheet.Paint(scene, {at.x - kRoom * scale, at.y - kRoom * scale}, scale);
-    return std::round(height * scale);
-}
-
 }  // namespace
 
 // ---------------------------------------------------------------- the pieces
@@ -584,7 +630,11 @@ std::wstring MediaPlayerPath() { return Folder(L"%ProgramFiles(x86)%") + L"\\Win
 
 float DrawPiece(Sheet& sheet, Piece piece, Point at, Size size, float scale) {
     switch (piece) {
-        case Piece::Volume: return DrawVolume(sheet, at, size, scale, ThreeApps());
+        case Piece::Volume: {
+            Mixer m = ThreeApps();
+            m.Groups();
+            return DrawVolume(sheet, at, size, scale, m);
+        }
         case Piece::VolumeSolo: {
             Mixer m = ThreeApps();
             m.SoloFor(L"Microsoft Edge", L"Windows Explorer", EdgePath());
@@ -623,9 +673,10 @@ float DrawPiece(Sheet& sheet, Piece piece, Point at, Size size, float scale) {
         case Piece::LiveHours: return DrawListening(sheet, at, size, scale, Hours(), 3600 * 9, false);
         case Piece::Replay: return DrawReplay(sheet, at, size, scale, 30, true);
         case Piece::ReplayBegun: return DrawReplay(sheet, at, size, scale, 11, false);
+        case Piece::Timers: return DrawTimers(sheet, at, size, scale);
+        case Piece::Scenes: return DrawScenes(sheet, at, size, scale);
         case Piece::Settings: return DrawSettings(sheet, at, size, scale);
         case Piece::Widgets: return DrawWidgets(sheet, at, size, scale);
-        case Piece::WidgetCard: return DrawWidgetCard(sheet, at, size, scale);
     }
     return 0;
 }

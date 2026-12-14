@@ -6,12 +6,15 @@
 
 A Game Bar for sound on Windows. Hold a hotkey to bring up the wheel, point in a direction and let go: switch the output device, mute the app in front, hear only that app, or save the last 30 seconds of sound. The overlay has the finer controls, and a waveform or a countdown can stay on the screen. Idle, it uses no processor time.
 
-For 64-bit Windows 11 and Windows 10 version 2004 or later, x64 and ARM64. In English or Simplified Chinese, following the Windows display language. Not released yet: [build it yourself](#build).
+For 64-bit Windows 11 and Windows 10 version 2004 or later, x64 and ARM64. In English or Simplified Chinese: the language Windows is displayed in, or the one chosen in Settings. Not released yet: [build it yourself](#build).
 
 ## Features
 
 - **Wheel**: hold Win+Shift+Z to bring it up. Switch the output device, play/pause, Solo, mute the app in front, hide widgets, save a replay, mute the microphone, open Sound history; letting go of the hotkey does it. Scroll while holding the hotkey to change the master volume. Win+Shift+M mutes the app in front without the wheel.
-- **Overlay**: open it with Win+Shift+X or a click on the tray icon. App volume, Output devices, Media, Microphone, Timers, Scenes, Sound history, Live sources, Replay buffer, Widgets, Rules and Settings: every panel can be moved, resized and collapsed, and keeps working after the overlay is put away.
+- **Overlay**: open it with Win+Shift+X or a click on the tray icon. App volume with an output device for each app, Output devices, Media, Microphone, Timers, Scenes, Sound history, Live sources, Replay buffer, Widgets, Rules and Settings: every panel can be moved, resized and collapsed, and keeps working after the overlay is put away.
+- **A/B**: two groups of apps take turns. With the music in A and a video in B, one press goes from the one to the other, and both go on playing.
+- **Microphone**: mute it for every app at once, hold a key to talk, hear how you sound before a call, record a voice memo.
+- **Timers**: mute the sound for a while, or let it fade out and pause the players after a time you set.
 - **Widgets**: what is playing, as a waveform, the time left on a timer, or whether others can hear you, above other windows, out of the way of the mouse.
 - **Scenes**: the devices, the volumes and the microphone as you want them for a meeting, a game or the night, turned on with one click; another one brings back what was there before.
 - **Rules**: a volume limit for each output device, apps that keep their volume, a volume for new apps, a pause when headphones are unplugged. All off at first.
