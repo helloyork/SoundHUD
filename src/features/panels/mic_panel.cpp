@@ -30,7 +30,6 @@ constexpr wchar_t kListen = 0xE7F6, kTest = 0xEC71, kGood = 0xE73E, kAttention =
 constexpr double kFrame = 1 / 30.0;   // seconds between two looks at the level
 constexpr size_t kLook = audio::kRate / 20;  // and how much is looked at, so that no peak falls between two
 constexpr float kPercent = 40;        // the width of "100%"
-constexpr float kButtons = 36;        // the height of the two below
 constexpr float kIcons = 24;
 
 // With a real minus.
@@ -85,7 +84,7 @@ private:
 // A button that is also a state, or shows how far something is: the text stays where it is.
 class StateButton : public Pressable {
 public:
-    StateButton(wchar_t glyph, Str text) : glyph_(glyph), text_(Tr(text), TextStyle::Body) { SetHeight(kButtons); }
+    StateButton(wchar_t glyph, Str text) : glyph_(glyph), text_(Tr(text), TextStyle::Body) { SetHeight(theme::kControlHeight); }
     void Set(wchar_t glyph, const std::wstring& text, std::optional<Color> tint, float progress = 0) {
         const float pixels = std::round(progress * Bounds().w * Scale());
         if (!text_.SetText(text) && glyph == glyph_ && tint == tint_ && pixels == pixels_) return;
@@ -99,7 +98,7 @@ public:
     float Pixels() const { return pixels_; }
 
 protected:
-    Size OnMeasure(Size available) override { return {available.w, kButtons}; }
+    Size OnMeasure(Size available) override { return {available.w, theme::kControlHeight}; }
     void Paint(Canvas& canvas) override {
         const Rect r = LocalBounds();
         canvas.Fill(r, theme::kRadiusControl, tint_ && pixels_ == 0 ? Surface(tint_->Alpha(0.15f), tint_->Alpha(0.24f), tint_->Alpha(0.11f))
@@ -233,7 +232,7 @@ protected:
         volume->Arrange({level.x, level.y, std::max(0.0f, level.w - kPercent - 4), level.h});
         percent->Arrange({level.Right() - kPercent, level.y + (level.h - LineHeight(TextStyle::Strong)) / 2, kPercent, LineHeight(TextStyle::Strong)});
         trouble->Arrange({level.x, level.y + (level.h - LineHeight(TextStyle::Body)) / 2, level.w, LineHeight(TextStyle::Body)});
-        const Rect buttons = line(kButtons, 14);
+        const Rect buttons = line(theme::kControlHeight, 14);
         const float each = std::floor((buttons.w - theme::kGap) / 2);
         listen->Arrange({buttons.x, buttons.y, each, buttons.h});
         test->Arrange({buttons.Right() - each, buttons.y, each, buttons.h});
@@ -241,7 +240,7 @@ protected:
     }
 
 private:
-    static constexpr float kAll = theme::kMainHeight + 12 + theme::kControlHeight + 12 + kButtons + 14 + kIcons;
+    static constexpr float kAll = theme::kMainHeight + 12 + theme::kControlHeight + 12 + theme::kControlHeight + 14 + kIcons;
 };
 
 class MicPanel : public Panel {
@@ -252,8 +251,8 @@ public:
                            .railName = Str::RailMicrophone,
                            .glyph = kMicGlyph,
                            .intent = Intent::Control,
-                           .size = {340, 232},
-                           .least = {300, 232}}),
+                           .size = {340, 228},
+                           .least = {300, 228}}),
           microphone_(std::move(parts.microphone)),
           inputs_(std::move(parts.inputs)),
           test_(std::move(test)),
