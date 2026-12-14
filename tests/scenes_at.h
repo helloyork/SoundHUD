@@ -193,6 +193,17 @@ public:
         sessions->Pump();
     }
 
+    // Goes on until `done`, for what Run does not know that it is on its way: how everything is now is asked of the devices,
+    // of the microphone, which answers in its own time, and then of the programs, which answer when they are pumped.
+    template <typename F>
+    bool Until(F done) {
+        return LookUntil([&] {
+            system->Pump();
+            sessions->Pump();
+            return done();
+        });
+    }
+
     // Somebody makes another device the default one.
     void SwitchOutput(const std::wstring& id) {
         for (mixbar::audio::OutputDevice& d : outputs->devices) d.roles = d.id == id ? mixbar::audio::kAllRoles : 0;

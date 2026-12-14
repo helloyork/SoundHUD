@@ -59,7 +59,7 @@ TEST(ScenesPanelMakesOneOfTheMoment) {
     CHECK(p.Says().size() == 3 && p.scenes().All().size() == 3);
     p.Press(p.Plus());
     p.Press(*p.Tiles()[4]);
-    CHECK(LookUntil([&] { return p.scenes().All().size() == 4; }));
+    CHECK(p.at.Until([&] { return p.scenes().All().size() == 4; }));
     p.stage->scene.Layout();
     CHECK(p.Says() == (std::vector<std::wstring>{L"Night", L"Party", L"Work", L"Night 2"}));
     CHECK(p.scenes().Find(L"night-2")->output->device.id == L"speakers");
@@ -87,7 +87,7 @@ TEST(ScenesPanelChangesWhatASceneHas) {
     CHECK(line(2) == L"WH-1000XM5" && p.scenes().Find(L"party")->input->device.id == L"headset");
 
     p.Press(p.Update());
-    CHECK(LookUntil([&] { return p.Update().Text() == L"Updated"; }) && line(1) == L"30%");
+    CHECK(p.at.Until([&] { return p.Update().Text() == L"Updated"; }) && line(1) == L"30%");
     for (int i = 0; i < 200 && p.Update().Text() == L"Updated"; ++i) p.stage->Step();
     CHECK(p.Update().Text() == L"Update to current");
 
