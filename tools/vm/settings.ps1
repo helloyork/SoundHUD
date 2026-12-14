@@ -28,6 +28,17 @@ function Close-Settings { Get-Process SystemSettings -ErrorAction SilentlyContin
 function Find-Switch([string]$name, [int]$ms = 8000) { Find-Ui $script:settings { param($e) $e.Current.Name -match $name -and @($e.GetSupportedPatterns() | Where-Object { $_.Id -eq $Toggle.Id }) } $ms }
 function Get-Switch($switch) { "$($switch.GetCurrentPattern($Toggle).Current.ToggleState)" }
 function Press-Switch($switch) { $switch.GetCurrentPattern($Toggle).Toggle(); Start-Sleep -Milliseconds 1200 }
+# Windows 11 switches Do not disturb on by itself, for one on a computer that is new. Then no notification is shown or heard.
+function Allow-Notifications {
+    if ([Environment]::OSVersion.Version.Build -lt 22000) { return }
+    Open-Settings 'notifications'
+    $switch = Find-Switch '^Do not disturb$' 12000
+    if (-not $switch) { Dump-Ui $script:settings 'disturb'; throw 'there is no switch for Do not disturb' }
+    $was = Get-Switch $switch
+    if ($was -eq 'On') { Press-Switch $switch }
+    Note "do not disturb: $was, now $(Get-Switch $switch)"
+    Close-Settings
+}
 # "Let desktop apps access your microphone". To write its value in the registry is not the same: a program that runs learns of
 # the switch, and not of the value.
 function Open-Access {

@@ -31,6 +31,7 @@ function Get-Listed { @(& "$Bin\rules.exe" --sounds | Where-Object { $_ -match '
 function Test-Sounds {
     Say '-- the sound of notifications'
     if (-not (Test-Kept)) { Check 'Windows can keep what is set for a sender' $false 'not in this session: sign in again, then -Step sounds'; return }
+    Allow-Notifications
     Use-QuietSound
     [Sound]::SetVolume([Sound]::Defaults()[0], 1); [Sound]::SetMuted([Sound]::Defaults()[0], $false)
     $null = Hear-Notification 'The first one'

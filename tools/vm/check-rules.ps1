@@ -19,6 +19,7 @@ param(
 )
 . "$PSScriptRoot\desk.ps1" -Bin $Bin -Out $Out
 . "$PSScriptRoot\notifications.ps1"
+. "$PSScriptRoot\settings.ps1"
 $VK.Up = 0xAF; $VK.Down = 0xAE; $VK.Mute = 0xAD
 Add-Type -TypeDefinition @'
 using System;
@@ -221,6 +222,7 @@ function Test-Sounds {
     Say '-- sounds of notifications'
     Set-Up @{}
     if (-not (Test-Kept)) { Check 'Windows can keep what is set for a sender' $false 'not in this session: sign in again, then -Step sounds'; return }
+    Allow-Notifications
     Use-QuietSound
     [Sound]::SetVolume([Sound]::Defaults()[0], 1); [Sound]::SetMuted([Sound]::Defaults()[0], $false)
     $null = Hear-Notification 'The first one'  # from now on Windows knows the sender
