@@ -69,6 +69,7 @@ After muting, Solo, switching a device, muting the microphone or saving a record
 
 ## Known limitations
 
+- On Windows 10, some apps that have an output device of their own start on the default device when they are opened again, although Windows still names the other one. It is the same when the device was chosen in the Settings app of Windows.
 - While an app uses an output device in exclusive mode, Sound history, Live sources and Replay buffer can't get its sound.
 - Windows sometimes doesn't give the overlay the focus when it opens. The panels and Esc still work, but a game may keep the mouse until the overlay is clicked.
 - Not yet tried on real hardware: games in exclusive full screen, unplugging headphones and Bluetooth disconnecting, two displays with different scaling, multichannel devices.
