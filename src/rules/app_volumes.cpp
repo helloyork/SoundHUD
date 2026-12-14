@@ -126,6 +126,8 @@ AppVolumes::Step AppVolumes::Look(const audio::Listing& list, double now) {
                 continue;
             }
             n.held = n.given;
+            // It gets what it is to have, whatever was for now when it was last there.
+            if (n.held) step.news |= forNow.Drop(n.id);
             // Windows has that from an earlier time, so it is somebody's wish: if the program leaves it at that.
             if (keep_ && !n.held && s.volume >= kNothing && s.volume < kFull && !IsForNow(n.id, s.volume)) {
                 n.moved = now;

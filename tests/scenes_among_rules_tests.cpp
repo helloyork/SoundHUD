@@ -84,6 +84,25 @@ TEST(AProgramThatStartsAgainAfterTheSceneHasWhatIsKept) {
 
 // A program that sets itself as it starts is held to the volume of the scene, and the rule would have held it to what is
 // kept: so that is what it gets when the scene goes.
+// The scene goes while the program is not there, and the rule gives it what is kept. Nothing is for now any more then.
+TEST(NothingIsForNowOnceAProgramHasWhatIsKept) {
+    Keeping b;
+    const Moment before = b.at.Now();
+    b.Go(L"party");
+    CHECK(b.state.Root()[L"rules"].Find(L"forNow"));
+    b.at.sessions->Quit(2);
+    b.at.sessions->Quit(3);
+    b.at.sessions->Tell();
+    b.at.Run();
+    b.Off();
+    for (const auto& [path, pid] : {std::pair{kMusic, 20}, {kChat, 30}}) {
+        b.at.sessions->Play(path, pid);
+        b.at.sessions->Tell();
+    }
+    b.at.Run(10);
+    CHECK(Same(before, b.at.Now()) && b.OwesNothing() && !b.state.Root()[L"rules"].Find(L"forNow"));
+}
+
 TEST(AProgramThatSetsItselfUnderASceneStillGetsWhatIsKept) {
     Keeping b;
     b.at.sessions->Quit(2);
