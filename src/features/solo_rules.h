@@ -76,6 +76,9 @@ public:
 
     // Whether it is heard because of us, although it was muted: that comes back with the end of A/B.
     bool Raised(const audio::Session& s) const { return !s.muted && OwedTo(s) == Owed::Mute; }
+    // Sessions that are to be muted again because a program with the same name on file was, which is gone by now: what is owed
+    // to that one is owed to them, so that MuteUnderneath knows them.
+    void TakeOver(const std::vector<audio::Session>& sessions);
     // Changes how a session was before, where A/B has its hands on it: it is heard or silent as ever, and gets this when A/B
     // ends. False if A/B has nothing to do with it.
     bool MuteUnderneath(const std::wstring& instance, bool muted);

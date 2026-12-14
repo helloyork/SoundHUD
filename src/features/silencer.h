@@ -44,7 +44,7 @@ public:
 
     // For Underneath. Mutes those in the list whom A/B lets be heard although they were muted; and takes the mutes of
     // whoever is in one of its groups out of `changes`, for when it is over.
-    void Uncover(audio::Listing* l) const;
+    void Uncover(audio::Listing* l);
     void KeepUnderneath(std::vector<audio::Change>* changes);
 
 private:

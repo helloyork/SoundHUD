@@ -243,6 +243,40 @@ TEST(AMuteOfASceneUnderAbWithNobodySilent) {
     CHECK(Same(before, b.at.Now()) && b.AllOver());
 }
 
+// Muted by the scene, unmuted by A/B, and then gone, until both are over.
+TEST(WhoStartsAgainAfterASceneAndAbIsAsBefore) {
+    for (const bool sceneFirst : {true, false}) {
+        AbBeside b;
+        const Moment before = b.at.Now();
+        if (sceneFirst) b.Go(L"quiet");
+        b.Hear(AbGroup::B);
+        if (!sceneFirst) b.Go(L"quiet");
+        b.at.sessions->Quit(3);
+        b.at.sessions->Tell();
+        b.at.Run();
+        b.AbOff();
+        b.Off();
+        b.at.sessions->Play(kChat, 4);
+        b.at.sessions->Tell();
+        b.at.Run();
+        CHECK(Same(before, b.at.Now()) && b.AllOver() && b.at.sessions->Subscribers() == 0);
+    }
+}
+
+// The scene hears of the sounds on another device before A/B does, and is to unmute somebody there.
+TEST(NobodyOfTheSilentGroupIsHeardOnAnotherDevice) {
+    AbBeside b;
+    b.at.sessions->remembered[On(L"headphones", kMusic)] = true;
+    b.Go(L"party");
+    b.Hear(AbGroup::B);
+    b.at.SwitchOutput(L"headphones");
+    CHECK(b.Of(2).device == L"headphones" && b.Of(2).muted && !b.Of(3).muted);
+    b.Off();
+    CHECK(b.Of(2).muted);
+    b.AbOff();
+    CHECK(b.Of(2).muted && b.AllOver());
+}
+
 // Mixbar is killed at any moment: A/B ends then, and the scene does not.
 TEST(KilledWhileASceneAndAbAreOn) {
     std::vector<Moment> moments;

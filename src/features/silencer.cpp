@@ -388,7 +388,11 @@ bool Silencer::Store() {
 
 // ---------------------------------------------------------------- what lies underneath
 
-void Silencer::Uncover(audio::Listing* l) const {
+void Silencer::Uncover(audio::Listing* l) {
+    // Whoever asks may have this list before the silencer has it, and is not to change a session of a group that nothing is
+    // on record of yet.
+    if (rules_.Active() && Act(*l)) WatchGroup(*l);
+    rules_.TakeOver(l->sessions);
     bool other = false;
     for (audio::Session& s : l->sessions)
         if (rules_.Raised(s)) s.muted = other = true;

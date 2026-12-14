@@ -142,6 +142,22 @@ void SoloRules::Forget(const std::function<bool(const Record&)>& which) {
         if (RecordedSibling(r.identifier)) theirs_[r.instance] = r.identifier;
 }
 
+void SoloRules::TakeOver(const std::vector<Session>& sessions) {
+    std::set<std::wstring> there;
+    for (const Session& s : sessions) there.insert(s.instance);
+    for (const Session& s : sessions) {
+        if (RecordOf(s.instance) || !Raised(s)) continue;
+        const auto of = std::find_if(records_.begin(), records_.end(), [&](const Record& r) {
+            return r.wasMuted && !r.byHand && r.changed && r.identifier == s.identifier && r.program == s.program;
+        });
+        if (of == records_.end()) continue;
+        Record own = *of;
+        own.instance = s.instance;
+        if (there.count(of->instance)) records_.push_back(std::move(own));
+        else *of = std::move(own);
+    }
+}
+
 bool SoloRules::MuteUnderneath(const std::wstring& instance, bool muted) {
     Record* own = RecordOf(instance);
     // Once A/B is over there is only what is still to be muted again.
