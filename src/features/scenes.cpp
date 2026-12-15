@@ -185,13 +185,17 @@ void Scenes::Begin(const Present& now) {
     }
 
     if (!going_->plan.mute.value_or(false)) return Lower();
-    parts_.microphone.microphone->SetMuted(true, Alive([this](audio::MicOutcome outcome) {
+    const auto done = Alive([this](audio::MicOutcome outcome) {
         going_->microphone = outcome;
         Lower();
-    }));
+    });
+    if (going_->plan.forNow) parts_.microphone.microphone->MuteForNow(done);
+    else parts_.microphone.microphone->SetMuted(true, done);
 }
 
 void Scenes::Lower() {
+    // No scene has the microphone open any more.
+    if (!going_->to || going_->to->muted.value_or(true)) parts_.microphone.microphone->Return();
     SetVolumes(going_->plan.down, [this] {
         SceneDevices::Plan& plan = going_->plan;
         if (plan.output) {
@@ -299,7 +303,7 @@ void Scenes::Open() {
         End();
     });
     if (plan.asBefore) parts_.microphone.microphone->GiveBack(done);
-    else parts_.microphone.microphone->SetMuted(false, done);
+    else parts_.microphone.microphone->Lend(done);
 }
 
 void Scenes::End() {
@@ -581,6 +585,7 @@ void Scenes::Take(const std::wstring& id, std::vector<ScenePart> parts, std::fun
                 all = SetScenePart(all, *scene, from, part);
                 if (!on) continue;
                 devices_.Renew(*on_, now, part);
+                if (part == ScenePart::Microphone && devices_.OpensMicrophone()) parts_.microphone.microphone->BecomesForNow();
                 if (part == ScenePart::Apps) {
                     if (on_->apps) apps_.Renew(*from.apps, now.sessions.sessions, silenced_);
                     else apps_.Want(from.apps);

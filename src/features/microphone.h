@@ -77,9 +77,16 @@ public:
     // Mutes it by hand, or takes that back: with a key for push to talk, it waits for that then. Says nothing; `done` hears
     // what came of it, before this returns if Now() is known.
     void SetMuted(bool muted, std::function<void(audio::MicOutcome)> done = {});
-    // Takes back a mute for whoever has asked for it by SetMuted(true) and wants everything as it was before. A device that
-    // somebody had muted earlier stays muted, also the default one, which SetMuted(false) would open.
+    // Mutes it for somebody who takes that back with GiveBack, and wants everything as it was before then. A device that was
+    // muted earlier stays muted, whoever did that; also the default one, which SetMuted(false) would open.
+    void MuteForNow(std::function<void(audio::MicOutcome)> done = {});
     void GiveBack(std::function<void(audio::MicOutcome)> done = {});
+    // The mute that is on, whoever has asked for it, is from here on one that GiveBack takes back.
+    void BecomesForNow();
+    // Opens it as SetMuted(false) does, for a while. Whoever asks for it mutes it again in the end, and calls Return: then
+    // what somebody had muted before is theirs again, and is not opened by a later GiveBack.
+    void Lend(std::function<void(audio::MicOutcome)> done = {});
+    void Return();
     // The same for whoever has asked for a mute that is over, because somebody else has opened one of the devices: the others
     // are open again as well. Nothing while a mute is on, or a key for push to talk is to mute them all again.
     void GiveBackRest();
@@ -98,6 +105,7 @@ public:
     void Close();
 
 private:
+    void Set(bool muted, bool byHand, std::function<void(audio::MicOutcome)> done);
     void Begin();                // push to talk
     void Talk(bool open);        // the key says so
     bool Write(const audio::MicHold& hold);

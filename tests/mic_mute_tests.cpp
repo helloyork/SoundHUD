@@ -131,6 +131,49 @@ TEST(MicMuteMutesAllAndGivesBackItsOwn) {
     CHECK(HandleUntil([&] { return b.Quiet(); }));  // with nothing to undo, nothing is listened to
 }
 
+// Muted by hand, and that is over since somebody else has opened one. A mute for now that comes and goes after that opens
+// what it has muted itself, and only opening it by hand opens the rest.
+TEST(MicMuteForNowOpensNothingThatWasMutedByHand) {
+    Bench b;
+    b.mics->Add(L"headset", true);
+    b.mics->Add(L"webcam");
+    b.Start();
+    CHECK(b.Set(true) == MicOutcome::Done);
+    b.mute->Own(true);
+    CHECK((b.kept == MicHold{.stage = Stage::Muted, .byHand = {L"headset", L"webcam"}, .own = true}));
+    const auto watch = b.mute->Watch([] {});
+    b.mics->ByHand(L"headset", false);
+    CHECK(b.Until([&] { return !b.mute->Muted(); }) && b.mics->Muted(L"webcam"));
+    CHECK(b.Set(true) == MicOutcome::Done);
+    CHECK((b.kept == MicHold{.stage = Stage::Muted, .muted = {L"headset"}, .byHand = {L"webcam"}}));
+    b.mute->GiveBack();
+    CHECK(!b.mics->Muted(L"headset") && b.mics->Muted(L"webcam"));
+    CHECK(b.Set(true) == MicOutcome::Done && b.Set(false) == MicOutcome::Done);
+    CHECK(!b.mics->Muted(L"headset") && !b.mics->Muted(L"webcam") && b.kept.Nothing());
+}
+
+// What somebody else had muted is open for a while, and is theirs again after that, whatever was muted meanwhile.
+TEST(MicMuteReturnsWhatItHasLent) {
+    Bench b;
+    b.mics->Add(L"headset", true, true);
+    b.mics->Add(L"webcam", false, true);
+    b.Start();
+    const auto watch = b.mute->Watch([] {});
+    CHECK(b.Until([&] { return b.mute->Known(); }));
+    b.onKeep = [&] { if (!b.writes) CHECK(b.mics->Muted(L"headset")); };  // first kept, then opened
+    b.mute->Lend();
+    CHECK(!b.mics->Muted(L"headset") && b.mics->Muted(L"webcam") && (b.kept == MicHold{.borrowed = {L"headset"}}));
+    CHECK(b.Set(true) == MicOutcome::Done);
+    b.mute->Return();
+    CHECK((b.kept == MicHold{.stage = Stage::Muted}));
+    // Somebody opens the other one; and one more mute for now comes and goes.
+    b.mics->ByHand(L"webcam", false);
+    CHECK(b.Until([&] { return !b.mute->Muted(); }));
+    CHECK(b.Set(true) == MicOutcome::Done);
+    b.mute->GiveBack();
+    CHECK(b.mics->Muted(L"headset") && !b.mics->Muted(L"webcam") && b.kept.Nothing());
+}
+
 TEST(MicMuteOpensTheDefaultWhoeverMutedIt) {
     Bench b;
     b.mics->Add(L"headset", true, true);

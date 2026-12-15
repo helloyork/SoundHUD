@@ -18,16 +18,21 @@ namespace {
 constexpr wchar_t kSection[] = L"microphone";  // in state.json
 constexpr wchar_t kMuted[] = L"muted", kBroken[] = L"broken";
 
-// "stage" is missing while nothing is muted; "devices" are those Mixbar has muted and not opened again, "muteAgain" those
-// the key has opened though somebody else had muted them.
+// "stage" is missing while nothing is muted; "devices" are those Mixbar has muted for now and not opened again, "byHand"
+// those it has muted for good, "muteAgain" those the key has opened though somebody else had muted them, and "openForScene"
+// those a scene has.
+constexpr std::pair<const wchar_t*, std::vector<std::wstring> MicHold::*> kLists[] = {
+    {L"devices", &MicHold::muted}, {L"muteAgain", &MicHold::lent}, {L"byHand", &MicHold::byHand}, {L"openForScene", &MicHold::borrowed}};
+constexpr wchar_t kOwn[] = L"mutedByHand";
+
 MicHold ReadHold(const json::Value& from) {
     MicHold hold;
     const std::wstring stage = from[L"stage"].AsString();
     hold.stage = stage == kMuted ? MicHold::Stage::Muted : stage == kBroken ? MicHold::Stage::Broken : MicHold::Stage::Open;
-    for (const json::Value& v : from[L"devices"].Items())
-        if (std::wstring id = v.AsString(); !id.empty()) hold.muted.push_back(std::move(id));
-    for (const json::Value& v : from[L"muteAgain"].Items())
-        if (std::wstring id = v.AsString(); !id.empty()) hold.lent.push_back(std::move(id));
+    for (const auto& [name, ids] : kLists)
+        for (const json::Value& v : from[name].Items())
+            if (std::wstring id = v.AsString(); !id.empty()) (hold.*ids).push_back(std::move(id));
+    hold.own = hold.stage == MicHold::Stage::Muted && from[kOwn].AsBool();
     return hold;
 }
 
@@ -116,8 +121,9 @@ bool Microphone::Write(const MicHold& hold) {
     const json::Value before = section;
     section = json::Value::Object();
     if (hold.stage != MicHold::Stage::Open) section.Set(L"stage", hold.stage == MicHold::Stage::Muted ? kMuted : kBroken);
-    if (!hold.muted.empty()) section.Set(L"devices", AsArray(hold.muted));
-    if (!hold.lent.empty()) section.Set(L"muteAgain", AsArray(hold.lent));
+    for (const auto& [name, ids] : kLists)
+        if (!(hold.*ids).empty()) section.Set(name, AsArray(hold.*ids));
+    if (hold.own) section.Set(kOwn, true);
     // Whose mute it is: this one is taken back when push to talk ends, the other stays.
     if (!hold.Nothing() && talk_.Key() && !byHand_) section.Set(L"pushToTalk", true);
     if (services_.state.Save()) return true;
@@ -239,15 +245,32 @@ void Microphone::Say(const std::wstring& text, wchar_t glyph, Tone tone, HWND wi
 
 // ---------------------------------------------------------------- by hand
 
-void Microphone::SetMuted(bool muted, std::function<void(MicOutcome)> done) {
+void Microphone::SetMuted(bool muted, std::function<void(MicOutcome)> done) { Set(muted, true, std::move(done)); }
+
+void Microphone::MuteForNow(std::function<void(MicOutcome)> done) { Set(true, false, std::move(done)); }
+
+void Microphone::BecomesForNow() {
+    if (!closed_) mute_->Own(false);
+}
+
+void Microphone::Set(bool muted, bool byHand, std::function<void(MicOutcome)> done) {
     if (closed_) return;
-    if (Now() == State::Unknown) return WhenKnown([this, muted, done = std::move(done)] { SetMuted(muted, done); });
-    if (!talk_.Key()) return Act([&] { mute_->Set(muted, std::move(done)); });
+    if (Now() == State::Unknown) return WhenKnown([this, muted, byHand, done = std::move(done)] { Set(muted, byHand, done); });
+    if (!talk_.Key())
+        return Act([&] {
+            mute_->Set(muted, [&](MicOutcome outcome) {
+                if (byHand) mute_->Own(true);
+                if (done) done(outcome);
+            });
+        });
     byHand_ = muted;
     said_ = false;
     if (mute_->Hold().stage == MicHold::Stage::Muted) {
         // Nothing is to be done to the devices, unless the key is held: what changes is whose mute it is.
-        Act([&] { mute_->Talk(false); });
+        Act([&] {
+            mute_->Talk(false);
+            if (byHand) mute_->Own(muted);
+        });
         Write(mute_->Hold());
         Follow();
         Tell();
@@ -255,8 +278,9 @@ void Microphone::SetMuted(bool muted, std::function<void(MicOutcome)> done) {
         return;
     }
     Act([&] {
-        mute_->Set(true, [this, done = std::move(done)](MicOutcome outcome) {
+        mute_->Set(true, [&](MicOutcome outcome) {
             if (outcome == MicOutcome::NotKept) byHand_ = false;
+            else if (byHand_ && byHand) mute_->Own(true);
             if (done) done(outcome);
         });
     });
@@ -266,8 +290,19 @@ void Microphone::SetMuted(bool muted, std::function<void(MicOutcome)> done) {
 void Microphone::GiveBack(std::function<void(MicOutcome)> done) {
     if (closed_) return;
     if (Now() == State::Unknown) return WhenKnown([this, done = std::move(done)] { GiveBack(done); });
-    if (talk_.Key()) return SetMuted(false, std::move(done));  // and waits for the key
+    if (talk_.Key()) return Set(false, false, std::move(done));  // and waits for the key
     Act([&] { mute_->GiveBack(std::move(done)); });
+}
+
+void Microphone::Lend(std::function<void(MicOutcome)> done) {
+    if (closed_) return;
+    if (Now() == State::Unknown) return WhenKnown([this, done = std::move(done)] { Lend(done); });
+    if (talk_.Key()) return SetMuted(false, std::move(done));  // and waits for the key
+    Act([&] { mute_->Lend(std::move(done)); });
+}
+
+void Microphone::Return() {
+    if (!closed_) mute_->Return();
 }
 
 void Microphone::GiveBackRest() {

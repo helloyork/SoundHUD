@@ -44,6 +44,14 @@ public:
         }
         Tell();
     }
+    // Windows tells of that as of a device that comes or goes.
+    void MakeMain(const std::wstring& id) {
+        {
+            std::lock_guard<std::mutex> hold(lock_);
+            for (auto& [other, one] : all) one.main = other == id;
+        }
+        Tell();
+    }
     void ByHand(const wchar_t* id, bool muted) { (*this)[id].SetMute(muted, &kSomebodyElse); }
     bool Muted(const wchar_t* id) { return (*this)[id].muted; }
     size_t Registered() {

@@ -40,10 +40,13 @@ MicPlan PlanMute(const std::vector<Mic>& mics, const MicHold& hold) {
     MicPlan plan;
     plan.hold = hold;
     plan.hold.stage = MicHold::Stage::Muted;
+    const bool begins = hold.stage != MicHold::Stage::Muted;
+    if (begins) plan.hold.own = false;
     for (const Mic& m : mics) {
         if (m.muted) continue;
         plan.mute.push_back(m.id);
-        if (!In(hold.lent, m.id)) Add(plan.hold.muted, m.id);
+        if (begins) std::erase(plan.hold.byHand, m.id);  // an earlier mute, and it has been opened since
+        if (!In(hold.lent, m.id) && !In(plan.hold.byHand, m.id)) Add(plan.hold.own ? plan.hold.byHand : plan.hold.muted, m.id);
     }
     return plan;
 }
@@ -52,8 +55,11 @@ MicPlan PlanOpen(const std::vector<Mic>& mics, const MicHold& hold, bool default
     MicPlan plan;
     plan.hold = hold;
     plan.hold.stage = MicHold::Stage::Open;
+    plan.hold.own = false;
+    if (defaults)
+        for (const std::wstring& id : std::exchange(plan.hold.byHand, {})) Add(plan.hold.muted, id);
     for (const Mic& m : mics) {
-        if (m.muted && ((defaults && m.main) || In(hold.muted, m.id))) plan.open.push_back(m.id);
+        if (m.muted && ((defaults && m.main) || In(plan.hold.muted, m.id))) plan.open.push_back(m.id);
         if (!In(hold.lent, m.id)) continue;
         if (defaults) std::erase(plan.hold.lent, m.id);  // whoever opens them by hand wants them open
         else if (!m.muted) plan.mute.push_back(m.id);
@@ -72,6 +78,7 @@ MicPlan PlanChange(const Ids& before, const std::vector<Mic>& mics, const MicHol
         if (std::any_of(mics.begin(), mics.end(), [&](const Mic& m) { return !m.muted && In(before, m.id); })) {
             plan.hold = AfterOpening(mics, hold);
             plan.hold.stage = MicHold::Stage::Broken;
+            plan.hold.own = false;
             for (const Mic& m : mics)
                 if (!m.muted && In(before, m.id)) std::erase(plan.hold.lent, m.id);
             return plan;
@@ -85,9 +92,10 @@ MicPlan PlanChange(const Ids& before, const std::vector<Mic>& mics, const MicHol
 }
 
 MicHold AfterOpening(const std::vector<Mic>& mics, MicHold hold) {
-    std::erase_if(hold.muted, [&](const std::wstring& id) {
-        return std::any_of(mics.begin(), mics.end(), [&](const Mic& m) { return m.id == id && !m.muted; });
-    });
+    for (Ids* ids : {&hold.muted, &hold.byHand})
+        std::erase_if(*ids, [&](const std::wstring& id) {
+            return std::any_of(mics.begin(), mics.end(), [&](const Mic& m) { return m.id == id && !m.muted; });
+        });
     if (hold.stage != MicHold::Stage::Muted)
         std::erase_if(hold.lent, [&](const std::wstring& id) {
             return std::any_of(mics.begin(), mics.end(), [&](const Mic& m) { return m.id == id && m.muted; });
@@ -220,7 +228,7 @@ struct Ear : std::enable_shared_from_this<Ear> {
 
 struct MicMute::State : std::enable_shared_from_this<State> {
     struct Order {
-        enum class What { Mute, Open, GiveBack } what;
+        enum class What { Mute, Open, Lend, GiveBack } what;
         std::function<void(MicOutcome)> done;
     };
 
@@ -243,7 +251,7 @@ struct MicMute::State : std::enable_shared_from_this<State> {
         if (gone) return;
         std::erase_if(watchers, [](const auto& w) { return w.expired(); });
         const bool needed = !watchers.empty() || !orders.empty() || talking || hold.stage == MicHold::Stage::Muted ||
-                            (hold.stage == MicHold::Stage::Open && !hold.Nothing());
+                            (hold.stage == MicHold::Stage::Open && !(hold.muted.empty() && hold.lent.empty()));
         if (needed == (ear != nullptr)) return;
         if (!needed) {
             ear->End();
@@ -299,6 +307,11 @@ struct MicMute::State : std::enable_shared_from_this<State> {
         return true;
     }
 
+    // To have less to undo needs nobody's permission.
+    void Forget(const MicHold& now) {
+        if (!Remember(now)) hold = now;
+    }
+
     bool Do(const MicPlan& plan) {
         // Muting one that was lent leaves less to undo, so it need not be kept first.
         if (!plan.mute.empty() && plan.hold.stage == MicHold::Stage::Muted && !Remember(plan.hold)) return false;
@@ -309,8 +322,7 @@ struct MicMute::State : std::enable_shared_from_this<State> {
             Log(L"microphones: %zu muted, %zu opened; %ls", plan.mute.size(), plan.open.size(), AllMuted(mics) ? L"all of them are muted" : L"not all are muted");
         }
         // What is as it was is struck off only now: should Mixbar end in between, the next one sees to the rest.
-        const MicHold now = plan.hold.stage == MicHold::Stage::Muted ? plan.hold : AfterOpening(mics, plan.hold);
-        if (!Remember(now)) hold = now;  // to have less to undo needs nobody's permission
+        Forget(plan.hold.stage == MicHold::Stage::Muted ? plan.hold : AfterOpening(mics, plan.hold));
         return true;
     }
 
@@ -343,6 +355,16 @@ struct MicMute::State : std::enable_shared_from_this<State> {
         const std::vector<Mic> last = mics;
         const MicHold held = hold;
         Read();
+        // One that somebody opens by itself is not borrowed any more; and one that somebody mutes while the key has it open is
+        // not Mixbar's to open again.
+        MicHold now = hold;
+        for (const Mic& m : mics) {
+            const auto was = std::find_if(last.begin(), last.end(), [&](const Mic& l) { return l.id == m.id; });
+            if (was == last.end() || was->muted == m.muted) continue;
+            if (!m.muted) std::erase(now.borrowed, m.id);
+            else std::erase(now.muted, m.id), std::erase(now.byHand, m.id);
+        }
+        Forget(now);
         Follow(ThereNow());
         if (mics != last || hold != held) Tell();
         Settle();
@@ -366,7 +388,8 @@ struct MicMute::State : std::enable_shared_from_this<State> {
     void StopTalking() {
         if (!std::exchange(talking, false)) return;
         Ids opened = hold.muted;
-        for (const std::wstring& id : hold.lent) Add(opened, id);
+        for (const Ids* ids : {&hold.lent, &hold.byHand})
+            for (const std::wstring& id : *ids) Add(opened, id);
         Carry(opened, true);
         Read();
     }
@@ -374,13 +397,26 @@ struct MicMute::State : std::enable_shared_from_this<State> {
     MicOutcome Obey(Order::What what) {
         bool refused = false;
         if (what == Order::What::Mute) {
-            if (!Do(PlanMute(mics, hold))) {
+            // What the key has open was not opened by somebody, so whose it is stays the same.
+            MicHold from = hold;
+            if (talking) from.stage = MicHold::Stage::Muted;
+            if (!Do(PlanMute(mics, from))) {
                 StopTalking();
                 return MicOutcome::NotKept;
             }
             refused = !mics.empty() && !AllMuted(mics);
         } else {
-            const MicPlan plan = PlanOpen(mics, hold, what == Order::What::Open);
+            MicPlan plan = PlanOpen(mics, hold, what != Order::What::GiveBack);
+            if (what == Order::What::Lend) {
+                MicHold now = hold;
+                for (const std::wstring& id : plan.open)
+                    if (!In(plan.hold.muted, id)) Add(now.borrowed, id);
+                Forget(now);  // before they are opened, and it is not worth refusing the scene if it cannot be written down
+                plan.hold.borrowed = now.borrowed;
+            } else if (what == Order::What::Open) {
+                for (const Mic& m : mics)
+                    if (m.main) std::erase(plan.hold.borrowed, m.id);  // whoever opens them by hand wants them open
+            }
             Do(plan);
             refused = std::any_of(mics.begin(), mics.end(), [&](const Mic& m) { return In(m.muted ? plan.open : plan.mute, m.id); });
         }
@@ -406,9 +442,10 @@ struct MicMute::State : std::enable_shared_from_this<State> {
         if (open) {
             Ids ids = PlanOpen(mics, hold, true).open;
             MicHold now = hold;
+            const auto ours = [&](const std::wstring& id) { return In(hold.muted, id) || In(hold.byHand, id); };
             for (const std::wstring& id : ids)
-                if (!In(hold.muted, id)) Add(now.lent, id);
-            if (!Remember(now)) std::erase_if(ids, [&](const std::wstring& id) { return !In(hold.muted, id) && !In(hold.lent, id); });
+                if (!ours(id)) Add(now.lent, id);
+            if (!Remember(now)) std::erase_if(ids, [&](const std::wstring& id) { return !ours(id) && !In(hold.lent, id); });
             talking = true;
             Carry(ids, false);
             Read();
@@ -416,6 +453,25 @@ struct MicMute::State : std::enable_shared_from_this<State> {
             Obey(Order::What::Mute);
         }
         Tell();
+        Settle();
+    }
+
+    void Own(bool byHand) {
+        if (hold.stage != MicHold::Stage::Muted) return;
+        MicHold now = hold;
+        now.own = byHand;
+        for (const std::wstring& id : std::exchange(byHand ? now.muted : now.byHand, {})) Add(byHand ? now.byHand : now.muted, id);
+        Forget(now);
+    }
+
+    void Return() {
+        MicHold now = hold;
+        for (const std::wstring& id : std::exchange(now.borrowed, {})) {
+            std::erase(now.muted, id);
+            std::erase(now.byHand, id);
+        }
+        if (now.stage == MicHold::Stage::Broken && now.muted.empty()) now.stage = MicHold::Stage::Open;
+        Forget(now);
         Settle();
     }
 
@@ -470,6 +526,9 @@ void MicMute::Set(bool muted, std::function<void(MicOutcome)> done) {
     state_->Give({muted ? State::Order::What::Mute : State::Order::What::Open, std::move(done)});
 }
 void MicMute::GiveBack(std::function<void(MicOutcome)> done) { state_->Give({State::Order::What::GiveBack, std::move(done)}); }
+void MicMute::Lend(std::function<void(MicOutcome)> done) { state_->Give({State::Order::What::Lend, std::move(done)}); }
+void MicMute::Own(bool byHand) { state_->Own(byHand); }
+void MicMute::Return() { state_->Return(); }
 void MicMute::Talk(bool open) { state_->Talk(open); }
 
 }  // namespace mixbar::audio

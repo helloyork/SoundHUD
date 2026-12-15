@@ -158,6 +158,7 @@ public:
     struct Plan {
         // In this order. The volumes that go down, the defaults, then the volumes that go up.
         std::optional<bool> mute;  // true: first of all. False: last of all
+        bool forNow = false;       // and that is taken back when the scene goes: it was open before
         bool asBefore = false;     // the mute is taken back, rather than the microphone opened
         bool rest = false;         // somebody has opened one of those that a scene has muted: the others are to be open too
         std::vector<SoundChange> down, up;
@@ -197,6 +198,7 @@ public:
     bool HasOutput() const { return output_.has_value(); }
     bool HasInput() const { return input_.has_value(); }
     bool HasMicrophone() const { return microphone_.has_value(); }
+    bool OpensMicrophone() const { return microphone_ && !microphone_->theirs && microphone_->set && !microphone_->before; }  // when it goes
     bool OwesVolumes() const { return !volumes_.empty(); }
     // The devices that are at no volume for the moment, and what they are to be raised to; and how they are after that.
     bool Holds() const;

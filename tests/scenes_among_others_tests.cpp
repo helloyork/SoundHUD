@@ -389,6 +389,24 @@ TEST(AMicrophoneOpenedElsewhereUnderASceneLeavesNoOtherMuted) {
     }
 }
 
+// Somebody has muted them all. One scene opens the default one for a while; then a program opens the other one, and a scene
+// that mutes comes and goes. The default one is still muted: nobody but the first scene has ever opened it.
+TEST(WhatASceneHasOpenedForAWhileIsNotOpenedByTheNext) {
+    Bench b;
+    b.at.mics->ByHand(L"headset", true);
+    b.at.mics->ByHand(L"desk", true);
+    b.Go(L"party");
+    CHECK(!b.at.mics->Muted(L"headset") && b.at.mics->Muted(L"desk"));
+    b.Off();
+    CHECK(b.at.mics->Muted(L"headset") && b.at.mics->Muted(L"desk"));
+    b.at.mics->ByHand(L"desk", false);
+    b.at.Run();
+    b.Go(L"night");
+    CHECK(b.at.mics->Muted(L"headset") && b.at.mics->Muted(L"desk"));
+    b.Off();
+    CHECK(b.at.mics->Muted(L"headset") && !b.at.mics->Muted(L"desk"));
+}
+
 // Only a scene that somebody has told to opens a microphone that was muted, and it says so.
 TEST(ASceneThatOpensTheMicrophoneSaysSo) {
     Bench b;

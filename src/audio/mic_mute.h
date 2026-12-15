@@ -6,6 +6,8 @@
 //   - What Mixbar mutes is handed to the caller first, to be kept where a crash does not reach it.
 //   - Opening the microphone opens the default devices, which is what was asked for, and the others only where it was
 //     Mixbar that muted them. What somebody had muted before stays muted.
+//   - There are mutes for now, which whoever asked for them takes back (a scene, push to talk), and mutes by hand. Taking
+//     back the one opens nothing that is muted by the other, and nothing that was only opened for a while by a scene.
 //   - A device that is plugged in while Mixbar's mute is on is muted as well. One that was muted and has gone by the
 //     time the microphone is opened is opened when it comes back.
 //   - Mixbar never opens or mutes a device because somebody else has opened one. From then on its mute is over: the
@@ -42,12 +44,19 @@ struct MicHold {
         Muted,   // Mixbar's mute is on
         Broken,  // it was, until somebody else opened a device. Those in `muted` are still muted by Mixbar
     } stage = Stage::Open;
-    std::vector<std::wstring> muted;  // the devices Mixbar muted and has not opened again
+    std::vector<std::wstring> muted;  // the devices Mixbar muted and has not opened again, but for those in `byHand`
     // The other way round: those that somebody else had muted, and that Talk has opened since. To be muted in the end, also
     // by the next Mixbar if this one is killed while they are open.
     std::vector<std::wstring> lent;
+    // Those that Mixbar muted because somebody wanted them muted, and not only for now: GiveBack leaves them alone.
+    std::vector<std::wstring> byHand;
+    // Those that somebody else had muted and that Lend has opened. Mixbar may mute them for a while, but nobody wants them
+    // open after Return.
+    std::vector<std::wstring> borrowed;
+    bool own = false;  // the mute that is on is one by hand: a device that comes now belongs to `byHand`
 
-    bool Nothing() const { return stage == Stage::Open && muted.empty() && lent.empty(); }  // there is nothing to keep
+    // There is nothing to keep.
+    bool Nothing() const { return stage == Stage::Open && muted.empty() && lent.empty() && byHand.empty() && borrowed.empty(); }
     bool operator==(const MicHold&) const = default;
 };
 
@@ -120,11 +129,17 @@ public:
     const MicHold& Hold() const;
     const std::vector<Mic>& AsFound() const;  // as they were when they became known, before anything was done to them
 
-    // Mutes them all, or opens those described at the top. Done before it returns while somebody watches or the mute is
-    // on; otherwise the devices have to be found first, which takes some milliseconds. `done` is called in either case.
+    // Mutes them all for now, or opens those described at the top. Done before it returns while somebody watches or the mute
+    // is on; otherwise the devices have to be found first, which takes some milliseconds. `done` is called in either case.
     void Set(bool muted, std::function<void(MicOutcome)> done = {});
-    // Opens only those that Mixbar muted: everything is as it was before the mute.
+    // Opens only those that Mixbar muted for now: everything is as it was before the mute.
     void GiveBack(std::function<void(MicOutcome)> done = {});
+    // Whose the mute is that is on, with everything that Mixbar has muted: by hand from here on, or for now. Nothing while
+    // none is on.
+    void Own(bool byHand);
+    // Opens what Set(false) would, until Return: what somebody else had muted is nobody's to open after that.
+    void Lend(std::function<void(MicOutcome)> done = {});
+    void Return();
     // For push to talk: while the mute is on, opens what Set(false) would, and mutes it again, without the mute being over.
     // What was kept says all the time what to undo, also should Mixbar be killed while it is open: a device that somebody
     // else had muted is kept as lent before it is opened for the first time, and is not opened if that cannot be. After that

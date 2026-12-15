@@ -84,8 +84,7 @@ public:
             Note();
         };
         inputs->beforeSwitch = [this](const std::wstring& id, unsigned roles) {
-            if (roles & mixbar::audio::kConsole)
-                for (auto& [other, one] : mics->all) one.main = other == id;
+            if (roles & mixbar::audio::kConsole) mics->MakeMain(id);
         };
         // Each change by itself.
         sessions->beforeApply = [this](const std::vector<mixbar::audio::Change>& changes) {

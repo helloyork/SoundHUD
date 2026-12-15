@@ -469,7 +469,7 @@ SceneDevices::Plan SceneDevices::Turn(const SoundScene* to, const Present& now, 
             if (*to->muted != *now.muted) plan.mute = to->muted;
             microphone_.reset();
             if (before != *to->muted || plan.mute) microphone_ = Held<bool>{before, *to->muted, now.muted};
-            plan.asBefore = !before;
+            plan.forNow = plan.asBefore = !before;
         }
     } else if (microphone_ && !microphone_->theirs && microphone_->before != now.muted.value_or(!microphone_->before)) {
         plan.mute = microphone_->before;
