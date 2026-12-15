@@ -15,7 +15,7 @@ For 64-bit Windows 11 and Windows 10 version 2004 or later, x64 and ARM64. In En
 - **A/B**: two groups of apps take turns. With the music in A and a video in B, one press goes from the one to the other, and both go on playing.
 - **Microphone**: mute it for every app at once, hold a key to talk, hear how you sound before a call, record a voice memo.
 - **Timers**: mute the sound for a while, or let it fade out and pause the players after a time you set.
-- **Widgets**: what is playing, as a waveform, the time left on a timer, or whether others can hear you, above other windows, out of the way of the mouse.
+- **Widgets**: what is playing or the microphone, as a waveform, a spectrum, an oscilloscope or a level meter, the time left on a timer, or whether others can hear you, above other windows, out of the way of the mouse.
 - **Scenes**: the devices, the volumes and the microphone as you want them for a meeting, a game or the night, turned on with one click; another one brings back what was there before.
 - **Rules**: a volume limit for each output device, apps that keep their volume, a volume for new apps, a pause when headphones are unplugged. All off at first.
 

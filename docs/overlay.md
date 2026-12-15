@@ -21,7 +21,7 @@ The rail on the left opens and closes panels; the first time the overlay opens, 
 | Sound history | When each app was heard in the last 60 seconds, with a button to mute it. Only loudness and times are kept, no sound |
 | Live sources | The apps playing now, the loudest first; those playing for more than 10 seconds show for how long |
 | Replay buffer | Keeps the last stretch of sound, and writes a WAV file only when you select Save; while it records, the line through the waveform has the accent color. The source (System audio or one app) is chosen on the title bar, the length in the Settings panel. The line under the button has the latest outcome: why saving failed, the sound from before the source changed (which can still be saved for a minute) or the file saved last (a click selects it in File Explorer). It records only while the panel is open, and closing the panel clears it |
-| Widgets | Select + to add a waveform, a countdown or the microphone, a tile to open its settings; the switch on the title bar shows or hides all widgets |
+| Widgets | Select + to add a waveform, a spectrum, an oscilloscope, a level meter, a countdown or the microphone, a tile to open its settings; the switch on the title bar shows or hides all widgets |
 | Rules | What Mixbar does by itself, such as keeping an output device below a volume; see [Rules](#rules) |
 | Settings | The gear at the bottom of the rail. Overlay background: Dim or Blur; blur keeps the GPU busy while the overlay is shown, and without a discrete GPU you are asked first. Replay buffer length: 15 seconds to 2 minutes, at once while it records. Push to talk: the key that opens the microphone, or None. Language / 语言: Auto (the Windows display language), English or 中文, at once |
 
@@ -55,7 +55,14 @@ The rules are off at first, and can be switched on and off at any time; what one
 
 ## Widgets
 
-**Waveform** shows what is playing: the source is System audio or one app, the style Line, Filled or Bars, and the color, thickness, smoothing and opacity can be changed. The sound is only shown, never kept. It fades out in silence.
+Four widgets show a sound. What they show is never kept, and they fade out in silence:
+
+- **Waveform**: the last seconds, moving past; the style is Line, Filled or Bars. Thickness and Smoothing change the shape, Mirror draws it up and down from the middle.
+- **Spectrum**: how much there is of each frequency, from the bass at the left to the treble at the right; the style is Bars, Line or Ring. Frequency sets whether each octave has the same width (Logarithmic) or each kilohertz (Linear), and Bars how many there are, as far as they fit. A ring begins with the bass at the top and goes round clockwise; with Mirror it is the same on both sides.
+- **Oscilloscope**: the last 10 to 50 milliseconds as one curve, which stands still while the sound is steady. Duration sets how much.
+- **Level meter**: how loud the left channel (above) and the right one are, in dB below full scale; the mark is the peak of the last moments. Make it higher than it is wide and it stands, with the left channel at the left. The scale appears when there is room for it.
+
+The Source of each is System audio, one app, or the default microphone. With the microphone as the source, Windows shows that Mixbar is using it for as long as the widget is on the screen, and the widget doesn't fade out; hidden, it doesn't listen. While the microphone is muted the widget shows silence. Color is the accent color or one of four others, and Gradient adds a second one: it goes up with the height, along a level meter, and round a ring.
 
 **Countdown** shows how long the device stays muted, and how long it is to the end of the sleep timer. It is there while a timer runs; while the overlay is open it shows an example, so it can be moved. Make it larger to read it from further away.
 
