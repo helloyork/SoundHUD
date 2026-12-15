@@ -33,7 +33,7 @@ struct Bench {
         mic.at.inputs->Tell();
         mic.recording->Pump();
         mic.recording->Tell();
-        CHECK(LookUntil([&] { return mic.at.Now() != State::Unknown && (!mic.hasVolume || Volume().Enabled()); }));
+        CHECK(LookUntil([&] { return mic.at.Now() != State::Unknown && (!*mic.hasVolume || Volume().Enabled()); }));
         stage->Run(0.1);
     }
     void Pass(double seconds) {
@@ -114,7 +114,7 @@ TEST(MicPanelSaysWhyThereIsNoLevel) {
 TEST(MicPanelWithoutAMicrophone) {
     Bench b;
     b.mic.at.mics->Plug(L"headset", false);
-    b.mic.hasVolume = false;
+    *b.mic.hasVolume = false;
     b.Open();
     CHECK(b.mic.at.Until(State::None));
     b.stage->Run(0.07);

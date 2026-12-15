@@ -1,6 +1,7 @@
 // The microphone panel with nothing real behind it: for its tests, and for the tool that draws it.
 #pragma once
 
+#include <atomic>
 #include <memory>
 
 #include "fake_hearing.h"
@@ -14,7 +15,7 @@ struct MicPanelAt {
     MicrophoneAt at;
     FakeHearing level{[this] { return Now(); }}, testing{[this] { return Now(); }}, guarding{[this] { return Now(); }};
     Microsoft::WRL::ComPtr<FakeVolume> volume = Microsoft::WRL::Make<FakeVolume>();
-    bool hasVolume = true;
+    std::shared_ptr<std::atomic<bool>> hasVolume = std::make_shared<std::atomic<bool>>(true);
     std::shared_ptr<FakeSessions> recording = std::make_shared<FakeSessions>();
     float heard = -1;  // how loud it is played back, or -1 while nobody listens
     double played = 0;
@@ -37,8 +38,9 @@ struct MicPanelAt {
         }, at.Clock()});
         panel = mixbar::MakeMicPanel(services, at.parts, test,
                                      {level.Get(),
-                                      [this] {
-                                          return hasVolume ? mixbar::audio::VolumeEndpoint{.volume = volume, .name = L"Microphone", .id = L"headset"}
+                                      // Asked for in the background, perhaps only when all of this is gone.
+                                      [hasVolume = hasVolume, volume = volume] {
+                                          return *hasVolume ? mixbar::audio::VolumeEndpoint{.volume = volume, .name = L"Microphone", .id = L"headset"}
                                                            : mixbar::audio::VolumeEndpoint{};
                                       },
                                       {[this] { return std::make_unique<Heard>(heard); }, guarding.Get(), at.Clock()},

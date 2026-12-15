@@ -1275,7 +1275,7 @@ std::vector<MicCase> MicCases() {
         {.name = L"none", .recording = 0, .before = [](MicPanelAt& mic) {
              mic.at.mics->Plug(L"headset", false);
              mic.at.inputs->Set({}, L"");
-             mic.hasVolume = false;
+             *mic.hasVolume = false;
          }},
         {.name = L"no-permission", .recording = 0, .before = [](MicPanelAt& mic) { mic.level.state.kind = Kind::NoPermission; }},
         {.name = L"in-use", .recording = 1, .before = [](MicPanelAt& mic) { mic.level.state.kind = Kind::InUse; }},
