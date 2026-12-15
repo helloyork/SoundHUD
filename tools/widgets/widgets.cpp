@@ -4,6 +4,9 @@
 //        the waveform in every style, on dark and on light, at 100, 150 and 200 % (wave-96.png, -144, -192), and ten
 //        pictures in a row of each style, a sixtieth of a second apart (wave-frames.png). Of made-up music, or of
 //        what the program with this process id plays during the next seconds (tone.exe, say)
+//   widgets visuals <folder>
+//        the spectrum, the oscilloscope and the level meter in every style and several sizes, on dark and on white
+//        (visuals-96.png, ...), and ten pictures in a row of a tone, of noise and of music (visuals-frames-tone.png, ...)
 //   widgets screens <folder> [--lang en|zh-CN]
 //        whole screens, with made-up music: two waveforms on the overlay with the settings of one, one of them being
 //        dragged, and both after the overlay has gone (card-1920-96.png, drag-, alone-, and on three other screens); the
@@ -228,6 +231,12 @@ int Screens(const std::wstring& folder) {
     return 1;
 }
 
+int Visuals(const std::wstring& folder) {
+    if (DrawVisuals(folder)) return 0;
+    std::printf("a picture could not be made: is the folder there?\n");
+    return 1;
+}
+
 int Countdowns(const std::wstring& folder) {
     if (DrawCountdowns(folder)) return 0;
     std::printf("a picture could not be made: is the folder there?\n");
@@ -368,6 +377,7 @@ int wmain(int argc, wchar_t** argv) {
     ui_thread::Init();
     int result = 2;
     if (g_args.size() >= 2 && g_args[0] == L"wave") result = Draw(g_args[1]);
+    else if (g_args.size() >= 2 && g_args[0] == L"visuals") result = Visuals(g_args[1]);
     else if (g_args.size() >= 2 && g_args[0] == L"screens") result = Screens(g_args[1]);
     else if (g_args.size() >= 2 && g_args[0] == L"countdown") result = Countdowns(g_args[1]);
     else if (g_args.size() >= 2 && g_args[0] == L"microphone") result = Microphones(g_args[1]);

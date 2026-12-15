@@ -19,8 +19,11 @@
 #include "ui/panel_frame.h"
 #include "widgets/countdown.h"
 #include "widgets/host.h"
+#include "widgets/meter_widget.h"
 #include "widgets/microphone.h"
 #include "widgets/panel.h"
+#include "widgets/scope_widget.h"
+#include "widgets/spectrum_widget.h"
 #include "widgets/wave_settings.h"
 #include "widgets/waveform.h"
 
@@ -66,6 +69,15 @@ Hearing HearingOf(const std::shared_ptr<const audio::Ring>& sound, audio::Ticks 
     return {[sound](const audio::CaptureSource&, std::function<void()>) { return std::make_unique<OneEar>(sound); }, [now] { return now; }};
 }
 
+// What shows a sound, in the order in which Mixbar has them.
+void AddSounds(WidgetTypes* types, const Hearing& hearing) {
+    const auto sessions = std::make_shared<FakeSessions>();
+    types->Add(MakeWaveform(sessions, hearing));
+    types->Add(MakeSpectrum(sessions, hearing));
+    types->Add(MakeScope(sessions, hearing));
+    types->Add(MakeMeter(sessions, hearing));
+}
+
 // A screen with the overlay and the windows of the widgets, a hand, and a clock.
 struct Screen : Clock {
     struct Window : Float {
@@ -102,7 +114,7 @@ struct Screen : Clock {
     std::unique_ptr<overlay::Desk> desk;
 
     Screen(const overlay::Screen& s, const std::shared_ptr<const audio::Ring>& sound, audio::Ticks now) : screen(s) {
-        types.Add(MakeWaveform(std::make_shared<FakeSessions>(), HearingOf(sound, now)));
+        AddSounds(&types, HearingOf(sound, now));
         host = std::make_unique<Host>(state, types, Outside{
             .open = [this] { return std::make_unique<Window>(*this); },
             .monitors = [this] { return Monitors{{0, 0, screen.width, screen.height, screen.dpi}}; },
@@ -168,7 +180,8 @@ struct Screen : Clock {
 struct Waveform {
     WaveSettings wave;
     int monitor = 0;
-    const wchar_t* other = nullptr;  // one of these instead: "countdown", "microphone"
+    const wchar_t* other = nullptr;  // a widget of this type instead
+    const char* settings = "{}";     // and what is different about it
 };
 
 WaveSettings From(const wchar_t* program, WaveSettings wave) {
@@ -208,9 +221,9 @@ struct PanelAlone : Clock {
         {
             KeptWidgets kept(state);
             for (const Waveform& w : all)
-                kept.Add(w.other ? w.other : L"waveform", w.other ? json::Value::Object() : SaveWave(w.wave), {}, monitors, {static_cast<size_t>(w.monitor), {300, 300, 360, 96}});
+                kept.Add(w.other ? w.other : L"waveform", w.other ? json::Parse(w.settings).value_or(json::Value::Object()) : SaveWave(w.wave), {}, monitors, {static_cast<size_t>(w.monitor), {300, 300, 360, 96}});
         }
-        types.Add(MakeWaveform(std::make_shared<FakeSessions>(), HearingOf(sound, now)));
+        AddSounds(&types, HearingOf(sound, now));
         types.Add(MakeCountdown(timers.timers));
         types.Add(MakeMicrophone(IdleMicrophone(services), std::make_shared<audio::Recorders>(std::make_shared<FakeSessions>())));
         host = std::make_unique<Host>(state, types, Outside{
@@ -285,6 +298,17 @@ bool DrawPanels(const std::wstring& folder, const std::shared_ptr<const audio::R
                                      {.other = L"countdown"}};
     std::vector<Waveform> six = five;
     six.push_back({.other = L"microphone"});
+    // One of each kind and style, side by side.
+    const std::vector<Waveform> each{{line},
+                                     {filled},
+                                     {bars},
+                                     {.other = L"spectrum"},
+                                     {.other = L"spectrum", .settings = R"({"style": "line", "gradient": "violet"})"},
+                                     {.other = L"spectrum", .settings = R"({"style": "ring", "bars": 32, "mirrored": true, "gradient": "amber"})"},
+                                     {.other = L"scope"},
+                                     {.other = L"meter", .settings = R"({"microphone": true, "colour": "green", "gradient": "amber"})"},
+                                     {.other = L"countdown"},
+                                     {.other = L"microphone"}};
     const std::vector<Waveform> apart{{filled}, {From(kLongName.c_str(), bars), 1}, {From(L"Spotify", line), 1}};
 
     struct State {
@@ -316,11 +340,12 @@ bool DrawPanels(const std::wstring& folder, const std::shared_ptr<const audio::R
         {{none, {}, pointAt(90, 80)}, {none, {}, choose(90, 82)}, {one, {}, [](PanelAlone& p) { p.host->Select(1); }}, {five, {}, [](PanelAlone& p) { p.host->Select(2); }}},
         {{five, {340, 324}}, {six, {520, 324}, pointAt(420, 80)}, {one, {180, 139}}, {five, {180, 260}}},
         {{six, {340, 324}, [](PanelAlone& p) { p.host->SetShown(false), p.Settle(1); }}, {apart, {}}, {apart, {}, pointAt(308, 110)}},
+        {{each, {520, 426}}, {each, {840, 334}}},
     };
 
     bool good = true;
     for (const float scale : kScales) {
-        constexpr ui::Size kSheet{1500, 1010};
+        constexpr ui::Size kSheet{1500, 1460};
         constexpr float kAround = 24;
         ui::Offscreen out(kSheet, scale);
         if (!out.Ok()) return false;
@@ -351,6 +376,8 @@ bool DrawCards(const std::wstring& folder) {
     Services services{settings, kept, notices, shell};
     TimersAt timers(services, kept);
     const auto countdown = MakeCountdown(timers.timers);
+    const auto spectrum = MakeSpectrum(std::make_shared<FakeSessions>(), {}), scope = MakeScope(std::make_shared<FakeSessions>(), {}),
+               meter = MakeMeter(std::make_shared<FakeSessions>(), {});
     const auto microphone = MakeMicrophone(IdleMicrophone(services), std::make_shared<audio::Recorders>(std::make_shared<FakeSessions>()));
     struct State {
         WaveSettings wave;
@@ -360,6 +387,7 @@ bool DrawCards(const std::wstring& folder) {
         float height = 0;     // less than it needs
         Point pointer{-1, -1};
         WidgetType* other = nullptr;  // not the waveform
+        const char* settings = "{}";  // and what is different about it
     };
     const std::vector<State> states{
         {{}, {}, {}},
@@ -368,13 +396,18 @@ bool DrawCards(const std::wstring& folder) {
         {{.style = WaveStyle::Filled}, {}, {Tr(Str::CannotCaptureOneApp)}, 0xFFB900},
         {{}, {}, {Tr(Str::NoOutputDevices)}, 0x0B1F5C, 0, {150, 238}},
         {{}, {}, {Tr(Str::CouldNotGetAudio), Tr(Str::ErrorNumber, L"0x88890004")}, 0x000000, 320, {240, 20}},
+        {.other = spectrum.get()},
+        {.pointer = {220, 216}, .other = spectrum.get(), .settings = R"({"style": "line", "microphone": true, "gradient": "violet", "axis": "linear"})"},
+        {.other = spectrum.get(), .settings = R"({"style": "ring", "mirrored": true, "bars": 64, "colour": "violet", "gradient": "amber"})"},
+        {.other = scope.get()},
+        {.status = {Tr(Str::NoMicrophonePermission)}, .other = meter.get(), .settings = R"({"microphone": true, "colour": "green", "gradient": "amber"})"},
         {.other = countdown.get()},
         {.other = microphone.get()},
     };
     bool good = true;
     for (const float scale : kScales) {
         constexpr float kAround = 24;
-        const ui::Size sheet{kAround + states.size() * (SettingsCard::kWidth + kAround), 620};
+        const ui::Size sheet{kAround + states.size() * (SettingsCard::kWidth + kAround), 680};
         ui::Offscreen out(sheet, scale);
         if (!out.Ok()) return false;
         out.Backdrop();
@@ -386,7 +419,7 @@ bool DrawCards(const std::wstring& folder) {
             scene.clock = [&clock] { return clock.time; };
             scene.Resize(sheet, scale);
             ui::Layer& layer = scene.AddLayer();
-            auto& card = layer.SetRoot<SettingsCard>(state.other ? *state.other : *type, state.look, state.other ? state.other->Complete({}) : SaveWave(state.wave));
+            auto& card = layer.SetRoot<SettingsCard>(state.other ? *state.other : *type, state.look, state.other ? state.other->Complete(json::Parse(state.settings).value_or(json::Value::Object())) : SaveWave(state.wave));
             layer.SetOutset(card.GetShadow().Extent());
             card.SetStatus(state.status);
             const float height = state.height ? state.height : std::ceil(layer.Measure({SettingsCard::kWidth, ui::kUnbounded}).h);
