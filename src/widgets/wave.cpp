@@ -7,30 +7,9 @@ namespace mixbar::widgets {
 
 namespace {
 
-// Further apart than this, in cells, the clock and the picture have nothing to do with each other any more: the
-// sound has begun anew after a pause, or the computer was asleep.
-constexpr double kJump = 5;
-// Smaller differences are made up for over about this long, which changes the speed by too little to see.
-constexpr double kCatchUp = 2;  // seconds
-
 constexpr double kLeastSigma = 1.5, kMostSigma = 12;  // cells
 
 }  // namespace
-
-float LevelOf(const audio::Frame* frames, size_t count) {
-    if (!count) return 0;
-    double left = 0, right = 0;
-    for (size_t i = 0; i < count; ++i) {
-        left += static_cast<double>(frames[i].left) * frames[i].left;
-        right += static_cast<double>(frames[i].right) * frames[i].right;
-    }
-    return static_cast<float>(std::sqrt(2 * std::max(left, right) / static_cast<double>(count)));
-}
-
-float HeightOf(float level) {
-    if (!(level >= kSilence)) return 0;  // nor what is not a number
-    return std::min(1.0f, std::sqrt(level));
-}
 
 Wave::Wave(double seconds)
     : kept_(static_cast<int64_t>(std::ceil(seconds * kCellsPerSecond)) + 2 * kMostReach),
@@ -40,7 +19,7 @@ Wave::Wave(double seconds)
 }
 
 void Wave::Restart() {
-    started_ = false;
+    playhead_.Restart();
     next_ = 0;
     std::fill(heights_.begin(), heights_.end(), 0.0f);
     std::fill(smoothed_.begin(), smoothed_.end(), 0.0f);
@@ -48,11 +27,10 @@ void Wave::Restart() {
 
 void Wave::Hold(const std::vector<float>& heights, double edge) {
     Restart();
-    started_ = true;
     next_ = static_cast<int64_t>(heights.size());
     for (int64_t cell = std::max<int64_t>(0, next_ - kept_); cell < next_; ++cell) Slot(heights_, cell) = heights[static_cast<size_t>(cell)];
     heard_ = static_cast<double>(next_);
-    edge_ = edge + kBehind;
+    playhead_.Hold(edge);
     Smooth(next_ - kept_, next_ + kMostReach);
 }
 
@@ -84,22 +62,10 @@ void Wave::Smooth(int64_t from, int64_t to) {
     }
 }
 
-void Wave::FollowClock(double at, audio::Ticks now) {
-    const double passed = started_ ? static_cast<double>(now - last_) / audio::kSecond : 0;
-    const double expected = edge_ + passed * kCellsPerSecond;
-    last_ = now;
-    if (!started_ || std::fabs(at - expected) > kJump) edge_ = at;
-    else edge_ = std::max(edge_, expected + (at - expected) * std::min(1.0, passed / kCatchUp));
-}
-
 void Wave::Follow(const audio::Ring& ring, audio::Ticks now) {
-    const double at = static_cast<double>(ring.PositionAt(now)) / kCellFrames;
-    const bool first = !started_;
-    FollowClock(at, now);
-    if (first) {
-        started_ = true;
-        heard_ = edge_;
-    }
+    const bool first = !playhead_.Started();
+    playhead_.Follow(ring, now);
+    if (first) heard_ = playhead_.Clock();
 
     const int64_t known = ring.End() / kCellFrames;  // only whole cells: a height is final
     if (known <= next_) return;
@@ -136,7 +102,7 @@ float Wave::Most(double from, double to) const {
 }
 
 double Wave::QuietFor() const {
-    return started_ ? std::max(0.0, edge_ - heard_) / kCellsPerSecond : 0;
+    return playhead_.Started() ? std::max(0.0, playhead_.Clock() - heard_) / kCellsPerSecond : 0;
 }
 
 }  // namespace mixbar::widgets

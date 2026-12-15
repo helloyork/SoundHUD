@@ -4,7 +4,12 @@
 #include <cmath>
 #include <utility>
 
+#include <d2d1_1.h>
+#include <wrl/client.h>
+
 #include "core/language.h"
+#include "core/log.h"
+#include "core/tr.h"
 #include "ui/canvas.h"
 
 namespace mixbar::widgets {
@@ -51,7 +56,7 @@ Toggle& AddSwitch(Column& to, std::wstring name, bool on, std::function<void(boo
     return toggle;
 }
 
-Slider& AddSlider(Column& to, std::wstring name, Scale scale, float value, std::function<void(float, bool)> changed) {
+Slider& AddSlider(Column& to, std::wstring name, Scale scale, float value, Slid changed) {
     auto& slider = AddLine(to, std::move(name)).Add<Slider>((value - scale.least) / (scale.most - scale.least));
     slider.SetGrow(1);
     slider.SetTip(scale.words(value));
@@ -64,6 +69,16 @@ Slider& AddSlider(Column& to, std::wstring name, Scale scale, float value, std::
     slider.onChange = [report](float at) { report(at, false); };
     slider.onCommit = [report](float at) { report(at, true); };
     return slider;
+}
+
+Slider& AddThickness(Column& to, float value, Scale scale, Slid changed) {
+    scale.words = [](float v) { return Fmt(L"%.1f", v); };
+    return AddSlider(to, Tr(Str::Thickness), std::move(scale), value, std::move(changed));
+}
+
+Slider& AddSmoothing(Column& to, float value, Slid changed) {
+    return AddSlider(to, Tr(Str::Smoothing), {0, 1, 0.01f, [](float v) { return Fmt(L"%d%%", static_cast<int>(std::lround(v * 100))); }}, value,
+                     std::move(changed));
 }
 
 void InkSpot::SetChosen(bool chosen) {
@@ -80,7 +95,15 @@ void InkSpot::Paint(Canvas& canvas) {
         canvas.Circle(middle, kRing, White(ring));
         canvas.Circle(middle, kRing - kRingLine, theme::kBody);
     }
-    canvas.Circle(middle, Down() ? kSpot - 1 : kSpot, color_.value_or(theme::Accent().bright));
+    const float spot = Down() ? kSpot - 1 : kSpot;
+    if (!none_) return canvas.Circle(middle, spot, color_.value_or(theme::Accent().bright));
+    // An empty ring with a stroke through it.
+    const Color ink = chosen_ || Hovered() ? theme::kText : theme::kTextDim;
+    const D2D1_POINT_2F across{spot * 0.7071f, spot * 0.7071f};
+    Microsoft::WRL::ComPtr<ID2D1SolidColorBrush> brush;
+    if (FAILED(canvas.D2D()->CreateSolidColorBrush(D2D1::ColorF(ink.r, ink.g, ink.b, ink.a), &brush))) return;
+    canvas.D2D()->DrawEllipse(D2D1::Ellipse({middle.x, middle.y}, spot - 0.75f, spot - 0.75f), brush.Get(), 1.5f);
+    canvas.D2D()->DrawLine({middle.x - across.x, middle.y + across.y}, {middle.x + across.x, middle.y - across.y}, brush.Get(), 1.5f);
 }
 
 void AddInks(Column& to, std::wstring name, const std::vector<Ink>& inks, size_t chosen, std::function<void(size_t)> changed) {

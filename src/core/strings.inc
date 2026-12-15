@@ -414,3 +414,23 @@ MIXBAR_STR(ProblemBecause, L"{0}: {1}", L"{0}　{1}")
 MIXBAR_STR(SampleSettings, L"Sample settings", L"示例设置")
 MIXBAR_STR(SampleList, L"Sample list", L"示例列表")
 MIXBAR_STR(SampleRecording, L"Sample recording", L"示例录制")
+
+// ---- Widgets that show a sound: the spectrum, the oscilloscope, the level meter, and what they can be set to
+
+MIXBAR_STR(Spectrum, L"Spectrum", L"频谱")
+MIXBAR_STR(Oscilloscope, L"Oscilloscope", L"示波器")
+MIXBAR_STR(LevelMeter, L"Level meter", L"电平表")
+MIXBAR_STR(CircleStyle, L"Ring", L"圆环")
+MIXBAR_STR(BarCount, L"Bars", L"柱数")
+MIXBAR_STR(Frequency, L"Frequency", L"频率轴")
+MIXBAR_STR(Logarithmic, L"Logarithmic", L"对数")
+MIXBAR_STR(Linear, L"Linear", L"线性")
+// How much of the sound the oscilloscope shows.
+MIXBAR_STR(Duration, L"Duration", L"时长")
+MIXBAR_STR(Milliseconds, L"{0} ms", L"{0} 毫秒")
+// The second colour, and that there is none.
+MIXBAR_STR(Gradient, L"Gradient", L"渐变")
+MIXBAR_STR(NoGradient, L"None", L"无")
+MIXBAR_STR(Amber, L"Amber", L"琥珀色")
+MIXBAR_STR(Green, L"Green", L"绿色")
+MIXBAR_STR(Violet, L"Violet", L"紫色")

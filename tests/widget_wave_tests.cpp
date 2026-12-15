@@ -344,8 +344,8 @@ TEST(WaveSettingsComeBackAsTheyWere) {
     WaveSettings w;
     CHECK(LoadWave(json::Value()) == w && LoadWave(SaveWave(w)) == w);
     for (const WaveStyle style : kStyles) {
-        w = {.program = L"c:/music/player.exe", .programName = L"播放器", .style = style, .accent = false,
-             .lineWidth = 4.25f, .smoothing = 0.7f, .mirrored = false, .fade = false};
+        w = {.sound = {.program = L"c:/music/player.exe", .programName = L"播放器", .inks = {Spot::White, Spot::Amber}, .fade = false},
+             .style = style, .lineWidth = 4.25f, .smoothing = 0.7f, .mirrored = false};
         const std::optional<json::Value> read = json::Parse(json::Dump(SaveWave(w)));
         CHECK(read && LoadWave(*read) == w);
     }
@@ -358,10 +358,52 @@ TEST(WaveSettingsThatMakeNoSenseAreTheDefaults) {
     CHECK(v.has_value());
     if (!v) return;
     const WaveSettings w = LoadWave(*v);
-    CHECK(w.program.empty() && w.programName.empty());
-    CHECK(w.style == WaveSettings{}.style && w.accent && w.mirrored && w.fade);
+    CHECK(w.sound == SoundSettings{});
+    CHECK(w.style == WaveSettings{}.style && w.mirrored);
     CHECK(w.lineWidth == WaveSettings::kMostLine && w.smoothing == 0);
     CHECK(SaveWave(w, *v)[L"later"].Items().size() == 1);  // from a newer Mixbar: not ours to throw away
+}
+
+// As it stood in state.json before there were a microphone, gradients and more than two colours.
+TEST(WaveSettingsFromBeforeMeanTheSame) {
+    const std::optional<json::Value> v = json::Parse(
+        R"({"program": "c:/music/player.exe", "programName": "player", "style": "filled", "colour": "white", "lineWidth": 4.5,
+            "smoothing": 0.7, "mirrored": false, "fade": false})");
+    CHECK(v && LoadWave(*v) == (WaveSettings{.sound = {.program = L"c:/music/player.exe", .programName = L"player", .inks = {Spot::White}, .fade = false},
+                                             .style = WaveStyle::Filled, .lineWidth = 4.5f, .smoothing = 0.7f, .mirrored = false}));
+}
+
+// A microphone is listened to only where the settings say so without any doubt.
+TEST(SoundSettingsTakeNoMicrophoneByMistake) {
+    const auto microphone = [](const char* settings) {
+        const std::optional<json::Value> v = json::Parse(settings);
+        return v && LoadSound(*v).microphone;
+    };
+    CHECK(microphone(R"({"microphone": true})") && microphone(R"({"microphone": true, "program": ""})"));
+    CHECK(!microphone("{}") && !microphone("[]") && !microphone(R"({"microphone": 1})") && !microphone(R"({"microphone": "true"})"));
+    CHECK(!microphone(R"({"microphone": true, "program": "c:/music/player.exe"})"));
+}
+
+TEST(GradientGoesFromTheOneColourToTheOther) {
+    const Shade flat(ui::White(1)), both(ui::Rgb(0x2040FF), ui::Rgb(0xFFB84D));
+    CHECK(flat.At(0.7f) == ui::White(1));
+    CHECK(ui::Near(both.At(0).b, 1) && ui::Near(both.At(1).r, 1) && ui::Near(both.At(1).b, 0x4D / 255.0f));
+    const ui::Color middle = both.At(0.5f);
+    CHECK(middle.r > both.At(0.4f).r && middle.r < both.At(0.6f).r && middle.a == 1);
+    CHECK((!Inks{Spot::White, Spot::White}.Now().into && Inks{Spot::White, Spot::Green}.Now().into));
+    // Bars that stand: the first colour at the bottom, the second where the loudest would end.
+    const Shade shade(ui::Rgb(0xFF0000), ui::Rgb(0x0000FF));
+    Player player{.sound = [](int64_t i) { return Sine(i, 1); }};
+    Wave wave(4);
+    Watch(player, wave, 3);
+    ui::Pixels out = Canvas(120, 80);
+    WavePicture().Paint(wave, {.style = WaveStyle::Filled, .ink = shade, .mirrored = false, .seam = 0, .moves = false}, 1, out);
+    // Of the colour that is there, however strong it is: the numbers have the strength in them.
+    const auto redder = [&](int y) {
+        const uint32_t p = out.data[static_cast<size_t>(y) * 120 + 60];
+        return static_cast<int>(p >> 16 & 255) - static_cast<int>(p & 255);
+    };
+    CHECK(redder(77) > 60 && std::abs(redder(40)) < redder(77) && redder(3) < -60);
 }
 
 TEST(WavePictureStandsOnOneStraightEdge) {

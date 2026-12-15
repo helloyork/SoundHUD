@@ -2,10 +2,10 @@
 add_library(mixbar_widgets STATIC
     # Which there are and where; no window needed.
     places.cpp kept.cpp
-    # The waveform: from sound to heights to pixels, all of it without Windows.
-    wave.cpp wave_picture.cpp wave_settings.cpp
-    # The same on the screen, as a type of widget.
-    wave_view.cpp wave_miniature.cpp waveform.cpp setting_lines.cpp
+    # What all widgets have that show a sound: how loud it is, the moment they show, colours, painting; whom they listen to.
+    level.cpp playhead.cpp strips.cpp sound_settings.cpp sound_view.cpp sound_widget.cpp setting_lines.cpp
+    # The waveform: from sound to heights to pixels, all of it without Windows, and the same on the screen.
+    wave.cpp wave_picture.cpp wave_settings.cpp wave_miniature.cpp waveform.cpp
     # What is left of the timers.
     outlines.cpp countdown.cpp
     # Whether others can hear the microphone.

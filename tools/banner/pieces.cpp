@@ -557,7 +557,7 @@ widgets::Hearing HearingOf(const Sound& sound) {
 }
 
 widgets::WaveSettings From(const wchar_t* program, widgets::WaveSettings wave) {
-    wave.program = wave.programName = program;
+    wave.sound.program = wave.sound.programName = program;
     return wave;
 }
 
@@ -579,8 +579,8 @@ float DrawWidgets(Sheet& sheet, Point at, Size size, float scale) {
     const Sound sound = MadeUpSound();
     const WaveSettings bars, filled{.style = WaveStyle::Filled, .lineWidth = 1.5f}, line{.style = WaveStyle::Line, .lineWidth = 2};
     const WaveSettings five[] = {filled, From(L"Spotify", bars), From(L"Microsoft Edge", line),
-                                 From(L"Racing Game", {.style = WaveStyle::Bars, .accent = false, .lineWidth = 4, .mirrored = false}),
-                                 From(L"Windows Media Player", {.style = WaveStyle::Filled, .accent = false, .lineWidth = 1, .mirrored = false})};
+                                 From(L"Racing Game", {.sound = {.inks = {Spot::White}}, .style = WaveStyle::Bars, .lineWidth = 4, .mirrored = false}),
+                                 From(L"Windows Media Player", {.sound = {.inks = {Spot::White}}, .style = WaveStyle::Filled, .lineWidth = 1, .mirrored = false})};
     Store settings, state;
     FakeNotices notices;
     FakeShell shell;

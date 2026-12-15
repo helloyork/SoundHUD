@@ -4,7 +4,6 @@
 #include <memory>
 
 #include "ui/pixels.h"
-#include "ui/theme.h"
 #include "widgets/wave_settings.h"
 #include "widgets/widget.h"
 
@@ -22,7 +21,7 @@ protected:
 private:
     WaveSettings wave_;
     std::shared_ptr<const ui::Pixels> pixels_;  // null when they have to be made again
-    ui::Color ink_;                             // that they were made with
+    Shade shade_;                               // that they were made with
 };
 
 }  // namespace mixbar::widgets

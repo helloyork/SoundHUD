@@ -172,7 +172,7 @@ struct Waveform {
 };
 
 WaveSettings From(const wchar_t* program, WaveSettings wave) {
-    wave.program = wave.programName = program;
+    wave.sound.program = wave.sound.programName = program;
     return wave;
 }
 
@@ -281,7 +281,7 @@ bool DrawPanels(const std::wstring& folder, const std::shared_ptr<const audio::R
     const std::vector<Waveform> five{{filled},
                                      {From(L"Spotify", bars)},
                                      {From(L"Microsoft Edge", line)},
-                                     {From(kLongName.c_str(), {.style = WaveStyle::Bars, .accent = false, .lineWidth = 4, .mirrored = false})},
+                                     {From(kLongName.c_str(), {.sound = {.inks = {Spot::White}}, .style = WaveStyle::Bars, .lineWidth = 4, .mirrored = false})},
                                      {.other = L"countdown"}};
     std::vector<Waveform> six = five;
     six.push_back({.other = L"microphone"});
@@ -363,7 +363,7 @@ bool DrawCards(const std::wstring& folder) {
     };
     const std::vector<State> states{
         {{}, {}, {}},
-        {From(L"Spotify", {.style = WaveStyle::Line, .accent = false, .lineWidth = 6, .mirrored = false, .fade = false}),
+        {From(L"Spotify", {.sound = {.inks = {Spot::White}, .fade = false}, .style = WaveStyle::Line, .lineWidth = 6, .mirrored = false}),
          {.opacity = 0.4f, .background = true, .hideOverFullScreen = true, .hideFromCapture = true}, {Tr(Str::WaitingForPlayback)}, 0, 0, {60, 456}},
         {{.style = WaveStyle::Filled}, {}, {Tr(Str::CannotCaptureOneApp)}, 0xFFB900},
         {{}, {}, {Tr(Str::NoOutputDevices)}, 0x0B1F5C, 0, {150, 238}},

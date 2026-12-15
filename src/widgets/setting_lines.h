@@ -24,16 +24,21 @@ struct Scale {
     float least = 0, most = 1, step = 0.01f;
     std::function<std::wstring(float value)> words;
 };
-ui::Slider& AddSlider(ui::Column& to, std::wstring name, Scale scale, float value, std::function<void(float value, bool done)> changed);
+using Slid = std::function<void(float value, bool done)>;
+ui::Slider& AddSlider(ui::Column& to, std::wstring name, Scale scale, float value, Slid changed);
+// Those that several types have.
+ui::Slider& AddThickness(ui::Column& to, float value, Scale scale, Slid changed);  // in DIPs
+ui::Slider& AddSmoothing(ui::Column& to, float value, Slid changed);               // from 0 to 1
 
 // Colours to choose from, as round spots. The name of each is its tip.
 struct Ink {
     std::optional<ui::Color> color;  // none: the system's accent, whatever that is at the time
     std::wstring name;
+    bool none = false;  // instead of a colour: that there is to be none
 };
 class InkSpot : public ui::Pressable {
 public:
-    explicit InkSpot(const Ink& ink) : color_(ink.color) { SetTip(ink.name); }
+    explicit InkSpot(const Ink& ink) : color_(ink.color), none_(ink.none) { SetTip(ink.name); }
     void SetChosen(bool chosen);
     bool Chosen() const { return chosen_; }
 
@@ -43,6 +48,7 @@ protected:
 
 private:
     const std::optional<ui::Color> color_;
+    const bool none_;
     bool chosen_ = false;
 };
 void AddInks(ui::Column& to, std::wstring name, const std::vector<Ink>& inks, size_t chosen, std::function<void(size_t chosen)> changed);

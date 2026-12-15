@@ -38,15 +38,15 @@ void WaveMiniature::Paint(ui::Canvas& canvas) {
     const ui::Rect all = canvas.Snap(LocalBounds());
     int width = static_cast<int>(std::lround(all.w * scale));
     const int height = static_cast<int>(std::lround(all.h * scale));
-    const ui::Color ink = wave_.accent ? ui::theme::Accent().bright : ui::White(1);
-    const WaveLook look{.style = wave_.style, .ink = ink, .lineWidth = wave_.lineWidth, .mirrored = wave_.mirrored, .seam = 0, .moves = false};
+    const Shade shade = wave_.sound.inks.Now();
+    const WaveLook look{.style = wave_.style, .ink = shade, .lineWidth = wave_.lineWidth, .mirrored = wave_.mirrored, .seam = 0, .moves = false};
     if (look.style == WaveStyle::Bars) {
         // As many whole ones as fit, in the middle.
         const int pitch = static_cast<int>(WavePicture::PitchOfBars(look, scale));
         width = width / pitch * pitch;
     }
     if (width <= 0 || height <= 0) return;
-    if (!pixels_ || pixels_->width != width || pixels_->height != height || ink_ != ink) {
+    if (!pixels_ || pixels_->width != width || pixels_->height != height || shade_ != shade) {
         const float dips = width / scale;
         const double cellsPerDip = kCellsPerSecond / kDipsPerSecond, edge = dips * cellsPerDip;
         std::vector<float> heights(static_cast<size_t>(std::ceil(edge)));
@@ -60,7 +60,7 @@ void WaveMiniature::Paint(ui::Canvas& canvas) {
         pixels->data.resize(static_cast<size_t>(width) * height);
         WavePicture().Paint(wave, look, scale, *pixels);
         pixels_ = std::move(pixels);
-        ink_ = ink;
+        shade_ = shade;
     }
     const float w = width / scale;
     canvas.Image(pixels_, {canvas.Snap(all.x + (all.w - w) / 2), all.y, w, all.h});

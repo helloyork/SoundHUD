@@ -8,8 +8,7 @@
 //     are heights not final yet, and there they only grow.
 //   - There is one scale, and it never changes: the same sound is as high today as tomorrow, and nothing on the
 //     screen is rescaled because something louder comes along.
-//   - The picture moves by the clock. Sound arrives in pieces, some of them late; following its end
-//     would make the picture stutter.
+//   - The picture moves by the clock (playhead.h).
 //
 // Pure: it reads a Ring and is told the time. One thread.
 #pragma once
@@ -18,23 +17,10 @@
 #include <vector>
 
 #include "audio/ring.h"
+#include "widgets/level.h"
+#include "widgets/playhead.h"
 
 namespace mixbar::widgets {
-
-inline constexpr int kCellFrames = audio::kRate / 100;
-inline constexpr double kCellsPerSecond = 100;
-
-// Anything below this level is silence: -70 dBFS. Some programs play nothing all day, with the faint noise of
-// 16-bit sound in it, which stays below -84.
-inline constexpr float kSilence = 0.000316f;
-
-// How loud a piece of sound is: its effective value, such that a sine from -1 to 1 is 1. That of the louder channel:
-// what plays on one side only is as high as what plays on both.
-float LevelOf(const audio::Frame* frames, size_t count);
-
-// How high something of this level is drawn, from 0 to 1. A root, so that speech and music fill most of the picture
-// and what is quiet is still there; and turning the volume down makes everything lower by the same factor.
-float HeightOf(float level);
 
 class Wave {
 public:
@@ -51,9 +37,8 @@ public:
     // 0 to 1: over how long each height is averaged, from 15 to 120 ms.
     void SetSmoothing(float smoothing);
 
-    // Moments are in cells since the ring's beginning. This is the one at the right edge of the picture. It is a
-    // little behind the clock, so that the sound for it has normally come.
-    double Edge() const { return edge_ - kBehind; }
+    // The moment at the right edge of the picture.
+    double Edge() const { return playhead_.Moment(); }
     // The height at a moment, 0 to 1, and the greatest between two. Nothing where there is no sound.
     float At(double moment) const;
     float Most(double from, double to) const;
@@ -65,13 +50,11 @@ public:
     bool SilentSince(double moment) const { return heard_ + 1 + reach_ < moment; }
 
 private:
-    static constexpr double kBehind = 3;  // cells
     static constexpr int kMostReach = 36;
 
     float& Slot(std::vector<float>& values, int64_t cell) const;
     float Smoothed(int64_t cell) const;
     void Smooth(int64_t from, int64_t to);
-    void FollowClock(double at, audio::Ticks now);
 
     const int64_t kept_;            // cells
     std::vector<float> heights_;    // by cell, going round
@@ -79,9 +62,7 @@ private:
     std::vector<float> weights_;    // of a cell and of those on either side of it
     int reach_ = 0;                 // how many on each side
     int64_t next_ = 0;              // the first cell that has not been taken in
-    bool started_ = false;
-    audio::Ticks last_ = 0;
-    double edge_ = 0;
+    Playhead playhead_;
     double heard_ = 0;              // the last cell with something in it
 };
 

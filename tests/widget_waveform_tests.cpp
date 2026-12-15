@@ -89,8 +89,7 @@ struct Room {
 
 WaveSettings Of(const wchar_t* program) {
     WaveSettings wave;
-    wave.program = program;
-    wave.programName = program;
+    wave.sound.program = wave.sound.programName = program;
     return wave;
 }
 
@@ -191,7 +190,7 @@ TEST(WaveformWantsToFadeInSilenceIfItIsSetTo) {
     room.stage.Run(4);
     CHECK(widget->WantsToFade() && room.stage.Run(0.5) > 20);
 
-    widget->Apply(room.Settings({.fade = false}), false);
+    widget->Apply(room.Settings({.sound = {.fade = false}}), false);
     CHECK(!widget->WantsToFade() && told == 4);
 }
 
@@ -213,6 +212,34 @@ TEST(WaveformHearsWithoutFrames) {
     room.playing = true;
     wait(0.3);
     CHECK(!widget->WantsToFade());
+}
+
+// While it listens to a microphone Windows shows its sign for that, and so there has to be something on the screen that it
+// belongs to: the widget stays, however quiet it is.
+TEST(WaveformListensToTheMicrophoneOnlyWhereItCanBeSeen) {
+    Room room;
+    auto widget = room.type->Start(room.Settings(), false);
+    CHECK(room.ears.size() == 1 && !room.ears[0]->source.FromMicrophone());
+    ui::Layer& layer = room.stage.Add({0, 0, 300, 60});
+    layer.Root().Insert(0, widget->CreateView(true));
+    widget->Apply(room.Settings({.sound = {.microphone = true}}), false);
+    CHECK(room.ears.size() == 1 && room.ears[0]->source.kind == CaptureSource::Kind::DefaultInput && room.ears[0]->source.device.empty());
+    room.stage.Run(1);
+    CHECK(widget->GetStatus().text.empty());
+    room.playing = false;  // muted: silence, and nothing to complain of
+    room.stage.Run(10);
+    CHECK(!widget->WantsToFade() && widget->GetStatus().text.empty() && room.ears.size() == 1);
+
+    const auto says = [&](CaptureState::Kind kind) {
+        room.Change(*room.ears[0], {.kind = kind});
+        return widget->GetStatus().text;
+    };
+    CHECK(says(CaptureState::Kind::NoDevice) == L"无麦克风" && says(CaptureState::Kind::InUse) == L"麦克风被独占");
+    CHECK(says(CaptureState::Kind::NoPermission) == L"无麦克风权限");
+    widget->Apply(room.Settings(), false);
+    CHECK(room.ears.size() == 1 && room.ears[0]->source.kind == CaptureSource::Kind::DefaultOutput);
+    widget.reset();
+    CHECK(room.ears.empty());
 }
 
 TEST(WaveformSaysWhyThereIsNothing) {
@@ -277,16 +304,19 @@ TEST(WaveformIsSetUpOnItsCard) {
     CHECK(LoadWave(last).style == WaveStyle::Line && done && marked() == "x.." && last[L"later"].AsInt() == 5);
 
     const auto inks = All<InkSpot>(look);
-    CHECK(inks.size() == 2 && inks[0]->Chosen() && inks[0]->Tip() == L"强调色" && inks[1]->Tip() == L"白色");
+    CHECK(inks.size() == 11 && inks[0]->Chosen() && inks[0]->Tip() == L"强调色" && inks[1]->Tip() == L"白色");
+    CHECK(inks[5]->Tip() == L"强调色" && inks[7]->Tip() == L"琥珀色" && inks[10]->Tip() == L"无" && inks[10]->Chosen());
     click(*inks[1]);
-    CHECK(!LoadWave(last).accent && inks[1]->Chosen() && !inks[0]->Chosen() && !pictures[1]->Shown().accent);
+    CHECK(LoadWave(last).sound.inks == Inks{Spot::White} && inks[1]->Chosen() && !inks[0]->Chosen() && pictures[1]->Shown().sound.inks == Inks{Spot::White});
+    click(*inks[7]);
+    CHECK((LoadWave(last).sound.inks == Inks{Spot::White, Spot::Amber}) && inks[7]->Chosen() && !inks[10]->Chosen() && inks[1]->Chosen());
 
     const auto mirrored = All<ui::Toggle>(features), fade = All<ui::Toggle>(hiding);
     CHECK(mirrored.size() == 1 && fade.size() == 1);
     click(*mirrored[0]);
-    CHECK(!LoadWave(last).mirrored && LoadWave(last).fade && !pictures[1]->Shown().mirrored);
+    CHECK(!LoadWave(last).mirrored && LoadWave(last).sound.fade && !pictures[1]->Shown().mirrored);
     click(*fade[0]);
-    CHECK(!LoadWave(last).fade);
+    CHECK(!LoadWave(last).sound.fade);
 
     const auto sliders = All<ui::Slider>(look);
     CHECK(sliders.size() == 2);
@@ -298,19 +328,23 @@ TEST(WaveformIsSetUpOnItsCard) {
     CHECK(done);
     // Each change has all the earlier ones in it.
     const WaveSettings now = LoadWave(last);
-    CHECK(now.style == WaveStyle::Line && !now.accent && !now.mirrored && !now.fade && now.lineWidth == 8 && ui::Near(now.smoothing, 0.9f));
+    CHECK(now.style == WaveStyle::Line && now.sound.inks.ink == Spot::White && !now.mirrored && !now.sound.fade && now.lineWidth == 8 && ui::Near(now.smoothing, 0.9f));
 
-    // Everything, a and b: the system sounds are no program that could be listened to.
+    // Everything, the microphone, a and b: the system sounds are no program that could be listened to.
     auto sources = All<ui::DropDown>(look);
     CHECK(sources.size() == 1 && sources[0]->Selected() == 0);
-    ui::Call(sources[0]->onSelect, 2);
-    CHECK(LoadWave(last).program == L"b" && LoadWave(last).programName == L"b" && room.type->Summary(last) == L"b");
-    CHECK(sources[0]->Selected() == 2);
+    ui::Call(sources[0]->onSelect, 3);
+    CHECK(LoadWave(last).sound.program == L"b" && LoadWave(last).sound.programName == L"b" && room.type->Summary(last) == L"b");
+    CHECK(sources[0]->Selected() == 3);
     room.sessions->Quit(2);
     room.sessions->Tell();
-    CHECK(sources[0]->Selected() == 2);  // still chosen: it waits
+    CHECK(sources[0]->Selected() == 3);  // still chosen: it waits
+    CHECK(fade[0]->Enabled());
+    ui::Call(sources[0]->onSelect, 1);
+    CHECK(LoadWave(last).sound.microphone && LoadWave(last).sound.program.empty() && room.type->Summary(last) == L"麦克风");
+    CHECK(!fade[0]->Enabled());  // it does not go away while it listens to that
     ui::Call(sources[0]->onSelect, 0);
-    CHECK(LoadWave(last).program.empty() && room.type->Summary(last) == L"系统音频");
+    CHECK(LoadWave(last).sound.program.empty() && !LoadWave(last).sound.microphone && fade[0]->Enabled() && room.type->Summary(last) == L"系统音频");
     layer.Root().RemoveAll();
     CHECK(room.sessions->Subscribers() == 0);
 }
