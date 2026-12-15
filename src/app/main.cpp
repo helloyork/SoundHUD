@@ -48,8 +48,11 @@
 #include "wheel/wheel.h"
 #include "widgets/countdown.h"
 #include "widgets/host.h"
+#include "widgets/meter_widget.h"
 #include "widgets/microphone.h"
 #include "widgets/panel.h"
+#include "widgets/scope_widget.h"
+#include "widgets/spectrum_widget.h"
 #include "widgets/waveform.h"
 
 namespace mixbar {
@@ -605,6 +608,9 @@ int Run(HINSTANCE instance, wheel::Renderer renderer, const Checks& checks) {
     const std::shared_ptr<audio::Sessions> sessions = audio::OpenSessions();
     RegisterFeatures(app.services, app.actions, app.panels, sessions);
     app.widgetTypes.Add(widgets::MakeWaveform(sessions));
+    app.widgetTypes.Add(widgets::MakeSpectrum(sessions));
+    app.widgetTypes.Add(widgets::MakeScope(sessions));
+    app.widgetTypes.Add(widgets::MakeMeter(sessions));
     app.widgetTypes.Add(widgets::MakeCountdown(TimersOf(app.actions)));
     app.widgetTypes.Add(widgets::MakeMicrophone(MicrophoneOf(app.actions).microphone));
     app.widgets = std::make_unique<widgets::Host>(app.state, app.widgetTypes, widgets::Outside::Real(checks.screen));

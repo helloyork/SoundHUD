@@ -6,6 +6,8 @@ add_library(mixbar_widgets STATIC
     level.cpp playhead.cpp strips.cpp sound_settings.cpp sound_view.cpp sound_widget.cpp setting_lines.cpp
     # The waveform: from sound to heights to pixels, all of it without Windows, and the same on the screen.
     wave.cpp wave_picture.cpp wave_settings.cpp wave_miniature.cpp waveform.cpp
+    # The spectrum, the oscilloscope and the level meter, in the same way.
+    spectrum.cpp spectrum_picture.cpp spectrum_widget.cpp scope.cpp scope_picture.cpp scope_widget.cpp meter.cpp meter_view.cpp meter_widget.cpp
     # What is left of the timers.
     outlines.cpp countdown.cpp
     # Whether others can hear the microphone.

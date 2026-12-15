@@ -53,6 +53,10 @@ public:
 
     void Restart() final;
     void Follow() final;
+    // As it is at the same moment, when it is to be looked at in another way.
+    void TakeAgain() {
+        if (ring && playhead_.Started()) Take(end_, 0, quiet_);
+    }
     double QuietFor() const final { return playhead_.Started() ? std::max(0.0, playhead_.Clock() - heard_) / kCellsPerSecond : 0; }
 
 protected:
@@ -65,7 +69,8 @@ private:
     void Listen(int64_t end);
 
     Playhead playhead_;
-    double moment_ = 0;
+    double moment_ = 0, quiet_ = 0;
+    int64_t end_ = 0;
     int64_t next_ = 0;  // the first cell that has not been listened to
     double heard_ = 0;  // the last cell with something in it
 };

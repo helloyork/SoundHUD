@@ -46,11 +46,12 @@ void MomentFollower::Follow() {
         heard_ = playhead_.Clock();
         moment_ = playhead_.Moment();
     }
-    const int64_t end = playhead_.End(*ring, time);
+    end_ = playhead_.End(*ring, time);
     Listen(ring->End());
     const double passed = (playhead_.Moment() - moment_) / kCellsPerSecond;
     moment_ = playhead_.Moment();
-    Take(end, std::max(0.0, passed), std::max(0.0, moment_ - heard_ - 1) / kCellsPerSecond);
+    quiet_ = std::max(0.0, moment_ - heard_ - 1) / kCellsPerSecond;
+    Take(end_, std::max(0.0, passed), quiet_);
 }
 
 // ---------------------------------------------------------------- the view
