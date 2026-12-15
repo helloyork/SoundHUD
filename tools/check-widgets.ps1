@@ -1,21 +1,23 @@
 # Checks the widgets as they are used, in a real Mixbar: added, moved, set up, hidden, shown, and there again after a
-# restart. Then the countdown, with the timers it shows: their sectors, their panel, and what is kept of them.
+# restart. Then one each of the spectrum, the oscilloscope and the level meter, with a tone whose place and level are known.
+# Then the countdown, with the timers it shows: their sectors, their panel, and what is kept of them.
 #
-#   tools\check-widgets.ps1 -Work D:\tmp\mixbar-widgets [-Cost] [-Language en|zh-CN]
+#   tools\check-widgets.ps1 -Work D:\tmp\mixbar-widgets [-Cost | -EachKind] [-Language en|zh-CN]
 #
 # Mixbar runs on a hidden desktop with data of its own, sees no programs but copies of tone.exe (--sessions-under), and
 # its windows get the messages that the keyboard hook and the mouse would send. Nothing is pressed or moved on the user's
 # desktop, and no panel is open but Widgets and Timers. The timers would mute the device people listen to; a Mixbar that is
 # started for a check is refused that, and this is the place to see that it is, and that it says so.
 #
-# A new waveform listens to everything the computer plays, so for a few seconds this one does too. It keeps nothing, and
+# A new widget that shows a sound listens to everything the computer plays, so for a few seconds this one does too. It keeps nothing, and
 # there are no pictures before it has been given one of the tones to listen to.
 #
 # Prints a line for each step and ends with the number of steps that went wrong. Pictures are in <Work>\*.png. What a
 # window of a hidden desktop cannot show: Windows gives none of them the focus, so "takes no focus" is only known from
 # the styles, and no program is ever in front, so hiding behind a full-screen program is left to the unit tests.
 #
-# Two minutes. -Cost measures instead what Mixbar uses with one waveform while there is sound, in silence and hidden,
+# Two minutes and a half. -EachKind measures what Mixbar uses with one of each kind of widget that shows a sound: while there
+# is some, in silence and hidden (five minutes). -Cost measures instead what Mixbar uses with one waveform while there is sound, in silence and hidden,
 # and with three, with a timer that runs and the countdown, and what it holds after a waveform has come and gone many times
 # (five minutes). The waveform draws with
 # DWM's frames, so this starts with how often there is one: when the monitors are off it is about four times a second, and
@@ -24,6 +26,7 @@ param(
     [Parameter(Mandatory)][string]$Work,
     [string]$Bin = '',  # build\x64\bin\Release of this checkout
     [switch]$Cost,
+    [switch]$EachKind,
     [ValidateSet('en', 'zh-CN')][string]$Language = 'en',  # what Mixbar speaks: written into its settings.json
     [switch]$Inner
 )
@@ -42,7 +45,7 @@ if (-not $Inner) {
     foreach ($name in 'music', 'game') { Copy-Item "$Bin\tone.exe" "$tones\$name.exe" -Force }
     foreach ($old in 'result.txt', 'data\state.json', 'data\mixbar.log') { if (Test-Path "$Work\$old") { Remove-Item "$Work\$old" } }
     Get-ChildItem $Work -Filter *.png | Remove-Item
-    $more = if ($Cost) { '-Cost' } else { '' }
+    $more = if ($Cost) { '-Cost' } elseif ($EachKind) { '-EachKind' } else { '' }
     & "$PSScriptRoot\run-hidden.ps1" -Exe powershell.exe -Seconds 480 -WorkingDirectory $Work `
         -Arguments "-NoProfile -ExecutionPolicy Bypass -File `"$PSCommandPath`" -Work `"$Work`" -Bin `"$Bin`" -Language $Language $more -Inner"
     Get-Content -LiteralPath "$Work\result.txt" -Encoding utf8
@@ -114,17 +117,40 @@ public static class Win {
     }
     // All of a window, or a part of it.
     public static void Shot(IntPtr h, string path, int x, int y, int w, int t) {
-        Aware();
-        RECT r; GetWindowRect(h, out r);
-        using (var all = new Bitmap(r.r - r.l, r.b - r.t, PixelFormat.Format32bppRgb)) {
-            using (var g = Graphics.FromImage(all)) {
-                IntPtr dc = g.GetHdc();
-                PrintWindow(h, dc, 2);
-                g.ReleaseHdc(dc);
-            }
+        using (Bitmap all = Picture(h)) {
             if (w <= 0) all.Save(path, ImageFormat.Png);
             else using (var part = all.Clone(new Rectangle(x, y, w, t), all.PixelFormat)) part.Save(path, ImageFormat.Png);
         }
+    }
+    // Of a window: the first bright pixel in each column, from the top, and its height where there is none.
+    public static int[] Tops(IntPtr h) {
+        using (Bitmap b = Picture(h)) {
+            var tops = new int[b.Width];
+            for (int x = 0; x < b.Width; ++x) { int y = 0; while (y < b.Height && b.GetPixel(x, y).G < 150) ++y; tops[x] = y; }
+            return tops;
+        }
+    }
+    // How far bright pixels go to the right in a row.
+    public static int Reach(IntPtr h, int y) {
+        using (Bitmap b = Picture(h)) { int x = b.Width - 1; while (x >= 0 && b.GetPixel(x, y).G < 150) --x; return x + 1; }
+    }
+    // The share of the pixels, in hundredths, that are another in the second of two pictures `ms` apart.
+    public static double Changed(IntPtr h, int ms) {
+        using (Bitmap a = Picture(h)) {
+            System.Threading.Thread.Sleep(ms);
+            using (Bitmap b = Picture(h)) {
+                int other = 0;
+                for (int x = 0; x < a.Width; ++x) for (int y = 0; y < a.Height; ++y) if (Math.Abs(a.GetPixel(x, y).G - b.GetPixel(x, y).G) > 40) ++other;
+                return 100.0 * other / (a.Width * a.Height);
+            }
+        }
+    }
+    static Bitmap Picture(IntPtr h) {
+        Aware();
+        RECT r; GetWindowRect(h, out r);
+        var all = new Bitmap(r.r - r.l, r.b - r.t, PixelFormat.Format32bppRgb);
+        using (var g = Graphics.FromImage(all)) { IntPtr dc = g.GetHdc(); PrintWindow(h, dc, 2); g.ReleaseHdc(dc); }
+        return all;
     }
     static IntPtr Pack(int x, int y) { return (IntPtr)((y << 16) | (x & 0xFFFF)); }
     // Client pixels. The answer comes back when the window has dealt with it.
@@ -237,17 +263,17 @@ function Picture([string]$name) { [Win]::Shot((Overlay), "$Work\$name.png", 0, 0
 # 152x84 in a row, with 8 between; the one after the last widget adds another.
 $panel = @{ x = 100; y = 12; w = 340; h = 231 }
 function Click-Tile([int]$tile) { Click ($panel.x + 90 + 160 * (($tile - 1) % 2)) ($panel.y + 82 + 92 * [Math]::Floor(($tile - 1) / 2)) }
-# It asks which, in a list below the tile: 0 a waveform, 1 a countdown.
+# It asks which, in a list below the tile: 0 a waveform, 1 a spectrum, 2 an oscilloscope, 3 a level meter, 4 a countdown.
 function Add-Widget([int]$after, [int]$type = 0, [string]$name = '') {
     Click-Tile ($after + 1)
     if ($name) { Leave; Picture $name }
     Click ($panel.x + 90 + 160 * ($after % 2)) ($panel.y + 82 + 92 * [Math]::Floor($after / 2) + 69 + 34 * $type)
 }
 function Click-Switch { Click ($panel.x + 250) ($panel.y + 20) }
-# The settings card is 320x522, 12 to the right of its widget, and as far up as half of the difference in height, unless
+# The settings card of a waveform is 320x560, 12 to the right of its widget, and as far up as half of the difference in height, unless
 # the screen ends before that.
-function Card($widget) { @(($widget.x + $widget.w + 12), [int][Math]::Min($widget.y + $widget.h / 2 - 261, 1068 - 522)) }
-$on = @{ filled = 160, 70; source = 200, 124; third = 200, 235; white = 140, 162; background = 284, 348; capture = 284, 444; remove = 160, 488 }
+function Card($widget) { @(($widget.x + $widget.w + 12), [int][Math]::Min($widget.y + $widget.h / 2 - 280, 1068 - 560)) }
+$on = @{ filled = 160, 70; source = 200, 124; fourth = 200, 269; white = 140, 162; background = 284, 386; capture = 284, 482; remove = 160, 526 }
 function Click-Card($widget, [string]$what) { $c = Card $widget; Click ($c[0] + $on[$what][0]) ($c[1] + $on[$what][1]) }
 
 function Start-Tone([string]$name, [string]$arguments) {
@@ -284,7 +310,7 @@ function Test-Widgets {
     Check 'one thread listens' ((Captures) -eq 1) "$(Captures)"
     $w = Place 1
     Check 'it is at the bottom in the middle, above the taskbar' ((Text $w) -eq '780,924 360x96') (Text $w)
-    Click-Card $w 'source'; Click-Card $w 'third'  # everything, game, music
+    Click-Card $w 'source'; Click-Card $w 'fourth'  # everything, the microphone, game, music
     $settings = @((State).widgets.all)[0].settings
     Check 'on its card it is given one program to listen to' ($settings.programName -eq 'music') $settings.program
     Check 'still one thread' ((Captures) -eq 1) "$(Captures)"
@@ -395,6 +421,87 @@ function Test-Widgets {
     Check 'without a complaint' (-not ((Read-Shared "$data\mixbar.log") -match 'could not|failed'))
 }
 
+# ---- the spectrum, the oscilloscope and the level meter
+
+# Widgets one below the other that listen to one program: each has a type, settings as json, and a size.
+function Set-Widgets([object[]]$widgets, [bool]$hidden = $false) {
+    $key = "$tones\music.exe".ToLower().Replace('\', '\\')
+    $all = @(); $places = @(); $y = 60
+    for ($i = 0; $i -lt $widgets.Count; ++$i) {
+        $w = $widgets[$i]
+        $own = if ($w.settings) { ", $($w.settings)" } else { '' }
+        $all += "{ `"id`": $($i + 1), `"type`": `"$($w.type)`", `"settings`": { `"program`": `"$key`", `"programName`": `"music`"$own } }"
+        $places += "{ `"id`": $($i + 1), `"monitor`": 0, `"x`": 780, `"y`": $y, `"w`": $($w.w), `"h`": $($w.h) }"
+        $y += $w.h + 24
+    }
+    $arrangement = "{ `"monitors`": [ { `"x`": 0, `"y`": 0, `"width`": 1920, `"height`": 1080, `"dpi`": 96 } ], `"places`": [ $($places -join ', ') ] }"
+    [IO.File]::WriteAllText("$data\state.json", "{ `"overlay`": { `"open`": [] }, `"widgets`": { `"hidden`": $("$hidden".ToLower()), `"all`": [ $($all -join ', ') ], `"arrangements`": [ $arrangement ] } }")
+}
+function Test-Visuals {
+    Say '-- a spectrum, an oscilloscope, a level meter'
+    [IO.File]::WriteAllText("$data\state.json", '{ "overlay": { "open": ["widgets"], "places": [ { "width": 1920, "height": 1080, "dpi": 96, "panels": [' +
+        ' { "id": "widgets", "x": 100, "y": 12, "w": 340, "h": 231, "collapsed": false } ] } ] } }')
+    $script:read = 0
+    Remove-Item "$data\mixbar.log" -ErrorAction SilentlyContinue
+    # Nothing else may play under this name.
+    Get-Process -Name music, game -ErrorAction SilentlyContinue | Where-Object { $_.Path -like "$tones\*" } | Stop-Process
+    $tone = Start-Tone 'music' '--seconds 60 --db -50 --hz 1000'
+    Start-Mixbar
+    Hook 5
+    $n = 0
+    foreach ($kind in 'spectrum', 'scope', 'meter') {
+        [void](LogSince)
+        Add-Widget $n ($n + 1)
+        $n++
+        Check "$kind can be added" ((LogSince) -match "widget $n, $kind, starts")
+    }
+    Check 'all of them listen through one thread' ((Captures) -eq 1) "$(Captures)"
+    Check 'Mixbar ends' (Stop-Mixbar)
+
+    Set-Widgets @(@{ type = 'spectrum'; settings = '"colour": "white", "bars": 32'; w = 320; h = 120 }, @{ type = 'spectrum'; settings = '"colour": "white", "style": "ring"'; w = 170; h = 170 },
+        @{ type = 'scope'; settings = '"colour": "white"'; w = 320; h = 120 }, @{ type = 'meter'; settings = '"colour": "white"'; w = 320; h = 56 })
+    Start-Mixbar
+    Start-Sleep -Milliseconds 2500
+    $all = ShownWindows
+    $all = @($all | Sort-Object { [Win]::Bounds($_)[1] })
+    Check 'four windows, one thread' ($all.Count -eq 4 -and (Captures) -eq 1) "$($all.Count), $(Captures)"
+    $names = '20-spectrum', '21-ring', '22-scope', '23-meter'
+    for ($i = 0; $i -lt 4; ++$i) { [Win]::Shot($all[$i], "$Work\$($names[$i]).png", 0, 0, 0, 0) }
+
+    # 32 bars of 10 pixels from 32 to 16000 Hz, each as much higher than the last.
+    $tops = [Win]::Tops($all[0])
+    $highest = [int]($tops | Measure-Object -Minimum).Minimum
+    $bar = [Math]::Floor([Array]::IndexOf($tops, $highest) / 10)
+    $right = [Math]::Floor([Math]::Log(1000 / 32) / [Math]::Log(500) * 32)
+    Check 'the highest bar is the one of 1000 Hz' ($bar -eq $right) "bar $bar, at $([Math]::Round(32 * [Math]::Pow(500, $bar / 32))) to $([Math]::Round(32 * [Math]::Pow(500, ($bar + 1) / 32))) Hz"
+    $others = @(for ($x = 0; $x -lt $tops.Count; ++$x) { if ([Math]::Abs($x / 10 - $bar - 0.5) -gt 2) { $tops[$x] } }) | Measure-Object -Minimum
+    Check 'and the only one' ($others.Minimum -gt 110) "the others begin at $($others.Minimum) of 120"
+    # From -70 to 0 dB in 316 pixels, after 2 at the edge. The meter is the louder of two that are the same.
+    foreach ($channel in @('left', 12), @('right', 30)) {
+        $db = ([Win]::Reach($all[3], $channel[1]) - 2) / 316 * 70 - 70
+        Check "the meter shows the level of the $($channel[0]) channel" ([Math]::Abs($db + 50) -lt 1) ('{0:0.0} dB, and it is -50' -f $db)
+    }
+    $changed = [Win]::Changed($all[2], 500)
+    Check 'the oscilloscope stands still' ($changed -lt 1) ('{0:0.00} % of the pixels are others after half a second' -f $changed)
+
+    Stop-Process -Id $tone.Id
+    $gone = Wait-Until { (ShownWindows).Count -eq 0 } 9000
+    Check 'in silence all of them fade away' $gone "still there: $((ShownWindows | ForEach-Object { $_ } | ForEach-Object { ([Win]::Bounds($_) -join ' ') }) -join ', ')"
+    $tone = Start-Tone 'music' '--seconds 30 --db -50 --hz 1000'
+    Check 'and come back' (Wait-Until { (ShownWindows).Count -eq 4 } 5000)
+    Flick
+    Check 'hidden, nobody listens' ((Windows).Count -eq 0 -and (Captures) -eq 0)
+    Stop-Process -Id $tone.Id
+    Check 'Mixbar ends' (Stop-Mixbar)
+
+    # A check knows no microphone unless it is told of one, and then there is none to listen to.
+    $microphone = [IO.File]::ReadAllText("$data\state.json") -replace '"program": "[^"]*"', '"microphone": true'
+    [IO.File]::WriteAllText("$data\state.json", $microphone.Replace('"hidden": true', '"hidden": false'))
+    Start-Mixbar
+    Check 'of the microphone they stay, also in silence' (-not (Wait-Until { (ShownWindows).Count -lt 4 } 4000))
+    Check 'Mixbar ends' (Stop-Mixbar)
+}
+
 # ---- the countdown and the timers
 
 $timers = @{ x = 100; y = 300; w = 360; h = 268 }
@@ -503,13 +610,6 @@ function Test-Timers {
 
 # ---- what it costs
 
-function Set-Widgets([int]$count, [bool]$hidden) {
-    $key = "$tones\music.exe".ToLower().Replace('\', '\\')
-    $all = 1..$count | ForEach-Object { "{ `"id`": $_, `"type`": `"waveform`", `"settings`": { `"program`": `"$key`", `"programName`": `"music`" } }" }
-    $places = 1..$count | ForEach-Object { "{ `"id`": $_, `"monitor`": 0, `"x`": 780, `"y`": $(100 + 120 * $_), `"w`": 360, `"h`": 96 }" }
-    $arrangement = "{ `"monitors`": [ { `"x`": 0, `"y`": 0, `"width`": 1920, `"height`": 1080, `"dpi`": 96 } ], `"places`": [ $($places -join ', ') ] }"
-    [IO.File]::WriteAllText("$data\state.json", "{ `"overlay`": { `"open`": [] }, `"widgets`": { `"hidden`": $("$hidden".ToLower()), `"all`": [ $($all -join ', ') ], `"arrangements`": [ $arrangement ] } }")
-}
 function Measure-Mixbar([string]$what) {
     $cycles = [Win]::Cycles($script:mixbar.Handle)
     $from = [Win]::Now()
@@ -549,13 +649,35 @@ function Measure-Timers {
     Flick '' 2
     [void](Stop-Mixbar)
 }
-function Measure-Widgets {
+# One of each at the same size, and the ring in a square with as many pixels.
+function Measure-Kinds {
+    Say-Frames
+    foreach ($kind in @('waveform', 'bars', 360, 96), @('waveform', 'filled', 360, 96), @('spectrum', 'bars', 360, 96), @('spectrum', 'line', 360, 96), @('spectrum', 'ring', 186, 186), @('scope', '', 360, 96), @('meter', '', 360, 96)) {
+        Say "$($kind[0]) $($kind[1])"
+        $music = Start-Tone 'music' $playing
+        Set-Widgets @(@{ type = $kind[0]; settings = "`"style`": `"$($kind[1])`""; w = $kind[2]; h = $kind[3] })
+        Start-Mixbar
+        Start-Sleep -Seconds 3
+        Measure-Mixbar 'with sound'
+        Stop-Process -Id $music.Id
+        Start-Sleep -Seconds 10
+        Measure-Mixbar 'in silence'
+        Flick
+        Start-Sleep -Seconds 4
+        Measure-Mixbar 'hidden'
+        [void](Stop-Mixbar)
+    }
+}
+function Say-Frames {
     $flush = [Win]::FlushMs()
     Say ("DWM has a frame every {0:0.0} ms, {1:0} a second{2}" -f $flush, (1000 / $flush), $(if ($flush -gt 40) { ': the monitors are off, and the numbers with sound are too low' }))
+}
+function Measure-Widgets {
+    Say-Frames
     foreach ($count in 1, 3) {
         Say "$count of them"
         $music = Start-Tone 'music' $playing
-        Set-Widgets $count $false
+        Set-Widgets (@(@{ type = 'waveform'; w = 360; h = 96 }) * $count)
         Start-Mixbar
         Start-Sleep -Seconds 3
         Measure-Mixbar 'with sound'
@@ -573,7 +695,7 @@ function Measure-Widgets {
     # and give the tones and run-hidden.ps1 the minutes it takes.
     Say 'one of them, again and again'
     $music = Start-Tone 'music' $playing
-    Set-Widgets 1 $false
+    Set-Widgets @(@{ type = 'waveform'; w = 360; h = 96 })
     Start-Mixbar
     foreach ($round in 1..3) {
         foreach ($i in 1..40) { foreach ($event in 1, 2, 3) { [void][Win]::PostMessageW($script:main, 0x8000 + 10, [IntPtr]$event, [IntPtr]::Zero); Start-Sleep -Milliseconds 70 } }
@@ -592,7 +714,7 @@ try {
     Set-Content -LiteralPath "$data\settings.json" -Encoding ascii -Value "{ `"language`": `"$Language`", `"wheel`": { `"sectors`": [`"widgets`", `"mute.timed`", `"sleep.timer`", `"none`", `"none`", `"none`", `"none`", `"none`"] } }"
     Set-Content -LiteralPath "$data\state.json" -Encoding ascii -Value ('{ "overlay": { "open": [], "places": [ { "width": 1920, "height": 1080, "dpi": 96, "panels": [' +
         ' { "id": "widgets", "x": 100, "y": 12, "w": 340, "h": 231, "collapsed": false } ] } ] } }')
-    if ($Cost) { Measure-Widgets } else { Test-Widgets; Test-Timers }
+    if ($Cost) { Measure-Widgets } elseif ($EachKind) { Measure-Kinds } else { Test-Widgets; Test-Visuals; Test-Timers }
 } catch {
     $script:wrong++
     Say "WRONG $_ at line $($_.InvocationInfo.ScriptLineNumber)"
