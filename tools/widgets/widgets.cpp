@@ -17,7 +17,7 @@
 //   widgets microphone <folder> [--lang en|zh-CN]
 //        the same of the microphone (microphone-96.png, ...)
 //   widgets cost [--width 360] [--height 96] [--dpi 144]
-//        how long one picture of the waveform takes to work out, in every style
+//        how long one picture takes to work out, of the waveform and of the others in every style
 //   widgets live <file> --pid N [--count 1] [--drive]
 //        shows so many waveforms of one program in windows as widgets have them, and writes to the file what they cost
 //        while it plays, in silence and after they have gone, and whether they take the mouse or the focus. The
@@ -43,6 +43,9 @@
 #include "screens.h"
 #include "ui/offscreen.h"
 #include "ui/window.h"
+#include "widgets/meter.h"
+#include "widgets/scope_picture.h"
+#include "widgets/spectrum_picture.h"
 #include "widgets/wave.h"
 #include "widgets/wave_picture.h"
 #include "widgets/wave_view.h"
@@ -249,33 +252,65 @@ int Microphones(const std::wstring& folder) {
     return 1;
 }
 
-int Cost() {
-    const float scale = static_cast<float>(Number(L"--dpi", 144)) / 96;
-    const float width = static_cast<float>(Number(L"--width", kWidth)), height = static_cast<float>(Number(L"--height", kHeight));
+// `each` works out one picture of the moment it is told.
+void CostOf(const char* name, int width, int height, const std::function<void(Ticks now, ui::Pixels& out)>& each, Ticks from) {
     constexpr int kTimes = 240;
-    const Sound sound = MadeUp();
+    ui::Pixels out{width, height, {}};
+    out.data.resize(static_cast<size_t>(out.width) * out.height);
     LARGE_INTEGER rate;
     QueryPerformanceFrequency(&rate);
-    for (const WaveStyle style : {WaveStyle::Line, WaveStyle::Filled, WaveStyle::Bars}) {
-        Wave wave(WavePicture::SecondsIn(width) + 1);
-        WavePicture picture;
-        ui::Pixels out{static_cast<int>(width * scale), static_cast<int>(height * scale), {}};
-        out.data.resize(static_cast<size_t>(out.width) * out.height);
-        double all = 0, most = 0;
-        for (int i = 0; i < kTimes; ++i) {
-            LARGE_INTEGER from, to;
-            QueryPerformanceCounter(&from);
-            wave.Follow(*sound.ring, sound.end - 4 * kSecond + i * kSecond / 60);
-            picture.Paint(wave, {.style = style}, scale, out);
-            QueryPerformanceCounter(&to);
-            const double ms = 1000.0 * static_cast<double>(to.QuadPart - from.QuadPart) / static_cast<double>(rate.QuadPart);
-            all += ms;
-            most = std::max(most, ms);
-        }
-        const char* names[] = {"line", "filled", "bars"};
-        std::printf("%-6s %dx%d px: %.3f ms a picture, at most %.3f; %.2f %% of one core at 60 a second\n",
-                    names[static_cast<int>(style)], out.width, out.height, all / kTimes, most, all / kTimes * 60 / 10);
+    double all = 0, most = 0;
+    for (int i = 0; i < kTimes; ++i) {
+        LARGE_INTEGER begin, end;
+        QueryPerformanceCounter(&begin);
+        each(from + i * kSecond / 60, out);
+        QueryPerformanceCounter(&end);
+        const double ms = 1000.0 * static_cast<double>(end.QuadPart - begin.QuadPart) / static_cast<double>(rate.QuadPart);
+        all += ms;
+        most = std::max(most, ms);
     }
+    std::printf("%-16s %dx%d px: %.3f ms a picture, at most %.3f; %.2f %% of one core at 60 a second\n", name, width, height, all / kTimes, most,
+                all / kTimes * 60 / 10);
+}
+
+int Cost() {
+    const float scale = static_cast<float>(Number(L"--dpi", 144)) / 96;
+    const float wide = static_cast<float>(Number(L"--width", kWidth)), high = static_cast<float>(Number(L"--height", kHeight));
+    const int width = static_cast<int>(wide * scale), height = static_cast<int>(high * scale);
+    const Sound sound = MadeUp();
+    const Ticks from = sound.end - 4 * kSecond;
+    for (const auto& [name, style] : {std::pair{"waveform line", WaveStyle::Line}, {"waveform filled", WaveStyle::Filled}, {"waveform bars", WaveStyle::Bars}}) {
+        Wave wave(WavePicture::SecondsIn(wide) + 1);
+        WavePicture picture;
+        CostOf(name, width, height, [&](Ticks now, ui::Pixels& out) {
+            wave.Follow(*sound.ring, now);
+            picture.Paint(wave, {.style = style}, scale, out);
+        }, from);
+    }
+    for (const auto& [name, style] : {std::pair{"spectrum bars", SpectrumStyle::Bars}, {"spectrum line", SpectrumStyle::Line}, {"spectrum ring", SpectrumStyle::Ring}}) {
+        Spectrum spectrum;
+        SpectrumPicture picture;
+        const SpectrumLook look{.style = style};
+        // A ring with as many pixels as the others have, and not the small one that would fit in there.
+        const int side = static_cast<int>(std::sqrt(width * height)), w = style == SpectrumStyle::Ring ? side : width, h = style == SpectrumStyle::Ring ? side : height;
+        spectrum.SetBands(SpectrumPicture::BandsIn(look, scale, w, h), FrequencyAxis::Logarithmic);
+        CostOf(name, w, h, [&](Ticks now, ui::Pixels& out) {
+            spectrum.Follow(*sound.ring, sound.ring->PositionAt(now), 1.0 / 60, true);
+            picture.Paint(spectrum.Heights(), look, scale, out);
+        }, from);
+    }
+    for (const auto& [name, length] : {std::pair{"scope 20 ms", 20.0f}, {"scope 50 ms", 50.0f}}) {
+        Scope scope;
+        scope.SetLength(length);
+        ScopePicture picture;
+        CostOf(name, width, height, [&](Ticks now, ui::Pixels& out) {
+            scope.Follow(*sound.ring, sound.ring->PositionAt(now), 1.0 / 60, true);
+            picture.Paint(scope, {}, scale, out);
+        }, from);
+    }
+    // Direct2D paints it; this is what is worked out before.
+    Meter meter;
+    CostOf("meter", 1, 1, [&](Ticks now, ui::Pixels&) { meter.Follow(*sound.ring, sound.ring->PositionAt(now)); }, from);
     return 0;
 }
 
