@@ -10,6 +10,7 @@
 #include "core/language.h"
 #include "core/log.h"
 #include "core/tr.h"
+#include "every_widget.h"
 #include "fake_keyboard.h"
 #include "fake_players.h"
 #include "fake_sessions.h"
@@ -25,6 +26,7 @@
 #include "widgets/microphone.h"
 #include "widgets/output_widget.h"
 #include "widgets/panel.h"
+#include "widgets/presets.h"
 #include "widgets/scope_widget.h"
 #include "widgets/spectrum_widget.h"
 #include "widgets/wave_settings.h"
@@ -600,6 +602,125 @@ bool DrawCountdowns(const std::wstring& folder) {
             }
         }
         good &= out.Save(folder + Fmt(L"\\countdown-%d.png", static_cast<int>(scale * 96)));
+    }
+    return good;
+}
+
+// presets-<dpi>.png: the line of the presets on settings cards, from none to as many as there can be, with what it says; the
+// list of the Widgets panel with the presets in it; and how round a background can be.
+bool DrawPresets(const std::wstring& folder) {
+    Store settings, kept;
+    FakeNotices notices;
+    FakeShell shell;
+    Services services{settings, kept, notices, shell};
+    const EveryWidget every(services);
+    struct Preset {
+        const char* settings = "{}";
+        WidgetLook look;
+    };
+    const std::vector<Preset> waves{{}, {R"({ "style": "filled", "colour": "violet", "gradient": "amber" })"},
+                                    {R"({ "style": "line", "lineWidth": 5, "colour": "green" })", {.background = true, .corners = 30}},
+                                    {R"({ "mirrored": false, "colour": "white" })", {.opacity = 0.5f}}};
+    std::vector<Preset> spectra{{R"({ "style": "ring", "colour": "violet" })"}, {R"({ "style": "line", "gradient": "green" })", {.background = true}}, {R"({ "bars": 64 })"}};
+    for (int i = 0; i < 9; ++i) spectra.push_back({i % 2 ? R"({ "style": "ring", "gradient": "amber" })" : R"({ "colour": "green" })", {.opacity = 0.2f + 0.08f * i}});
+    const std::vector<Preset> media{{}, {R"({ "colour": "amber" })", {.background = true}}, {R"({ "colour": "green" })", {.background = true, .corners = 48}}};
+    const std::vector<Preset> outputs{{R"({ "style": "ring", "colour": "green" })"}, {R"({ "gradient": "violet" })", {.background = true}}};
+    const auto styles = [&](const wchar_t* id, const std::vector<Preset>& presets) {
+        std::vector<WidgetStyle> all;
+        for (const Preset& p : presets) all.push_back(StyleOf(*every.types.Find(id), p.look, *json::Parse(p.settings)));
+        return all;
+    };
+    struct State {
+        const wchar_t* type;
+        std::vector<WidgetStyle> presets;
+        Preset now;
+        std::wstring said;
+        std::function<Point(const Rect& card)> pointer = [](const Rect&) { return Point{-1, -1}; };  // up from the lower edge
+    };
+    const auto up = [](float x, float y) { return [x, y](const Rect& card) { return Point{card.x + x, card.Bottom() - y}; }; };
+    const std::vector<State> states{
+        {L"waveform", {}, {}, {}, up(38, 86)},
+        {L"waveform", styles(L"waveform", waves), waves[2], {}, up(240, 118)},
+        {L"spectrum", styles(L"spectrum", spectra), {}, {}, up(282, 86)},
+        {L"meter", styles(L"meter", {{}}), {}, Tr(Str::NotAWidgetStyle)},
+        {L"media", styles(L"media", media), media[1], Tr(Str::StyleCopied)},
+        {L"output", styles(L"output", outputs), {"{}", {.background = true, .corners = 48}}, Tr(Str::CouldNotCopy)},
+        {L"microphone", styles(L"microphone", {{}, {"{}", {.background = true}}}), {}},
+        {L"countdown", styles(L"countdown", {{}, {"{}", {.background = true}}}), {"{}", {.background = true, .corners = 0}}},
+    };
+    const auto sound = std::make_shared<audio::Ring>(1.0, 0);
+
+    bool good = true;
+    for (const float scale : kScales) {
+        constexpr float kAround = 24;
+        const ui::Size sheet{kAround + states.size() * (SettingsCard::kWidth + kAround), 1190};
+        ui::Offscreen out(sheet, scale);
+        if (!out.Ok()) return false;
+        out.Backdrop();
+        float x = kAround;
+        for (const State& state : states) {
+            Clock clock;
+            ui::Scene scene;
+            scene.clock = [&clock] { return clock.time; };
+            scene.Resize(sheet, scale);
+            ui::Layer& layer = scene.AddLayer();
+            WidgetType& type = *every.types.Find(state.type);
+            auto& card = layer.SetRoot<SettingsCard>(type, state.now.look, type.Complete(*json::Parse(state.now.settings)));
+            card.SetPresets(state.presets);
+            layer.SetOutset(card.GetShadow().Extent());
+            const Rect at{x, kAround, SettingsCard::kWidth, std::ceil(layer.Measure({SettingsCard::kWidth, ui::kUnbounded}).h)};
+            layer.SetBounds(at);
+            scene.Layout();
+            if (!state.said.empty()) card.Say(state.said);
+            if (const Point to = state.pointer(at); to.x >= 0) scene.PointerMove(to);
+            clock.Wait(1, [&scene] { return std::vector{&scene}; });
+            out.Draw(scene, {0, 0});
+            x += SettingsCard::kWidth + kAround;
+        }
+
+        // The list, with the pointer on a preset of the second type.
+        {
+            PanelAlone p({{}}, {}, sheet, {kAround, 730}, scale, sound, 0);
+            Presets presets(p.settings, p.types);
+            for (const auto& [id, all] : {std::pair{L"waveform", waves}, {L"spectrum", spectra}, {L"media", media}, {L"output", outputs}})
+                for (const Preset& one : all) presets.Keep(StyleOf(*p.types.Find(id), one.look, *json::Parse(one.settings)));
+            const Rect r = p.frame->GetLayer()->Bounds();
+            const Point plus{r.x + 250, r.y + 82};
+            p.scene.PointerMove(plus);
+            p.scene.PointerDown(plus);
+            p.scene.PointerUp(plus);
+            p.Settle(0.3);
+            if (ui::Layer* list = p.scene.Popup()) p.scene.PointerMove({list->Bounds().Right() - 40, list->Bounds().y + 60});
+            p.Settle(0.5);
+            out.Draw(p.scene, {0, 0});
+        }
+
+        // As round as it can be, and the least of widgets.
+        float y = 730;
+        x = 700;
+        for (const float round : {0.0f, 10.0f, 24.0f, 48.0f}) {
+            for (const ui::Size size : {ui::Size{360, 96}, {160, 160}, {80, 32}, {32, 32}}) {
+                Clock clock;
+                ui::Scene scene;
+                scene.clock = [&clock] { return clock.time; };
+                scene.Resize(sheet, scale);
+                ui::Layer& layer = scene.AddLayer();
+                auto& frame = layer.SetRoot<WidgetFrame>();
+                frame.Body().SetBackground(true, round);
+                auto picture = every.types.Find(L"spectrum")->CreateMiniature();
+                picture->Show(every.types.Find(L"spectrum")->Complete(json::Value::Object()));
+                frame.Body().SetContent(std::move(picture));
+                frame.SetSelected(size.w == 160);
+                layer.SetOutset(12);
+                layer.SetBounds({x, y, size.w, size.h});
+                scene.Layout();
+                out.Draw(scene, {0, 0});
+                x += size.w + kAround;
+            }
+            x = round < 10 ? 1500.0f : round < 24 ? 700.0f : 1500.0f;
+            y = round < 10 ? 730.0f : 920.0f;
+        }
+        good &= out.Save(folder + Fmt(L"\\presets-%d.png", static_cast<int>(scale * 96)));
     }
     return good;
 }

@@ -14,6 +14,9 @@
 //   widgets countdown <folder> [--lang en|zh-CN]
 //        the countdown in all its states and several sizes, on dark, on white, on a page full of text and on a picture
 //        (countdown-96.png, ...); with the others in "screens"
+//   widgets presets <folder> [--lang en|zh-CN]
+//        the presets on settings cards and in the list of the panel, and how round a background can be (presets-96.png, ...);
+//        with the others in "screens"
 //   widgets microphone <folder> [--lang en|zh-CN]
 //        the same of the microphone (microphone-96.png, ...)
 //   widgets playing <folder> [--lang en|zh-CN]
@@ -231,6 +234,7 @@ int Screens(const std::wstring& folder) {
     bool good = DrawScreens(folder, sound.ring, sound.end);
     good &= DrawPanels(folder, sound.ring, sound.end);
     good &= DrawCards(folder);
+    good &= DrawPresets(folder);
     good &= DrawCountdowns(folder);
     good &= DrawMicrophones(folder);
     if (good) return 0;
@@ -246,6 +250,12 @@ int Visuals(const std::wstring& folder) {
 
 int Countdowns(const std::wstring& folder) {
     if (DrawCountdowns(folder)) return 0;
+    std::printf("a picture could not be made: is the folder there?\n");
+    return 1;
+}
+
+int Presets(const std::wstring& folder) {
+    if (DrawPresets(folder)) return 0;
     std::printf("a picture could not be made: is the folder there?\n");
     return 1;
 }
@@ -428,6 +438,7 @@ int wmain(int argc, wchar_t** argv) {
     else if (g_args.size() >= 2 && g_args[0] == L"visuals") result = Visuals(g_args[1]);
     else if (g_args.size() >= 2 && g_args[0] == L"screens") result = Screens(g_args[1]);
     else if (g_args.size() >= 2 && g_args[0] == L"countdown") result = Countdowns(g_args[1]);
+    else if (g_args.size() >= 2 && g_args[0] == L"presets") result = Presets(g_args[1]);
     else if (g_args.size() >= 2 && g_args[0] == L"microphone") result = Microphones(g_args[1]);
     else if (g_args.size() >= 2 && g_args[0] == L"playing") result = Playing(g_args[1]);
     else if (g_args.size() >= 2 && g_args[0] == L"playing-cost") result = !MayShowWindows() ? 2 : MeasurePlaying(g_args[1]) ? 0 : 1;
