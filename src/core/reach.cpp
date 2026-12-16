@@ -74,9 +74,8 @@ bool MayChangeProgram(const std::wstring& name, bool limited) {
     return g_reach == Reach::Everything || limited || Refuse(L"the sound of " + name);
 }
 
-bool MayCommandPlayer(const std::wstring& id) {
-    return g_reach == Reach::Everything || id.starts_with(kTestPlayers) || Refuse(L"what " + id + L" plays");
-}
+bool KnowsPlayer(const std::wstring& id) { return g_reach == Reach::Everything || id.starts_with(kTestPlayers); }
+bool MayCommandPlayer(const std::wstring& id) { return KnowsPlayer(id) || Refuse(L"what " + id + L" plays"); }
 
 bool MayChangeNotifications() { return g_reach == Reach::Everything || Refuse(L"the sounds of notifications"); }
 

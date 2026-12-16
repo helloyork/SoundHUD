@@ -30,8 +30,11 @@ public:
     virtual void Send(const media::PlayerRef* player, media::Command command, media::Milliseconds position, Done done) = 0;
     // What people call the program, which need not be running. `found` is called later.
     virtual void FindName(const std::wstring& id, std::function<void(const std::wstring& name)> found) = 0;
+    // Where its icon is to be had, for ui::program_icons. The same.
+    virtual void FindProgram(const std::wstring& id, std::function<void(const std::wstring& path)> found) = 0;
 };
-// `visible` as for media::Players.
+// `visible` as for media::Players. A Mixbar that runs for a check sees no players but those of checks in any case
+// (core/reach.h).
 std::shared_ptr<PlayerSystem> WindowsPlayers(std::function<bool(const std::wstring& id)> visible = {});
 
 // The one choice of player Mixbar has, and the one way it tells players something: whatever does not work, a
@@ -53,6 +56,9 @@ public:
     void FindName(const std::wstring& id, std::function<void(const std::wstring&)> found) {
         system_->FindName(id, std::move(found));
     }
+    void FindProgram(const std::wstring& id, std::function<void(const std::wstring&)> found) {
+        system_->FindProgram(id, std::move(found));
+    }
 
     // Does what the button for it said it would do (see PlayPauseFor), to the player it said it about, even if
     // that has changed in the meantime. Before anything is known, it goes by what the player is doing by then.
@@ -69,6 +75,8 @@ private:
 };
 
 void RegisterMedia(Services& services, Actions& actions, std::shared_ptr<PlayerControl> players);
+// The players that the sectors of these actions control. Null before RegisterMedia.
+std::shared_ptr<PlayerControl> PlayersOf(const Actions& actions);
 
 // How the play/pause sector looks: "Pause" or "Play", whichever it will do, and what is playing. `player` is
 // the one it will do it to, or null when there is none or that is not known yet.

@@ -22,7 +22,8 @@ public:
         Done done;
     };
     std::vector<Sent> sent;
-    std::map<std::wstring, std::wstring> names;  // of programs, by id
+    std::map<std::wstring, std::wstring> names;     // of programs, by id
+    std::map<std::wstring, std::wstring> programs;  // and where their icons are; the others have none
 
     // What the players are doing now; those who are subscribed hear of it.
     void Set(State state) {
@@ -64,6 +65,7 @@ public:
     void FindName(const std::wstring& id, std::function<void(const std::wstring&)> found) override {
         asked.emplace_back(id, std::move(found));
     }
+    void FindProgram(const std::wstring& id, std::function<void(const std::wstring&)> found) override { found(programs[id]); }
     std::vector<std::pair<std::wstring, std::function<void(const std::wstring&)>>> asked;
     // Answers the questions for names.
     void AnswerNames() {

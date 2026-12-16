@@ -52,7 +52,10 @@ bool MayChangeDefaultMicrophone();
 
 // Whether the sound of a program may be changed. `limited`: only programs of the check are visible in the first place.
 bool MayChangeProgram(const std::wstring& name, bool limited);
-// Whether this player may be told something. Those of checks have ids that begin with "Mixbar.Test.".
+// Whether this player exists for us: what somebody listens to is nothing for the pictures and the logs of a check. Those of
+// checks have ids that begin with "Mixbar.Test.".
+bool KnowsPlayer(const std::wstring& id);
+// Whether it may be told something.
 bool MayCommandPlayer(const std::wstring& id);
 // Whether the settings that Windows has for the notifications of apps may be changed.
 bool MayChangeNotifications();

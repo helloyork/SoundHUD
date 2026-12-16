@@ -10,4 +10,9 @@ namespace mixbar::media {
 // programs, so not for the UI thread.
 std::wstring AppName(const std::wstring& id);
 
+// Where the icon of that program is to be had, as ui::program_icons takes it: its file while it runs, if that is what
+// Windows identifies it by, or else its place in Start (start::kApps), which may turn out not to exist. Not for the UI
+// thread either.
+std::wstring AppPath(const std::wstring& id);
+
 }  // namespace mixbar::media

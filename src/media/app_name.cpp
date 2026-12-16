@@ -30,6 +30,10 @@ std::wstring PathOfRunning(const std::wstring& file) {
     return path;
 }
 
+// Whether a program is identified by its file, and where that is: some ids are whole paths.
+bool IsFile(const std::wstring& id) { return id.size() > 4 && _wcsicmp(id.c_str() + id.size() - 4, L".exe") == 0; }
+std::wstring FileOf(const std::wstring& id) { return id.find(L'\\') == std::wstring::npos ? PathOfRunning(id) : id; }
+
 std::wstring Description(const std::wstring& path) {
     const DWORD size = path.empty() ? 0 : GetFileVersionInfoSizeW(path.c_str(), nullptr);
     if (!size) return {};
@@ -56,12 +60,15 @@ std::wstring Description(const std::wstring& path) {
 std::wstring AppName(const std::wstring& id) {
     // Start lists programs under the id they gave themselves or, if they came as a package, were given.
     if (std::wstring name = start::NameOf(id); !name.empty()) return name;
-    const bool file = id.size() > 4 && _wcsicmp(id.c_str() + id.size() - 4, L".exe") == 0;
-    if (!file) return id;
-    const size_t slash = id.find_last_of(L'\\');
-    if (std::wstring name = Description(slash == std::wstring::npos ? PathOfRunning(id) : id); !name.empty()) return name;
-    const size_t start = slash == std::wstring::npos ? 0 : slash + 1;
+    if (!IsFile(id)) return id;
+    if (std::wstring name = Description(FileOf(id)); !name.empty()) return name;
+    const size_t slash = id.find_last_of(L'\\'), start = slash == std::wstring::npos ? 0 : slash + 1;
     return id.substr(start, id.size() - 4 - start);
+}
+
+std::wstring AppPath(const std::wstring& id) {
+    if (std::wstring path = IsFile(id) ? FileOf(id) : std::wstring(); !path.empty()) return path;
+    return id.empty() ? std::wstring() : start::kApps + id;
 }
 
 }  // namespace mixbar::media

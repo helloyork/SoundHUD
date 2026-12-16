@@ -114,10 +114,10 @@ TEST(ReachOfACheckIsItsOwnPrograms) {
 }
 
 TEST(ReachOfACheckIsItsOwnPlayers) {
-    CHECK(MayCommandPlayer(L"Spotify.exe"));
+    CHECK(MayCommandPlayer(L"Spotify.exe") && KnowsPlayer(L"Spotify.exe"));
     const StartedWith check({L"--data", L"D:\\x"});
-    for (const wchar_t* id : {L"Spotify.exe", L"MSEdge", L"", L"mixbar.exe", L"Other.Mixbar.Test.A"}) CHECK(!MayCommandPlayer(id));
-    CHECK(MayCommandPlayer(L"Mixbar.Test.Overlay"));
+    for (const wchar_t* id : {L"Spotify.exe", L"MSEdge", L"", L"mixbar.exe", L"Other.Mixbar.Test.A"}) CHECK(!MayCommandPlayer(id) && !KnowsPlayer(id));
+    CHECK(MayCommandPlayer(L"Mixbar.Test.Overlay") && KnowsPlayer(L"Mixbar.Test.Overlay"));
 }
 
 TEST(ReachOfACheckIsTheMicrophoneItWasGiven) {

@@ -1,6 +1,7 @@
 #include "features/media.h"
 
 #include "audio/background.h"
+#include "core/reach.h"
 #include "core/tr.h"
 #include "core/ui_thread.h"
 #include "media/app_name.h"
@@ -13,6 +14,7 @@ using media::Outcome;
 namespace {
 
 constexpr wchar_t kPrevious = 0xE892, kNext = 0xE893, kPlay = 0xE768, kPause = 0xE769;
+constexpr wchar_t kPlayPause[] = L"media.play_pause";
 
 }  // namespace
 
@@ -61,7 +63,8 @@ namespace {
 
 class WindowsSystem : public PlayerSystem {
 public:
-    explicit WindowsSystem(std::function<bool(const std::wstring&)> visible) : players_(std::move(visible)) {}
+    explicit WindowsSystem(std::function<bool(const std::wstring&)> visible)
+        : players_([visible = std::move(visible)](const std::wstring& id) { return KnowsPlayer(id) && (!visible || visible(id)); }) {}
 
     std::shared_ptr<void> Subscribe(media::Detail detail, std::function<void(const media::State&)> changed) override {
         return std::make_shared<media::Players::Subscription>(players_.Subscribe(detail, std::move(changed)));
@@ -76,6 +79,11 @@ public:
     void FindName(const std::wstring& id, std::function<void(const std::wstring&)> found) override {
         audio::RunInBackground([id, found = std::move(found)] {
             ui_thread::Post([name = media::AppName(id), found] { found(name); });
+        });
+    }
+    void FindProgram(const std::wstring& id, std::function<void(const std::wstring&)> found) override {
+        audio::RunInBackground([id, found = std::move(found)] {
+            ui_thread::Post([path = media::AppPath(id), found] { found(path); });
         });
     }
 
@@ -134,6 +142,7 @@ class TogglePlayback : public SectorAction {
 public:
     TogglePlayback(Services& services, std::shared_ptr<PlayerControl> players)
         : services_(services), players_(std::move(players)) {}
+    const std::shared_ptr<PlayerControl>& Players() const { return players_; }
 
     wheel::Item Describe(HWND) override {
         if (!subscription_)
@@ -177,9 +186,14 @@ private:
 }  // namespace
 
 void RegisterMedia(Services& services, Actions& actions, std::shared_ptr<PlayerControl> players) {
-    actions.Add(L"media.play_pause", std::make_unique<TogglePlayback>(services, players));
+    actions.Add(kPlayPause, std::make_unique<TogglePlayback>(services, players));
     actions.Add(L"media.next", std::make_unique<Skip>(players, Command::Next));
     actions.Add(L"media.previous", std::make_unique<Skip>(players, Command::Previous));
+}
+
+std::shared_ptr<PlayerControl> PlayersOf(const Actions& actions) {
+    const auto* sector = dynamic_cast<const TogglePlayback*>(actions.Find(kPlayPause));
+    return sector ? sector->Players() : nullptr;
 }
 
 }  // namespace mixbar
