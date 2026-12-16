@@ -958,6 +958,13 @@ TEST(WidgetCardHasRoomForTwelvePresets) {
         CHECK(plus.y == plusBefore.y);
     }
     CHECK(Line(d).why == Str::AlreadyAPreset);
+    // The card opens with the one that the widget looks like in sight: the bin is for that one.
+    d.host->Select(0);
+    d.Run();
+    d.host->Select(d.host->Entries()[0].id);
+    d.Run();
+    CHECK(Line(d).Marked(11) && Line(d).tiles[11]->WindowBounds().Right() <= Line(d).plus->WindowBounds().x);
+    CHECK(Line(d).tiles[0]->WindowBounds().x < Line(d).line->WindowBounds().x);
     d.Card()->onChange({}, Coloured(L"red"), true);
     d.Card()->Show({}, Coloured(L"red"));
     CHECK(Line(d).why == Str::PresetsAtMost && !Line(d).PlusIsOn());

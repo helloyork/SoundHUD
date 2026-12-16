@@ -99,6 +99,11 @@ public:
     SideScrollView* const list;
     View* const plus;
     PlusPlace* const button;
+    // One of those in the list, to be brought into sight.
+    void Reveal(const View* preset) {
+        wanted_ = preset;
+        InvalidateLayout();
+    }
 
 protected:
     Size OnMeasure(Size available) override { return {available.w, PresetTile::kHeight + kBarRoom}; }
@@ -108,7 +113,11 @@ protected:
         const float before = std::min(all, size.w - PresetTile::kWidth);
         list->Arrange({0, 0, std::max(0.0f, before - kBetween), size.h});
         plus->Arrange({before, 0, PresetTile::kWidth, PresetTile::kHeight});
+        if (const View* preset = std::exchange(wanted_, nullptr)) list->ScrollIntoView(*preset);
     }
+
+private:
+    const View* wanted_ = nullptr;
 };
 
 PresetLine::PresetLine(const WidgetType& type) : type_(type) {
@@ -136,7 +145,7 @@ PresetLine::PresetLine(const WidgetType& type) : type_(type) {
 
 void PresetLine::SetPresets(std::vector<WidgetStyle> presets) {
     Row& row = strip_->list->Content();
-    const bool more = presets.size() > tiles_.size() && !tiles_.empty();
+    strip_->Reveal(nullptr);
     row.RemoveAll();
     tiles_.clear();
     for (WidgetStyle& preset : presets) {
@@ -145,11 +154,7 @@ void PresetLine::SetPresets(std::vector<WidgetStyle> presets) {
         tile.onClick = [this, &tile] { Call(onUse, WidgetStyle(tile.Style())); };
         tiles_.push_back(&tile);
     }
-    strip_->InvalidateLayout();
     Show();
-    if (!more || !GetScene()) return;
-    GetScene()->Layout();
-    strip_->list->ScrollIntoView(*tiles_.back(), true);  // the one that has just been kept
 }
 
 void PresetLine::SetNow(WidgetStyle now) {
@@ -161,6 +166,7 @@ void PresetLine::Show() {
     bool kept = false;
     for (PresetTile* tile : tiles_) {
         const bool its = tile->Style() == now_;
+        if (its && tile->GetMark() == Tile::Mark::None) strip_->Reveal(tile);
         tile->SetMark(its ? Tile::Mark::Selected : Tile::Mark::None);
         kept |= its;
     }
