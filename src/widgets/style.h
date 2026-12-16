@@ -1,10 +1,12 @@
-// The style of a widget: how it looks, apart from what it shows. It can be kept as a preset (presets.h), used for another
+// The style of a widget: how it looks, apart from what it shows and from when it is out of sight. It can be kept as a preset (presets.h), used for another
 // widget of that type, and given to somebody as one line of text:
 //
 //   mixbar-widget:{"format":1,"type":"waveform","look":{"opacity":1,...},"settings":{"style":"bars",...}}
 //
 // What is read here was written by strangers. Nothing of it is taken as it is: only members that the type knows, each with
-// a value that the type makes sense of (WidgetType::Complete), and never one that says what the widget shows.
+// a value that the type makes sense of (WidgetType::Complete), and never one that says what the widget shows. Nor does a
+// style say that a widget hides in full screen or from screen capture: else a line from somebody could put a widget into
+// the recordings of whoever pastes it.
 #pragma once
 
 #include <optional>
@@ -19,7 +21,7 @@ namespace mixbar::widgets {
 
 struct WidgetStyle {
     std::wstring type;  // WidgetInfo::id
-    WidgetLook look;
+    WidgetLook look;    // opacity, background and corners; the rest is as that of a new widget
     json::Value settings = json::Value::Object();  // those of the type, complete, without WidgetType::NotStyle
 
     bool operator==(const WidgetStyle& other) const;
@@ -29,6 +31,8 @@ struct WidgetStyle {
 WidgetStyle StyleOf(const WidgetType& type, const WidgetLook& look, const json::Value& settings);
 // The settings, complete, as they are in this style of the same type. What the widget shows stays.
 json::Value InStyle(const WidgetType& type, const WidgetStyle& style, const json::Value& settings);
+// And the look: when it hides stays.
+WidgetLook InStyle(const WidgetStyle& style, WidgetLook look);
 
 // As it stands in settings.json and in the text. Nothing is read where it is no style, is one of a type that this Mixbar
 // does not have, or is written as only a later one can read it.

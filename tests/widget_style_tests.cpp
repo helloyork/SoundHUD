@@ -31,6 +31,7 @@ struct Styles : PanelWorld, EveryWidget {
 json::Value Json(const char* text) { return *json::Parse(text); }
 std::string Line(const json::Value& v) { return json::DumpLine(v); }
 
+constexpr WidgetLook kHides{.hideOverFullScreen = true, .hideFromCapture = true};
 constexpr WidgetLook kLook{.opacity = 0.42f, .background = true, .corners = 24, .hideOverFullScreen = true, .hideFromCapture = true};
 
 }  // namespace
@@ -45,7 +46,10 @@ TEST(StyleOfEveryTypeComesBackFromItsText) {
             CHECK(text.starts_with(L"mixbar-widget:{\"format\":1,\"type\":\"" + type->Info().id + L"\""));
             CHECK(text.find_first_of(L"\r\n") == text.npos && text.size() < 1024);
             const auto back = s.Read(text);
-            CHECK(back && *back == style && back->look == look);
+            CHECK(back && *back == style);
+            // When a widget hides is no part of it: whoever puts it on has that as it was.
+            CHECK(back->look == (WidgetLook{.opacity = look.opacity, .background = look.background, .corners = look.corners}));
+            CHECK(text.find(L"hide") == text.npos && InStyle(*back, kHides) == (WidgetLook{look.opacity, look.background, look.corners, true, true}));
             CHECK(style.settings.Members().size() + type->NotStyle().size() == type->Complete(json::Value::Object()).Members().size());
             CHECK(Line(InStyle(*type, *back, json::Value::Object())) == Line(type->Complete(json::Value::Object())));
         }
@@ -90,6 +94,29 @@ TEST(StyleNeverSaysOrChangesWhatIsShown) {
             }
         }
     }
+}
+
+// Somebody has written into it that the widget is to hide, or is not to.
+TEST(StyleNeverChangesWhenAWidgetHides) {
+    Styles s;
+    for (const auto& type : s.types.All()) {
+        const std::wstring plain = StyleText(StyleOf(*type, {.opacity = 0.5f}, json::Value::Object()));
+        for (const wchar_t* value : {L"true", L"false", L"7", L"{}"}) {
+            const auto sly = s.Read(Styles::With(plain, L"\"look\":{", std::wstring(L"\"look\":{\"hideOverFullScreen\":") + value + L",\"hideFromCapture\":" + value + L","));
+            CHECK(sly && StyleText(*sly) == plain);
+            if (!sly) continue;
+            CHECK(InStyle(*sly, {}) == WidgetLook{.opacity = 0.5f});
+            CHECK(InStyle(*sly, kHides) == (WidgetLook{.opacity = 0.5f, .hideOverFullScreen = true, .hideFromCapture = true}));
+        }
+        // Nor does one that was made past the reading, and two that differ in nothing else are one preset.
+        WidgetStyle made = *s.Read(plain);
+        made.look.hideOverFullScreen = made.look.hideFromCapture = true;
+        CHECK(InStyle(made, {}) == WidgetLook{.opacity = 0.5f} && StyleText(made) == plain && made == *s.Read(plain));
+    }
+    s.settings.Section(L"widgets") = Json(R"({ "presets": [ { "format": 1, "type": "meter", "look": { "opacity": 0.5, "hideFromCapture": true } },
+        { "format": 1, "type": "meter", "look": { "opacity": 0.5, "hideOverFullScreen": true } } ] })");
+    const auto all = Presets(s.settings, s.types).Of(s.Type(L"meter"));
+    CHECK(all.size() == 1 && all[0].look == WidgetLook{.opacity = 0.5f});
 }
 
 TEST(StyleTextsThatAreNone) {

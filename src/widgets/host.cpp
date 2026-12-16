@@ -404,8 +404,9 @@ void Host::Change(Item& item, const WidgetLook& look, const json::Value& setting
 
 void Host::PutOn(Item& item, const WidgetStyle& style) {
     const json::Value settings = InStyle(*item.type, style, kept_.Find(item.id)->settings);
-    Change(item, style.look, settings, true);
-    if (card_) card_->Show(style.look, settings);
+    const WidgetLook look = InStyle(style, LookOf(item));
+    Change(item, look, settings, true);
+    if (card_) card_->Show(look, settings);
 }
 
 void Host::CopyStyle() {
@@ -457,7 +458,7 @@ void Host::Add(const WidgetType& type, const WidgetStyle* style) {
         if (item->place.monitor == on) others.push_back(item->place.bounds);
     const Place place{on, PlaceNew(type.Info().size, others, outside_.work(monitors_[on]))};
     const json::Value fresh = type.Complete(json::Value::Object());
-    const int id = kept_.Add(type.Info().id, style ? InStyle(type, *style, fresh) : fresh, style ? style->look : WidgetLook{}, monitors_, place);
+    const int id = kept_.Add(type.Info().id, style ? InStyle(type, *style, fresh) : fresh, style ? InStyle(*style, WidgetLook{}) : WidgetLook{}, monitors_, place);
     Log(L"widget %d, %ls, added%ls", id, type.Info().id.c_str(), style ? L" as a preset" : L"");
     kept_.SetHidden(false);
     Update();

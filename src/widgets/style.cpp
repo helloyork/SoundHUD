@@ -1,6 +1,7 @@
 #include "widgets/style.h"
 
 #include <algorithm>
+#include <utility>
 #include <vector>
 
 #include "core/utf8.h"
@@ -31,7 +32,7 @@ WidgetStyle StyleOf(const WidgetType& type, const WidgetLook& look, const json::
     const std::vector<std::wstring> left = type.NotStyle();
     const json::Value all = type.Complete(Without(left, settings));
     const json::Value fresh = type.Complete(json::Value::Object());  // has every member there is, and those in their order
-    WidgetStyle style{type.Info().id, LoadLook(SaveLook(look))};
+    WidgetStyle style{type.Info().id, InStyle({.look = LoadLook(SaveLook(look))}, {})};
     for (const auto& [key, value] : fresh.Members())
         if (!Has(left, key)) style.settings.Set(key, all[key]);
     return style;
@@ -45,11 +46,21 @@ json::Value InStyle(const WidgetType& type, const WidgetStyle& style, const json
     return type.Complete(all);
 }
 
+WidgetLook InStyle(const WidgetStyle& style, WidgetLook look) {
+    look.opacity = style.look.opacity;
+    look.background = style.look.background;
+    look.corners = style.look.corners;
+    return look;
+}
+
 json::Value SaveStyle(const WidgetStyle& style) {
+    const json::Value all = SaveLook(style.look);
+    json::Value look = json::Value::Object();
+    for (const wchar_t* key : {L"opacity", L"background", L"corners"}) look.Set(key, all[key]);
     json::Value v = json::Value::Object();
     v.Set(L"format", kFormat);
     v.Set(L"type", style.type);
-    v.Set(L"look", SaveLook(style.look));
+    v.Set(L"look", std::move(look));
     v.Set(L"settings", style.settings);
     return v;
 }

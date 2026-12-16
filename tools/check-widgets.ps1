@@ -685,7 +685,7 @@ function Test-Presets {
     [IO.File]::WriteAllText("$data\state.json", ('{ "overlay": { "open": ["widgets"], "places": [ { "width": 1920, "height": 1080, "dpi": 96, "panels": [' +
         ' { "id": "widgets", "x": 100, "y": 12, "w": 340, "h": 231, "collapsed": false } ] } ] }, "widgets": { "hidden": false, "all": [' +
         ' { "id": 1, "type": "waveform", ' + $look + ', "settings": { "program": "c:\\none\\one.exe", "programName": "one", "style": "filled", "colour": "white" } },' +
-        ' { "id": 2, "type": "waveform", "settings": { "program": "c:\\none\\two.exe", "programName": "two" } },' +
+        ' { "id": 2, "type": "waveform", "look": { "hideFromCapture": true }, "settings": { "program": "c:\\none\\two.exe", "programName": "two" } },' +
         ' { "id": 3, "type": "meter", "settings": { "program": "c:\\none\\two.exe", "programName": "two" } } ],' +
         ' "arrangements": [ { "monitors": [ { "x": 0, "y": 0, "width": 1920, "height": 1080, "dpi": 96 } ], "places": [ { "id": 1, "monitor": 0, "x": 780, "y": 100, "w": 360, "h": 96 },' +
         ' { "id": 2, "monitor": 0, "x": 780, "y": 700, "w": 360, "h": 96 }, { "id": 3, "monitor": 0, "x": 780, "y": 400, "w": 320, "h": 56 } ] } ] } }'))
@@ -702,19 +702,19 @@ function Test-Presets {
     Leave; Picture '26-preset'
     Click-Tile 2; Click-Card $two 'preset'
     $w = @((State).widgets.all)[1]
-    Check 'another widget takes it, and listens to whom it did' ($w.settings.style -eq 'filled' -and $w.settings.colour -eq 'white' -and $w.look.background -and $w.look.corners -eq 30 -and
+    Check 'another widget takes it, and listens to whom it did and hides when it did' ($w.look.hideFromCapture -and $w.settings.style -eq 'filled' -and $w.settings.colour -eq 'white' -and $w.look.background -and $w.look.corners -eq 30 -and
         $w.look.opacity -eq 0.8 -and $w.settings.programName -eq 'two') ($w | ConvertTo-Json -Compress -Depth 5)
 
     Click-Card $two 'copy'
     $text = if (Wait-Until { Test-Path "$data\clipboard.txt" } 3000) { Read-Shared "$data\clipboard.txt" } else { '' }
-    Check 'its style is copied as one line, without the program' ($text.StartsWith('mixbar-widget:{"format":1,"type":"waveform"') -and $text -notmatch 'two|program|microphone|\n') $text
+    Check 'its style is copied as one line, without the program and when it hides' ($text.StartsWith('mixbar-widget:{"format":1,"type":"waveform"') -and $text -notmatch 'two|program|microphone|hide|\n') $text
     Leave; Picture '27-copied'
     # Somebody has put another style into it, and a source.
-    $sly = $text.Replace('"style":"filled"', '"style":"line","microphone":true,"program":"c:\\none\\three.exe","programName":"three"').Replace('"corners":30', '"corners":3000')
+    $sly = $text.Replace('"style":"filled"', '"style":"line","microphone":true,"program":"c:\\none\\three.exe","programName":"three"').Replace('"corners":30', '"corners":3000,"hideFromCapture":true,"hideOverFullScreen":true')
     [IO.File]::WriteAllText("$data\clipboard.txt", "  $sly`r`n")
     Click-Tile 1; Click-Card $one 'paste'
     $w = @((State).widgets.all)[0]
-    Check 'pasted, it changes how a widget looks, and not what it shows' ($w.settings.style -eq 'line' -and $w.look.corners -eq 48 -and $w.settings.programName -eq 'one' -and
+    Check 'pasted, it changes how a widget looks, and neither what it shows nor when it hides' (-not $w.look.hideFromCapture -and -not $w.look.hideOverFullScreen -and $w.settings.style -eq 'line' -and $w.look.corners -eq 48 -and $w.settings.programName -eq 'one' -and
         $w.settings.microphone -eq $false) ($w | ConvertTo-Json -Compress -Depth 5)
     $before = (State).widgets | ConvertTo-Json -Compress -Depth 8
     [void](LogSince)

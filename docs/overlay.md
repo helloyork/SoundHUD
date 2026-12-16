@@ -95,9 +95,9 @@ Both have the colors and gradients of the widgets above, for the progress and fo
 
 Every widget can have a background; the slider beside the switch makes its corners rounder.
 
-**Presets** keep the style of a widget: everything on its settings card but the Source. Select + in the line of the presets to keep the present style, and a preset to use it; the one the widget looks like is outlined, and the bin beside Presets removes it. There can be 12 for each type of widget. In the list for adding a widget they are beside the name of their type.
+**Presets** keep the style of a widget: everything on its settings card but the Source, Hide in full screen and Hide from screen capture. Select + in the line of the presets to keep the present style, and a preset to use it; the one the widget looks like is outlined, and the bin beside Presets removes it. There can be 12 for each type of widget. In the list for adding a widget they are beside the name of their type.
 
-Copy style puts the style on the clipboard as one line of text that begins with `mixbar-widget:`, to be pasted on another widget of that type or sent to somebody else, and Paste style uses the one on the clipboard. The line doesn't say what the widget shows, and pasting one doesn't change that; a line from somebody else can't make a widget listen to another app or to the microphone.
+Copy style puts the style on the clipboard as one line of text that begins with `mixbar-widget:`, to be pasted on another widget of that type or sent to somebody else, and Paste style uses the one on the clipboard. The line doesn't say what the widget shows, and pasting one changes neither that nor when the widget hides; a line from somebody else can't make a widget listen to another app or to the microphone, or show up in a screen recording.
 
 Widgets are above other windows, out of the way of the mouse, and never take the focus. While the overlay is open they can be dragged, and their edges resize them; where they are is kept for each arrangement of displays. Each widget can be set to Hide in full screen or Hide from screen capture (screenshots don't show it either). Hide widgets on the wheel hides them all, and hidden widgets stop completely.
 

@@ -890,6 +890,13 @@ struct Line {
     Str why{};  // what the plus says
 };
 
+// A text with something else in place of a part of it, which has to be there.
+std::wstring Styled(std::wstring text, const std::wstring& part, const std::wstring& other) {
+    const size_t at = text.find(part);
+    CHECK(at != text.npos);
+    return at == text.npos ? text : text.replace(at, part.size(), other);
+}
+
 void Click(Desktop& d, const ui::View& v) { d.Click(v.WindowBounds().Center()); }
 
 json::Value Coloured(const wchar_t* colour, const wchar_t* whose = L"") {
@@ -940,6 +947,54 @@ TEST(WidgetCardKeepsAStyleAndUsesItAgain) {
     d.Go();
 }
 
+// One that hides goes on hiding, and one that does not is not made to, whoever the style is from.
+TEST(WidgetHidesAsItDidInAnotherStyle) {
+    Desktop d;
+    d.Come();
+    d.host->Add(d.dots);
+    d.Run();
+    const WidgetLook hides{.hideOverFullScreen = true, .hideFromCapture = true};
+    const auto look = [&](int i) {
+        const json::Value all = json::Parse(json::Dump(d.state.Root()[L"widgets"][L"all"])).value();
+        return LoadLook(all.Items().at(i)[L"look"]);
+    };
+    d.Card()->onChange(hides, Coloured(L"blue"), true);
+    d.Card()->Show(hides, Coloured(L"blue"));
+    Click(d, *Line(d).plus);
+    CHECK(json::Dump(d.settings.Root()).find("hide") == std::string::npos);
+    Click(d, *Line(d).copy);
+    d.clipboard->Answer();
+    CHECK(d.clipboard->text && d.clipboard->text->find(L"hide") == std::wstring::npos);
+
+    // A new one in this style, by the list, the preset on its card and the clipboard: it does not hide.
+    const WidgetStyle preset = d.host->PresetsOf(d.dots).at(0);
+    d.host->Add(d.dots, &preset);
+    d.Run();
+    CHECK(Line(d).Marked(0) && look(1) == WidgetLook{});
+    d.clipboard->text = Styled(*d.clipboard->text, L"\"look\":{", L"\"look\":{\"hideOverFullScreen\":true,\"hideFromCapture\":true,");
+    Click(d, *Line(d).paste);
+    d.clipboard->Answer();
+    CHECK(Line(d).name->Text() == Tr(Str::Presets) && look(1) == WidgetLook{});
+
+    // The first one has other colours, and then that style again: with both on all the time, also on its card.
+    d.host->Select(d.host->Entries()[0].id);
+    d.Run();
+    d.Card()->onChange(hides, Coloured(L"green"), true);
+    d.Card()->Show(hides, Coloured(L"green"));
+    Click(d, *Line(d).tiles.at(0));
+    CHECK(d.host->Entries()[0].summary == L"blue" && look(0) == hides && Line(d).Marked(0));
+    d.clipboard->text = Styled(*d.clipboard->text, L"true,\"hideFromCapture\":true", L"false,\"hideFromCapture\":false");
+    Click(d, *Line(d).paste);
+    d.clipboard->Answer();
+    CHECK(look(0) == hides);
+    std::vector<ui::Toggle*> switches;
+    PanelOnItsOwn::Collect<ui::Toggle>(*d.Card(), nullptr, &switches);
+    CHECK(switches.size() == 3 && !switches[0]->On() && switches[1]->On() && switches[2]->On());
+    CHECK(d.watch);
+    d.Go();
+    CHECK(d.windows[0]->secret && !d.windows[1]->secret);
+}
+
 TEST(WidgetCardHasRoomForTwelvePresets) {
     Desktop d;
     d.Come();
@@ -983,8 +1038,8 @@ TEST(WidgetStyleGoesFromOneToAnotherByTheClipboard) {
     Click(d, *Line(d).copy);
     CHECK(!d.clipboard->text && d.clipboard->Waiting() == 1 && Line(d).name->Text() == Tr(Str::Presets));
     d.clipboard->Answer();
-    CHECK(d.clipboard->text == L"mixbar-widget:{\"format\":1,\"type\":\"dot\",\"look\":{\"opacity\":0.5,\"background\":true,\"corners\":10,"
-                               L"\"hideOverFullScreen\":false,\"hideFromCapture\":false},\"settings\":{\"colour\":\"blue\"}}");
+    CHECK(d.clipboard->text == L"mixbar-widget:{\"format\":1,\"type\":\"dot\",\"look\":{\"opacity\":0.5,\"background\":true,\"corners\":10},"
+                               L"\"settings\":{\"colour\":\"blue\"}}");
     CHECK(Line(d).name->Text() == Tr(Str::StyleCopied));
     d.Run(3);
     CHECK(Line(d).name->Text() == Tr(Str::Presets) && d.stage.scene.NextTimer() < 0);
