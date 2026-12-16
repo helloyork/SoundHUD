@@ -215,11 +215,12 @@ public static class Desk {
         for (int i = 0; i < w; ++i) while (tops[i] < h && Green(all[tops[i] * w + i]) < 150) ++tops[i];
         return tops;
     }
-    // And how far bright pixels go to the right in one row.
+    // And where the first bright stretch of a row ends: that of a bar, and not the mark of its peak further on.
     public static int Reach(int x, int y, int w) {
         int[] row = Pixels(x, y, w, 1);
-        int i = w;
-        while (i > 0 && Green(row[i - 1]) < 150) --i;
+        int i = 0;
+        while (i < w && Green(row[i]) < 150) ++i;
+        while (i < w && Green(row[i]) >= 150) ++i;
         return i;
     }
     // The share of the pixels, in hundredths, that are another one after so long.

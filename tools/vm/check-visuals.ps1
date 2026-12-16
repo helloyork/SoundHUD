@@ -2,17 +2,17 @@
 # paused and gone; another default device, its volume and mute; a tone in the spectrum, the oscilloscope and the level meter.
 # For a virtual machine with a screen of 1920x1080 and two outputs or more (see desk.ps1). Two minutes.
 #
-#   check-visuals.ps1 -Bin <programs> -Out <folder> [-Db -60]
+#   check-visuals.ps1 -Bin <programs> -Out <folder> [-Loud -60]
 #
-# -Db is how loud the tone is, at most -50. The default device, its volume and its mute are afterwards what they were.
+# -Loud is how loud the tone is, at most -50. The default device, its volume and its mute are afterwards what they were.
 # ASCII only: Windows PowerShell reads a file without a byte order mark in the code page of the machine.
-param([Parameter(Mandatory)][string]$Bin, [Parameter(Mandatory)][string]$Out, [ValidateRange(-65, -50)][int]$Db = -60)
+param([Parameter(Mandatory)][string]$Bin, [Parameter(Mandatory)][string]$Out, [ValidateRange(-65, -50)][int]$Loud = -60)
 . "$PSScriptRoot\desk.ps1" -Bin $Bin -Out $Out
 
 # Where the widgets are, one below the other: x, y, width, height. Behind them all is black, so that a picture of one depends on
 # nothing but the widget.
 $at = [ordered]@{ media = 80, 60, 300, 72; output = 80, 160, 240, 56; spectrum = 80, 250, 320, 120; scope = 80, 400, 320, 120; meter = 80, 550, 320, 56 }
-$sectors = 'media.play_pause', 'none', 'none', 'none', 'widgets'
+$sectors = 'media.play_pause', 'none', 'none', 'none', 'widgets', 'none', 'none', 'none'  # Steer knows a wheel of eight
 $titles = @('Mixbar widget', ('Mixbar ' + [char]0x6302 + [char]0x4EF6))
 function Test-Shown([string]$kind) {
     $there = @([Desk]::Windows($script:mixbar.Id, 'Mixbar.Ui') | Where-Object { $titles -contains [Desk]::TitleOf($_) -and [Desk]::IsWindowVisible($_) -and ([Desk]::RectOf($_) -join ' ') -eq ($at[$kind] -join ' ') })
@@ -72,7 +72,7 @@ try {
     $player = Start-Player 'A' '--title "The first piece" --artist "Somebody" --duration 100000 --position 20000'
     Check 'a player begins: the widget comes' (Wait-For { Test-Shown 'media' } 8000) (Get-Media)
     Start-Sleep -Milliseconds 1500  # the cover may be later than the words
-    Look-At 'visuals-playing' 'media' 'a cover of two colours on the left, The first piece, Somebody, and a bar that is a fifth full'
+    Look-At 'visuals-playing' 'media' 'a cover of slanted stripes on the left, The first piece, Somebody, and a bar that is a fifth full'
     $was = Get-Print 'media'
     Check 'the bar goes on' (Wait-For { (Get-Print 'media') -ne $was } 4000)
     Use-Sector 0
@@ -118,7 +118,7 @@ try {
     Check 'and the first one again when that is back' (Wait-For { (Get-Print 'output') -eq $name } 8000)
 
     # ---- a tone
-    $null = Start-Tone 'music' "--seconds 60 --db $Db --hz 1000"
+    $null = Start-Tone 'music' "--seconds 60 --db $Loud --hz 1000"
     Check 'a sound begins: all three come' (Wait-For { (Test-Shown 'spectrum') -and (Test-Shown 'scope') -and (Test-Shown 'meter') } 8000)
     Start-Sleep -Milliseconds 2500
     Look 'visuals-tone' 'one bar in the spectrum, a sine in the oscilloscope, and two equal bars in the level meter' @(60, 230, 380, 400)
@@ -134,7 +134,7 @@ try {
     $r = $at.meter
     foreach ($channel in @('left', 12), @('right', 30)) {
         $level = ([Desk]::Reach($r[0], $r[1] + $channel[1], $r[2]) - 2) / 316 * 70 - 70
-        Check "the level meter shows the $($channel[0]) channel" ([Math]::Abs($level - $Db) -lt 1.5) ('{0:0.0} dB, and it is {1}' -f $level, $Db)
+        Check "the level meter shows the $($channel[0]) channel" ([Math]::Abs($level - $Loud) -lt 1.5) ('{0:0.0} dB, and it is {1}' -f $level, $Loud)
     }
     $r = $at.scope
     $changed = [Desk]::Changed($r[0], $r[1], $r[2], $r[3], 500)
