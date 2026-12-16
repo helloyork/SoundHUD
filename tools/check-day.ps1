@@ -229,6 +229,8 @@ function Leave { [Win]::Move((Overlay), ($width - 4), ($height - 4), $false); St
 # Every panel, from the top of the rail. The screen stays the same, so once the log has said where the buttons are, that holds.
 function Rail { if (-not $script:rail) { $script:rail = Get-Rail "$data\mixbar.log" }; $script:rail }
 function Click-Rail([string]$id, [int]$wait = 300) { $x, $y = (Rail)[$id]; Click ($x / $scale) ($y / $scale) $wait }
+# Where there is no room for all of them side by side, one can be behind others: the rail brings it forward, or closes it when it is not.
+function Show-InFront([string]$id) { Click-Rail $id; if (@((State).overlay.open) -notcontains $id) { Click-Rail $id }; Leave }
 
 # ---- the programs
 
@@ -309,11 +311,13 @@ function Test-Day {
     Choose 'replay.save' $game 900
     Check 'the replay is saved over it' (@(Get-ChildItem "$Work\saved" -Filter *.wav).Count -eq 1)
     Leave; Picture '9-saved'
+    Show-InFront 'who'
     $p = Place 'who'
     Click ($p.x + $p.w - $chevron) ($p.y + $bar)
     Check 'a panel is folded up' ((Place 'who').collapsed)
     Click ($p.x + $p.w - $chevron) ($p.y + $bar)
     Check 'and opened again' (-not (Place 'who').collapsed)
+    Show-InFront 'noise'
     $n = Place 'noise'
     Drag @(($n.x + 100), ($n.y + $bar)) @($(if ($n.x -lt 500) { 1000 } else { 260 }), ($n.y + 260))  # to the other side of the screen
     $moved = Place 'noise'
