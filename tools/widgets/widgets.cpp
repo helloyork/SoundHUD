@@ -16,6 +16,10 @@
 //        (countdown-96.png, ...); with the others in "screens"
 //   widgets microphone <folder> [--lang en|zh-CN]
 //        the same of the microphone (microphone-96.png, ...)
+//   widgets playing <folder> [--lang en|zh-CN]
+//        the same of what is playing and of the output device, both made up (media-96.png, output-96.png, ...)
+//   widgets playing-cost <file>
+//        what those two cost in windows, for 90 seconds. Refused on the desktop people look at, as "live" is
 //   widgets cost [--width 360] [--height 96] [--dpi 144]
 //        how long one picture takes to work out, of the waveform and of the others in every style
 //   widgets live <file> --pid N [--count 1] [--drive]
@@ -246,6 +250,12 @@ int Countdowns(const std::wstring& folder) {
     return 1;
 }
 
+int Playing(const std::wstring& folder) {
+    if (DrawPlaying(folder)) return 0;
+    std::printf("a picture could not be made: is the folder there?\n");
+    return 1;
+}
+
 int Microphones(const std::wstring& folder) {
     if (DrawMicrophones(folder)) return 0;
     std::printf("a picture could not be made: is the folder there?\n");
@@ -329,13 +339,16 @@ private:
     int* painted_;
 };
 
-int Live(const std::wstring& file) {
+bool MayShowWindows() {
     wchar_t desktop[64] = L"";
     GetUserObjectInformationW(GetThreadDesktop(GetCurrentThreadId()), UOI_NAME, desktop, sizeof(desktop), nullptr);
-    if (_wcsicmp(desktop, L"Default") == 0) {
-        std::printf("no windows on this desktop; start it through tools\\run-hidden.ps1\n");
-        return 2;
-    }
+    if (_wcsicmp(desktop, L"Default") != 0) return true;
+    std::printf("no windows on this desktop; start it through tools\\run-hidden.ps1\n");
+    return false;
+}
+
+int Live(const std::wstring& file) {
+    if (!MayShowWindows()) return 2;
     FILE* out = nullptr;
     if (_wfopen_s(&out, file.c_str(), L"w") || !out) return 1;
 
@@ -416,6 +429,8 @@ int wmain(int argc, wchar_t** argv) {
     else if (g_args.size() >= 2 && g_args[0] == L"screens") result = Screens(g_args[1]);
     else if (g_args.size() >= 2 && g_args[0] == L"countdown") result = Countdowns(g_args[1]);
     else if (g_args.size() >= 2 && g_args[0] == L"microphone") result = Microphones(g_args[1]);
+    else if (g_args.size() >= 2 && g_args[0] == L"playing") result = Playing(g_args[1]);
+    else if (g_args.size() >= 2 && g_args[0] == L"playing-cost") result = !MayShowWindows() ? 2 : MeasurePlaying(g_args[1]) ? 0 : 1;
     else if (!g_args.empty() && g_args[0] == L"cost") result = Cost();
     else if (g_args.size() >= 2 && g_args[0] == L"live") result = Live(g_args[1]);
     else std::printf("see the top of tools/widgets/widgets.cpp\n");

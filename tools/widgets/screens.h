@@ -19,3 +19,7 @@ bool DrawMicrophones(const std::wstring& folder);
 // visuals-<dpi>.png: the spectrum, the oscilloscope and the level meter in every style, large and small, on dark and on white;
 // and visuals-frames-*.png: ten pictures in a row of a tone, of noise and of something like music.
 bool DrawVisuals(const std::wstring& folder);
+// media-<dpi>.png and output-<dpi>.png: what is playing and the output device in every state and shape, on all of those.
+bool DrawPlaying(const std::wstring& folder);
+// What these two cost in windows of their own: while something plays, paused, while the volume changes, and hidden.
+bool MeasurePlaying(const std::wstring& file);

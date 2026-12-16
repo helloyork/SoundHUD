@@ -11,6 +11,7 @@
 #include "core/log.h"
 #include "core/tr.h"
 #include "fake_keyboard.h"
+#include "fake_players.h"
 #include "fake_sessions.h"
 #include "microphone_at.h"
 #include "overlay/desk.h"
@@ -19,8 +20,10 @@
 #include "ui/panel_frame.h"
 #include "widgets/countdown.h"
 #include "widgets/host.h"
+#include "widgets/media_widget.h"
 #include "widgets/meter_widget.h"
 #include "widgets/microphone.h"
+#include "widgets/output_widget.h"
 #include "widgets/panel.h"
 #include "widgets/scope_widget.h"
 #include "widgets/spectrum_widget.h"
@@ -35,6 +38,8 @@ using ui::Rect;
 namespace {
 
 constexpr float kScales[] = {1, 1.5f, 2};
+
+const WatchOutput kNoOutput = [](const std::function<void(const OutputNow&)>&) { return std::shared_ptr<void>(); };
 
 // Everybody listens to the same sound, and the time stands still.
 struct OneEar : Ear {
@@ -226,6 +231,8 @@ struct PanelAlone : Clock {
         AddSounds(&types, HearingOf(sound, now));
         types.Add(MakeCountdown(timers.timers));
         types.Add(MakeMicrophone(IdleMicrophone(services), std::make_shared<audio::Recorders>(std::make_shared<FakeSessions>())));
+        types.Add(MakeMedia(std::make_shared<PlayerControl>(services, std::make_shared<FakePlayers>())));
+        types.Add(MakeOutput(kNoOutput));
         host = std::make_unique<Host>(state, types, Outside{
             .open = [] { return std::make_unique<NoWindow>(); },
             .monitors = [monitors] { return monitors; },
@@ -308,7 +315,10 @@ bool DrawPanels(const std::wstring& folder, const std::shared_ptr<const audio::R
                                      {.other = L"scope"},
                                      {.other = L"meter", .settings = R"({"microphone": true, "colour": "green", "gradient": "amber"})"},
                                      {.other = L"countdown"},
-                                     {.other = L"microphone"}};
+                                     {.other = L"microphone"},
+                                     {.other = L"media"},
+                                     {.other = L"output"},
+                                     {.other = L"output", .settings = R"({"style": "ring", "colour": "green", "gradient": "amber"})"}};
     const std::vector<Waveform> apart{{filled}, {From(kLongName.c_str(), bars), 1}, {From(L"Spotify", line), 1}};
 
     struct State {
@@ -340,12 +350,12 @@ bool DrawPanels(const std::wstring& folder, const std::shared_ptr<const audio::R
         {{none, {}, pointAt(90, 80)}, {none, {}, choose(90, 82)}, {one, {}, [](PanelAlone& p) { p.host->Select(1); }}, {five, {}, [](PanelAlone& p) { p.host->Select(2); }}},
         {{five, {340, 324}}, {six, {520, 324}, pointAt(420, 80)}, {one, {180, 139}}, {five, {180, 260}}},
         {{six, {340, 324}, [](PanelAlone& p) { p.host->SetShown(false), p.Settle(1); }}, {apart, {}}, {apart, {}, pointAt(308, 110)}},
-        {{each, {520, 426}}, {each, {840, 334}}},
+        {{each, {520, 518}}, {each, {840, 334}}},
     };
 
     bool good = true;
     for (const float scale : kScales) {
-        constexpr ui::Size kSheet{1500, 1460};
+        constexpr ui::Size kSheet{1500, 1550};
         constexpr float kAround = 24;
         ui::Offscreen out(kSheet, scale);
         if (!out.Ok()) return false;
@@ -379,6 +389,8 @@ bool DrawCards(const std::wstring& folder) {
     const auto spectrum = MakeSpectrum(std::make_shared<FakeSessions>(), {}), scope = MakeScope(std::make_shared<FakeSessions>(), {}),
                meter = MakeMeter(std::make_shared<FakeSessions>(), {});
     const auto microphone = MakeMicrophone(IdleMicrophone(services), std::make_shared<audio::Recorders>(std::make_shared<FakeSessions>()));
+    const auto media = MakeMedia(std::make_shared<PlayerControl>(services, std::make_shared<FakePlayers>()));
+    const auto output = MakeOutput(kNoOutput);
     struct State {
         WaveSettings wave;
         WidgetLook look;
@@ -403,6 +415,8 @@ bool DrawCards(const std::wstring& folder) {
         {.status = {Tr(Str::NoMicrophonePermission)}, .other = meter.get(), .settings = R"({"microphone": true, "colour": "green", "gradient": "amber"})"},
         {.other = countdown.get()},
         {.other = microphone.get()},
+        {.other = media.get()},
+        {.other = output.get(), .settings = R"({"style": "ring", "always": true, "gradient": "amber"})"},
     };
     bool good = true;
     for (const float scale : kScales) {
