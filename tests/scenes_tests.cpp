@@ -354,6 +354,7 @@ TEST(ASceneLeavesOtherProgramsAlone) {
 TEST(ADeviceThatIsNotThereIsLeftOutAndSaid) {
     Bench b;
     b.at.Unplug(L"headphones", L"speakers");
+    b.at.Run(Presence::kArriving);  // and nobody waits for them any more
     const Moment before = b.at.Now();
     b.Go(L"night");
     CHECK(b.Said() == L"Night: Scene on, WH-1000XM5 disconnected");
@@ -361,6 +362,75 @@ TEST(ADeviceThatIsNotThereIsLeftOutAndSaid) {
     CHECK(Near(b.Of(2).volume, 0.3f) && b.Of(1).muted && b.at.Input() == L"desk");
     b.Off();
     CHECK(Same(before, b.at.Now()));
+}
+
+// Just after the computer has started the list can be without a device for some seconds.
+TEST(ADeviceThatIsMissingForAMomentIsWaitedFor) {
+    for (const bool output : {true, false}) {
+        Bench b;
+        const Moment before = b.at.Now();
+        b.Go(L"night");
+        b.at.Exit();
+        b.at.Start();
+        FakeOutputs& devices = output ? *b.at.outputs : *b.at.inputs;
+        const audio::DeviceList all = devices.devices;
+        std::erase_if(devices.devices, [&](const auto& d) { return d.id == (output ? L"speakers" : L"headset"); });
+        const size_t said = b.notices.shown.size();
+        b.at.silent = true;  // Run does not wait for the end of it
+        b.scenes().TurnOff(kWindow);
+        b.at.Run(3);
+        CHECK(b.scenes().OnItsWay() && b.notices.shown.size() == said && b.at.Output() == L"headphones" && b.at.Input() == L"desk");
+        CHECK(b.at.microphone.microphone->Now() == Microphone::State::Muted && Near(b.Of(2).volume, 0.3f));
+        devices.devices = all;
+        b.at.silent = false;
+        b.at.Run();
+        CHECK(b.Said() == L"Night: Scene off, microphone unmuted");
+        CHECK(Same(before, b.at.Now()) && b.OwesNothing() && b.Listeners() == 0);
+    }
+}
+
+TEST(ADeviceIsGoneWhenItDoesNotComeBack) {
+    Bench b;
+    b.Go(L"night");
+    std::erase_if(b.at.outputs->devices, [](const auto& d) { return d.id == L"speakers"; });
+    b.at.silent = true;
+    b.scenes().TurnOff(kWindow);
+    b.at.Run(Presence::kReturns - 1);
+    CHECK(b.scenes().OnItsWay() && b.at.Output() == L"headphones");
+    // Meanwhile it is wanted back on: nothing has been changed, and nothing is to be. And off again, for good.
+    b.scenes().TurnOn(L"night", kWindow);
+    CHECK(!b.scenes().OnItsWay() && b.scenes().On() == L"night");
+    b.at.Run(Presence::kReturns + 1);
+    CHECK(b.Said() == L"Night: Scene on" && b.scenes().On() == L"night");
+    b.scenes().TurnOff(kWindow);
+    b.at.Run(Presence::kReturns + 1);
+    CHECK(!b.scenes().OnItsWay() && b.Said() == L"Night: Scene off, microphone unmuted, Realtek(R) Audio disconnected");
+}
+
+// Nobody waits for headphones that are in a drawer.
+TEST(ADeviceThatHasLongBeenGoneIsNotWaitedFor) {
+    Presence p(100);
+    const audio::DeviceList both{{L"a", L"", L""}, {L"b", L"", L""}}, one{{L"a", L"", L""}};
+    CHECK(p.Wait(L"c", 101) == Presence::kReturns && p.Wait({}, 101) == 0);
+    CHECK(p.Wait(L"c", 100 + Presence::kArriving) == 0);
+    p.Look(both, 300, true);
+    CHECK(p.Wait(L"b", 1000) == 0);  // it is there
+    p.Look(one, 1000, true);         // until now
+    CHECK(p.Wait(L"a", 1003) == 0 && p.Wait(L"b", 1003) == Presence::kReturns - 3 && p.Wait(L"b", 1000 + Presence::kReturns) == 0);
+    p.Look(one, 1100, true);
+    CHECK(p.Wait(L"b", 1100) == 0);
+    // Nobody has followed the devices since: when it went is not known, but it was long before the start of this.
+    p.Look(both, 1200, false);
+    p.Look(one, 2000, false);
+    CHECK(p.Wait(L"b", 2000) == 0);
+
+    Bench b;
+    b.at.Unplug(L"headphones", L"speakers");
+    b.at.Run(Presence::kArriving);
+    b.at.silent = true;
+    b.scenes().TurnOn(L"night", kWindow);
+    b.at.Run(1);
+    CHECK(!b.scenes().OnItsWay() && b.Said() == L"Night: Scene on, WH-1000XM5 disconnected");
 }
 
 // Windows takes another one when the headphones are pulled out: that is nobody's choice, and what was before comes back.
@@ -385,6 +455,7 @@ TEST(TheDeviceFromBeforeTheSceneIsGone) {
     Bench b;
     b.Go(L"night");
     b.at.Unplug(L"speakers", L"headphones");
+    b.at.Run(Presence::kArriving);
     b.Off();
     CHECK(b.Said() == L"Night: Scene off, microphone unmuted, Realtek(R) Audio disconnected");
     CHECK(b.at.Output() == L"headphones" && b.at.Input() == L"headset" && Near((*b.at.system)[L"headphones"].volume, 0.8f));

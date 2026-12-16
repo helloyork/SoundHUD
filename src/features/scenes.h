@@ -114,6 +114,8 @@ private:
     // ---- one change after the other
     void Turn(std::wstring to, HWND window);
     void Resume(bool on);
+    // Before it begins: gives a device that is missing the time to come back.
+    void Await(const Present& now, bool microphone);
     void Begin(const Present& now);
     void Lower();
     void Switch();
@@ -178,6 +180,7 @@ private:
     std::optional<std::pair<std::wstring, HWND>> next_;  // asked for meanwhile
     std::vector<std::function<void()>> whenStill_;
 
+    Presence outputsThere_{Now()}, inputsThere_{Now()};
     audio::OutputList outputs_;
     std::shared_ptr<void> hearing_, outputWatch_, inputWatch_, microphoneWatch_, soloWatch_;
     bool heard_ = false;  // sounds_ is of now

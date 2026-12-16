@@ -418,6 +418,34 @@ bool SceneDevices::Ours(const Level& level, float now, float limit) {
            (level.low && now < kNothing);
 }
 
+void Presence::Look(const DeviceList& devices, double now, bool followed) {
+    if (followed)
+        for (const std::wstring& id : there_) seen_[id] = now;
+    there_.clear();
+    for (const audio::Device& d : devices) {
+        there_.insert(d.id);
+        seen_[d.id] = now;
+    }
+}
+
+double Presence::Wait(const std::wstring& device, double now) const {
+    if (device.empty() || there_.count(device)) return 0;
+    if (now - started_ < kArriving) return kReturns;
+    const auto seen = seen_.find(device);
+    return seen == seen_.end() ? 0 : std::max(seen->second + kReturns - now, 0.0);
+}
+
+SceneDevices::Needs SceneDevices::NeedsFor(const SoundScene* to) const {
+    const auto of = [](const std::optional<Role>& role, const std::optional<SoundScene::Defaults>& wanted) -> std::vector<std::wstring> {
+        if (wanted) return {wanted->device.id};
+        if (role && !role->keeper.ByHand()) return {role->is.before.device, role->is.before.calls};
+        return {};
+    };
+    Needs needs{of(output_, to ? to->output : std::nullopt), of(input_, to ? to->input : std::nullopt)};
+    if (to && to->volume) needs.outputs.push_back(to->volume->device.id);
+    return needs;
+}
+
 SceneDevices::Plan SceneDevices::Turn(const SoundScene* to, const Present& now, const Around& around) {
     Plan plan;
     const std::wstring output = DefaultsIn(now.outputs).device;

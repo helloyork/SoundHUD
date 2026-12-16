@@ -152,9 +152,36 @@ private:
     bool byHand_ = false;
 };
 
+// Tells a device that is gone from one that is missing for a moment. Just after the computer has started the list of devices
+// can be without one that was there three seconds before and is there again five seconds later; and one that has vanished
+// just now may be on its way back, too.
+class Presence {
+public:
+    static constexpr double kReturns = 8;     // seconds that a device has to come back
+    static constexpr double kArriving = 120;  // for so long after the start any that is missing may still come
+
+    // `now` is a clock in seconds, also below.
+    explicit Presence(double started) : started_(started) {}
+    // The devices as they are. `followed`: there has been no other list since the last call.
+    void Look(const audio::DeviceList& devices, double now, bool followed);
+    // How much longer to wait for this one: 0 when it is there, and when it is gone.
+    double Wait(const std::wstring& device, double now) const;
+
+private:
+    const double started_;
+    std::set<std::wstring> there_;
+    std::map<std::wstring, double> seen_;  // when each was there the last time, as far as anybody has looked
+};
+
 // The devices and the microphone.
 class SceneDevices {
 public:
+    // What has to be there for `to` to come on, or for everything to go back.
+    struct Needs {
+        std::vector<std::wstring> outputs, inputs;
+    };
+    Needs NeedsFor(const SoundScene* to) const;
+
     struct Plan {
         // In this order. The volumes that go down, the defaults, then the volumes that go up.
         std::optional<bool> mute;  // true: first of all. False: last of all

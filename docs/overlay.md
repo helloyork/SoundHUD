@@ -36,7 +36,7 @@ A scene is the sound as it was at one moment: the output device, the master volu
 Select a tile to turn the scene on. Select it again, and everything is as it was before, except for what you have changed in the meantime: that stays as you left it. When you go from one scene to another, what comes back in the end is still the sound from before the first one. A scene stays on when Mixbar exits, and can be turned off after the next start.
 
 - An app that isn't running gets its volume when it starts while the scene is on, and what it had before when it starts after that.
-- A device that isn't connected is left out, and the notice says so.
+- A device that isn't connected is left out, and the notice says so. One that has only just gone, or that is still missing right after the computer has started, has 8 seconds to come back first.
 - A microphone that you mute yourself while a scene is on stays muted when the scene goes. When a scene unmutes the microphone, the notice says so.
 - The [volume limit](#rules) is above every scene, and Keep app volumes doesn't take the volume of a scene for one you have chosen.
 

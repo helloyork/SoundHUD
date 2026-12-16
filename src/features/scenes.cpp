@@ -47,6 +47,11 @@ struct Scenes::Going {
     // It was cut short while the device that plays was at no volume, by the end of the Mixbar before this one.
     bool resumed = false;
 
+    // Nothing has been changed yet: it waits for devices that are missing.
+    bool waiting = false;
+    std::set<std::wstring> missing;
+    std::vector<std::shared_ptr<void>> watches;
+
     SceneDevices::Plan plan;
     Present now;  // at first as it was before, and then with what has been changed
     std::vector<std::wstring> failed;
@@ -115,6 +120,11 @@ void Scenes::TurnOff(HWND window) {
 
 void Scenes::Turn(std::wstring to, HWND window) {
     if (closed_) return;
+    if (going_ && going_->waiting) {
+        // Only what was wished last counts.
+        going_.reset();
+        if (to == On()) return Next();
+    }
     if (going_) {
         next_.emplace(std::move(to), window);
         Tell();
@@ -127,8 +137,46 @@ void Scenes::Turn(std::wstring to, HWND window) {
     going_->to = std::move(scene);
     going_->window = window;
     const bool microphone = devices_.HasMicrophone() || (going_->to && going_->to->muted);
-    Look(microphone, [this](const Present& now) { Begin(now); });
+    Look(microphone, [this, microphone](const Present& now) { Await(now, microphone); });
     Tell();
+}
+
+void Scenes::Await(const Present& now, bool microphone) {
+    outputsThere_.Look(now.outputs, Now(), outputWatch_ != nullptr);
+    inputsThere_.Look(now.inputs, Now(), inputWatch_ != nullptr);
+    const SceneDevices::Needs needs = devices_.NeedsFor(going_->to ? &*going_->to : nullptr);
+    double wait = 0;
+    const auto look = [&](const std::vector<std::wstring>& ids, const Presence& there) {
+        for (const std::wstring& id : ids)
+            if (const double more = there.Wait(id, Now()); more > 0) going_->missing.insert(id), wait = std::max(wait, more);
+    };
+    look(needs.outputs, outputsThere_);
+    look(needs.inputs, inputsThere_);
+    if (wait <= 0) return Begin(now);
+
+    std::wstring ids;
+    for (const std::wstring& id : going_->missing) ids += L" " + id;
+    Log(L"scenes: missing:%ls; that has %.1f s to come back", ids.c_str(), wait);
+    going_->waiting = true;
+    const auto goOn = [this, microphone] {
+        going_->waiting = false;
+        Look(microphone, [this](const Present& then) {
+            going_->watches.clear();
+            going_->timeout.reset();
+            outputsThere_.Look(then.outputs, Now(), false);
+            inputsThere_.Look(then.inputs, Now(), false);
+            Begin(then);
+        });
+    };
+    const auto changed = Alive([this, goOn](const audio::DeviceList& devices) {
+        if (!going_ || !going_->waiting) return;
+        for (const audio::Device& d : devices) going_->missing.erase(d.id);
+        if (going_->missing.empty()) goOn();
+    });
+    going_->timeout = parts_.system->After(wait, Alive([this, goOn] {
+        if (going_ && going_->waiting) goOn();
+    }));
+    going_->watches = {parts_.outputs->Watch(changed), parts_.microphone.inputs->Watch(changed)};
 }
 
 void Scenes::Resume(bool on) {
@@ -447,6 +495,7 @@ void Scenes::Settle() {
         return parts_.outputs->Watch(Alive([this](const audio::OutputList& devices) {
             const bool another = DefaultsIn(devices).device != DefaultsIn(outputs_).device;
             outputs_ = devices;
+            outputsThere_.Look(devices, Now(), true);
             if (going_) return;
             devices_.LookAtOutputs(devices, Now());
             Keep();
@@ -456,6 +505,7 @@ void Scenes::Settle() {
     });
     keep(inputWatch_, on_ && devices_.HasInput(), [this] {
         return parts_.microphone.inputs->Watch(Alive([this](const audio::InputList& devices) {
+            inputsThere_.Look(devices, Now(), true);
             if (going_) return;
             devices_.LookAtInputs(devices, Now());
             Keep();
