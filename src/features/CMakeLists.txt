@@ -17,6 +17,8 @@ target_sources(mixbar_features PRIVATE panels/scenes_panel.cpp scene_rules.cpp s
 target_sources(mixbar_features PRIVATE panels/timers_panel.cpp timers.cpp timers_system.cpp)
 # The microphone.
 target_sources(mixbar_features PRIVATE hearing.cpp memo.cpp mic_monitor.cpp mic_test.cpp microphone.cpp push_to_talk.cpp)
+# Recordings that go on until they are ended.
+target_sources(mixbar_features PRIVATE recording.cpp)
 # What happens by itself; the rules themselves are a library of their own.
 target_sources(mixbar_features PRIVATE panels/rules_panel.cpp)
 target_link_libraries(mixbar_features PUBLIC mixbar_rules)

@@ -25,7 +25,9 @@ constexpr float kMaxWidth = 480;
 constexpr float kPaddingLeft = 12, kPaddingRight = 18, kGaps = 12;
 constexpr float kGlyphSize = 20, kGlyphMargin = 2;
 constexpr float kBetween = 10;  // the title and the text
-constexpr float kLowHeight = 36, kLowWidth = 360;  // of what stays
+constexpr float kLowHeight = 36, kLowWidth = 360;  // of what stays, when it is one thing,
+constexpr float kLowMore = 26;                     // and how much higher it is with each other line
+constexpr float kLowRoom = kLowHeight + kLowMore * static_cast<float>(kGoings - 1);
 
 }  // namespace
 
@@ -196,7 +198,7 @@ static HMONITOR MonitorOf(HWND window) {
 }
 
 bool NoticeCard::Place(HMONITOR monitor) {
-    return Put(*window_, monitor, kMaxWidth, kHeight, kAboveTaskbar + (ongoing_ && monitor == lowMonitor_ ? kLowHeight + theme::kGap : 0));
+    return Put(*window_, monitor, kMaxWidth, kHeight, kAboveTaskbar + (Staying() && monitor == lowMonitor_ ? OngoingView::Height(ongoing_) + theme::kGap : 0));
 }
 
 void NoticeCard::Display(const Notice& n) {
@@ -263,21 +265,36 @@ void OngoingView::Dot::Paint(Canvas& canvas) {
 }
 
 OngoingView::OngoingView() : Card(theme::kBody, theme::kRadiusPanel, theme::kNoticeShadow) {
-    SetHeight(kLowHeight);
     SetMaxWidth(kLowWidth);
-    auto& row = Add<Row>(theme::kGap);
-    row.SetPadding({13, 0, 14, 0});
-    row.SetGrow(1);
-    dot_ = &row.Add<Dot>();
-    title_ = &row.Add<Label>(L"", TextStyle::Body);
-    time_ = &row.Add<Label>(L"", TextStyle::Strong);
-    trouble_ = &row.Add<Label>(L"", TextStyle::Body);
+    SetPadding({13, (kLowHeight - kLowMore) / 2, 14, (kLowHeight - kLowMore) / 2});
+    for (Line*& line : lines_) line = &Add<Line>();
+}
+
+float OngoingView::Height(const All& ongoing) {
+    return kLowHeight + kLowMore * static_cast<float>(std::max<ptrdiff_t>(std::ranges::count_if(ongoing, [](const auto& o) { return o.has_value(); }), 1) - 1);
+}
+
+void OngoingView::Set(const All& ongoing) {
+    SetHeight(Height(ongoing));
+    for (size_t i = 0; i < kGoings; ++i) {
+        lines_[i]->SetVisible(ongoing[i].has_value());
+        if (ongoing[i]) lines_[i]->Set(*ongoing[i]);
+    }
+}
+
+OngoingView::Line::Line() : Row(theme::kGap) {
+    SetHeight(kLowMore);
+    dot_ = &Add<Dot>();
+    title_ = &Add<Label>(L"", TextStyle::Body);
+    title_->SetGrow(1);  // where there is too little room, it is the one to be cut short
+    time_ = &Add<Label>(L"", TextStyle::Strong);
+    trouble_ = &Add<Label>(L"", TextStyle::Body);
     trouble_->SetColor(theme::kOff);
 }
 
-void OngoingView::Set(const Ongoing& o) {
+void OngoingView::Line::Set(const Ongoing& o) {
     dot_->SetLit(!o.trouble);
-    title_->SetText(Tr(o.title));
+    title_->SetText(o.name.empty() ? Tr(o.title) : o.name);
     const std::wstring time = RunningTime(o.seconds ? o.seconds() : 0);
     if (time.size() != time_->Text().size()) {
         // As wide as the widest digits would be, so that the card does not change its width every second.
@@ -295,11 +312,20 @@ void OngoingView::Set(const Ongoing& o) {
     trouble_->SetVisible(o.trouble.has_value());
 }
 
-void NoticeCard::Stay(const std::optional<Ongoing>& ongoing) {
-    const bool was = ongoing_.has_value();
-    ongoing_ = ongoing;
-    if (!ongoing_) {
-        if (!was || !low_) return;
+const Ongoing* NoticeCard::Staying() const {
+    for (const auto& o : ongoing_)
+        if (o) return &*o;
+    return nullptr;
+}
+
+void NoticeCard::Stay(const std::optional<Ongoing>& ongoing, Going line) {
+    const bool was = Staying();
+    std::optional<Ongoing>& mine = ongoing_[static_cast<size_t>(line)];
+    const bool another = mine.has_value() != ongoing.has_value();  // line than before
+    if (!ongoing && !mine) return;
+    mine = ongoing;
+    if (!Staying()) {
+        if (!low_) return;
         Log(L"notice: what stayed goes");
         const float seconds = theme::Seconds(kOut);
         lowLayer_->FadeTo(0, seconds, kEaseIn);
@@ -314,41 +340,42 @@ void NoticeCard::Stay(const std::optional<Ongoing>& ongoing) {
             return;
         }
         low_->onMonitorsChanged = [this] {
-            if (ongoing_) PlaceLow();
+            if (Staying()) PlaceLow();
         };
         lowLayer_ = &low_->GetScene().AddLayer();
         lowLayer_->SetOutset(theme::kNoticeShadow.Extent());
         lowView_ = &lowLayer_->SetRoot<OngoingView>();
     }
+    if (another) Log(L"notice: %ls %ls", (ongoing && !ongoing->name.empty() ? ongoing->name : ongoing ? Tr(ongoing->title) : L"one line").c_str(), ongoing ? L"stays" : L"goes");
     if (!was) {
-        Log(L"notice: %ls stays", Tr(ongoing_->title).c_str());
-        lowMonitor_ = MonitorOf(ongoing_->window);
-        lowView_->Set(*ongoing_);
+        lowMonitor_ = MonitorOf(Staying()->window);
+        lowView_->Set(ongoing_);
         PlaceLow();
         ComeIn(*lowLayer_, lowLayer_->Bounds());
         low_->Show();
-        // One that is there already makes room.
-        if (Visible() && monitor_ == lowMonitor_) Place(monitor_);
     }
+    // One that is there already makes room.
+    if (another && Visible() && monitor_ == lowMonitor_) Place(monitor_);
     Tick();
 }
 
+// The window always has room for every line, so that it does not change its size when there is one more.
 void NoticeCard::PlaceLow() {
-    if (!Put(*low_, lowMonitor_, kLowWidth, kLowHeight, kAboveTaskbar)) {  // the monitor has gone
-        lowMonitor_ = MonitorOf(ongoing_->window);
-        if (!Put(*low_, lowMonitor_, kLowWidth, kLowHeight, kAboveTaskbar)) return;
+    if (!Put(*low_, lowMonitor_, kLowWidth, kLowRoom, kAboveTaskbar)) {  // the monitor has gone
+        lowMonitor_ = MonitorOf(Staying()->window);
+        if (!Put(*low_, lowMonitor_, kLowWidth, kLowRoom, kAboveTaskbar)) return;
     }
-    lowLayer_->SetBounds(InTheMiddle(low_->GetScene(), lowLayer_->Measure({kLowWidth, kLowHeight})));
+    lowLayer_->SetBounds(InTheMiddle(low_->GetScene(), lowLayer_->Measure({kLowWidth, kLowRoom})));
 }
 
 // Says the next second, and sees to it that it can be seen: the overlay comes up over everything, over this too.
 void NoticeCard::Tick() {
     Scene& scene = low_->GetScene();
     scene.Cancel(lowTimer_);
-    if (!ongoing_) return;
-    lowView_->Set(*ongoing_);
-    const Rect place = InTheMiddle(scene, lowLayer_->Measure({kLowWidth, kLowHeight}));
-    if (place.w != lowLayer_->Bounds().w) lowLayer_->SetBounds(place);
+    if (!Staying()) return;
+    lowView_->Set(ongoing_);
+    const Rect place = InTheMiddle(scene, lowLayer_->Measure({kLowWidth, kLowRoom}));
+    if (const Rect now = lowLayer_->Bounds(); place.w != now.w || place.h != now.h) lowLayer_->SetBounds(place);
     RECT own{}, other{}, both{};
     GetWindowRect(low_->Handle(), &own);
     for (HWND h = GetWindow(low_->Handle(), GW_HWNDPREV); h; h = GetWindow(h, GW_HWNDPREV)) {
@@ -358,8 +385,13 @@ void NoticeCard::Tick() {
         SetWindowPos(low_->Handle(), HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
         break;
     }
-    const double now = ongoing_->seconds ? std::max(0.0, ongoing_->seconds()) : 0;
-    lowTimer_ = scene.After(std::floor(now) + 1 - now + 0.01, [this] { Tick(); });
+    double next = 1;  // until a line has another second to say
+    for (const auto& o : ongoing_) {
+        if (!o || !o->seconds) continue;
+        const double now = std::max(0.0, o->seconds());
+        next = std::min(next, std::floor(now) + 1 - now);
+    }
+    lowTimer_ = scene.After(next + 0.01, [this] { Tick(); });
 }
 
 }  // namespace mixbar::ui

@@ -214,9 +214,11 @@ private:
 class FakeNotices : public mixbar::ui::Notices {
 public:
     void Show(const mixbar::ui::Notice& n) override { shown.push_back(n); }
-    void Stay(const std::optional<mixbar::ui::Ongoing>& o) override { ongoing = o; }
+    void Stay(const std::optional<mixbar::ui::Ongoing>& o, mixbar::ui::Going line) override {
+        (line == mixbar::ui::Going::App ? ongoingApp : ongoing) = o;
+    }
     std::vector<mixbar::ui::Notice> shown;
-    std::optional<mixbar::ui::Ongoing> ongoing;  // what stays at the moment
+    std::optional<mixbar::ui::Ongoing> ongoing, ongoingApp;  // what stays at the moment
 };
 
 class FakeShell : public mixbar::Shell {

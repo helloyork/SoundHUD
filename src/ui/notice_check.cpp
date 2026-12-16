@@ -189,7 +189,13 @@ bool RenderOngoing(const std::wstring& folder, int dpi) {
     };
     constexpr float kLine = 64;
     const float scale = dpi / 96.0f;
-    const Size sheet{400, kLine * (static_cast<float>(all.size()) + 1.4f) + 32};
+    // Two at the same time: the second has the name of an app, which may be long, and something may be the matter with either.
+    const std::vector<OngoingView::All> both = {
+        {all[2], Ongoing{Str::SystemAudio, lasts(45), {}, nullptr, Sample(L"Music app", L"音乐应用")}},
+        {all[4], Ongoing{Str::SystemAudio, lasts(3753), Str::Closed, nullptr, Sample(L"An app whose name is longer than anybody can read", L"名字特别长长长长长长长长长长长长长长长长的应用")}},
+        {std::nullopt, Ongoing{Str::SystemAudio, lasts(45)}},
+    };
+    const Size sheet{400, kLine * (static_cast<float>(all.size()) + 1.4f) + 32 + 88 * static_cast<float>(both.size())};
     Offscreen out(sheet, scale);
     if (!out.Ok()) return false;
     out.Backdrop();
@@ -214,6 +220,13 @@ bool RenderOngoing(const std::wstring& folder, int dpi) {
     Layer& layer = scene.AddLayer();
     layer.SetRoot<OngoingView>().Set(all[1]);
     add(y + 48 + theme::kGap, layer);
+    y += 48 + theme::kGap + kLine;
+    for (const OngoingView::All& o : both) {
+        Layer& two = scene.AddLayer();
+        two.SetRoot<OngoingView>().Set(o);
+        add(y, two);
+        y += 88;
+    }
     scene.Layout();
     out.Draw(scene, {0, 0});
     return out.Save(folder + Fmt(L"\\notice-ongoing-%d.png", dpi));

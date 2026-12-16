@@ -48,16 +48,21 @@ struct Ongoing {
     std::function<double()> seconds;  // for how long; asked once for each second that is shown
     std::optional<Str> trouble;       // why nothing comes of it at the moment: "Muted"
     HWND window = nullptr;            // as in a Notice
+    std::wstring name;                // in place of the title, where that is no word of Mixbar's: the app being recorded
 };
+
+// What can go on at the same time. Each has a line of its own.
+enum class Going { Microphone, App };
+inline constexpr size_t kGoings = 2;
 
 class Notices {
 public:
     virtual ~Notices() = default;
     // Replaces the card on screen, if there is one. UI thread.
     virtual void Show(const Notice& notice) = 0;
-    // Shows this from now on, until it is called with nothing. One at a time; given again, it changes what it says. Other
-    // notices come above it meanwhile. UI thread.
-    virtual void Stay(const std::optional<Ongoing>& ongoing) { (void)ongoing; }
+    // Shows this from now on, until it is called with nothing for the same `line`; given again, it changes what it says.
+    // Both lines can be there at once. Other notices come above them meanwhile. UI thread.
+    virtual void Stay(const std::optional<Ongoing>& ongoing, Going line = Going::Microphone) { (void)ongoing, (void)line; }
 };
 
 }  // namespace mixbar::ui

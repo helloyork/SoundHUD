@@ -6,8 +6,11 @@
 // movements; the process draws it once.
 //
 // What stays while something goes on (Notices::Stay) is in a window of its own at the same place, lower and as wide as it
-// has to be; notices come above it. It is drawn once a second, and looks then whether it is still where it can be seen.
+// has to be, with a line for each thing that goes on; notices come above it. It is drawn once a second, and looks then
+// whether it is still where it can be seen.
 #pragma once
+
+#include <array>
 
 #include "ui/controls.h"
 #include "ui/layout.h"
@@ -66,11 +69,15 @@ std::wstring FitNames(const std::wstring& text, const std::vector<std::wstring>&
 // "0:45", "12:05", "1:02:33". Whole seconds that have passed.
 std::wstring RunningTime(double seconds);
 
-// What stays: a red dot, what goes on, for how long, and what is the matter with it.
+// What stays: a red dot, what goes on, for how long, and what is the matter with it. A line for each.
 class OngoingView : public Card {
 public:
+    using All = std::array<std::optional<Ongoing>, kGoings>;
+
     OngoingView();
-    void Set(const Ongoing& ongoing);
+    void Set(const All& ongoing);
+    void Set(const Ongoing& ongoing) { Set(All{ongoing}); }
+    static float Height(const All& ongoing);
 
 private:
     class Dot : public View {
@@ -85,10 +92,19 @@ private:
         bool lit_ = true;
     };
 
-    Dot* dot_;
-    Label* title_;
-    Label* time_;
-    Label* trouble_;
+    class Line : public Row {
+    public:
+        Line();
+        void Set(const Ongoing& ongoing);
+
+    private:
+        Dot* dot_;
+        Label* title_;
+        Label* time_;
+        Label* trouble_;
+    };
+
+    std::array<Line*, kGoings> lines_;
 };
 
 class NoticeCard : public Notices {
@@ -96,7 +112,7 @@ public:
     // Nothing is made before the first notice. After a notice has gone there is no timer, no frame and no
     // surface; the window and the software device stay, so that the next one is there at once.
     void Show(const Notice& notice) override;
-    void Stay(const std::optional<Ongoing>& ongoing) override;
+    void Stay(const std::optional<Ongoing>& ongoing, Going line = Going::Microphone) override;
     bool Visible() const { return window_ && window_->Shown(); }
     // How long a notice stays once it has arrived, in seconds: longer when there is more to read.
     static float Hold(const Notice& notice);
@@ -105,6 +121,8 @@ private:
     void Display(const Notice& notice);
     void Leave();
     bool Place(HMONITOR monitor);
+    // What stays, on the monitor it was asked for on.
+    const Ongoing* Staying() const;
     void PlaceLow();
     void Tick();
 
@@ -115,7 +133,7 @@ private:
     HMONITOR monitor_ = nullptr;
 
     // What stays.
-    std::optional<Ongoing> ongoing_;
+    OngoingView::All ongoing_;
     std::unique_ptr<Window> low_;
     Layer* lowLayer_ = nullptr;
     OngoingView* lowView_ = nullptr;
