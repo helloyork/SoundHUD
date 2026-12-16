@@ -77,8 +77,8 @@ public:
                            .title = Str::Settings,
                            .glyph = kGear,
                            .intent = Intent::Settings,
-                           .size = {380, 320},
-                           .least = {280, 316}}),  // the four lines and the question, with its line wrapped, in either language
+                           .size = {380, 207},     // the four lines
+                           .least = {280, 207}}),  // and the question whole, with its line wrapped, in either language
           background_(background),
           replay_(std::move(replay)),
           microphone_(std::move(microphone)),

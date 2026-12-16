@@ -10,6 +10,7 @@
 #include "microphone_at.h"
 #include "panel_stage.h"
 #include "ui/key_picker.h"
+#include "ui/scroll.h"
 
 using namespace mixbar;
 using overlay::Background;
@@ -43,7 +44,8 @@ struct Bench {
     }
     void Open(float scale = 1) {
         stage = nullptr;  // the view that was, before the next is made
-        stage = std::make_unique<PanelStage>(*panel, scale);
+        // Higher than it opens, or the stage would have no room for its lists.
+        stage = std::make_unique<PanelStage>(*panel, ui::Size{panel->Info().size.w, 320}, scale);
     }
 
     ui::Segmented& Choice() { return *FindView<ui::Segmented>(*stage->content); }
@@ -364,8 +366,8 @@ TEST(SettingsPanelAutoFollowsWindowsAndAnUnknownLanguageIsKept) {
     CHECK(CurrentLanguage() == Language::English && told == 2);
 }
 
-// All three lines and the question, with its line wrapped, fit the least size in either language and at any scale: the
-// names lined up and whole, the choices at the right edge.
+// All the lines fit the least size in either language and at any scale: the names lined up and whole, the choices at the
+// right edge. So does the question, with its line wrapped, whole in front of the lines it has pushed down.
 TEST(SettingsPanelEverythingFitsTheLeastSizeInBothLanguages) {
     for (const Language language : {Language::Chinese, Language::English}) {
         SpeakingIn speaking(language);
@@ -378,12 +380,13 @@ TEST(SettingsPanelEverythingFitsTheLeastSizeInBothLanguages) {
                 const ui::Rect panel = b.stage->content->WindowBounds();
                 const float right = panel.Right() - ui::theme::kPadding, bottom = panel.Bottom() - ui::theme::kPadding;
                 const ui::Rect last = LanguageLine(b).WindowBounds();
-                const bool fits = last.Bottom() <= bottom + 0.5f && std::abs(last.Right() - right) < 0.5f;
+                const bool fits = (asking || last.Bottom() <= bottom + 0.5f) && std::abs(last.Right() - right) < 0.5f;
                 if (!fits)
                     std::printf("    language %d, scale %.1f, asking %d: the last line ends at %.1f of %.1f\n", static_cast<int>(language), scale,
                                 static_cast<int>(asking), last.Bottom(), bottom);
                 CHECK(fits);
-                for (ui::Button* answer : b.Answers()) CHECK(answer->WindowBounds().Right() <= right + 0.5f);
+                for (ui::Button* answer : b.Answers())
+                    CHECK(answer->WindowBounds().Right() <= right + 0.5f && answer->WindowBounds().Bottom() <= bottom + 0.5f);
                 for (ui::Label* l : FindViews<ui::Label>(*b.stage->content)) {
                     if (l->Trimmed()) std::printf("    cut short: %ls\n", l->Text().c_str());
                     CHECK(!l->Trimmed());
@@ -400,15 +403,18 @@ TEST(SettingsPanelEverythingFitsTheLeastSizeInBothLanguages) {
     }
 }
 
-// At the size it opens with, there is room for all of it without scrolling, the question too.
-TEST(SettingsPanelOpensLargeEnoughForEverything) {
+// At the size it opens with, there is room for the lines and for nothing more. While the question is asked, they scroll.
+TEST(SettingsPanelOpensAsLargeAsItsLines) {
     for (const Language language : {Language::Chinese, Language::English}) {
         SpeakingIn speaking(language);
         Bench b(false);
-        b.Open();
-        b.Choose(Background::Blur);
+        b.stage = std::make_unique<PanelStage>(*b.panel);
         const ui::Rect panel = b.stage->content->WindowBounds();
-        CHECK(b.Asking() && LanguageLine(b).WindowBounds().Bottom() <= panel.Bottom() - ui::theme::kPadding + 0.5f);
+        auto* lines = FindView<ui::ScrollView>(*b.stage->content);
+        CHECK(lines && lines->MaxOffset() == 0);
+        CHECK(std::abs(LanguageLine(b).WindowBounds().Bottom() - (panel.Bottom() - ui::theme::kPadding)) < 1.5f);
+        b.Choose(Background::Blur);
+        CHECK(b.Asking() && lines && lines->MaxOffset() > 0);
     }
 }
 
