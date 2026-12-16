@@ -3,6 +3,9 @@
 #include <algorithm>
 #include <cmath>
 #include <utility>
+#include <vector>
+
+#include "core/log.h"
 
 namespace mixbar::rules {
 
@@ -28,9 +31,14 @@ void Sooner(double* again, double in) {
 
 }  // namespace
 
-void VolumeLimit::Set(const std::wstring& device, int percent) {
-    if (percent >= kNone) limits_.erase(device);
-    else limits_[device] = std::max(percent, kLeast);
+void VolumeLimit::Set(const std::wstring& device, int percent, const std::wstring& name) {
+    if (percent >= kNone) {
+        limits_.erase(device);
+    } else {
+        Limit& limit = limits_[device];
+        limit.percent = std::max(percent, kLeast);
+        if (!name.empty()) limit.name = name;
+    }
     if (trying_) devices_[device].lowered = true;
     if (const auto d = devices_.find(device); d != devices_.end()) {
         d->second.nearest.reset();
@@ -41,7 +49,32 @@ void VolumeLimit::Set(const std::wstring& device, int percent) {
 
 int VolumeLimit::Of(const std::wstring& device) const {
     const auto it = limits_.find(device);
-    return it == limits_.end() ? kNone : it->second;
+    return it == limits_.end() ? kNone : it->second.percent;
+}
+
+bool VolumeLimit::Recognise(const audio::OutputList& all) {
+    // Should several on record be taken for the same device, the strictest is the one that counts.
+    std::vector<std::pair<int, std::wstring>> strictest;
+    for (const auto& [id, limit] : limits_) strictest.emplace_back(limit.percent, id);
+    std::ranges::sort(strictest);
+    bool changed = false;
+    for (const auto& [percent, id] : strictest) {
+        std::wstring& name = limits_[id].name;
+        const audio::Device* device = audio::Meant(id, name, all);
+        if (!device) continue;
+        if (device->id == id) {
+            if (!name.empty()) continue;
+            name = audio::OutputName(*device, all);
+            changed |= !name.empty();
+        } else if (!limits_.contains(device->id)) {
+            Log(L"rules: the limit of %ls goes on as %ls, and was for %ls", name.c_str(), device->id.c_str(), id.c_str());
+            auto moved = limits_.extract(id);
+            moved.key() = device->id;
+            limits_.insert(std::move(moved));
+            changed = true;
+        }
+    }
+    return changed;
 }
 
 void VolumeLimit::SetTrying(bool trying) {

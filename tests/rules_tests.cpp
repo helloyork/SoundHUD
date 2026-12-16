@@ -128,7 +128,7 @@ TEST(EachRuleListensToWhatItNeedsAndToNothingOnceItIsOff) {
     rules::Rules& r = *c.at.rules;
     r.SetLimit(L"speakers", 60);
     c.Settle();
-    CHECK(c.at.system->Watchers() == 1 && c.at.sessions->Subscribers() == 0 && c.at.outputs->Watchers() == 0);
+    CHECK(c.at.system->Watchers() == 1 && c.at.sessions->Subscribers() == 0 && c.at.outputs->Watchers() == 1);  // with their names
     r.SetLimit(L"speakers", VolumeLimit::kNone);
     c.Settle();
     CHECK(c.ListensToNothing());
@@ -200,6 +200,61 @@ TEST(TheLimitHoldsOnEveryDeviceThatHasOneAndComesWithIt) {
     c.at.system->Plug(L"headphones");
     c.Settle(0.1);
     CHECK(c.Percent(L"headphones") == 30 && c.notices.shown.empty());
+}
+
+TEST(TheLimitGoesAlongWithADeviceThatGetsAnotherId) {
+    Computer c(R"({"rules":{"volumeLimits":{"h":50,"what":"loud","b":170}}})");
+    c.at.system->Plug(L"h", 0.4f, true);
+    c.at.outputs->Set({Boxes(), Phones()}, L"h");
+    c.Settle();
+    // The name is there as soon as the device has been seen, and what is not understood stays.
+    CHECK(c.Set(L"volumeLimits") == LR"({
+  "what": "loud",
+  "b": 170,
+  "h": {
+    "percent": 50,
+    "name": "WH-1000XM5"
+  }
+})");
+    c.at.rules.reset();
+
+    // It comes back at another socket, as loud as Windows sets a device it has not met. Which of the two lists is first is
+    // not known.
+    for (const bool namesFirst : {true, false}) {
+        const std::wstring before = namesFirst ? L"h" : L"h2", after = namesFirst ? L"h2" : L"h3";
+        c.at.Start();
+        c.at.outputs->Set({Boxes(), Phones()}, L"s");
+        c.Settle();
+        audio::OutputDevice again = Phones();
+        again.id = after;
+        c.at.system->Unplug(before);
+        c.at.outputs->Set({Boxes()}, L"s");
+        c.Settle();
+        int told = 0;
+        const std::shared_ptr<void> watch = c.at.rules->WatchLimits([&] { ++told; });
+        if (namesFirst) c.at.outputs->Set({Boxes(), again}, after);
+        c.at.system->Plug(after, 1.0f, true);
+        c.Settle();
+        if (!namesFirst) c.at.outputs->Set({Boxes(), again}, after);
+        c.Settle();
+        CHECK(told == 1 && c.Percent(after) == 50 && c.at.rules->Limit(after) == 50 && c.at.rules->Limit(before) == VolumeLimit::kNone);
+        const json::Value& limits = c.settings.Root()[L"rules"][L"volumeLimits"];
+        CHECK(limits.Members().size() == 3 && !limits.Find(before) && limits[after][L"percent"].AsInt() == 50 && limits[after][L"name"].AsString() == L"WH-1000XM5");
+        c.at.rules.reset();
+    }
+}
+
+TEST(TheLimitSetByHandHasTheNameAtOnce) {
+    Computer c("{}");
+    c.at.rules->SetLimit(L"s", 70);
+    c.Settle();
+    c.at.outputs->Set({Boxes(), Phones()}, L"s");
+    c.at.rules->SetLimit(L"h", 30);
+    const json::Value& limits = c.settings.Root()[L"rules"][L"volumeLimits"];
+    CHECK(limits[L"s"][L"name"].AsString() == L"Realtek(R) Audio" && limits[L"h"][L"name"].AsString() == L"WH-1000XM5");
+    c.at.rules->SetLimit(L"s", VolumeLimit::kNone);
+    c.at.rules->SetLimit(L"h", VolumeLimit::kNone);
+    CHECK(c.settings.Root()[L"rules"].Members().empty() && c.ListensToNothing());
 }
 
 TEST(AProgramThatKeepsTurningTheDeviceUpIsToldOfOnce) {

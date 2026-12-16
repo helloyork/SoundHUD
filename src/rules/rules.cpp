@@ -17,10 +17,18 @@ namespace {
 constexpr wchar_t kSection[] = L"rules";
 constexpr wchar_t kLimits[] = L"volumeLimits", kKeep[] = L"keepAppVolumes", kNew[] = L"newAppVolume", kUnplug[] = L"pauseOnUnplug",
                   kKeys[] = L"volumeKeys";
+constexpr wchar_t kPercent[] = L"percent", kName[] = L"name";  // of a limit
 constexpr wchar_t kVolumes[] = L"volumes", kForNow[] = L"forNow", kKnown[] = L"known";  // in state.json
 
 constexpr wchar_t kMuteGlyph = 0xE74F, kSpeakersGlyph = 0xE7F5;
 constexpr double kPlayersTake = 5;  // seconds
+
+// A limit as settings.json has it; nothing when it makes no sense, or is none.
+std::optional<VolumeLimit::Limit> ReadLimit(const json::Value& value) {
+    const int percent = (value.IsObject() ? value[kPercent] : value).AsInt();
+    if (percent <= 0 || percent >= VolumeLimit::kNone) return std::nullopt;
+    return VolumeLimit::Limit{percent, value.IsObject() ? value[kName].AsString() : L""};
+}
 
 }  // namespace
 
@@ -82,8 +90,8 @@ Rules::Parts Rules::WindowsParts() {
 
 Rules::Rules(Services& services, Parts parts) : services_(services), parts_(std::move(parts)), volume_(parts_.find) {
     const json::Value& set = services_.settings.Root()[kSection];
-    for (const auto& [device, percent] : set[kLimits].Members())
-        if (const int limit = percent.AsInt(VolumeLimit::kNone); limit > 0) limit_.Set(device, limit);
+    for (const auto& [device, value] : set[kLimits].Members())
+        if (const auto limit = ReadLimit(value)) limit_.Set(device, limit->percent, limit->name);
     const json::Value& state = services_.state.Root()[kSection];
     apps_.Keep(set[kKeep].AsBool());
     if (apps_.Keeps()) apps_.kept.Load(state[kVolumes]);
@@ -111,12 +119,38 @@ void Rules::Write(const wchar_t* name, json::Value value) {
 
 void Rules::SetLimit(const std::wstring& device, int percent) {
     if (device.empty() || percent == limit_.Of(device)) return;
-    limit_.Set(device, percent);
-    json::Value all = json::Value::Object();
-    for (const auto& [id, limit] : limit_.All()) all.Set(id, limit);
-    Write(kLimits, limit_.Any() ? std::move(all) : json::Value());
+    const auto named = std::ranges::find(names_, device, &audio::OutputDevice::id);
+    limit_.Set(device, percent, named == names_.end() ? L"" : audio::OutputName(*named, names_));
+    WriteLimits();
     FollowDevices();
     Enforce();
+}
+
+void Rules::WriteLimits() {
+    json::Value all = json::Value::Object();
+    // What is not understood stays as it is.
+    for (const auto& [id, value] : services_.settings.Root()[kSection][kLimits].Members())
+        if (!limit_.All().contains(id) && !ReadLimit(value)) all.Set(id, value);
+    for (const auto& [id, limit] : limit_.All()) {
+        json::Value entry = json::Value::Object();
+        entry.Set(kPercent, limit.percent);
+        if (!limit.name.empty()) entry.Set(kName, limit.name);
+        all.Set(id, std::move(entry));
+    }
+    Write(kLimits, all.Members().empty() ? json::Value() : std::move(all));
+}
+
+void Rules::Recognise() {
+    if (!limit_.Recognise(names_)) return;
+    WriteLimits();
+    Enforce();
+    if (const auto changed = limitsChanged_.lock()) (*changed)();
+}
+
+std::shared_ptr<void> Rules::WatchLimits(std::function<void()> changed) {
+    auto listener = std::make_shared<std::function<void()>>(std::move(changed));
+    limitsChanged_ = listener;
+    return listener;
 }
 
 std::shared_ptr<void> Rules::Trying() {
@@ -136,11 +170,17 @@ void Rules::FollowDevices() {
         devicesAgain_.reset();
         devices_.reset();
         sounds_ = {};
+        named_.reset();
+        names_.clear();
     } else if (!devices_) {
         devices_ = parts_.system->Watch(Alive([this](const DeviceSounds& now) {
             sounds_ = now;
             Enforce();
             FollowDevices();
+        }));
+        named_ = parts_.outputs->Watch(Alive([this](const audio::OutputList& devices) {
+            names_ = devices;
+            Recognise();
         }));
     }
 }

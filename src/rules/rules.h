@@ -19,8 +19,8 @@
 // - Mute belongs to the others: no rule mutes or unmutes, but for the key with that name.
 // - Nothing is owed to anybody when Mixbar ends, however it ends: what a rule has done stays, and is what Windows has.
 //
-// settings.json, below `rules`: volumeLimits, an object with a percentage for each device id; keepAppVolumes;
-// newAppVolume, a percentage; pauseOnUnplug; volumeKeys. state.json, below `rules`: the volumes that are kept, those that
+// settings.json, below `rules`: volumeLimits, an object with { percent, name } for each device id, or with the percentage
+// alone, as it used to be; keepAppVolumes; newAppVolume, a percentage; pauseOnUnplug; volumeKeys. state.json, below `rules`: the volumes that are kept, those that
 // are for now, and the programs known.
 #pragma once
 
@@ -77,6 +77,9 @@ public:
     // Of this output device, in percent; VolumeLimit::kNone for none.
     int Limit(const std::wstring& device) const { return limit_.Of(device); }
     void SetLimit(const std::wstring& device, int percent);
+    // Calls `changed` when a device turns out to have a limit that was on record for another id, as long as the result is
+    // kept. One listener.
+    [[nodiscard]] std::shared_ptr<void> WatchLimits(std::function<void()> changed);
     // While somebody is at it (see VolumeLimit::SetTrying): as long as the result is kept.
     [[nodiscard]] std::shared_ptr<void> Trying();
 
@@ -125,6 +128,8 @@ private:
     void Write(const wchar_t* name, json::Value value);
 
     void FollowDevices();
+    void Recognise();
+    void WriteLimits();
     void Enforce();
 
     void FollowSessions();
@@ -155,6 +160,9 @@ private:
     std::shared_ptr<void> devices_;  // while there is a limit
     std::shared_ptr<void> devicesAgain_;
     DeviceSounds sounds_;
+    std::shared_ptr<void> named_;  // the same devices with their names, also while there is a limit
+    audio::OutputList names_;
+    std::weak_ptr<std::function<void()>> limitsChanged_;
 
     AppVolumes apps_;
     bool reading_ = false, readAll_ = false;  // the programs that Windows has heard

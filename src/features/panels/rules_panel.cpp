@@ -231,11 +231,13 @@ public:
         read_ = false;
 
         device_.Watch([this] { Refresh(); });
+        limits_ = rules_->WatchLimits([this] { Refresh(); });
         return scroll;
     }
 
     void DestroyView() override {
         device_.Release();
+        limits_.reset();
         trying_.reset();
         alive_.reset();
         scroll_ = nullptr;
@@ -324,7 +326,7 @@ private:
 
     // Only with a view.
     std::shared_ptr<int> alive_;
-    std::shared_ptr<void> trying_;
+    std::shared_ptr<void> trying_, limits_;
     ScrollView* scroll_ = nullptr;
     PercentLine *limit_ = nullptr, *fresh_ = nullptr;
     Line *keys_ = nullptr, *keep_ = nullptr, *unplug_ = nullptr;

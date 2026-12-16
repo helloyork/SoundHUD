@@ -6,7 +6,9 @@
 // limit costs more. Who has used up the budget is left alone until nobody has touched the volume for a moment, and each
 // time that does not last the moment gets longer, up to ten seconds. Then it is worth a word to the user.
 //
-// The limit is given in percent, as Windows shows the volume; 100 is none.
+// The limit is given in percent, as Windows shows the volume; 100 is none. It belongs to a device and not to an id: Windows
+// may give the same device another one (audio::Device::id), and a limit that is gone without a word is worse than none. So
+// the name is on record beside the percentage, and Recognise finds the device by it.
 #pragma once
 
 #include <algorithm>
@@ -16,6 +18,7 @@
 #include <string>
 #include <vector>
 
+#include "audio/devices.h"
 #include "features/timers_system.h"
 
 namespace mixbar::rules {
@@ -24,13 +27,21 @@ class VolumeLimit {
 public:
     static constexpr int kNone = 100, kLeast = 5;
 
-    // For a device by its id; kNone takes it away.
-    void Set(const std::wstring& device, int percent);
+    struct Limit {
+        int percent = kNone;
+        std::wstring name;  // audio::OutputName, when the limit was set; empty until the device has been seen
+    };
+
+    // For a device by its id; kNone takes it away. Without a name, the one on record stays.
+    void Set(const std::wstring& device, int percent, const std::wstring& name = {});
     int Of(const std::wstring& device) const;
     bool Any() const { return !limits_.empty(); }
     // Whether the devices have to be known: there is a limit, or something to give back.
     bool Busy() const { return Any() || std::ranges::any_of(devices_, [](const auto& d) { return d.second.lowered || d.second.before; }); }
-    const std::map<std::wstring, int>& All() const { return limits_; }
+    const std::map<std::wstring, Limit>& All() const { return limits_; }
+    // The devices that are there now. A limit without a name gets one, and one whose device has another id goes on under
+    // that one, unless a limit is there already: then each keeps its own. Whether anything has changed.
+    bool Recognise(const audio::OutputList& all);
 
     // While somebody moves the limit up and down to find the right one, a device gets back what the limit has taken from it
     // as soon as that is allowed again, unless the volume has been changed since. Not later: a volume that comes back long
@@ -65,7 +76,7 @@ private:
     };
     void Refill(Device& d, double awake) const;
 
-    std::map<std::wstring, int> limits_;
+    std::map<std::wstring, Limit> limits_;
     std::map<std::wstring, Device> devices_;
     bool trying_ = false;
 };

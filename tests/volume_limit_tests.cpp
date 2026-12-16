@@ -252,3 +252,35 @@ TEST(TheFirstLimitIsWhatTheDeviceIsSetToWithinReason) {
     CHECK(rules::FirstLimit(10) == 50);
     CHECK(rules::FirstLimit(100) == 80);
 }
+
+TEST(ALimitIsFoundByTheNameOfItsDevice) {
+    const audio::OutputDevice speakers{L"s", L"Speakers", L"Realtek(R) Audio", audio::DeviceForm::Speakers};
+    const audio::OutputDevice one{L"1", L"Headphones", L"WH-1000XM5", audio::DeviceForm::Headphones};
+    audio::OutputDevice two = one, three = one;
+    two.id = L"2", two.adapter = L"2- WH-1000XM5";
+    three.id = L"3", three.adapter = L"3- WH-1000XM5";
+    const std::wstring name = L"WH-1000XM5";
+    const auto of = [](const VolumeLimit& limit) {
+        std::wstring all;
+        for (const auto& [id, l] : limit.All()) all += id + L"=" + std::to_wstring(l.percent) + L" " + l.name + L"; ";
+        return all;
+    };
+
+    VolumeLimit limit;
+    limit.Set(L"1", 40);
+    CHECK(!limit.Recognise({}) && !limit.Recognise({speakers, three}));  // nobody knows yet what it is called
+    CHECK(limit.Recognise({speakers, one}) && of(limit) == L"1=40 WH-1000XM5; " && !limit.Recognise({speakers, one}));
+    limit.Set(L"1", 45);  // keeps the name
+    CHECK(!limit.Recognise({speakers}) && limit.Recognise({speakers, three}) && of(limit) == L"3=45 WH-1000XM5; ");
+
+    // The same one and another of its name, each with a limit: each keeps its own, whoever is there.
+    limit.Set(L"1", 60, name);
+    CHECK(!limit.Recognise({one, three}) && !limit.Recognise({three}) && !limit.Recognise({one}));
+    CHECK(limit.Of(L"1") == 60 && limit.Of(L"3") == 45);
+    // Two on record and a third id: the stricter one counts.
+    CHECK(limit.Recognise({speakers, two}) && limit.Of(L"2") == 45 && limit.Of(L"1") == 60 && limit.All().size() == 2);
+    // Two that are called the same, and neither is the one: nobody can tell.
+    VolumeLimit other;
+    other.Set(L"old", 50, L"Focusrite USB Audio");
+    CHECK(!other.Recognise({speakers, one, two}) && other.Of(L"old") == 50);
+}
