@@ -104,6 +104,37 @@ MicHold AfterOpening(const std::vector<Mic>& mics, MicHold hold) {
     return hold;
 }
 
+MicHold Recognise(const std::map<std::wstring, std::wstring>& there, MicHold hold) {
+    // Whether Mixbar may open what is in there.
+    const std::pair<Ids*, bool> lists[] = {{&hold.muted, true}, {&hold.byHand, true}, {&hold.lent, false}, {&hold.borrowed, false}};
+    struct Kind {
+        Ids gone, come;
+    };
+    std::map<std::wstring, Kind> kinds;
+    for (const auto& [id, name] : hold.known)
+        if (!name.empty() && !there.contains(id)) kinds[name].gone.push_back(id);
+    for (const auto& [id, name] : there)
+        if (!name.empty() && !hold.known.contains(id) && std::ranges::none_of(lists, [&](const auto& l) { return In(*l.first, id); }))
+            kinds[name].come.push_back(id);
+    // Where Mixbar did not look out, others may have come and been muted while it ran.
+    const bool lookedOut = hold.LooksOut();
+    for (const auto& [name, kind] : kinds) {
+        const auto& [gone, come] = kind;
+        if (gone.empty() || come.empty()) continue;
+        bool found = false;
+        for (const auto& [list, opens] : lists) {
+            const auto on = static_cast<size_t>(std::ranges::count_if(gone, [&](const std::wstring& id) { return In(*list, id); }));
+            if (!on || (opens && (!lookedOut || on != gone.size() || come.size() > gone.size()))) continue;
+            for (const std::wstring& id : come) Add(*list, id);
+            found = true;
+        }
+        Log(L"microphones: %ls has gone and %ls", name.c_str(), found ? L"is there under another id" : L"may be there under another id, which is left alone");
+        if (found)
+            for (const std::wstring& id : gone) hold.known[id].clear();
+    }
+    return hold;
+}
+
 // ---------------------------------------------------------------- Windows
 
 namespace {
@@ -135,7 +166,7 @@ public:
         std::vector<MicEndpoint> all;
         for (const InputDevice& d : ListInputs()) {
             ComPtr<IMMDevice> device;
-            MicEndpoint m{d.id, (d.roles & (kConsole | kCommunications)) != 0, nullptr};
+            MicEndpoint m{d.id, (d.roles & (kConsole | kCommunications)) != 0, nullptr, InputName(d, {d})};
             std::wstring found;
             // A device that has just been plugged in may refuse at first, and is the one that matters here.
             for (int i = 0; i < kTimes && SUCCEEDED(FindInput(d.id, eConsole, &device, &found)); ++i) {
@@ -243,6 +274,7 @@ struct MicMute::State : std::enable_shared_from_this<State> {
     std::vector<Mic> mics;      // as they were when last looked at
     std::vector<Mic> asFound;   // and when looked at for the first time
     std::vector<Order> orders;  // that wait for the devices to be found
+    bool recognised = false;    // the devices have been looked at since Mixbar has started
     bool gone = false;          // the MicMute has been destroyed, perhaps by one of the calls below
     bool talking = false;
 
@@ -250,8 +282,7 @@ struct MicMute::State : std::enable_shared_from_this<State> {
     void Settle() {
         if (gone) return;
         std::erase_if(watchers, [](const auto& w) { return w.expired(); });
-        const bool needed = !watchers.empty() || !orders.empty() || talking || hold.stage == MicHold::Stage::Muted ||
-                            (hold.stage == MicHold::Stage::Open && !(hold.muted.empty() && hold.lent.empty()));
+        const bool needed = !watchers.empty() || !orders.empty() || talking || hold.LooksOut();
         if (needed == (ear != nullptr)) return;
         if (!needed) {
             ear->End();
@@ -299,8 +330,18 @@ struct MicMute::State : std::enable_shared_from_this<State> {
         return result;
     }
 
+    // With the devices that are there.
+    MicHold Complete(MicHold now) const {
+        if (now.Nothing()) now.known.clear();
+        else
+            for (const MicEndpoint& e : endpoints)
+                if (!e.name.empty()) now.known[e.id] = e.name;
+        return now;
+    }
+
     // False if it could not be kept; then it is as it was.
-    bool Remember(const MicHold& now) {
+    bool Remember(const MicHold& what) {
+        const MicHold now = Complete(what);
         if (now == hold) return true;
         if (keep && !keep(now)) return false;
         hold = now;
@@ -309,7 +350,7 @@ struct MicMute::State : std::enable_shared_from_this<State> {
 
     // To have less to undo needs nobody's permission.
     void Forget(const MicHold& now) {
-        if (!Remember(now)) hold = now;
+        if (!Remember(now)) hold = Complete(now);
     }
 
     bool Do(const MicPlan& plan) {
@@ -335,6 +376,13 @@ struct MicMute::State : std::enable_shared_from_this<State> {
         endpoints = std::move(all);
         known = true;
         Read();
+        // Only now: a device that comes later on is a new one. What has been found is kept before anything is opened because of
+        // it, and if that cannot be, nothing has been found.
+        if (!std::exchange(recognised, true)) {
+            std::map<std::wstring, std::wstring> there;
+            for (const MicEndpoint& e : endpoints) there.emplace(e.id, e.name);
+            Remember(Recognise(there, hold));
+        }
         // Whether what is open was opened while Mixbar was not looking, or has been plugged in meanwhile, nobody can tell.
         // Nothing is muted that nobody asked for just now. If somebody did, that decides about all of them, and what was kept
         // is not forgotten first: the one before may have been killed while the key of push to talk was held.
@@ -361,8 +409,16 @@ struct MicMute::State : std::enable_shared_from_this<State> {
         for (const Mic& m : mics) {
             const auto was = std::find_if(last.begin(), last.end(), [&](const Mic& l) { return l.id == m.id; });
             if (was == last.end() || was->muted == m.muted) continue;
-            if (!m.muted) std::erase(now.borrowed, m.id);
-            else std::erase(now.muted, m.id), std::erase(now.byHand, m.id);
+            if (!m.muted) {
+                std::erase(now.borrowed, m.id);
+                continue;
+            }
+            // Nor is an id that has been found under another one: should this be that device, it may have the old one again.
+            for (Ids* ids : {&now.muted, &now.byHand})
+                std::erase_if(*ids, [&](const std::wstring& id) {
+                    const auto was = now.known.find(id);
+                    return id == m.id || (was != now.known.end() && was->second.empty());
+                });
         }
         Forget(now);
         Follow(ThereNow());

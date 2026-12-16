@@ -24,14 +24,16 @@ public:
     struct One {
         Microsoft::WRL::ComPtr<FakeVolume> volume = Microsoft::WRL::Make<FakeVolume>();
         bool main = false, there = true;
+        std::wstring name;
     };
     std::map<std::wstring, One> all;
     std::atomic<int> listening = 0, finds = 0;
 
     FakeVolume& operator[](const std::wstring& id) { return *all.at(id).volume.Get(); }
-    void Add(const wchar_t* id, bool main = false, bool muted = false) {
+    void Add(const wchar_t* id, bool main = false, bool muted = false, const wchar_t* name = L"") {
         {
             std::lock_guard<std::mutex> hold(lock_);
+            all[id].name = name;
             all[id].main = main;
             all[id].volume->muted = muted;
         }
@@ -41,6 +43,16 @@ public:
         {
             std::lock_guard<std::mutex> hold(lock_);
             all.at(id).there = there;
+        }
+        Tell();
+    }
+    // Windows gives a device another id, and its mute goes along.
+    void Renumber(const std::wstring& from, const std::wstring& to) {
+        {
+            std::lock_guard<std::mutex> hold(lock_);
+            auto one = all.extract(from);
+            one.key() = to;
+            all.insert(std::move(one));
         }
         Tell();
     }
@@ -65,7 +77,7 @@ public:
         std::lock_guard<std::mutex> hold(lock_);
         std::vector<mixbar::audio::MicEndpoint> found;
         for (const auto& [id, one] : all)
-            if (one.there) found.push_back({id, one.main, one.volume});
+            if (one.there) found.push_back({id, one.main, one.volume, one.name});
         return found;
     }
     std::shared_ptr<void> Listen(std::function<void()> changed) override {

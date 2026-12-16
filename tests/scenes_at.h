@@ -76,8 +76,8 @@ public:
         system->Plug(L"headphones", 0.8f);
         inputs->Set({{L"headset", L"Microphone", L"WH-1000XM5", DeviceForm::Microphone}, {L"desk", L"Microphone", L"Realtek(R) Audio", DeviceForm::Microphone}},
                     L"headset");
-        mics->Add(L"headset", true);
-        mics->Add(L"desk");
+        mics->Add(L"headset", true, false, L"WH-1000XM5");
+        mics->Add(L"desk", false, false, L"Realtek(R) Audio");
         outputs->beforeSwitch = [this](const std::wstring&, unsigned) { Note(); };
         outputs->afterSwitch = [this](const std::wstring& id, unsigned roles) {
             if (roles & mixbar::audio::kConsole) MoveTo(id);
@@ -226,6 +226,13 @@ public:
         outputs->devices.push_back(device);
         system->Plug(device.id);
         Run();
+    }
+
+    // Between two runs of Mixbar: Windows gives a microphone another id.
+    void RenumberMicrophone(const std::wstring& from, const std::wstring& to) {
+        for (mixbar::audio::InputDevice& d : inputs->devices)
+            if (d.id == from) d.id = to;
+        mics->Renumber(from, to);
     }
 
     Moment Now() const {

@@ -3,6 +3,7 @@
 #include "audio/mic_mute.h"
 
 #include <algorithm>
+#include <map>
 #include <optional>
 
 #include "audio/devices.h"
@@ -450,6 +451,170 @@ TEST(MicMuteGoesOnAfterARestart) {
     b.mute->GiveBack();
     CHECK(b.Until([&] { return b.kept.Nothing(); }));
     CHECK(!b.mics->Muted(L"webcam") && !b.mics->Muted(L"usb"));
+}
+
+namespace {
+
+using Names = std::map<std::wstring, std::wstring>;
+constexpr wchar_t kX[] = L"WH-1000XM5", kDesk[] = L"Realtek(R) Audio";
+
+MicHold Found(const Names& there, const MicHold& hold) { return Recognise(there, hold); }
+
+// Mixbar ends, or is killed: what is kept is the same. `meanwhile` happens, and the next one has had its first look, perhaps
+// with the order to give everything back.
+template <typename F>
+void StartAgain(Bench& b, F meanwhile, bool giveBack = false) {
+    b.mute.reset();
+    CHECK(HandleUntil([&] { return b.Quiet(); }));
+    meanwhile();
+    b.Start();
+    if (giveBack) b.mute->GiveBack();
+    const auto watch = b.mute->Watch([] {});
+    CHECK(b.Until([&] { return b.mute->Known(); }));
+}
+
+}  // namespace
+
+// Which devices are taken for others that have gone.
+TEST(MicMuteRecognises) {
+    // In whichever list the old one is. It stays there, and stands for no other one after that.
+    for (const auto list : {&MicHold::muted, &MicHold::lent, &MicHold::byHand, &MicHold::borrowed}) {
+        MicHold hold{.stage = Stage::Muted, .known = {{L"1", kX}, {L"2", kDesk}}};
+        hold.*list = {L"1"};
+        MicHold then = hold;
+        then.*list = {L"1", L"1'"};
+        then.known[L"1"].clear();
+        CHECK(Found({{L"1'", kX}, {L"2", kDesk}}, hold) == then);
+        then.known[L"1'"] = kX;
+        CHECK(Found({{L"1''", kDesk}}, then) == then && Found({{L"2", kDesk}, {L"1", kX}}, then) == then);
+    }
+    const MicHold both{.stage = Stage::Muted, .muted = {L"1", L"2"}, .known = {{L"1", kX}, {L"2", kDesk}}};
+    CHECK((Found({{L"1'", kX}, {L"2'", kDesk}}, both).muted == Ids{L"1", L"2", L"2'", L"1'"}));
+
+    // Two that are called the same are there, and one of them is a stranger.
+    const MicHold one{.stage = Stage::Muted, .muted = {L"1"}, .known = {{L"1", kX}}};
+    CHECK(Found({{L"1'", kX}, {L"2'", kX}}, one) == one);
+    // Two of a kind that Mixbar has muted both, so it does not matter which is which, nor whether both are there.
+    const MicHold twins{.stage = Stage::Muted, .muted = {L"1", L"2"}, .known = {{L"1", kX}, {L"2", kX}}};
+    CHECK(Found({{L"1'", kX}, {L"2'", kX}}, twins).muted.size() == 4 && Found({{L"1'", kX}}, twins).muted.size() == 3);
+
+    // Of these, somebody else has muted one. Whichever is there, under that id or yet another one: it is left alone.
+    const MicHold theirs{.stage = Stage::Muted, .muted = {L"1"}, .known = {{L"1", kX}, {L"2", kX}}};
+    for (const Names& there : {Names{{L"2", kX}}, Names{{L"2'", kX}}, Names{{L"1'", kX}, {L"2'", kX}}}) CHECK(Found(there, theirs) == theirs);
+    CHECK((Found({{L"1'", kX}, {L"2", kX}}, theirs).muted == Ids{L"1", L"1'"}));  // that one is there, so this is the other
+    // One of them is open only because the key was held, or because of a scene: in the end, what may be that one is muted.
+    for (const auto list : {&MicHold::lent, &MicHold::borrowed}) {
+        MicHold hold = theirs;
+        hold.*list = {L"2"};
+        const MicHold then = Found({{L"1'", kX}, {L"2'", kX}}, hold);
+        CHECK(then.muted == Ids{L"1"} && (then.*list == Ids{L"2", L"1'", L"2'"}));
+    }
+
+    // With the mute over, Mixbar did not look out for devices that come: this may be one that was muted since.
+    MicHold over = one;
+    over.stage = Stage::Broken;
+    CHECK(Found({{L"1'", kX}}, over) == over);
+    over.stage = Stage::Open;
+    CHECK(Found({{L"1'", kX}}, over).muted.size() == 2);  // it did wait for this one
+    // Kept by a Mixbar that knew no names.
+    const MicHold old{.stage = Stage::Muted, .muted = {L"1"}};
+    CHECK(Found({{L"1'", kX}}, old) == old && Found({{L"1'", L""}}, one) == one);
+}
+
+TEST(MicMuteOpensWhatHasAnotherIdAfterARestart) {
+    enum class Kind { ForNow, ByHand, KilledWithTheKeyHeld };
+    for (const Kind kind : {Kind::ForNow, Kind::ByHand, Kind::KilledWithTheKeyHeld}) {
+        Bench b;
+        b.mics->Add(L"headset", true, kind == Kind::KilledWithTheKeyHeld, kX);  // then it was the user who had muted it
+        b.mics->Add(L"desk", false, false, kDesk);
+        b.mics->Add(L"line", false, true, L"USB Audio");
+        b.Start();
+        CHECK(b.Set(true) == MicOutcome::Done);
+        if (kind == Kind::ByHand) b.mute->Own(true);
+        const auto watch = b.mute->Watch([] {});
+        if (kind == Kind::KilledWithTheKeyHeld) b.mute->Talk(true);
+        const bool killed = kind == Kind::KilledWithTheKeyHeld;
+        StartAgain(b, [&] {
+            for (const wchar_t* id : {L"headset", L"desk", L"line"}) b.mics->Renumber(id, id + std::wstring(L"'"));
+        }, killed);
+        if (!killed) {
+            CHECK(b.mute->Muted() && b.kept.stage == Stage::Muted);
+            b.mute->GiveBack();
+        }
+        CHECK(b.Until([&] { return b.kept.stage == Stage::Open; }));
+        if (kind == Kind::ByHand) {
+            CHECK(b.mics->Muted(L"headset'") && b.mics->Muted(L"desk'"));
+            CHECK(b.Set(false) == MicOutcome::Done);
+        }
+        CHECK(b.mics->Muted(L"headset'") == killed && !b.mics->Muted(L"desk'") && b.mics->Muted(L"line'"));
+
+        // They get their old ids back, and then it is over. What is muted meanwhile is the user's.
+        if (kind == Kind::ForNow) b.mics->ByHand(L"desk'", true);
+        CHECK(b.Until([&] { return b.kept.Nothing() == (kind == Kind::ForNow); }));
+        StartAgain(b, [&] { b.mics->Renumber(L"headset'", L"headset"); });
+        CHECK(b.Until([&] { return b.mics->Muted(L"headset") == killed; }));
+        StartAgain(b, [&] { b.mics->Renumber(L"desk'", L"desk''"); });
+        CHECK(b.mics->Muted(L"desk''") == (kind == Kind::ForNow));
+        StartAgain(b, [&] { b.mics->Renumber(L"desk''", L"desk"); });
+        CHECK(b.Until([&] { return b.kept.Nothing() && b.kept.known.empty(); }) && b.mics->Muted(L"desk") == (kind == Kind::ForNow));
+    }
+}
+
+// The one thing that must not happen: that Mixbar opens a microphone which somebody else has muted.
+TEST(MicMuteNeverTakesOneForItsOwnThatSomebodyElseHasMuted) {
+    enum class Case { TheOtherIsThereAlone, AndHasAnotherIdToo, CameWhileMixbarRan, CannotBeKept };
+    for (const Case which : {Case::TheOtherIsThereAlone, Case::AndHasAnotherIdToo, Case::CameWhileMixbarRan, Case::CannotBeKept}) {
+        Bench b;
+        b.mics->Add(L"desk", true, false, kDesk);
+        b.mics->Add(L"headset", false, false, kX);
+        const bool later = which == Case::CameWhileMixbarRan;
+        if (!later && which != Case::CannotBeKept) b.mics->Add(L"other", false, true, kX);
+        b.Start();
+        CHECK(b.Set(true) == MicOutcome::Done);
+        if (later) {
+            b.mics->Plug(L"headset", false);
+            CHECK(b.Until([&] { return b.mute->Mics().size() == 1; }));
+            b.mics->Add(L"other", false, true, kX);
+            CHECK(b.Until([&] { return b.mute->Mics().size() == 2; }));
+        }
+        StartAgain(b, [&] {
+            if (which == Case::CannotBeKept) {
+                // It may be found, but could be muted by the user once it is open, with nobody to know of that at the next start.
+                b.mics->Renumber(L"headset", L"other");
+                b.full = true;
+            } else {
+                b.mics->Plug(L"headset", false);
+            }
+            if (which == Case::AndHasAnotherIdToo) b.mics->Renumber(L"other", L"another");
+        });
+        b.mute->GiveBack();
+        CHECK(b.Until([&] { return !b.mics->Muted(L"desk"); }));
+        CHECK(b.mics->Muted(which == Case::AndHasAnotherIdToo ? L"another" : L"other"));
+        // The one it has muted is opened when it comes back.
+        if (which != Case::CannotBeKept) {
+            b.mics->Plug(L"headset", true);
+            CHECK(b.Until([&] { return !b.mics->Muted(L"headset"); }) && b.Until([&] { return b.kept.Nothing(); }));
+            CHECK(b.mics->Muted(which == Case::AndHasAnotherIdToo ? L"another" : L"other"));
+        }
+        b.full = false;
+    }
+}
+
+// Killed after it was written down and before the last one was muted: nobody can tell that from one that somebody has opened.
+TEST(MicMuteKilledWhileItMutesAndWithOtherIdsThen) {
+    Bench b;
+    b.mics->Add(L"headset", true, false, kX);
+    b.mics->Add(L"desk", false, false, kDesk);
+    b.Start();
+    CHECK(b.Set(true) == MicOutcome::Done);
+    StartAgain(b, [&] {
+        (*b.mics)[L"desk"].muted = false;
+        b.mics->Renumber(L"headset", L"headset'");
+        b.mics->Renumber(L"desk", L"desk'");
+    });
+    CHECK(b.kept.stage == Stage::Broken && b.mics->Muted(L"headset'") && !b.mics->Muted(L"desk'"));
+    b.mute->GiveBack();
+    CHECK(b.Until([&] { return !b.mics->Muted(L"headset'"); }) && !b.mics->Muted(L"desk'"));
 }
 
 TEST(MicMuteDoesNothingItCannotKeep) {

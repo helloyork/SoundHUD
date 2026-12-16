@@ -1,4 +1,5 @@
-// Scenes, the microphone's own mute, push to talk and whoever else mutes or opens a single device, in any order. The one thing
+// Scenes, the microphone's own mute, push to talk and whoever else mutes or opens a single device, in any order, and Mixbar
+// closed and started again, with Windows giving some of the devices another id in between. The one thing
 // that may never happen: that a microphone is open in the end which nobody wants open. And where nobody has touched any of
 // them, each is as it was.
 #include <windows.h>
@@ -20,7 +21,7 @@ using namespace mixbar;
 namespace {
 
 constexpr uint32_t kTalkKey = VK_RCONTROL;
-const wchar_t* const kMics[] = {L"headset", L"desk", L"camera"};  // the first one is the default one
+const wchar_t* const kMics[] = {L"headset", L"desk", L"camera"};  // the ids they have at first; the first one is the default one
 
 enum class Do { Night, Party, Quiet, Off, Toggle, OpenOne, MuteOne, Key, NoKey, Press, Release, Restart, Update, kCount };
 const char* const kNames[] = {"Night", "Party", "Quiet", "Off", "Toggle", "OpenOne", "MuteOne", "Key", "NoKey", "Press", "Release", "Restart", "Update"};
@@ -31,6 +32,8 @@ struct Step {
 };
 struct Story {
     std::vector<bool> muted;  // at first, as in kMics
+    // The headset and the camera are called the same. Which is which under another id nobody can tell, so they may stay muted.
+    bool twins = false;
     std::vector<Step> steps;
 };
 
@@ -40,6 +43,7 @@ Story Invent(unsigned seed, bool byHand) {
     std::mt19937 random(seed);
     Story story;
     for (size_t i = 0; i < std::size(kMics); ++i) story.muted.push_back(random() % 3 != 0);
+    story.twins = byHand && seed % 2;
     const size_t length = 3 + random() % 10;
     while (story.steps.size() < length) {
         const Step step{static_cast<Do>(random() % static_cast<int>(Do::kCount)), random() % 3};
@@ -52,7 +56,7 @@ class Teller {
 public:
     explicit Teller(const Story& story) {
         b.at.Exit();
-        b.at.mics->Add(L"camera");
+        b.at.mics->Add(L"camera", false, false, story.twins ? L"WH-1000XM5" : L"HD Webcam");
         for (size_t i = 0; i < std::size(kMics); ++i) {
             b.at.mics->ByHand(kMics[i], story.muted[i]);
             wanted_[kMics[i]] = !story.muted[i];
@@ -74,18 +78,18 @@ public:
             for (auto& [id, blocked] : blocked_) blocked = mute;
             // Whoever opens it from here wants the default one open; with a key, only that the key works.
             if (!mute && !microphone.TalkKey())
-                for (const auto& [id, one] : b.at.mics->all)
-                    if (one.main) wanted_[id] = true;
+                for (const wchar_t* mic : kMics)
+                    if (b.at.mics->all.at(ids_[mic]).main) wanted_[mic] = true;
             break;
         }
         case Do::OpenOne:
         case Do::MuteOne: {
-            const wchar_t* id = kMics[step.which];
+            const wchar_t* mic = kMics[step.which];
             const bool mute = step.what == Do::MuteOne;
-            if (b.at.mics->Muted(id) == mute) break;
-            b.at.mics->ByHand(id, mute);
-            wanted_[id] = !mute;
-            if (!mute) blocked_[id] = false;
+            if (Muted(mic) == mute) break;
+            b.at.mics->ByHand(ids_[mic].c_str(), mute);
+            wanted_[mic] = !mute;
+            if (!mute) blocked_[mic] = false;
             break;
         }
         case Do::Key: microphone.SetTalkKey(kTalkKey); break;
@@ -94,6 +98,12 @@ public:
         case Do::Release: b.keyboard.Release(kTalkKey); break;
         case Do::Restart:
             b.at.Exit();
+            // None of them, one, or two at once; now and then the id it had at first.
+            for (size_t i = 0; i < std::size(kMics); ++i)
+                if (i % 2 == step.which % 2 && step.which) {
+                    const std::wstring to = ++made_ % 3 ? kMics[i] + std::to_wstring(made_) : kMics[i];
+                    b.at.RenumberMicrophone(std::exchange(ids_[kMics[i]], to), to);
+                }
             b.at.Start();
             break;
         case Do::Update:
@@ -107,24 +117,25 @@ public:
         }
         Run();
         told_ += std::string("      ") + kNames[static_cast<int>(step.what)] + " " + std::to_string(step.which) + ":";
-        for (const wchar_t* id : kMics) told_ += " " + Narrow(id) + (b.at.mics->Muted(id) ? " muted" : " open") + (Wanted(id) ? " (wanted open)" : "");
+        for (const wchar_t* mic : kMics) told_ += " " + Narrow(ids_[mic]) + (Muted(mic) ? " muted" : " open") + (Wanted(mic) ? " (wanted open)" : "");
         told_ += "\n";
     }
 
     // Those that are open though nobody wants them open, once no scene is on and there is no key; and with nothing done by
     // hand, those that are muted and were not.
-    std::string End(bool byHand) {
+    std::string End(bool mayStayMuted) {
         for (const Do what : {Do::Release, Do::Off, Do::NoKey}) Tell({what});
         std::string wrong;
-        for (const wchar_t* id : kMics)
-            if (!b.at.mics->Muted(id) && !Wanted(id)) wrong += Narrow(id) + " is open; ";
-            else if (!byHand && b.at.mics->Muted(id) && Wanted(id)) wrong += Narrow(id) + " is muted; ";
+        for (const wchar_t* mic : kMics)
+            if (!Muted(mic) && !Wanted(mic)) wrong += Narrow(mic) + " is open; ";
+            else if (!mayStayMuted && Muted(mic) && Wanted(mic)) wrong += Narrow(mic) + " is muted; ";
         return wrong;
     }
     const std::string& Told() const { return told_; }
 
 private:
-    bool Wanted(const wchar_t* id) { return wanted_[id] && !blocked_[id]; }
+    bool Muted(const wchar_t* mic) { return b.at.mics->Muted(ids_[mic].c_str()); }
+    bool Wanted(const wchar_t* mic) { return wanted_[mic] && !blocked_[mic]; }
     void Run() {
         b.at.Run(0.5);
         const auto known = std::make_shared<bool>(false);
@@ -134,6 +145,8 @@ private:
     }
 
     Bench b;
+    std::map<std::wstring, std::wstring> ids_{{L"headset", L"headset"}, {L"desk", L"desk"}, {L"camera", L"camera"}};  // as they are now
+    unsigned made_ = 0;
     std::map<std::wstring, bool> wanted_;                                                   // by whoever has seen to that one last
     std::map<std::wstring, bool> blocked_{{L"headset", false}, {L"desk", false}, {L"camera", false}};  // muted from here since
     std::string told_;
@@ -142,7 +155,8 @@ private:
 std::string WhatIsWrong(const Story& story, std::string* told = nullptr) {
     Teller teller(story);
     for (const Step& step : story.steps) teller.Tell(step);
-    const std::string wrong = teller.End(std::any_of(story.steps.begin(), story.steps.end(), [](const Step& s) { return ByHand(s.what); }));
+    const bool byHand = std::any_of(story.steps.begin(), story.steps.end(), [](const Step& s) { return ByHand(s.what); });
+    const std::string wrong = teller.End(byHand || story.twins);
     if (told) *told = teller.Told();
     return wrong;
 }

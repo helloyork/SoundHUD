@@ -288,6 +288,39 @@ TEST(PushToTalkAfterAKillWithTheDeviceGone) {
     }
 }
 
+// The computer starts again, and Windows gives the devices other ids, under which they are as they were.
+TEST(MicrophoneHasAnotherIdAfterARestart) {
+    enum class Case { ByHand, ByHandWithoutNames, KeyHeld, KeyNotHeld };
+    for (const Case which : {Case::ByHand, Case::ByHandWithoutNames, Case::KeyHeld, Case::KeyNotHeld}) {
+        Bench b;
+        const bool key = which == Case::KeyHeld || which == Case::KeyNotHeld;
+        b.at.mics->Add(L"headset", true, key, L"WH-1000XM5");  // muted by the user, and opened by the key
+        b.at.mics->Add(L"desk", false, false, L"Realtek(R) Audio");
+        b.Start(key ? kKey : 0);
+        if (key) CHECK(b.at.Until(State::Waiting));
+        else b.at.microphone->SetMuted(true);
+        if (which == Case::KeyHeld) b.keyboard.Press(kKey);
+        CHECK(b.Heard(L"desk") == (which == Case::KeyHeld));
+        b.watch.reset();
+        b.at.Crash();
+        if (which == Case::KeyHeld) b.keyboard.Release(kKey);
+        CHECK(b.at.File().find("\"desk\": \"Realtek(R) Audio\"") != std::string::npos);
+        // As it was kept before there were names.
+        if (which == Case::ByHandWithoutNames)
+            b.state.Section(L"microphone") = *json::Parse(R"({"stage":"muted","byHand":["desk","headset"],"mutedByHand":true})");
+        b.at.mics->Renumber(L"headset", L"headset'");
+        b.at.mics->Renumber(L"desk", L"desk'");
+        if (key) WriteTalkKey(b.settings, 0);
+        b.Start();
+        if (!key) {
+            CHECK(b.at.Now() == State::Muted);
+            b.at.microphone->SetMuted(false);
+        }
+        // Opening it by hand opens the default one in any case. Without names, the other one is somebody else's.
+        CHECK(LookUntil([&] { return b.Heard(L"headset'") == !key && b.Heard(L"desk'") == (which != Case::ByHandWithoutNames); }));
+    }
+}
+
 // One that the user had muted is opened by the key only after it has been written down that it has to be muted again.
 TEST(PushToTalkDoesNotOpenWhatItCouldNotMuteAgain) {
     Bench b;

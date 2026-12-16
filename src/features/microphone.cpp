@@ -24,6 +24,7 @@ constexpr wchar_t kMuted[] = L"muted", kBroken[] = L"broken";
 constexpr std::pair<const wchar_t*, std::vector<std::wstring> MicHold::*> kLists[] = {
     {L"devices", &MicHold::muted}, {L"muteAgain", &MicHold::lent}, {L"byHand", &MicHold::byHand}, {L"openForScene", &MicHold::borrowed}};
 constexpr wchar_t kOwn[] = L"mutedByHand";
+constexpr wchar_t kKnown[] = L"known";  // the names of these devices and of those that were there with them, by id
 
 MicHold ReadHold(const json::Value& from) {
     MicHold hold;
@@ -33,6 +34,7 @@ MicHold ReadHold(const json::Value& from) {
         for (const json::Value& v : from[name].Items())
             if (std::wstring id = v.AsString(); !id.empty()) (hold.*ids).push_back(std::move(id));
     hold.own = hold.stage == MicHold::Stage::Muted && from[kOwn].AsBool();
+    for (const auto& [id, name] : from[kKnown].Members()) hold.known.emplace(id, name.AsString());
     return hold;
 }
 
@@ -124,6 +126,11 @@ bool Microphone::Write(const MicHold& hold) {
     for (const auto& [name, ids] : kLists)
         if (!(hold.*ids).empty()) section.Set(name, AsArray(hold.*ids));
     if (hold.own) section.Set(kOwn, true);
+    if (!hold.known.empty()) {
+        json::Value names = json::Value::Object();
+        for (const auto& [id, name] : hold.known) names.Set(id, name);
+        section.Set(kKnown, std::move(names));
+    }
     // Whose mute it is: this one is taken back when push to talk ends, the other stays.
     if (!hold.Nothing() && talk_.Key() && !byHand_) section.Set(L"pushToTalk", true);
     if (services_.state.Save()) return true;

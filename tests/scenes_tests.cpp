@@ -455,6 +455,23 @@ TEST(ADeviceWithAnotherIdIsStillTheSame) {
     CHECK(b.at.Output() == L"speakers'" && b.OwesNothing());
 }
 
+// The same for a microphone that the scene has muted: Windows has it muted under the other id as well.
+TEST(AMicrophoneWithAnotherIdIsOpenedWhenTheSceneIsOver) {
+    Bench b;
+    b.at.mics->Add(L"camera", false, false, L"HD Webcam");
+    b.at.mics->Add(L"line", false, true, L"USB Audio");  // that somebody has muted
+    b.at.Run();
+    b.Go(L"night");
+    CHECK(b.at.mics->Muted(L"headset") && b.at.mics->Muted(L"desk") && b.at.mics->Muted(L"camera"));
+    b.at.Exit();
+    b.at.RenumberMicrophone(L"camera", L"camera'");
+    b.at.RenumberMicrophone(L"line", L"line'");
+    b.at.Start();
+    CHECK(b.scenes().On() == L"night" && b.at.mics->Muted(L"camera'"));
+    b.Off();
+    CHECK(!b.at.mics->Muted(L"headset") && !b.at.mics->Muted(L"desk") && !b.at.mics->Muted(L"camera'") && b.at.mics->Muted(L"line'"));
+}
+
 // What is owed to headphones that were pulled out is theirs at another socket too, though no scene is on any more.
 TEST(WhatIsOwedToADeviceIsGivenToItUnderAnotherId) {
     Bench b;

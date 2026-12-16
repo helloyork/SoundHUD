@@ -1,6 +1,7 @@
 // Everything at once that takes something from the sound and gives it back: scenes, Solo, A/B, the timed mute, the sleep
 // timer, push to talk and the rules, on one made-up computer, begun and ended in any order, while programs and devices
-// come and go and Mixbar is closed, or killed, and started again. In the end all of it is over, and everything is as it was
+// come and go and Mixbar is closed, or killed, and started again, perhaps with the computer: then Windows may have given a
+// microphone another id, under which it is muted as it was. In the end all of it is over, and everything is as it was
 // before, but for what somebody has changed by hand.
 //
 // What happens is a list of steps that a number stands for. When the end is not as it should be, the list is cut down to
@@ -26,7 +27,7 @@ namespace {
 constexpr uint32_t kTalkKey = VK_RCONTROL;
 const wchar_t* const kPaths[] = {kGame, kMusic, kChat};
 const wchar_t* const kDevices[] = {L"speakers", L"headphones"};
-const wchar_t* const kMicrophones[] = {L"headset", L"desk"};
+const wchar_t* const kMicrophones[] = {L"headset", L"desk"};  // the ids they have at first
 
 enum class Do {
     SceneOn, SceneOff, Solo, SoloOff, Group, Switch, AbOff, MuteFor, MuteOff, Sleep, SleepOff, TalkKey, NoTalkKey, Press, Release,
@@ -110,6 +111,7 @@ public:
     void Tell(const Step& step) {
         if (step.what == Do::Kill) {
             kill_ = step.how + 1;
+            others_ = step.which;
             return;
         }
         if (kill_) {
@@ -128,6 +130,7 @@ public:
             kill_ = 0;
             killed_ = true;
             at.CrashedAt(moment);
+            GiveOtherIds(others_);
             at.Start();
             Run();
             Say("killed and started again");
@@ -143,7 +146,7 @@ public:
         std::shuffle(ends.begin(), ends.end(), random_);
         const size_t exits = random_() % 12;
         for (size_t i = 0; i < ends.size(); ++i) {
-            if (i == exits) Carry({Do::Restart});
+            if (i == exits) Carry({.what = Do::Restart, .how = static_cast<unsigned>(exits)});
             Carry({ends[i]});
             if (random_() % 3) Run();
             Say(kNames[static_cast<int>(ends[i])]);
@@ -161,6 +164,20 @@ public:
         at.SwitchOutput(last);
         Run(6);
         Say("and with everybody there again");
+        if (renumbered_) {
+            // Mixbar waits for an id that it has muted for as long as that stays away. So each one is there once more, and the
+            // first ones are in the end.
+            CompareMicrophones(at.Now());
+            for (size_t n = std::max(ids_[0].size(), ids_[1].size()); n-- > 0;) {
+                at.Exit();
+                for (size_t i = 0; i < std::size(ids_); ++i)
+                    if (n < ids_[i].size()) GiveId(i, ids_[i][n]);
+                at.Start();
+                Run();
+            }
+            Run(6);
+            Say("and with the ids of the microphones as before");
+        }
 
         Compare(at.Now());
         std::string file;
@@ -217,6 +234,28 @@ private:
         const bool speakers = device == std::wstring(L"speakers");
         at.PlugIn({device, speakers ? L"Speakers" : L"Headphones", speakers ? L"Realtek(R) Audio" : L"WH-1000XM5",
                    speakers ? audio::DeviceForm::Speakers : audio::DeviceForm::Headphones});
+    }
+
+    void GiveId(size_t which, const std::wstring& to) {
+        const std::wstring from = std::exchange(microphones_[which], to);
+        if (from == to) return;
+        at.RenumberMicrophone(from, to);
+        auto was = before.microphones.extract(from);
+        was.key() = to;
+        before.microphones.insert(std::move(was));
+        for (audio::InputDevice& d : before.inputs)
+            if (d.id == from) d.id = to;
+    }
+    // To one of the microphones, the other, both or none: a new one, or the first one again.
+    void GiveOtherIds(unsigned how) {
+        // Once somebody else has opened one, Mixbar does not look out for devices that come. So it does not take one for its own
+        // that has another id then, and that one stays muted.
+        if (how & 3 && state.Root()[L"microphone"][L"stage"].AsString() == L"broken") Touch(L"microphones", true);
+        for (size_t i = 0; i < std::size(ids_); ++i) {
+            if (!(how >> i & 1)) continue;
+            if (how >> 2 & 1) GiveId(i, ids_[i].front());
+            else GiveId(i, ids_[i].emplace_back(kMicrophones[i] + std::to_wstring(++renumbered_)));
+        }
     }
 
     // What was different from before at this moment, for whoever reads a failure.
@@ -285,6 +324,7 @@ private:
         case Do::Restart:
             Run();
             at.Exit();
+            if (!kill_) GiveOtherIds(step.how);  // else Mixbar does not get this far, and the ids are others after it was killed
             at.Start();
             break;
         case Do::AppVolume:
@@ -320,14 +360,14 @@ private:
         case Do::Output:
             if (There(kDevices[step.which % 2])) at.SwitchOutput(output_ = kDevices[step.which % 2]);
             break;
-        case Do::Input: at.inputs->MakeDefault(kMicrophones[step.which % 2]); break;
+        case Do::Input: at.inputs->MakeDefault(microphones_[step.which % 2]); break;
         case Do::MuteMicrophone:
             Touch(L"microphones", yes);
             at.microphone.microphone->SetMuted(yes);
             break;
         case Do::MicrophoneElsewhere:
             Touch(L"microphones", yes);
-            at.mics->ByHand(kMicrophones[step.which % 2], yes);
+            at.mics->ByHand(microphones_[step.which % 2].c_str(), yes);
             break;
         case Do::Kill:
         case Do::kCount: break;
@@ -357,24 +397,27 @@ private:
                 if (!muted) Wrong("microphone " + Narrow(id) + " is open without the key");
     }
 
+    void Check(const std::wstring& what, float was, float is) {
+        if (Near(was, is)) return;
+        if (const auto t = touched_.find(what); t != touched_.end())
+            for (const float value : t->second)
+                if (Near(value, is)) return;
+        Wrong(Narrow(what) + " is " + std::to_string(is) + " and was " + std::to_string(was));
+    }
+    void CompareMicrophones(const Moment& now) {
+        for (const auto& [id, muted] : before.microphones) Check(L"microphones", muted, now.microphones.at(id));
+    }
     void Compare(const Moment& now) {
-        const auto check = [&](const std::wstring& what, float was, float is) {
-            if (Near(was, is)) return;
-            if (const auto t = touched_.find(what); t != touched_.end())
-                for (const float value : t->second)
-                    if (Near(value, is)) return;
-            Wrong(Narrow(what) + " is " + std::to_string(is) + " and was " + std::to_string(was));
-        };
         for (const wchar_t* device : kDevices) {
             for (const wchar_t* path : kPaths) {
                 const std::wstring id = On(device, path);
-                check(id + L" volume", before.volumes.at(id), now.volumes.at(id));
-                check(id + L" muted", before.muted.at(id), now.muted.at(id));
+                Check(id + L" volume", before.volumes.at(id), now.volumes.at(id));
+                Check(id + L" muted", before.muted.at(id), now.muted.at(id));
             }
-            check(std::wstring(device) + L" volume", before.sounds.at(device).volume, now.sounds.at(device).volume);
-            check(std::wstring(device) + L" muted", before.sounds.at(device).muted, now.sounds.at(device).muted);
+            Check(std::wstring(device) + L" volume", before.sounds.at(device).volume, now.sounds.at(device).volume);
+            Check(std::wstring(device) + L" muted", before.sounds.at(device).muted, now.sounds.at(device).muted);
         }
-        for (const auto& [id, muted] : before.microphones) check(L"microphones", muted, now.microphones.at(id));
+        CompareMicrophones(now);
     }
     void Wrong(const std::string& what) { wrongs_ += "      " + what + "\n"; }
 
@@ -389,7 +432,11 @@ private:
     const bool byHand_;
     std::mt19937 random_;
     DWORD pid_ = 100;
-    unsigned kill_ = 0;  // the next step is the last one of this Mixbar
+    unsigned kill_ = 0;        // the next step is the last one of this Mixbar
+    unsigned others_ = 0;      // and which microphones have another id at the next start
+    unsigned renumbered_ = 0;  // how many ids have been made up
+    std::wstring microphones_[std::size(kMicrophones)] = {kMicrophones[0], kMicrophones[1]};
+    std::vector<std::wstring> ids_[std::size(kMicrophones)] = {{kMicrophones[0]}, {kMicrophones[1]}};  // all that each has had
     bool killed_ = false, same_ = false;
     std::wstring output_ = L"speakers";
     Moment before;

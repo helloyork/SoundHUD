@@ -10,6 +10,9 @@
 //     back the one opens nothing that is muted by the other, and nothing that was only opened for a while by a scene.
 //   - A device that is plugged in while Mixbar's mute is on is muted as well. One that was muted and has gone by the
 //     time the microphone is opened is opened when it comes back.
+//   - Windows may give a device another id while Mixbar is not running, and has it muted under that one as well. The next
+//     Mixbar finds it by its name, but opens it only if it cannot be one that somebody else has muted: see Recognise. When
+//     in doubt it stays muted.
 //   - Mixbar never opens or mutes a device because somebody else has opened one. From then on its mute is over: the
 //     other devices stay muted until they are opened from here, and new ones are left alone.
 //
@@ -23,6 +26,7 @@
 #include <wrl/client.h>
 
 #include <functional>
+#include <map>
 #include <memory>
 #include <string>
 #include <vector>
@@ -54,7 +58,13 @@ struct MicHold {
     // open after Return.
     std::vector<std::wstring> borrowed;
     bool own = false;  // the mute that is on is one by hand: a device that comes now belongs to `byHand`
+    // Every device that has been there while there was something to keep, and the name it has when no other is there
+    // (InputName). One that is in none of the lists above is somebody else's. Without a name if it has been found under
+    // another id since.
+    std::map<std::wstring, std::wstring> known;
 
+    // Mixbar looks out for devices that come, whether or not anybody watches.
+    bool LooksOut() const { return stage == Stage::Muted || (stage == Stage::Open && !(muted.empty() && lent.empty())); }
     // There is nothing to keep.
     bool Nothing() const { return stage == Stage::Open && muted.empty() && lent.empty() && byHand.empty() && borrowed.empty(); }
     bool operator==(const MicHold&) const = default;
@@ -78,6 +88,12 @@ MicPlan PlanChange(const std::vector<std::wstring>& before, const std::vector<Mi
 // After a plan has been carried out, as far as it went: those that are open now are no longer Mixbar's business, nor are
 // those that were lent and are muted again.
 MicHold AfterOpening(const std::vector<Mic>& mics, MicHold hold);
+// What the Mixbar before this one has kept, with the devices that have another id now: those that nobody has seen yet and
+// that are called like ones that have gone. `there`: the ids and names of those that are there now. With two of a kind
+// nobody can tell which is which. So they are taken for those that Mixbar may open only if each that has gone was one of
+// them, and for those that are to be muted in the end if any was. The old ids stay, as a device may have its old one again,
+// but each stands for another one only once: what happens to that one later is not about the old one.
+MicHold Recognise(const std::map<std::wstring, std::wstring>& there, MicHold hold);
 
 // ---- Windows, or what a test makes up in its place.
 
@@ -85,6 +101,7 @@ struct MicEndpoint {
     std::wstring id;
     bool main = false;
     Microsoft::WRL::ComPtr<IAudioEndpointVolume> volume;
+    std::wstring name;  // as in MicHold::known. One without is never taken for another
 };
 class MicSystem {
 public:
