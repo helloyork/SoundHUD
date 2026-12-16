@@ -198,6 +198,7 @@ public:
           microphone_(std::move(microphone)),
           recorders_(std::move(recorders)) {}
 
+    std::vector<std::wstring> NotStyle() const override { return {}; }
     json::Value Complete(const json::Value& settings) const override {
         json::Value all = settings.IsObject() ? settings : json::Value::Object();
         all.Set(L"show", kWhen[static_cast<int>(WhenOf(all))]);

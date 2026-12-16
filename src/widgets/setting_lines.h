@@ -30,6 +30,10 @@ ui::Slider& AddSlider(ui::Column& to, std::wstring name, Scale scale, float valu
 ui::Slider& AddThickness(ui::Column& to, float value, Scale scale, Slid changed);  // in DIPs
 ui::Slider& AddSmoothing(ui::Column& to, float value, Slid changed);               // from 0 to 1
 
+// How round something is, from 0 to `most` DIPs: between the name and the switch of a line made by AddSwitch, with a sign at
+// its left that shows it. Returns all that was added.
+ui::View& AddCorners(ui::Toggle& beside, float value, float most, Slid changed);
+
 // Colours to choose from, as round spots. The name of each is its tip.
 struct Ink {
     std::optional<ui::Color> color;  // none: the system's accent, whatever that is at the time

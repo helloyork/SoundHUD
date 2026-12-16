@@ -26,14 +26,15 @@
 #include "widgets/frame.h"
 #include "widgets/kept.h"
 #include "widgets/outside.h"
+#include "widgets/presets.h"
 #include "widgets/widget.h"
 
 namespace mixbar::widgets {
 
 class Host : public overlay::Guests {
 public:
-    // Both outlive it, and `state` has been loaded. No type is added later.
-    Host(Store& state, const WidgetTypes& types, Outside outside = Outside::Real());
+    // All three outlive it, and the files have been loaded. No type is added later.
+    Host(Store& settings, Store& state, const WidgetTypes& types, Outside outside);
     ~Host() override;
 
     // From Mixbar's start to its end. Those that were shown the last time are there at once, and again the next time.
@@ -60,8 +61,10 @@ public:
     };
     std::vector<Entry> Entries() const;
     const WidgetTypes& Types() const { return types_; }
-    // A new one on the overlay's monitor, selected. They are all shown from then on: it is there to be seen.
-    void Add(const WidgetType& type);
+    std::vector<WidgetStyle> PresetsOf(const WidgetType& type) const { return presets_.Of(type); }
+    // A new one on the overlay's monitor, selected, in this style if there is one. They are all shown from then on: it is
+    // there to be seen.
+    void Add(const WidgetType& type, const WidgetStyle* style = nullptr);
     void Remove(int id);
     // On the overlay: outlines it and puts its settings beside it. 0 for none.
     void Select(int id);
@@ -109,6 +112,8 @@ private:
     void ShowLook(Item& item);
     void Fade(Item& item, float seconds);
     void ClearWindow(Item& item);
+    void Change(Item& item, const WidgetLook& look, const json::Value& settings, bool done);
+    void PutOn(Item& item, const WidgetStyle& style);
 
     void Grab(Item& item, unsigned sides, ui::Point pointer);
     void Drop(Item& item);
@@ -118,10 +123,13 @@ private:
     void OpenCard();
     void CloseCard();
     void PlaceCard();
+    void CopyStyle();
+    void PasteStyle();
 
     const WidgetTypes& types_;
     const Outside outside_;
     KeptWidgets kept_;
+    Presets presets_;
     std::vector<std::unique_ptr<Item>> items_;  // every widget that this Mixbar has the type of
     bool running_ = false;
     bool seen_ = true;
@@ -137,6 +145,7 @@ private:
     int selected_ = 0;
     ui::Layer* cardLayer_ = nullptr;
     SettingsCard* card_ = nullptr;
+    std::shared_ptr<int> cardOpen_;  // as long as this card is there, for what the clipboard answers later
 };
 
 }  // namespace mixbar::widgets

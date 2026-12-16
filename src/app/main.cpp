@@ -27,6 +27,7 @@
 #include "app/words.h"
 #include "audio/master_volume.h"
 #include "audio/sessions.h"
+#include "core/clipboard.h"
 #include "core/language.h"
 #include "core/log.h"
 #include "core/logon_task.h"
@@ -638,7 +639,8 @@ int Run(HINSTANCE instance, wheel::Renderer renderer, const Checks& checks) {
     app.widgetTypes.Add(widgets::MakeMicrophone(MicrophoneOf(app.actions).microphone));
     app.widgetTypes.Add(widgets::MakeMedia(PlayersOf(app.actions)));
     app.widgetTypes.Add(widgets::MakeOutput());
-    app.widgets = std::make_unique<widgets::Host>(app.state, app.widgetTypes, widgets::Outside::Real(checks.screen));
+    const std::shared_ptr<Clipboard> clipboard = CurrentReach() == Reach::Everything ? SystemClipboard() : FileClipboard(DataDir() + L"\\clipboard.txt");
+    app.widgets = std::make_unique<widgets::Host>(app.settings, app.state, app.widgetTypes, widgets::Outside::Real(clipboard, checks.screen));
     app.panels.Add(widgets::MakeWidgetsPanel(app.services, *app.widgets));
     if (checks.samplePanels) RegisterSamplePanels(app.services, app.panels);
     app.overlay = std::make_unique<overlay::Overlay>(app.state, app.panels);

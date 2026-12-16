@@ -201,6 +201,7 @@ public:
         : WidgetType({.id = L"countdown", .name = Str::Countdown, .glyph = kTimersGlyph, .size = {216, 72}, .least = {72, 28}}), timers_(std::move(timers)) {}
 
     // There is nothing to set but what every widget has.
+    std::vector<std::wstring> NotStyle() const override { return {}; }
     json::Value Complete(const json::Value& settings) const override { return settings.IsObject() ? settings : json::Value::Object(); }
     std::wstring Summary(const json::Value&) const override { return Tr(Str::Countdown); }
     std::unique_ptr<Miniature> CreateMiniature() const override { return std::make_unique<CountdownMiniature>(); }

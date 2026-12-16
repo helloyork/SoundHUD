@@ -7,6 +7,7 @@
 #include "ui/controls.h"
 #include "ui/layout.h"
 #include "ui/scroll.h"
+#include "widgets/preset_line.h"
 
 namespace mixbar::widgets {
 
@@ -74,7 +75,7 @@ private:
     IconButton* bring_;
 };
 
-// The place among the tiles where the next one will be. Asks which, in a list under it, when there is more than one type.
+// The place among the tiles where the next one will be. Asks which, in a list under it: the types, each with its presets.
 class AddTile : public MenuButton {
 protected:
     void Paint(Canvas& canvas) override {
@@ -102,7 +103,12 @@ public:
         add.menu = [this] {
             MenuButton::Menu menu;
             for (const auto& type : host_.Types().All()) menu.choices.push_back({Tr(type->Info().name), type->Info().glyph});
-            menu.onSelect = [this](int i) { host_.Add(*host_.Types().All()[static_cast<size_t>(i)]); };
+            const auto typeAt = [this](int i) -> const WidgetType& { return *host_.Types().All()[static_cast<size_t>(i)]; };
+            menu.onSelect = [this, typeAt](int i) { host_.Add(typeAt(i)); };
+            menu.beside = [this, typeAt](int i) {
+                const WidgetType& type = typeAt(i);
+                return PresetsBeside(type, host_.PresetsOf(type), [this, &type](const WidgetStyle& preset) { host_.Add(type, &preset); });
+            };
             return menu;
         };
         host_.onChanged = [this] { Refresh(); };

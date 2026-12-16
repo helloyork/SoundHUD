@@ -592,7 +592,7 @@ float DrawWidgets(Sheet& sheet, Point at, Size size, float scale) {
     }
     WidgetTypes types;
     types.Add(MakeWaveform(std::make_shared<FakeSessions>(), HearingOf(sound)));
-    Host host(state, types,
+    Host host(settings, state, types,
               Outside{.open = [] { return std::make_unique<NoWindow>(); },
                       .monitors = [monitors] { return monitors; },
                       .work = [](const Monitor& m) { return m.Room(); },

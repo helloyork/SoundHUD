@@ -368,6 +368,7 @@ public:
         : WidgetType({.id = L"output", .name = Str::OutputDevice, .glyph = audio::Glyph(audio::DeviceForm::Speakers), .size = {240, 56}, .least = {32, 24}}),
           watch_(std::move(watch)) {}
 
+    std::vector<std::wstring> NotStyle() const override { return {}; }
     json::Value Complete(const json::Value& settings) const override {
         json::Value all = settings.IsObject() ? settings : json::Value::Object();
         const Look look = LookOf(all);

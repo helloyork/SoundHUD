@@ -1,0 +1,220 @@
+// Styles: what is in one, what strangers may write into the text of one, and the presets in settings.json.
+#include "widgets/style.h"
+
+#include <string>
+#include <vector>
+
+#include "check.h"
+#include "core/utf8.h"
+#include "every_widget.h"
+#include "panel_bench.h"
+#include "widgets/presets.h"
+
+using namespace mixbar;
+using namespace mixbar::widgets;
+
+namespace {
+
+struct Styles : PanelWorld, EveryWidget {
+    Styles() : EveryWidget(services) {}
+
+    const WidgetType& Type(const wchar_t* id) const { return *types.Find(id); }
+    std::optional<WidgetStyle> Read(const std::wstring& text) const { return ReadStyleText(text, types); }
+    // The text with something else in place of a part of it, which has to be there.
+    static std::wstring With(std::wstring text, const std::wstring& part, const std::wstring& other) {
+        const size_t at = text.find(part);
+        CHECK(at != text.npos);
+        return at == text.npos ? text : text.replace(at, part.size(), other);
+    }
+};
+
+json::Value Json(const char* text) { return *json::Parse(text); }
+std::string Line(const json::Value& v) { return json::DumpLine(v); }
+
+constexpr WidgetLook kLook{.opacity = 0.42f, .background = true, .corners = 24, .hideOverFullScreen = true, .hideFromCapture = true};
+
+}  // namespace
+
+TEST(StyleOfEveryTypeComesBackFromItsText) {
+    Styles s;
+    CHECK(s.types.All().size() == 8);
+    for (const auto& type : s.types.All()) {
+        for (const WidgetLook& look : {WidgetLook{}, kLook}) {
+            const WidgetStyle style = StyleOf(*type, look, json::Value::Object());
+            const std::wstring text = StyleText(style);
+            CHECK(text.starts_with(L"mixbar-widget:{\"format\":1,\"type\":\"" + type->Info().id + L"\""));
+            CHECK(text.find_first_of(L"\r\n") == text.npos && text.size() < 1024);
+            const auto back = s.Read(text);
+            CHECK(back && *back == style && back->look == look);
+            CHECK(style.settings.Members().size() + type->NotStyle().size() == type->Complete(json::Value::Object()).Members().size());
+            CHECK(Line(InStyle(*type, *back, json::Value::Object())) == Line(type->Complete(json::Value::Object())));
+        }
+    }
+    const json::Value ring = Json(R"({ "style": "ring", "bars": 64, "axis": "linear", "smoothing": 0.25, "mirrored": true, "colour": "green", "gradient": "amber", "fade": false })");
+    const auto back = s.Read(StyleText(StyleOf(s.Type(L"spectrum"), kLook, ring)));
+    CHECK(back.has_value());
+    for (const auto& [key, value] : ring.Members()) CHECK(Line(back->settings[key]) == Line(value));
+    // As somebody has selected it in a chat, with what is round it.
+    CHECK(s.Read(L"\r\n  " + StyleText(*back) + L" \xA0\r\n") == back);
+}
+
+// What a widget shows is for its user alone: it is in no style, and no style changes it.
+TEST(StyleNeverSaysOrChangesWhatIsShown) {
+    Styles s;
+    for (const auto& type : s.types.All()) {
+        json::Value own = type->Complete(json::Value::Object());
+        for (const std::wstring& key : type->NotStyle()) CHECK(own.Find(key));  // there is no such thing to forget
+        own.Set(L"program", L"C:\\Secret\\game.exe");
+        own.Set(L"programName", L"Secret");
+        own.Set(L"comment", L"Secret");  // that this Mixbar does not know
+        own = type->Complete(own);
+        const std::wstring text = StyleText(StyleOf(*type, {}, own));
+        CHECK(text.find(L"Secret") == text.npos && text.find(L"program") == text.npos);
+        CHECK(text == StyleText(StyleOf(*type, {}, json::Value::Object())));
+    }
+    for (const wchar_t* id : {L"waveform", L"spectrum", L"scope", L"meter"}) {
+        const WidgetType& type = s.Type(id);
+        const std::wstring plain = StyleText(StyleOf(type, {}, json::Value::Object()));
+        CHECK(plain.find(L"microphone") == plain.npos);
+        // Somebody has written a source into it all the same.
+        const auto sly = s.Read(Styles::With(plain, L"\"settings\":{", L"\"settings\":{\"microphone\":true,\"program\":\"x.exe\",\"programName\":\"X\","));
+        CHECK(sly && StyleText(*sly) == plain);
+        // Nor does one that was made past the reading.
+        WidgetStyle made = StyleOf(type, {}, json::Value::Object());
+        made.settings.Set(L"microphone", true);
+        for (const char* mine : {"{}", R"({ "program": "a.exe", "programName": "A" })", R"({ "microphone": true })"}) {
+            const json::Value before = type.Complete(Json(mine));
+            for (const WidgetStyle& style : {*sly, made}) {
+                const json::Value after = InStyle(type, style, before);
+                for (const wchar_t* key : {L"program", L"programName", L"microphone"}) CHECK(Line(after[key]) == Line(before[key]));
+            }
+        }
+    }
+}
+
+TEST(StyleTextsThatAreNone) {
+    Styles s;
+    const std::wstring good = StyleText(StyleOf(s.Type(L"waveform"), {}, json::Value::Object()));
+    CHECK(s.Read(good).has_value());
+    for (size_t n = 0; n < good.size(); ++n) CHECK(!s.Read(good.substr(0, n)));  // cut off anywhere
+    const std::wstring body = good.substr(good.find(L'{'));
+    std::wstring deep(200, L'[');
+    std::wstring many;
+    for (int i = 0; i < 200; ++i) many += L"\"m" + std::to_wstring(i) + L"\":0,";
+    const std::vector<std::wstring> none{
+        L"", L" \r\n\t ", L"hello", L"https://example.com/", body, L"mixbar-widget:", L"mixbar-widget:null", L"mixbar-widget:[]", L"mixbar-widget:1e999",
+        L"mixbar-widget:{}", L"Mixbar-widget:" + body, L"mixbar-widget : " + body, L"look: " + good, good + L" nice", good + good, L"\"" + good + L"\"",
+        Styles::With(good, L"\"format\":1", L"\"format\":2"),  // from a later Mixbar
+        Styles::With(good, L"\"format\":1", L"\"format\":1.4"), Styles::With(good, L"\"format\":1", L"\"format\":\"1\""), Styles::With(good, L"\"format\":1,", L""),
+        Styles::With(good, L"\"waveform\"", L"\"comet\""),  // as well, or somebody's own
+        Styles::With(good, L"\"waveform\"", L"null"), Styles::With(good, L"\"waveform\"", L"[\"waveform\"]"),
+        L"mixbar-widget:{\"format\":1,\"type\":\"waveform\",\"look\":[],\"settings\":{}}", L"mixbar-widget:{\"format\":1,\"type\":\"waveform\",\"look\":{},\"settings\":7}",
+        Styles::With(good, L"\"settings\":{", L"\"settings\":{\"x\":" + deep + std::wstring(200, L']') + L","), Styles::With(good, L"\"settings\":{", L"\"settings\":{\"x\":" + deep),
+        Styles::With(good, L"\"settings\":{", L"\"settings\":{" + many), Styles::With(good, L"\"settings\":{", L"\"settings\":{\"x\":\"" + std::wstring(kMostStyleText, L'x') + L"\","),
+        Styles::With(good, L"\"settings\":{", L"\"settings\":{\"x\":\"" + std::wstring(kMostStyleText / 2, L'二') + L"\","),  // more bytes than characters
+        Styles::With(good, L"\"settings\":{", L"\"settings\":{\"x\":\"a\nb\","), good.substr(0, 40) + std::wstring(1, L'\0') + good.substr(40)};
+    for (const std::wstring& text : none) {
+        const bool read = s.Read(text).has_value();
+        CHECK(!read);
+        if (read) std::printf("  read as a style: %.80ls\n", text.c_str());
+    }
+}
+
+// Whatever the values are, what comes out is something that the type itself could have written.
+TEST(StyleValuesOfStrangersAreBroughtIntoTheirLimits) {
+    Styles s;
+    constexpr const wchar_t* kOdd[] = {L"null", L"true", L"-1e300", L"1e300", L"0.1234567890123", L"\"\"", L"\"C:\\\\Windows\\\\evil\"", L"[1,2]", L"{\"a\":{\"b\":1}}"};
+    for (const auto& type : s.types.All()) {
+        const WidgetStyle plain = StyleOf(*type, {}, json::Value::Object());
+        for (const wchar_t* odd : kOdd) {
+            std::wstring text = L"mixbar-widget:{\"format\":1,\"type\":\"" + type->Info().id + L"\",\"look\":{";
+            for (const wchar_t* key : {L"opacity", L"background", L"corners", L"hideOverFullScreen", L"hideFromCapture", L"unknown"}) text += std::wstring(L"\"") + key + L"\":" + odd + L",";
+            text.back() = L'}';
+            text += L",\"settings\":{\"unknown\":" + std::wstring(odd);
+            for (const auto& [key, value] : plain.settings.Members()) text += L",\"" + key + L"\":" + odd;
+            const auto style = s.Read(text + L"}}");
+            CHECK(style.has_value());
+            if (!style) continue;
+            CHECK(style->look.opacity >= 0.1f && style->look.opacity <= 1 && style->look.corners >= 0 && style->look.corners <= WidgetLook::kMostCorners);
+            CHECK(style->settings.Members().size() == plain.settings.Members().size());
+            const std::wstring out = StyleText(*style);
+            CHECK(out.find(L"unknown") == out.npos && out.find(L"evil") == out.npos && out.find(L"1e+300") == out.npos && out.size() < 1024);
+            // It is complete: the type would change nothing about it.
+            CHECK(StyleText(StyleOf(*type, style->look, style->settings)) == out);
+            // And each value is of the kind that it is in a new widget.
+            for (const auto& [key, value] : style->settings.Members()) CHECK(value.type() == plain.settings[key].type());
+        }
+    }
+}
+
+// ---------------------------------------------------------------- presets
+
+TEST(PresetsAreKeptOnceAndUpToTwelveOfEachType) {
+    Styles s;
+    Presets presets(s.settings, s.types);
+    const WidgetType &wave = s.Type(L"waveform"), &meter = s.Type(L"meter");
+    const auto at = [&](const WidgetType& type, int percent) { return StyleOf(type, {.opacity = percent / 100.0f}, json::Value::Object()); };
+    CHECK(presets.Of(wave).empty() && !s.settings.Root().Find(L"widgets"));  // looking writes nothing
+    CHECK(presets.Keep(at(wave, 50)) && presets.Keep(at(wave, 60)) && presets.Keep(at(wave, 50)));
+    CHECK(presets.Keep(at(meter, 50)));
+    CHECK(presets.Of(wave) == (std::vector{at(wave, 50), at(wave, 60)}) && presets.Of(meter).size() == 1);
+
+    // They are in the file, for the next time.
+    s.settings.Section(L"widgets") = *json::Parse(json::Dump(s.settings.Root()[L"widgets"]));
+    CHECK(Presets(s.settings, s.types).Of(wave) == (std::vector{at(wave, 50), at(wave, 60)}));
+
+    for (int i = 0; i < 10; ++i) CHECK(presets.Keep(at(wave, 70 + i)));
+    const std::string full = json::Dump(s.settings.Root());
+    CHECK(!presets.Keep(at(wave, 99)) && presets.Keep(at(wave, 79)));  // the oldest is not thrown away, and one that is there is there
+    CHECK(json::Dump(s.settings.Root()) == full && presets.Of(wave).size() == Presets::kMost);
+    CHECK(presets.Keep(at(meter, 99)));
+    presets.Remove(at(wave, 50));
+    CHECK(presets.Of(wave).size() == 11 && presets.Of(wave)[0] == at(wave, 60) && presets.Of(meter).size() == 2);
+    presets.Remove(at(wave, 50));
+    CHECK(presets.Of(wave).size() == 11 && presets.Keep(at(wave, 99)) && presets.Of(wave).back() == at(wave, 99));
+}
+
+TEST(PresetsWrittenByHandAreReadAsFarAsTheyMakeSense) {
+    Styles s;
+    s.settings.Section(L"widgets") = Json(R"({
+      "mine": 3,
+      "presets": [
+        { "format": 1, "type": "waveform" },
+        { "format": 1, "type": "waveform", "name": "thick", "settings": { "lineWidth": 99, "style": "line", "program": "a.exe" }, "look": { "opacity": 0 } },
+        { "format": 2, "type": "waveform", "settings": { "style": "cloud" } },
+        { "format": 1, "type": "comet", "settings": { "tail": 3 } },
+        "a note", 7, null, [ 1 ], { "type": "waveform" },
+        { "format": 1, "type": "waveform", "settings": { "style": "bars" } }
+      ] })");
+    Presets presets(s.settings, s.types);
+    const WidgetType& wave = s.Type(L"waveform");
+    const auto all = presets.Of(wave);
+    CHECK(all.size() == 2);  // the last one is the first again
+    CHECK(all[0] == StyleOf(wave, {}, json::Value::Object()));
+    CHECK(all[1].look.opacity == 0.1f && all[1].settings[L"lineWidth"].AsNumber() == 8 && !all[1].settings.Find(L"program"));
+
+    // Keeping one and removing one leaves everything else as it was written.
+    const std::string before = json::Dump(s.settings.Root());
+    CHECK(presets.Keep(StyleOf(wave, {.opacity = 0.5f}, json::Value::Object())));
+    presets.Remove(presets.Of(wave).back());
+    CHECK(json::Dump(s.settings.Root()) == before);
+    presets.Remove(all[0]);  // both of them
+    const json::Value& left = s.settings.Root()[L"widgets"][L"presets"];
+    CHECK(left.Items().size() == 8 && left.Items()[0][L"name"].AsString() == L"thick" && left.Items()[0][L"settings"][L"program"].AsString() == L"a.exe");
+    CHECK(left.Items()[1][L"format"].AsInt() == 2 && left.Items()[2][L"type"].AsString() == L"comet" && left.Items()[3].AsString() == L"a note");
+    CHECK(s.settings.Root()[L"widgets"][L"mine"].AsInt() == 3);
+
+    // Something else than a list.
+    s.settings.Section(L"widgets") = Json(R"({ "presets": { "soft": 1 } })");
+    CHECK(presets.Of(wave).empty() && presets.Keep(all[0]) && presets.Of(wave).size() == 1);
+    CHECK(Line(s.settings.Root()[L"widgets"][L"presets"].Items()[0]) == R"({"soft":1})");
+    s.settings.Section(L"widgets") = Json(R"({ "presets": null })");
+    CHECK(presets.Of(wave).empty() && presets.Keep(all[0]) && s.settings.Root()[L"widgets"][L"presets"].Items().size() == 1);
+
+    // More than there can be: the first twelve.
+    json::Value many = json::Value::Array();
+    for (int i = 0; i < 15; ++i) many.Append(SaveStyle(StyleOf(wave, {.opacity = 0.5f + 0.01f * i}, json::Value::Object())));
+    s.settings.Section(L"widgets").Set(L"presets", many);
+    CHECK(presets.Of(wave).size() == 12 && !presets.Keep(StyleOf(wave, {}, json::Value::Object())));
+    CHECK(s.settings.Root()[L"widgets"][L"presets"].Items().size() == 15);
+}

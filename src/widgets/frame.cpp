@@ -1,5 +1,6 @@
 #include "widgets/frame.h"
 
+#include <algorithm>
 #include <utility>
 
 #include "ui/canvas.h"
@@ -12,7 +13,6 @@ namespace {
 
 using namespace ui;
 
-constexpr float kRadius = 10;   // of the background
 constexpr float kPadding = 10;  // from its edge to the view
 // The outline runs round the widget, so that it covers nothing of it.
 constexpr float kOutline = 3;
@@ -25,9 +25,10 @@ void WidgetBody::SetContent(std::unique_ptr<View> content) {
     Insert(0, std::move(content));
 }
 
-void WidgetBody::SetBackground(bool background) {
-    if (background == background_) return;
+void WidgetBody::SetBackground(bool background, float corners) {
+    if (background == background_ && corners == corners_) return;
     background_ = background;
+    corners_ = corners;
     InvalidateLayout();
     Invalidate();
 }
@@ -38,17 +39,22 @@ void WidgetBody::SetOpacity(float opacity) {
     Invalidate();
 }
 
+float WidgetBody::Radius() const {
+    return std::min({background_ ? corners_ : WidgetLook{}.corners, LocalBounds().w / 2, LocalBounds().h / 2});
+}
+
 void WidgetBody::OnLayout() {
-    const Rect room = background_ ? LocalBounds().Inset(std::min(kPadding, LocalBounds().h / 5)) : LocalBounds();
+    // Where it is very round, so far in that the corners of the view are still on the background: a circle leaves 0.29 of its
+    // radius between it and the corner of its square.
+    const Rect room = background_ ? LocalBounds().Inset(std::max(std::min(kPadding, LocalBounds().h / 5), 0.3f * Radius())) : LocalBounds();
     for (auto& c : Children()) c->Arrange(room);
 }
 
 void WidgetBody::Paint(Canvas& canvas) {
     canvas.PushOpacity(opacity_);
     if (!background_) return;
-    const float radius = std::min(kRadius, LocalBounds().h / 3);
-    canvas.Fill(LocalBounds(), radius, theme::kBody);
-    canvas.Border(LocalBounds(), radius, theme::kEdge);
+    canvas.Fill(LocalBounds(), Radius(), theme::kBody);
+    canvas.Border(LocalBounds(), Radius(), theme::kEdge);
 }
 
 void WidgetBody::PaintOver(Canvas& canvas) {
@@ -105,7 +111,7 @@ float WidgetFrame::PaintOutset() const {
 
 void WidgetFrame::PaintOver(Canvas& canvas) {
     const Rect r = canvas.Snap(LocalBounds().Outset(kOutline));
-    const float radius = kRadius + kOutline;
+    const float radius = body_->Radius() + kOutline;
     if (!selected_) return canvas.Border(r, radius, White(Hovered() ? 0.6f : 0.22f));
     const Color accent = theme::Accent().bright;
     canvas.Border(r, radius, accent);

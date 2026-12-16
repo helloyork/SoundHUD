@@ -323,7 +323,7 @@ void Tile::Paint(Canvas& canvas) {
     }
 }
 
-void PaintPlace(Canvas& canvas, const Rect& r, float light, bool down, Color fill) {
+void PaintPlace(Canvas& canvas, const Rect& r, float light, bool down, Color fill, float plus) {
     canvas.Fill(r, theme::kRadiusControl, fill);
     const float line = canvas.Hairline(), radius = theme::kRadiusControl - line / 2, dashes[] = {4 / line, 4 / line};
     const Rect path = r.Inset(line / 2);
@@ -336,7 +336,7 @@ void PaintPlace(Canvas& canvas, const Rect& r, float light, bool down, Color fil
     if (ID2D1SolidColorBrush* brush = canvas.Brush(Mix(White(0.28f), White(0.5f), light)))
         canvas.D2D()->DrawRoundedRectangle({{path.x, path.y, path.Right(), path.Bottom()}, radius, radius}, brush, line, dashed.Get());
     const Color ink = Mix(theme::kTextDim, theme::kText, light);
-    canvas.Glyph(kPlus, r, 24, down ? ink.Alpha(ink.a * 0.7f) : ink);
+    canvas.Glyph(kPlus, r, plus, down ? ink.Alpha(ink.a * 0.7f) : ink);
 }
 
 // ---- Toggle
@@ -741,7 +741,8 @@ private:
 };
 
 // Opens the list of these at the view that was pressed for it. `choose` gets the index, once the list has closed.
-void OpenList(View& at, const std::vector<Choice>& choices, int selected, const std::function<void(int)>& choose, std::function<void()> closed) {
+void OpenList(View& at, const std::vector<Choice>& choices, int selected, const std::function<void(int)>& choose, std::function<void()> closed,
+              const std::function<std::unique_ptr<View>(int)>& beside = {}) {
     Scene& scene = *at.GetScene();
     auto card = std::make_unique<Card>(theme::kBodyRaised, theme::kRadiusControl + 3, theme::kPopupShadow);
     card->SetPadding(kMenuPadding);
@@ -749,13 +750,28 @@ void OpenList(View& at, const std::vector<Choice>& choices, int selected, const 
     auto& list = card->Add<ScrollView>();
     list.SetGrow(1);
     View* current = nullptr;
+    std::vector<View*> first;  // of the lines with something beside the choice
+    float widest = 0;
     for (int i = 0; i < static_cast<int>(choices.size()); ++i) {
-        auto& item = list.Content().Add<MenuItem>(choices[i], i == selected, [&scene, choose, i] {
+        auto item = std::make_unique<MenuItem>(choices[i], i == selected, [&scene, choose, i] {
             scene.ClosePopup();
             Call(choose, i);
         });
-        if (i == selected) current = &item;
+        if (i == selected) current = item.get();
+        widest = std::max(widest, item->Measure({kUnbounded, kMenuItemHeight}).w);
+        std::unique_ptr<View> more = beside ? beside(i) : nullptr;
+        Column& lines = list.Content();
+        if (!more) {
+            lines.Insert(lines.Children().size(), std::move(item));
+            continue;
+        }
+        item->SetAlign(Align::Start);
+        first.push_back(item.get());
+        auto& line = lines.Add<Row>(theme::kGap);
+        line.Insert(0, std::move(item));
+        line.Insert(1, std::move(more));
     }
+    for (View* item : first) item->SetWidth(widest);  // so that what is beside them is in line
     card->SetMaxHeight(kMenuMaxHeight);
     // Give the pointer up, so that a button still held can be dragged into the list.
     scene.ReleasePointer(at);
@@ -883,7 +899,7 @@ void MenuButton::OnPress(const PointerEvent&) {
     OpenList(*this, offer.choices, offer.selected, offer.onSelect, [this] {
         open_ = false;
         Invalidate();
-    });
+    }, offer.beside);
 }
 
 void MenuButton::OnReset() {

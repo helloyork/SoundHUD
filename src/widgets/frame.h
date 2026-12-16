@@ -6,6 +6,7 @@
 
 #include "ui/grip.h"
 #include "ui/view.h"
+#include "widgets/kept.h"
 
 namespace mixbar::widgets {
 
@@ -13,7 +14,8 @@ namespace mixbar::widgets {
 class WidgetBody : public ui::View {
 public:
     void SetContent(std::unique_ptr<ui::View> content);
-    void SetBackground(bool background);
+    void SetBackground(bool background, float corners = WidgetLook{}.corners);
+    float Radius() const;  // of the background, as round as it can be at this size; without one, of the usual one
     // Of everything in it. For where the layer has to stay opaque because there is more on it.
     void SetOpacity(float opacity);
 
@@ -24,6 +26,7 @@ protected:
 
 private:
     bool background_ = false;
+    float corners_ = WidgetLook{}.corners;
     float opacity_ = 1;
 };
 

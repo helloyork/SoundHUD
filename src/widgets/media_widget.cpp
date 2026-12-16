@@ -481,6 +481,7 @@ public:
           players_(std::move(players)),
           clock_(std::move(clock)) {}
 
+    std::vector<std::wstring> NotStyle() const override { return {}; }
     json::Value Complete(const json::Value& settings) const override {
         json::Value all = settings.IsObject() ? settings : json::Value::Object();
         SaveInks(LoadInks(all), &all);

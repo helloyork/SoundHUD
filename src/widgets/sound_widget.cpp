@@ -168,6 +168,8 @@ private:
 
 }  // namespace
 
+std::vector<std::wstring> SoundType::NotStyle() const { return SourceMembers(); }
+
 std::wstring SoundType::Summary(const json::Value& settings) const {
     const SoundSettings sound = LoadSound(settings);
     if (sound.microphone) return Tr(Str::Microphone);

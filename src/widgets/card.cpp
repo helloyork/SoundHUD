@@ -50,7 +50,8 @@ private:
 
 }  // namespace
 
-SettingsCard::SettingsCard(WidgetType& type, const WidgetLook& look, json::Value settings) : look_(look), settings_(std::move(settings)) {
+SettingsCard::SettingsCard(WidgetType& type, const WidgetLook& look, json::Value settings)
+    : type_(type), look_(look), settings_(std::move(settings)) {
     // As on a panel.
     auto& bar = Add<Row>(12.0f);
     bar.SetPadding({kSide, 0, 6, 0});
@@ -64,15 +65,34 @@ SettingsCard::SettingsCard(WidgetType& type, const WidgetLook& look, json::Value
     close.SetTip(Tr(Str::Close));
     close.onClick = [this] { Call(onClose); };
 
-    auto& scroll = Add<ScrollView>();
-    scroll.SetGrow(1);
-    Column& all = scroll.Content();
+    scroll_ = &Add<ScrollView>();
+    scroll_->SetGrow(1);
+    Column& all = scroll_->Content();
     all.SetPadding({kSide, 2, kSide, kSide});
-    auto& looks = all.Add<Column>(6.0f);
-    auto& features = all.Add<Column>();
+    controls_ = &all.Add<Column>();
+
+    presets_ = &all.Add<PresetLine>(type);
+    presets_->SetMargin({0, 8, 0, 0});
+    presets_->onKeep = [this] { Call(onKeep); };
+    presets_->onCopy = [this] { Call(onCopy); };
+    presets_->onPaste = [this] { Call(onPaste); };
+    presets_->onUse = [this](const WidgetStyle& preset) { Call(onUse, preset); };
+    presets_->onRemove = [this](const WidgetStyle& preset) { Call(onRemovePreset, preset); };
+
+    auto& remove = all.Add<RemoveButton>();
+    remove.SetMargin({0, 8, 0, 0});
+    remove.onClick = [this] { Call(onRemove); };
+
+    AddControls();
+    presets_->SetNow(Style());
+}
+
+void SettingsCard::AddControls() {
+    auto& looks = controls_->Add<Column>(6.0f);
+    auto& features = controls_->Add<Column>();
     features.SetMargin({0, 8, 0, 0});
-    auto& hiding = all.Add<Column>();
-    type.AddControls({looks, features, hiding}, settings_, [this](const json::Value& now, bool done) {
+    auto& hiding = controls_->Add<Column>();
+    type_.AddControls({looks, features, hiding}, settings_, [this](const json::Value& now, bool done) {
         settings_ = now;
         Changed(done);
     });
@@ -88,14 +108,39 @@ SettingsCard::SettingsCard(WidgetType& type, const WidgetLook& look, json::Value
             Changed(true);
         };
     };
-    AddSwitch(features, Tr(Str::Background), look_.background, flip(&WidgetLook::background));
+    // How round the background is, on the same line while there is one.
+    auto& background = AddSwitch(features, Tr(Str::Background), look_.background, nullptr);
+    auto& corners = AddCorners(background, look_.corners, WidgetLook::kMostCorners, [this](float v, bool done) {
+        look_.corners = v;
+        Changed(done);
+    });
+    corners.SetVisible(look_.background);
+    background.onChange = [&corners, flipped = flip(&WidgetLook::background)](bool on) {
+        corners.SetVisible(on);
+        flipped(on);
+    };
     AddSwitch(hiding, Tr(Str::HideInFullScreen), look_.hideOverFullScreen, flip(&WidgetLook::hideOverFullScreen));
     AddSwitch(hiding, Tr(Str::HideFromScreenCapture), look_.hideFromCapture, flip(&WidgetLook::hideFromCapture),
               Tr(Str::NoEffectWhileOverlayIsOpen));
+}
 
-    auto& remove = all.Add<RemoveButton>();
-    remove.SetMargin({0, 10, 0, 0});
-    remove.onClick = [this] { Call(onRemove); };
+void SettingsCard::Changed(bool done) {
+    presets_->SetNow(Style());
+    Call(onChange, look_, settings_, done);
+}
+
+void SettingsCard::Show(const WidgetLook& look, json::Value settings) {
+    look_ = look;
+    settings_ = std::move(settings);
+    controls_->RemoveAll();
+    AddControls();
+    presets_->SetNow(Style());
+}
+
+void SettingsCard::Retire() {
+    onChange = nullptr;
+    onKeep = onCopy = onPaste = onRemove = onClose = nullptr;
+    onUse = onRemovePreset = nullptr;
 }
 
 void SettingsCard::SetStatus(const Widget::Status& status) {

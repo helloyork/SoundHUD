@@ -5,6 +5,7 @@
 #include <utility>
 
 #include "core/log.h"
+#include "core/tr.h"
 #include "ui/theme.h"
 
 namespace mixbar::widgets {
@@ -28,7 +29,8 @@ RECT InPixels(const Place& place, const Monitor& monitor) {
 
 }  // namespace
 
-Host::Host(Store& state, const WidgetTypes& types, Outside outside) : types_(types), outside_(std::move(outside)), kept_(state) {
+Host::Host(Store& settings, Store& state, const WidgetTypes& types, Outside outside)
+    : types_(types), outside_(std::move(outside)), kept_(state), presets_(settings, types) {
     Update();
 }
 
@@ -181,13 +183,14 @@ void Host::ClearWindow(Item& item) {
 void Host::ShowLook(Item& item) {
     const WidgetLook& look = LookOf(item);
     if (item.body) {
-        item.body->SetBackground(look.background);
+        item.body->SetBackground(look.background, look.corners);
         item.window->SetHiddenFromCapture(look.hideFromCapture);
         if (item.visible) item.floating->FadeTo(look.opacity, 0);
     }
     if (item.frame) {
-        item.frame->Body().SetBackground(look.background);
+        item.frame->Body().SetBackground(look.background, look.corners);
         item.frame->Body().SetOpacity(look.opacity);
+        item.frame->Invalidate();  // the outline goes round the background
     }
 }
 
@@ -260,9 +263,10 @@ void Host::Go() {
         item->frame = nullptr;
     }
     if (cardLayer_) cardLayer_->SetTakesPointer(false);
-    if (card_) card_->onChange = nullptr, card_->onRemove = nullptr, card_->onClose = nullptr;
+    if (card_) card_->Retire();
     cardLayer_ = nullptr;
     card_ = nullptr;
+    cardOpen_.reset();
     selected_ = 0;
     dragger_.reset();
     scene_ = nullptr;
@@ -350,14 +354,20 @@ void Host::OpenCard() {
     card_ = &cardLayer_->SetRoot<SettingsCard>(*item.type, kept.look, item.type->Complete(kept.settings));
     cardLayer_->SetOutset(card_->GetShadow().Extent());
     card_->SetStatus(item.widget->GetStatus());
-    card_->onChange = [this, &item](const WidgetLook& look, const json::Value& settings, bool done) {
-        const bool minded = LookOf(item).hideOverFullScreen;
-        kept_.Update(item.id, look, settings, done);
-        item.widget->Apply(settings, look.background);
-        ShowLook(item);
-        if (look.hideOverFullScreen != minded) Update();
-        else Tell();
+    cardOpen_ = std::make_shared<int>();
+    card_->SetPresets(presets_.Of(*item.type));
+    card_->onChange = [this, &item](const WidgetLook& look, const json::Value& settings, bool done) { Change(item, look, settings, done); };
+    card_->onUse = [this, &item](const WidgetStyle& preset) { PutOn(item, preset); };
+    card_->onKeep = [this, &item] {
+        presets_.Keep(card_->Style());
+        card_->SetPresets(presets_.Of(*item.type));
     };
+    card_->onRemovePreset = [this, &item](const WidgetStyle& preset) {
+        presets_.Remove(preset);
+        card_->SetPresets(presets_.Of(*item.type));
+    };
+    card_->onCopy = [this] { CopyStyle(); };
+    card_->onPaste = [this] { PasteStyle(); };
     card_->onRemove = [this, id = item.id] { Remove(id); };
     card_->onClose = [this] { Select(0); };
     PlaceCard();
@@ -371,6 +381,7 @@ void Host::CloseCard() {
     scene_->RemoveLayer(*cardLayer_);
     cardLayer_ = nullptr;
     card_ = nullptr;
+    cardOpen_.reset();
 }
 
 void Host::PlaceCard() {
@@ -378,6 +389,44 @@ void Host::PlaceCard() {
     const ui::Rect room = overlay::RoomOn(screen_.InDips());
     const ui::Size size{SettingsCard::kWidth, std::ceil(cardLayer_->Measure({SettingsCard::kWidth, ui::kUnbounded}).h)};
     cardLayer_->SetBounds(SnapToPixel(PlaceBeside(size, Find(selected_)->place.bounds, room), screen_.Scale()));
+}
+
+// ---------------------------------------------------------------- how the one that is selected looks
+
+void Host::Change(Item& item, const WidgetLook& look, const json::Value& settings, bool done) {
+    const bool minded = LookOf(item).hideOverFullScreen;
+    kept_.Update(item.id, look, settings, done);
+    item.widget->Apply(settings, look.background);
+    ShowLook(item);
+    if (look.hideOverFullScreen != minded) Update();
+    else Tell();
+}
+
+void Host::PutOn(Item& item, const WidgetStyle& style) {
+    const json::Value settings = InStyle(*item.type, style, kept_.Find(item.id)->settings);
+    Change(item, style.look, settings, true);
+    if (card_) card_->Show(style.look, settings);
+}
+
+void Host::CopyStyle() {
+    if (!outside_.clipboard) return;
+    outside_.clipboard->Put(StyleText(card_->Style()), [this, open = std::weak_ptr<int>(cardOpen_)](bool put) {
+        if (!open.expired()) card_->Say(Tr(put ? Str::StyleCopied : Str::CouldNotCopy));
+    });
+}
+
+// Whatever there is on the clipboard: it is looked at and not written down anywhere.
+void Host::PasteStyle() {
+    if (!outside_.clipboard) return;
+    outside_.clipboard->Take(kMostStyleText, [this, open = std::weak_ptr<int>(cardOpen_)](const std::optional<std::wstring>& text) {
+        if (open.expired()) return;
+        Item& item = *Find(selected_);
+        const std::optional<WidgetStyle> style = text ? ReadStyleText(*text, types_) : std::nullopt;
+        const bool fits = style && style->type == item.type->Info().id;
+        Log(L"widget %d: %ls", item.id, fits ? L"a style was pasted" : L"what was to be pasted is no style for it");
+        if (fits) PutOn(item, *style);
+        else card_->Say(Tr(Str::NotAWidgetStyle));
+    });
 }
 
 // ---------------------------------------------------------------- what the panel and the wheel ask for
@@ -400,15 +449,16 @@ std::vector<Host::Entry> Host::Entries() const {
     return entries;
 }
 
-void Host::Add(const WidgetType& type) {
+void Host::Add(const WidgetType& type, const WidgetStyle* style) {
     if (monitors_.empty()) return;
     const size_t on = here_.value_or(0);
     std::vector<ui::Rect> others;
     for (const auto& item : items_)
         if (item->place.monitor == on) others.push_back(item->place.bounds);
     const Place place{on, PlaceNew(type.Info().size, others, outside_.work(monitors_[on]))};
-    const int id = kept_.Add(type.Info().id, type.Complete(json::Value::Object()), {}, monitors_, place);
-    Log(L"widget %d, %ls, added", id, type.Info().id.c_str());
+    const json::Value fresh = type.Complete(json::Value::Object());
+    const int id = kept_.Add(type.Info().id, style ? InStyle(type, *style, fresh) : fresh, style ? style->look : WidgetLook{}, monitors_, place);
+    Log(L"widget %d, %ls, added%ls", id, type.Info().id.c_str(), style ? L" as a preset" : L"");
     kept_.SetHidden(false);
     Update();
     Select(id);

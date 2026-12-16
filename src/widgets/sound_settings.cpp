@@ -29,4 +29,6 @@ void SaveSound(const SoundSettings& sound, json::Value* settings) {
     settings->Set(L"fade", sound.fade);
 }
 
+std::vector<std::wstring> SourceMembers() { return {L"program", L"programName", L"microphone"}; }
+
 }  // namespace mixbar::widgets

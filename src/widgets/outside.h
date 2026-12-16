@@ -1,5 +1,5 @@
-// What the widgets need of Windows: windows to float in, the monitors, and whether something fills one of them. Tests
-// bring their own.
+// What the widgets need of Windows: windows to float in, the monitors, whether something fills one of them, and the
+// clipboard. Tests bring their own.
 #pragma once
 
 #include <windows.h>
@@ -8,6 +8,7 @@
 #include <memory>
 #include <optional>
 
+#include "core/clipboard.h"
 #include "overlay/layouts.h"
 #include "ui/scene.h"
 #include "widgets/places.h"
@@ -43,9 +44,11 @@ struct Outside {
     std::function<ui::Rect(const Monitor&)> work;
     // `changed` is called on the UI thread when the answer for some monitor is another one.
     std::function<std::unique_ptr<FullScreen>(std::function<void()> changed)> watch;
+    // Where styles are copied to and pasted from. Without one, neither does anything.
+    std::shared_ptr<Clipboard> clipboard;
 
     // `pretended`: for checks, every monitor is like this one, with a taskbar 48 DIPs high.
-    static Outside Real(std::optional<overlay::Screen> pretended = {});
+    static Outside Real(std::shared_ptr<Clipboard> clipboard, std::optional<overlay::Screen> pretended = {});
 };
 
 // Whether a window that is in front counts as a full-screen program on its monitor. A maximised one does not, though

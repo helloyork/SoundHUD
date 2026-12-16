@@ -120,7 +120,7 @@ struct Screen : Clock {
 
     Screen(const overlay::Screen& s, const std::shared_ptr<const audio::Ring>& sound, audio::Ticks now) : screen(s) {
         AddSounds(&types, HearingOf(sound, now));
-        host = std::make_unique<Host>(state, types, Outside{
+        host = std::make_unique<Host>(settings, state, types, Outside{
             .open = [this] { return std::make_unique<Window>(*this); },
             .monitors = [this] { return Monitors{{0, 0, screen.width, screen.height, screen.dpi}}; },
             .work = [](const Monitor& m) { return Rect{0, 0, m.Room().w, m.Room().h - 48}; },
@@ -233,7 +233,7 @@ struct PanelAlone : Clock {
         types.Add(MakeMicrophone(IdleMicrophone(services), std::make_shared<audio::Recorders>(std::make_shared<FakeSessions>())));
         types.Add(MakeMedia(std::make_shared<PlayerControl>(services, std::make_shared<FakePlayers>())));
         types.Add(MakeOutput(kNoOutput));
-        host = std::make_unique<Host>(state, types, Outside{
+        host = std::make_unique<Host>(settings, state, types, Outside{
             .open = [] { return std::make_unique<NoWindow>(); },
             .monitors = [monitors] { return monitors; },
             .work = [](const Monitor& m) { return m.Room(); },

@@ -464,3 +464,19 @@ MIXBAR_STR(FadeWhenPaused, L"Fade out when paused", L"暂停时淡出")
 // How the output device widget shows the volume.
 MIXBAR_STR(VolumeBar, L"Bar", L"条形")
 MIXBAR_STR(VolumeAlways, L"Always show volume", L"始终显示音量")
+
+// ---- The styles of widgets: kept as presets, copied and pasted
+
+MIXBAR_STR(Presets, L"Presets", L"预设")
+MIXBAR_STR(KeepAsPreset, L"Keep as preset", L"存为预设")
+// Why the plus is off.
+MIXBAR_STR(AlreadyAPreset, L"Already a preset", L"已是预设")
+MIXBAR_STR(PresetsAtMost, L"{0} presets at most", L"最多 {0} 个预设")
+MIXBAR_STR(RemovePreset, L"Remove preset", L"删除预设")
+MIXBAR_STR(CopyStyle, L"Copy style", L"复制样式")
+MIXBAR_STR(PasteStyle, L"Paste style", L"粘贴样式")
+MIXBAR_STR(StyleCopied, L"Copied", L"已复制")
+MIXBAR_STR(CouldNotCopy, L"Couldn't copy", L"复制失败")
+MIXBAR_STR(NotAWidgetStyle, L"Not a widget style", L"不是挂件样式")
+// How round the background of a widget is, with the number.
+MIXBAR_STR(Corners, L"Corners: {0}", L"圆角：{0}")

@@ -181,7 +181,7 @@ bool IsFullScreen(const RECT& window, const RECT& monitor, LONG_PTR style, bool 
     return fills && !(maximised && (style & WS_CAPTION) == WS_CAPTION);
 }
 
-Outside Outside::Real(std::optional<overlay::Screen> pretended) {
+Outside Outside::Real(std::shared_ptr<Clipboard> clipboard, std::optional<overlay::Screen> pretended) {
     return {.open = []() -> std::unique_ptr<Float> { return std::make_unique<WidgetWindow>(); },
             .monitors = [pretended] { return FindMonitors(pretended); },
             .work =
@@ -192,7 +192,8 @@ Outside Outside::Real(std::optional<overlay::Screen> pretended) {
                 },
             .watch = [](std::function<void()> changed) -> std::unique_ptr<FullScreen> {
                 return std::make_unique<FrontWatch>(std::move(changed));
-            }};
+            },
+            .clipboard = std::move(clipboard)};
 }
 
 }  // namespace mixbar::widgets

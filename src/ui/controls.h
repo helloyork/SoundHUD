@@ -3,6 +3,7 @@
 #pragma once
 
 #include <functional>
+#include <memory>
 #include <optional>
 #include <string>
 #include <vector>
@@ -360,8 +361,8 @@ private:
 };
 
 // The place among tiles where the next one will be, for a button of that size: a dashed outline with a plus. `light` as
-// Pressable::Light, and `fill` what is behind it all.
-void PaintPlace(Canvas& canvas, const Rect& r, float light, bool down, Color fill);
+// Pressable::Light, `fill` what is behind it all, and `plus` how large the plus is.
+void PaintPlace(Canvas& canvas, const Rect& r, float light, bool down, Color fill, float plus = 24);
 
 // One of many. The list opens in the same window, on the press: the button can be held, dragged to an
 // entry and let go there, or clicked and an entry clicked after it.
@@ -410,6 +411,9 @@ public:
         std::vector<Choice> choices;
         int selected = -1;                        // -1: none
         std::function<void(int index)> onSelect;  // also for the one that is selected already
+        // What else can be chosen on the line of a choice: a view at the right of it, or none. When something in it is
+        // chosen, it is for that view to close the list (Scene::ClosePopup).
+        std::function<std::unique_ptr<View>(int index)> beside;
     };
     using IconButton::IconButton;
     std::function<Menu()> menu;  // asked on each press

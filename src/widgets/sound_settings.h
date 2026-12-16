@@ -5,6 +5,7 @@
 #pragma once
 
 #include <string>
+#include <vector>
 
 #include "core/json.h"
 #include "widgets/inks.h"
@@ -29,6 +30,8 @@ struct SoundSettings {
 SoundSettings LoadSound(const json::Value& settings);
 // Writes them into `settings`. What else is in there stays.
 void SaveSound(const SoundSettings& sound, json::Value* settings);
+// Those of them that say whose sound it is.
+std::vector<std::wstring> SourceMembers();
 
 // For the types' own settings.
 float Between(const json::Value& v, float fallback, float least, float most);

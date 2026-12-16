@@ -77,6 +77,7 @@ private:
 
 class SoundType : public WidgetType {
 public:
+    std::vector<std::wstring> NotStyle() const final;
     std::wstring Summary(const json::Value& settings) const final;
     void AddControls(const CardParts& to, const json::Value& settings, Changed changed) final;
 
