@@ -271,16 +271,63 @@ TEST(ALimitIsFoundByTheNameOfItsDevice) {
     CHECK(!limit.Recognise({}) && !limit.Recognise({speakers, three}));  // nobody knows yet what it is called
     CHECK(limit.Recognise({speakers, one}) && of(limit) == L"1=40 WH-1000XM5; " && !limit.Recognise({speakers, one}));
     limit.Set(L"1", 45);  // keeps the name
-    CHECK(!limit.Recognise({speakers}) && limit.Recognise({speakers, three}) && of(limit) == L"3=45 WH-1000XM5; ");
+    CHECK(!limit.Recognise({speakers}) && limit.Recognise({speakers, three}) && of(limit) == L"1=45 WH-1000XM5; 3=45 WH-1000XM5; ");
 
     // The same one and another of its name, each with a limit: each keeps its own, whoever is there.
     limit.Set(L"1", 60, name);
     CHECK(!limit.Recognise({one, three}) && !limit.Recognise({three}) && !limit.Recognise({one}));
     CHECK(limit.Of(L"1") == 60 && limit.Of(L"3") == 45);
     // Two on record and a third id: the stricter one counts.
-    CHECK(limit.Recognise({speakers, two}) && limit.Of(L"2") == 45 && limit.Of(L"1") == 60 && limit.All().size() == 2);
+    CHECK(limit.Recognise({speakers, two}) && limit.Of(L"2") == 45 && limit.Of(L"1") == 60 && limit.All().size() == 3);
     // Two that are called the same, and neither is the one: nobody can tell.
     VolumeLimit other;
     other.Set(L"old", 50, L"Focusrite USB Audio");
     CHECK(!other.Recognise({speakers, one, two}) && other.Of(L"old") == 50);
+}
+
+TEST(ALimitStaysWithTheIdItWasSetFor) {
+    const audio::OutputDevice speakers{L"s", L"Speakers", L"Realtek(R) Audio", audio::DeviceForm::Speakers};
+    const audio::OutputDevice one{L"1", L"Headphones", L"WH-1000XM5", audio::DeviceForm::Headphones};
+    audio::OutputDevice two = one;
+    two.id = L"2", two.adapter = L"2- WH-1000XM5";
+    // Two of a kind, and the one with the limit goes away: the other one is called the same as long as it is alone. Then the
+    // first one comes back, alone or beside the other.
+    for (const audio::OutputList& after : {audio::OutputList{speakers, one}, audio::OutputList{speakers, one, two}}) {
+        VolumeLimit limit;
+        limit.Choose(L"1", 50, {speakers, one, two});
+        CHECK(!limit.Recognise({speakers, one, two}) && limit.Of(L"2") == VolumeLimit::kNone);
+        CHECK(limit.Recognise({speakers, two}) && limit.Of(L"1") == 50 && limit.Of(L"2") == 50);
+        CHECK(!limit.Recognise({speakers}) && !limit.Recognise(after));
+        CHECK(limit.Of(L"1") == 50 && limit.Of(L"2") == 50 && limit.All().size() == 2);
+    }
+}
+
+TEST(WhatIsChosenLastCountsForEveryIdOfADevice) {
+    const audio::OutputDevice speakers{L"s", L"Speakers", L"Realtek(R) Audio", audio::DeviceForm::Speakers};
+    const auto phones = [](int id) {
+        const std::wstring number = std::to_wstring(id);
+        return audio::OutputDevice{number, L"Headphones", id == 1 ? L"WH-1000XM5" : number + L"- WH-1000XM5", audio::DeviceForm::Headphones};
+    };
+    VolumeLimit limit;
+    limit.Choose(L"s", 90, {speakers, phones(1)});
+    limit.Choose(L"1", 40, {speakers, phones(1)});
+    // Another id again and again. The user takes the limit up, down and up in between.
+    int last = 40;
+    for (int id = 2; id <= 4; ++id) {
+        const audio::OutputList now{speakers, phones(id)};
+        CHECK(limit.Recognise(now) && limit.Of(std::to_wstring(id)) == last && limit.Of(L"1") == last);
+        last = id % 2 ? 30 : 70;
+        limit.Choose(std::to_wstring(id), last, now);
+        for (int any = 1; any <= id; ++any) CHECK(limit.Of(std::to_wstring(any)) == last);
+    }
+    CHECK(limit.Recognise({speakers, phones(5)}) && limit.Of(L"5") == last && limit.Of(L"s") == 90);
+
+    // One that is there has a limit of its own, whatever it is called on record.
+    limit.Choose(L"5", 60, {speakers, phones(1), phones(5)});
+    CHECK(limit.Of(L"1") == last && limit.Of(L"5") == 60 && limit.Of(L"4") == 60);
+
+    // None is none for all of them, and nothing brings it back.
+    limit.Choose(L"5", VolumeLimit::kNone, {speakers, phones(5)});
+    CHECK(limit.All().size() == 1 && limit.Of(L"s") == 90);
+    CHECK(!limit.Recognise({speakers, phones(5)}) && !limit.Recognise({speakers, phones(6)}) && !limit.Recognise({speakers, phones(1)}));
 }

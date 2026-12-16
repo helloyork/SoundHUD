@@ -27,7 +27,7 @@ Most settings are changed in the panels. These are in `%LOCALAPPDATA%\Mixbar\set
 | `replay.seconds` | How long the replay buffer is, 5 to 300 seconds; the usual lengths are chosen in the Settings panel | 30 |
 | `replay.folder` | Where replays, recordings of apps and voice memos are saved. When Mixbar is installed and runs with administrator rights, only a folder on this computer that you can write to without administrator permission, not a network folder | `Mixbar` in Music |
 | `scenes` | The [scenes](#scenes), in the order of the panel | None |
-| `rules.volumeLimits` | For each output device with a limit, its id with `{ "percent": 50, "name": "Realtek(R) Audio" }`; `percent` is 5 to 99. Windows may give a device another id, and then the limit goes along with the name. The percentage alone in place of the braces is read as well. Changed in the Rules panel, as all that begin with `rules` | None |
+| `rules.volumeLimits` | For each output device with a limit, its id with `{ "percent": 50, "name": "Realtek(R) Audio" }`; `percent` is 5 to 99. Windows may give a device another id; it is then found by its name and gets the same limit under the new id. The entry of a device that is not there stays, and changing the limit in the panel, or switching it off, does the same to the absent devices of that name. The percentage alone in place of the braces is read as well. Changed in the Rules panel, as all that begin with `rules` | None |
 | `rules.volumeKeys` | `true`: the volume keys show a notice of Mixbar's | `false` |
 | `rules.keepAppVolumes` | `true`: an app starts at the volume it was last set to | `false` |
 | `rules.newAppVolume` | The volume of an app heard for the first time, 1 to 99 | None |

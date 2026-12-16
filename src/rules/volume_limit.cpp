@@ -47,6 +47,27 @@ void VolumeLimit::Set(const std::wstring& device, int percent, const std::wstrin
     }
 }
 
+void VolumeLimit::Choose(const std::wstring& device, int percent, const audio::OutputList& all) {
+    const auto there = [&all](const std::wstring& id) { return std::ranges::find(all, id, &audio::OutputDevice::id); };
+    const auto found = there(device);
+    const std::wstring name = found == all.end() ? std::wstring() : audio::OutputName(*found, all);
+    const auto own = limits_.find(device);
+    const std::wstring before = own == limits_.end() ? std::wstring() : own->second.name;
+    Set(device, percent, name);
+    if (all.empty()) return;  // who is there is not known yet
+    for (auto it = limits_.begin(); it != limits_.end();) {
+        auto& [id, limit] = *it;
+        if (id == device || limit.name.empty() || (limit.name != name && limit.name != before) || there(id) != all.end()) {
+            ++it;
+        } else if (percent >= kNone) {
+            it = limits_.erase(it);
+        } else {
+            limit.percent = std::max(percent, kLeast);
+            ++it;
+        }
+    }
+}
+
 int VolumeLimit::Of(const std::wstring& device) const {
     const auto it = limits_.find(device);
     return it == limits_.end() ? kNone : it->second.percent;
@@ -67,10 +88,9 @@ bool VolumeLimit::Recognise(const audio::OutputList& all) {
             name = audio::OutputName(*device, all);
             changed |= !name.empty();
         } else if (!limits_.contains(device->id)) {
-            Log(L"rules: the limit of %ls goes on as %ls, and was for %ls", name.c_str(), device->id.c_str(), id.c_str());
-            auto moved = limits_.extract(id);
-            moved.key() = device->id;
-            limits_.insert(std::move(moved));
+            // This may be the device that the limit was set for, or another of its kind while that one is away.
+            Log(L"rules: the limit of %ls holds for %ls as well as for %ls", name.c_str(), device->id.c_str(), id.c_str());
+            limits_[device->id] = limits_[id];
             changed = true;
         }
     }

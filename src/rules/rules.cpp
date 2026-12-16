@@ -119,8 +119,7 @@ void Rules::Write(const wchar_t* name, json::Value value) {
 
 void Rules::SetLimit(const std::wstring& device, int percent) {
     if (device.empty() || percent == limit_.Of(device)) return;
-    const auto named = std::ranges::find(names_, device, &audio::OutputDevice::id);
-    limit_.Set(device, percent, named == names_.end() ? L"" : audio::OutputName(*named, names_));
+    limit_.Choose(device, percent, names_);
     WriteLimits();
     FollowDevices();
     Enforce();

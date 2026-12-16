@@ -237,11 +237,30 @@ TEST(TheLimitGoesAlongWithADeviceThatGetsAnotherId) {
         c.Settle();
         if (!namesFirst) c.at.outputs->Set({Boxes(), again}, after);
         c.Settle();
-        CHECK(told == 1 && c.Percent(after) == 50 && c.at.rules->Limit(after) == 50 && c.at.rules->Limit(before) == VolumeLimit::kNone);
+        CHECK(told == 1 && c.Percent(after) == 50 && c.at.rules->Limit(after) == 50 && c.at.rules->Limit(before) == 50);
         const json::Value& limits = c.settings.Root()[L"rules"][L"volumeLimits"];
-        CHECK(limits.Members().size() == 3 && !limits.Find(before) && limits[after][L"percent"].AsInt() == 50 && limits[after][L"name"].AsString() == L"WH-1000XM5");
+        CHECK(limits.Members().size() == (namesFirst ? 4 : 5) && limits[before][L"percent"].AsInt() == 50 && limits[before][L"name"].AsString() == L"WH-1000XM5");
+        CHECK(limits[after][L"percent"].AsInt() == 50 && limits[after][L"name"].AsString() == L"WH-1000XM5");
+        // The user's choice goes for all of them, so that the next id does not bring back an old one.
+        c.at.rules->SetLimit(after, 60);
+        const json::Value& chosen = c.settings.Root()[L"rules"][L"volumeLimits"];
+        CHECK(chosen[before][L"percent"].AsInt() == 60 && chosen[after][L"percent"].AsInt() == 60);
+        c.at.rules->SetLimit(after, 50);
         c.at.rules.reset();
     }
+
+    // Without a limit nothing is left of the three ids, only what is not understood.
+    c.at.Start();
+    audio::OutputDevice last = Phones();
+    last.id = L"h3";
+    c.at.outputs->Set({Boxes(), last}, L"h3");
+    c.Settle();
+    c.at.rules->SetLimit(L"h3", VolumeLimit::kNone);
+    c.Settle();
+    CHECK(c.Set(L"volumeLimits") == LR"({
+  "what": "loud",
+  "b": 170
+})");
 }
 
 TEST(TheLimitSetByHandHasTheNameAtOnce) {

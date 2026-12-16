@@ -8,7 +8,9 @@
 //
 // The limit is given in percent, as Windows shows the volume; 100 is none. It belongs to a device and not to an id: Windows
 // may give the same device another one (audio::Device::id), and a limit that is gone without a word is worse than none. So
-// the name is on record beside the percentage, and Recognise finds the device by it.
+// the name is on record beside the percentage, and Recognise finds the device by it. It may find another one of the same
+// kind, as nothing tells the two apart. So the id that a limit was set for keeps it whatever happens, and one limit too many
+// is what a mistake comes to.
 #pragma once
 
 #include <algorithm>
@@ -34,13 +36,17 @@ public:
 
     // For a device by its id; kNone takes it away. Without a name, the one on record stays.
     void Set(const std::wstring& device, int percent, const std::wstring& name = {});
+    // What somebody has chosen for a device; `all` are those that are there now. It goes for every limit of the same name whose
+    // device is not there, too: that may be an id this device had before, and what is on record for it would come back with
+    // the next one.
+    void Choose(const std::wstring& device, int percent, const audio::OutputList& all);
     int Of(const std::wstring& device) const;
     bool Any() const { return !limits_.empty(); }
     // Whether the devices have to be known: there is a limit, or something to give back.
     bool Busy() const { return Any() || std::ranges::any_of(devices_, [](const auto& d) { return d.second.lowered || d.second.before; }); }
     const std::map<std::wstring, Limit>& All() const { return limits_; }
-    // The devices that are there now. A limit without a name gets one, and one whose device has another id goes on under
-    // that one, unless a limit is there already: then each keeps its own. Whether anything has changed.
+    // The devices that are there now. A limit without a name gets one, and one whose device has another id holds for that one
+    // as well, unless there is a limit for it already. Nothing is taken away. Whether anything has changed.
     bool Recognise(const audio::OutputList& all);
 
     // While somebody moves the limit up and down to find the right one, a device gets back what the limit has taken from it

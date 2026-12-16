@@ -76,6 +76,7 @@ public:
 
     // Of this output device, in percent; VolumeLimit::kNone for none.
     int Limit(const std::wstring& device) const { return limit_.Of(device); }
+    // The user's own choice, also for the ids the device may have had before (VolumeLimit::Choose).
     void SetLimit(const std::wstring& device, int percent);
     // Calls `changed` when a device turns out to have a limit that was on record for another id, as long as the result is
     // kept. One listener.
