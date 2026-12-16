@@ -7,6 +7,7 @@
 #include "audio/sessions.h"
 #include "core/tr.h"
 #include "features/ab.h"
+#include "features/app_recording.h"
 #include "features/media.h"
 #include "features/memo.h"
 #include "features/mic_test.h"
@@ -18,6 +19,7 @@
 #include "features/panels/noise_panel.h"
 #include "features/panels/output_panel.h"
 #include "features/panels/paths_panel.h"
+#include "features/panels/record_panel.h"
 #include "features/panels/replay_panel.h"
 #include "features/panels/rules_panel.h"
 #include "features/panels/scenes_panel.h"
@@ -115,6 +117,7 @@ void RegisterFeatures(Services& services, Actions& actions, Panels& panels, cons
                                          .routes = audio::WindowsRoutes(),
                                          .headsets = audio::WindowsHeadsets()}));
     RegisterReplayPanel(services, panels, replay, sessions);
+    panels.Add(MakeRecordPanel(services, RegisterAppRecording(services, actions, sessions), sessions));
     panels.Add(MakeRulesPanel(services, rules));
     panels.Add(MakeSettingsPanel(services, panels.ChosenBackground(), replay, microphone.microphone));
 }

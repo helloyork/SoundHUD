@@ -22,13 +22,25 @@ The rail on the left opens and closes panels; the first time the overlay opens, 
 | Live sources | The apps playing now, the loudest first; those playing for more than 10 seconds show for how long |
 | Audio paths | A line from each app to the output device it plays on, and below them one from each microphone to the app that records from it. Lines that sound are in the accent color; a gray one is an app that has the device open and is silent or muted. Select an app to give it an output device of its own, as in App volume. It also shows [why a Bluetooth headset sounds like a telephone](#a-bluetooth-headset-at-call-quality) |
 | Replay buffer | Keeps the last stretch of sound, and writes a WAV file only when you select Save; while it records, the line through the waveform has the accent color. The source (System audio or one app) is chosen on the title bar, the length in the Settings panel. The line under the button has the latest outcome: why saving failed, the sound from before the source changed (which can still be saved for a minute) or the file saved last (a click selects it in File Explorer). It records only while the panel is open, and closing the panel clears it |
+| App recorder | Records one app and nothing else into a WAV file, from Record until Stop; see [App recorder](#app-recorder) |
 | Widgets | Select + to add a waveform, a spectrum, an oscilloscope, a level meter, a countdown or the microphone, a tile to open its settings; the switch on the title bar shows or hides all widgets |
 | Rules | What Mixbar does by itself, such as keeping an output device below a volume; see [Rules](#rules) |
 | Settings | The gear at the bottom of the rail. Overlay background: Dim or Blur; blur keeps the GPU busy while the overlay is shown, and without a discrete GPU you are asked first. Replay buffer length: 15 seconds to 2 minutes, at once while it records. Push to talk: the key that opens the microphone, or None. Language / 语言: Auto (the Windows display language), English or 中文, at once |
 
-Sound history, Live sources and Replay buffer listen only while their panel is open, and use no processor time once it is closed. The Microphone panel uses the microphone only while it can be seen and the microphone is not muted, and for Listen until the panel is closed; locking the screen closes the overlay, and Listen waits until you sign in again. A voice memo goes on behind the lock screen. Windows shows its sign in the notification area meanwhile.
+Sound history, Live sources and Replay buffer listen only while their panel is open, and use no processor time once it is closed. The Microphone panel uses the microphone only while it can be seen and the microphone is not muted, and for Listen until the panel is closed; locking the screen closes the overlay, and Listen waits until you sign in again. App recorder records only between Record and Stop, and is idle the rest of the time. A voice memo and the recording of an app go on behind the lock screen. Windows shows its sign for the microphone in the notification area meanwhile.
 
 **Test** records 5 seconds and plays them back at once, then says Level good, Too quiet, Too loud or Background noise; the tip has the numbers. Nothing is kept. **Listen** begins quietly and comes up, and turns itself down when the microphone hears its own sound from loudspeakers, before it howls.
+
+## App recorder
+
+Choose the app on the title bar, where those that play come first and System audio is last, and select Record. If only one app plays, it is chosen already; otherwise it is the one that was in front, if it plays, or the one heard last. Select Stop to save the recording. The file is in the folder of the replays, in 24 bits and 48 kHz, with the name of the app, the date and the time in its name. The line under the button has the last file, and a click selects it in File Explorer.
+
+- The app is recorded as it plays, with the volume and the mute it has in the volume mixer, whatever the volume of the output device is. All its processes are recorded, and the programs it has started: a recording of a game launcher has the game in it as well. Other apps, notifications and Mixbar are not in it.
+- While it records, a line with a red dot, the app and the time stays at the bottom of the screen. Putting the overlay away doesn't end the recording; closing the panel saves it. While a voice memo is recorded too, each has its line.
+- When the app exits, the file ends there, unless the app plays again within 10 seconds; then the recording goes on in the same file, with silence in between.
+- If nothing was heard from the beginning to the end, no file is left, and the panel or a notice says Nothing recorded.
+- When the disk is full, when Mixbar exits and when you sign out of Windows, what there is by then is saved. If Mixbar is ended by force, at most the last second is missing. A WAV file holds a little more than 4 hours; a longer recording goes on in another file with (2) at the end of its name.
+- Recording one app needs Windows 10 version 2004 or later. System audio can be recorded on every version.
 
 ## A Bluetooth headset at call quality
 
@@ -79,11 +91,11 @@ Widgets are above other windows, out of the way of the mouse, and never take the
 
 ## Notices
 
-After muting, Solo, switching a device, muting the microphone or saving a recording, and with the rule Volume key notice after pressing a volume key, a line at the bottom of the screen says what happened, then goes away. While a voice memo is recorded, its line stays. Notices never take the focus and are out of the way of the mouse.
+After muting, Solo, switching a device, muting the microphone or saving a recording, and with the rule Volume key notice after pressing a volume key, a line at the bottom of the screen says what happened, then goes away. While a voice memo or an app is recorded, its line stays. Notices never take the focus and are out of the way of the mouse.
 
 ## Known limitations
 
 - On Windows 10, some apps that have an output device of their own start on the default device when they are opened again, although Windows still names the other one. It is the same when the device was chosen in the Settings app of Windows.
-- While an app uses an output device in exclusive mode, Sound history, Live sources and Replay buffer can't get its sound.
+- While an app uses an output device in exclusive mode, Sound history, Live sources, Replay buffer and App recorder can't get its sound.
 - Windows sometimes doesn't give the overlay the focus when it opens. The panels and Esc still work, but a game may keep the mouse until the overlay is clicked.
 - Not yet tried on real hardware: Call quality of a Bluetooth headset, games in exclusive full screen, unplugging headphones and Bluetooth disconnecting, two displays with different scaling, multichannel devices.

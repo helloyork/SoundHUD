@@ -27,7 +27,7 @@ The wheel doesn't take the focus: the app in front goes on as before. If a UAC p
 | Left | Mute mic | Mutes the microphone for every app; choose it again to unmute |
 | Up left | Sound history | Opens the Sound history panel |
 
-The centre of the wheel shows the current output device and the master volume; sectors that are on are lit. `wheel.sectors` in `settings.json` changes the sectors, with A/B, Overlay, Input, Test mic, Voice memo, Next, Previous, Timed mute, Sleep timer and Scene to choose from as well; see [the settings file](settings.md).
+The centre of the wheel shows the current output device and the master volume; sectors that are on are lit. `wheel.sectors` in `settings.json` changes the sectors, with A/B, Overlay, Input, Test mic, Voice memo, App recorder, Next, Previous, Timed mute, Sleep timer and Scene to choose from as well; see [the settings file](settings.md).
 
 ## Solo
 
@@ -68,6 +68,10 @@ If Mixbar is ended by force or crashes, the microphone stays as it is at that mo
 ## Voice memo
 
 Voice memo is not on the wheel at first; add `memo` to `wheel.sectors`. Letting go starts recording the microphone, and choosing the sector again saves the recording as a WAV file where replays are saved, with Memo, the date and the time in its name. While it records, a line with a red dot and the time stays at the bottom of the screen. A recording ends by itself after 2 hours, when the disk is full and when Mixbar exits, and what there is by then is saved. While the microphone is muted, nothing is recorded, and a notice says so.
+
+## App recorder
+
+App recorder is not on the wheel at first; add `record` to `wheel.sectors`. Letting go starts recording the app in front, and nothing else; while it records, the sector says Stop, with the time, and choosing it again saves the recording, whichever app is in front by then. What is recorded, where it is saved and when it ends by itself is in [the overlay](overlay.md#app-recorder).
 
 ## Timed mute and Sleep timer
 

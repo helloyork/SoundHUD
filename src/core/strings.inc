@@ -444,3 +444,15 @@ MIXBAR_STR(CallQuality, L"Call quality", L"通话音质")
 MIXBAR_STR(MicrophoneInUseBy, L"Microphone in use by {0}", L"麦克风被 {0} 使用")
 // A button that makes another microphone the default one.
 MIXBAR_STR(UseAsMicrophone, L"Use {0} as the microphone", L"改用 {0} 录音")
+
+// ---- App recorder: one app and nothing else into a file
+
+MIXBAR_STR(AppRecorder, L"App recorder", L"录制应用")
+MIXBAR_STR(RailAppRecorder, L"Record", L"录制应用")
+MIXBAR_STR(Record, L"Record", L"录制")
+// On the button and on the wheel, with the time that has passed.
+MIXBAR_STR(Stop, L"Stop", L"停止")
+MIXBAR_STR(RecordingSaved, L"Recording saved", L"已保存录音")
+MIXBAR_STR(NothingRecorded, L"Nothing recorded", L"未录到声音")
+// The name of the file, with that of the app, before the date: 「Recording Spotify 2026-12-07 14-03-22.wav」.
+MIXBAR_STR(RecordingFileOf, L"Recording {0}", L"录音 {0}")

@@ -14,7 +14,7 @@ Most settings are changed in the panels. These are in `%LOCALAPPDATA%\Mixbar\set
 | Key | What it holds | Default |
 | --- | --- | --- |
 | `language` | The language of the interface: `auto` (Chinese when Windows is displayed in Chinese of any kind, English otherwise), `en` or `zh-CN`. Changed in the Settings panel, at once | `auto` |
-| `wheel.sectors` | The sectors of the wheel, clockwise from the top, at most 8: `output`, `media.play_pause`, `media.next`, `media.previous`, `solo`, `ab`, `mute.foreground`, `widgets`, `replay.save`, `overlay`, `who`, `mic.mute`, `mic.test`, `input`, `memo`, `mute.timed`, `sleep.timer`, `scene`, and `scene.` with the `id` of [a scene](#scenes) | The 8 in [the wheel and the hotkeys](wheel.md#sectors) |
+| `wheel.sectors` | The sectors of the wheel, clockwise from the top, at most 8: `output`, `media.play_pause`, `media.next`, `media.previous`, `solo`, `ab`, `mute.foreground`, `widgets`, `replay.save`, `overlay`, `who`, `mic.mute`, `mic.test`, `input`, `memo`, `record`, `mute.timed`, `sleep.timer`, `scene`, and `scene.` with the `id` of [a scene](#scenes) | The 8 in [the wheel and the hotkeys](wheel.md#sectors) |
 | `overlay.hotkey` | The overlay's hotkey: `ctrl`, `alt`, `shift`, `win` and a letter, a digit or F1 to F24; `none` for no hotkey | `win+shift+x` |
 | `mute.hotkey` | The hotkey that mutes the app in front, written like `overlay.hotkey`; with `none` there is no hotkey and Win+Shift+M goes back to Windows (which restores minimized windows with it) | `win+shift+m` |
 | `ab.hotkey` | The hotkey that switches between the two groups of [A/B](wheel.md#ab), written like `overlay.hotkey` | None |
@@ -25,7 +25,7 @@ Most settings are changed in the panels. These are in `%LOCALAPPDATA%\Mixbar\set
 | `mic.pushToTalk` | The key for push to talk, such as `rctrl`, `capslock` or `f13`; empty for none. Changed in the Settings panel, at once. The volume keys can't be chosen | None |
 | `media.player` | The player the wheel controls; changed in the Media panel | The current player of Windows |
 | `replay.seconds` | How long the replay buffer is, 5 to 300 seconds; the usual lengths are chosen in the Settings panel | 30 |
-| `replay.folder` | Where replays and voice memos are saved. When Mixbar is installed and runs with administrator rights, only a folder on this computer that you can write to without administrator permission, not a network folder | `Mixbar` in Music |
+| `replay.folder` | Where replays, recordings of apps and voice memos are saved. When Mixbar is installed and runs with administrator rights, only a folder on this computer that you can write to without administrator permission, not a network folder | `Mixbar` in Music |
 | `scenes` | The [scenes](#scenes), in the order of the panel | None |
 | `rules.volumeLimits` | For each output device with a limit, its id and the percentage, 5 to 99; changed in the Rules panel, as all that begin with `rules` | None |
 | `rules.volumeKeys` | `true`: the volume keys show a notice of Mixbar's | `false` |
@@ -66,7 +66,7 @@ A part that isn't understood is left out, and stays in the file as it is.
 
 In the same folder:
 
-- `state.json`: the layout of the overlay, the widgets, the timers, the volumes of the apps that are kept and which apps have been heard, the scene that is on, and what it, Solo, A/B, the timers, a muted microphone and push to talk have to put back.
+- `state.json`: the layout of the overlay, the widgets, the timers, the volumes of the apps that are kept and which apps have been heard, the scene that is on, where the last recording of an app was saved, and what the scene, Solo, A/B, the timers, a muted microphone and push to talk have to put back.
 - `mixbar.log`: the log, in English, started anew at the next start once it is over 1 MB.
 
-Delete the whole folder after exiting Mixbar to start from scratch. Saved replays and voice memos are in `replay.folder` and stay where they are.
+Delete the whole folder after exiting Mixbar to start from scratch. Saved replays, recordings and voice memos are in `replay.folder` and stay where they are.

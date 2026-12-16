@@ -1,4 +1,4 @@
-// panels: draws the control panels of the overlay, Replay buffer, Rules and Settings into PNGs, the sectors of the timers,
+// panels: draws the control panels of the overlay, Replay buffer, App recorder, Rules and Settings into PNGs, the sectors of the timers,
 // the scenes, A/B and the microphone as the wheel shows them, and the notices of the scenes, A/B and the volume keys, with
 // made-up data.
 //
@@ -40,6 +40,7 @@
 #include "features/memo.h"
 #include "features/panels/media_panel.h"
 #include "features/panels/output_panel.h"
+#include "features/panels/record_panel.h"
 #include "features/panels/replay_panel.h"
 #include "features/panels/rules_panel.h"
 #include "features/panels/scenes_panel.h"
@@ -51,6 +52,7 @@
 #include "microphone_at.h"
 #include "panel_stage.h"
 #include "paths_at.h"
+#include "recording_at.h"
 #include "rules_at.h"
 #include "scenes_at.h"
 #include "timers_at.h"
@@ -782,6 +784,129 @@ std::vector<Shot> ReplayShots() {
          })
         shots.push_back(ReplayShot(r));
     return shots;
+}
+
+// ---- App recorder
+
+struct RecorderCase {
+    std::wstring name;
+    std::function<void(FakeSessions&)> playing;
+    // Once the panel is there. The recording has been begun by its button if `records`.
+    bool records = false;
+    std::function<void(RecordingAt&, FakeSessions&)> then = [](RecordingAt&, FakeSessions&) {};
+    bool before = true;  // a file was saved before
+    bool open = false;   // the list on the title bar
+};
+
+std::vector<Shot> RecorderShots() {
+    using Kind = audio::CaptureState::Kind;
+    const auto playing = [](int apps) {
+        return [apps](FakeSessions& s) {
+            DWORD pid = 100;
+            for (int i = 0; i < apps; ++i) {
+                const std::wstring name = i == 0 ? L"Microsoft Edge" : i == 1 ? std::wstring(LongName()) : Sample(L"App ", L"应用 ") + std::to_wstring(i);
+                FakeSessions::Session& one = s.Play(name, ++pid);
+                one.active = i != 2;
+                one.peak = i ? 0 : 0.2f;
+            }
+        };
+    };
+    const auto longOne = [](FakeSessions& s) { s.Play(LongName(), 101).peak = 0.2f; };
+    const auto goesOn = [](double seconds, std::function<void(RecordingAt&, FakeSessions&)> more = [](RecordingAt&, FakeSessions&) {}) {
+        return [seconds, more](RecordingAt& at, FakeSessions& s) {
+            at.Last().wave = [seconds](double ago) { return ago < seconds ? std::abs(Speech(ago)) : 0; };
+            at.Last().Is(Kind::Recording);
+            at.clock->Pass(seconds);
+            more(at, s);
+        };
+    };
+    const auto ends = [goesOn](double seconds, bool sounded, DWORD error) {
+        return goesOn(seconds, [=](RecordingAt& at, FakeSessions&) {
+            if (!error) at.recording->End(nullptr);
+            at.Last().sounded = sounded;
+            if (!sounded) at.Last().path.clear();
+            at.Last().End(seconds, error);
+        });
+    };
+    std::vector<Shot> shots;
+    for (const RecorderCase& c : std::vector<RecorderCase>{
+             {L"ready", playing(3)},
+             {L"first", playing(0), false, [](RecordingAt&, FakeSessions&) {}, false},
+             {L"list", playing(14), false, [](RecordingAt&, FakeSessions&) {}, true, true},
+             {L"records", playing(3), true, goesOn(65)},
+             {L"begins", longOne, true, goesOn(4), false},
+             {L"muted", longOne, true, goesOn(3753, [](RecordingAt& at, FakeSessions& s) {
+                  at.Last().wave = nullptr;
+                  s.MuteByHand(101, true);
+              })},
+             {L"closed", playing(3), true, goesOn(33, [](RecordingAt& at, FakeSessions& s) {
+                  s.Quit(101);
+                  at.Last().Exit(101);
+              })},
+             {L"saved", playing(3), true, ends(65, true, ERROR_SUCCESS)},
+             {L"nothing", playing(3), true, ends(0, false, ERROR_SUCCESS)},
+             {L"diskfull", playing(3), true, ends(754, true, ERROR_DISK_FULL)},
+             {L"unsupported", longOne, true, [](RecordingAt& at, FakeSessions&) {
+                  at.Last().Is(Kind::Unsupported);
+                  at.Last().path.clear();
+                  at.Last().End(0);
+              }, false},
+         }) {
+        struct World {
+            std::shared_ptr<FakeSessions> sessions = std::make_shared<FakeSessions>();
+            std::unique_ptr<RecordingAt> at;
+        };
+        // The panel keeps it, so that it goes before the surroundings it needs.
+        const auto world = std::make_shared<std::weak_ptr<World>>();
+        Shot shot;
+        shot.name = L"record-" + c.name;
+        shot.large = {760, 560};
+        shot.make = [c, world](Surroundings& around) {
+            auto w = std::make_shared<World>();
+            c.playing(*w->sessions);
+            if (c.before) {
+                json::Value last = json::Value::Object();
+                last.Set(L"path", Sample(L"D:\\Recording.wav", L"D:\\录音.wav"));
+                last.Set(L"what", LongName());
+                last.Set(L"seconds", 754);
+                last.Set(L"at", RecordingAt::kClock + 4000);
+                around.state.Section(L"recorder").Set(L"last", std::move(last));
+            }
+            w->at = std::make_unique<RecordingAt>(around.services, w->sessions);
+            ReplayOutside outside;
+            outside.find = [](const std::wstring&, std::function<void(bool)> done) { done(true); };
+            outside.reveal = [](const std::wstring&) {};
+            outside.clock = [w] { return RecordingAt::kClock + w->at->clock->awake; };
+            *world = w;
+            return MakeRecordPanel(around.services, w->at->recording, w->sessions, outside);
+        };
+        shot.run = [world] {
+            if (const auto w = world->lock()) w->sessions->Pump();
+        };
+        shot.pose = [c, world](PanelStage& stage) {
+            World& w = *world->lock();
+            if (c.records) {
+                stage.Click(*FindView<ui::Button>(*stage.content));
+                w.sessions->Pump();
+                c.then(*w.at, *w.sessions);
+                w.sessions->Pump();
+            }
+            if (c.open) stage.Click(*FindView<ui::DropDown>(*stage.bar));
+        };
+        shots.push_back(std::move(shot));
+    }
+    return shots;
+}
+
+// wheel-record-<dpi>.png: the sector as it is at first and while it records, at the top and at the side.
+bool DrawRecordSectors(const std::wstring& folder, int dpi) {
+    const wheel::Item idle{.label = Tr(Str::AppRecorder), .glyph = kAppRecorderGlyph};
+    const wheel::Item on{.label = Tr(Str::Stop), .glyph = kAppRecorderGlyph, .on = true, .detail = L"1:02:33"};
+    wheel::Wheel w;
+    if (!w.Create(GetModuleHandleW(nullptr))) return false;
+    w.SetItems({idle, on, {Tr(Str::SaveReplay), 0xE7C8}, idle, on, {Tr(Str::VoiceMemo), 0xE70B}, idle, {Tr(Str::SoundHistory), 0xE81C}});
+    std::wstring error;
+    return w.RenderPng(folder + Fmt(L"\\wheel-record-%d.png", dpi), static_cast<UINT>(dpi), 1, 90, true, &error);
 }
 
 // ---- Settings
@@ -1656,7 +1781,7 @@ int Render(const std::wstring& folder, const std::wstring& only) {
     if (!GetFullPathNameW(folder.c_str(), MAX_PATH, full, nullptr)) return 1;
     SHCreateDirectoryExW(nullptr, full, nullptr);
     int failed = 0, drawn = 0;
-    for (const auto& shots : {VolumeShots, OutputShots, MicShots, MediaShots, TimersShots, ScenesShots, PathsShots, ReplayShots, RulesShots, SettingsShots}) {
+    for (const auto& shots : {VolumeShots, OutputShots, MicShots, MediaShots, TimersShots, ScenesShots, PathsShots, ReplayShots, RecorderShots, RulesShots, SettingsShots}) {
         for (const Shot& shot : shots()) {
             if (!only.empty() && shot.name.find(only) == std::wstring::npos) continue;
             for (const int dpi : {96, 144, 192}) {
@@ -1673,6 +1798,14 @@ int Render(const std::wstring& folder, const std::wstring& only) {
             if (DrawMicSectors(full, dpi)) continue;
             ++failed;
             std::printf("failed: wheel-mic at %d\n", dpi);
+        }
+    }
+    if (only.empty() || std::wstring(L"wheel-record").find(only) != std::wstring::npos) {
+        for (const int dpi : {96, 144, 192}) {
+            ++drawn;
+            if (DrawRecordSectors(full, dpi)) continue;
+            ++failed;
+            std::printf("failed: wheel-record at %d\n", dpi);
         }
     }
     for (const TimersCase& c : kTimersCases) {

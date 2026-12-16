@@ -2,6 +2,7 @@
 
 #include "core/tr.h"
 #include "features/ab.h"
+#include "features/app_recording.h"
 #include "features/microphone.h"
 #include "features/scene_rules.h"
 #include "features/solo.h"
@@ -43,6 +44,7 @@ const Plain kOthers[] = {
     {L"input", Str::WheelInput, kMicGlyph},
     {L"mic.test", Str::WheelTestMicrophone, 0xEC71},  // MicOn
     {L"memo", Str::VoiceMemo, 0xE70B},  // QuickNote
+    {L"record", Str::AppRecorder, kAppRecorderGlyph},
     {L"media.previous", Str::Previous, 0xE892},  // Previous
     {L"media.next", Str::Next, 0xE893},          // Next
     {L"mute.timed", Str::TimedMute, kTimedMuteGlyph},
