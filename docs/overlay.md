@@ -65,7 +65,7 @@ The pencil on the title bar shows what the scene that is on has, or the one that
 
 The rules are off at first, and can be switched on and off at any time; what one has done by then stays as it is.
 
-- **Volume limit**: the output device gets no louder than this, whoever turns it up: the volume keys, Windows or an app. The limit is for the current device, whose icon is beside the name, and each device has its own. At 100% there is none. While the panel is open, raising the limit gives back what it took.
+- **Volume limit**: the output device gets no louder than this, whoever turns it up: the volume keys, Windows or an app. The limit is for the current device, whose icon is beside the name, and each device has its own. It stays with the device when Windows takes that for a new one, as at another USB socket or after a driver update, unless two devices have the same name. At 100% there is none. While the panel is open, raising the limit gives back what it took.
 - **Volume key notice**: the volume keys show a notice of Mixbar's, with the device, a bar and the percentage, in place of the one Windows has. A press changes the volume by 2%, and by 1% while Shift is held. Holding a key goes on.
 - **Keep app volumes**: an app starts at the volume it was last set to, in Mixbar or in the volume mixer of Windows. What an app does to its volume in its first 5 seconds is undone, at most three times. Set an app's volume in Mixbar if you want to change it in these seconds.
 - **New app volume**: an app heard for the first time starts at this volume. At 100% the rule is off.

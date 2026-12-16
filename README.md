@@ -4,7 +4,7 @@
 
 [简体中文](README.zh-CN.md)
 
-A Game Bar for sound on Windows. Hold a hotkey to bring up the wheel, point in a direction and let go: switch the output device, mute the app in front, hear only that app, or save the last 30 seconds of sound. The overlay has the finer controls, and a waveform or a countdown can stay on the screen. Idle, it uses no processor time.
+A Game Bar for sound on Windows. Hold a hotkey to bring up the wheel, point in a direction and let go: switch the output device, mute the app in front, hear only that app, or save the last 30 seconds of sound. The overlay has the finer controls, and a waveform, what is playing or a countdown can stay on the screen. Idle, it uses no processor time.
 
 For 64-bit Windows 11 and Windows 10 version 2004 or later, x64 and ARM64. In English or Simplified Chinese: the language Windows is displayed in, or the one chosen in Settings. Not released yet: [build it yourself](#build).
 
