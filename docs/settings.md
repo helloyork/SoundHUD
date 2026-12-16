@@ -56,7 +56,7 @@ Scenes are made and changed in the Scenes panel; names and the order are changed
 ```
 
 - `icon`: `meeting`, `game`, `music`, `movie`, `night`, `work` or `streaming`. Without a `name` the scene is called what the icon is called, in the language of the interface.
-- `output` and `input`: the devices to make the default ones, with `calls` beside them where calls use another one. The `name` of a device is only there to be read.
+- `output` and `input`: the devices to make the default ones, with `calls` beside them where calls use another one. When Windows has given a device another id, as it can after a driver update or at another USB socket, Mixbar goes by its `name`, provided that only one device is called that.
 - `microphone`: `muted` or `open`.
 - `apps`: either of `volume` and `muted` may be missing; `"system": true` in place of `path` is the system sounds.
 

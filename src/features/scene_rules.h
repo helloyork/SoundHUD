@@ -105,6 +105,10 @@ struct Defaults {
 };
 Defaults DefaultsIn(const audio::DeviceList& devices);
 
+// Windows can give a device another id, at a restart for example. Where `scene` means a device that is there under another
+// one (audio::Meant), it has that from now on.
+void Follow(const audio::OutputList& outputs, const audio::InputList& inputs, SoundScene* scene);
+
 // Whether Mixbar has muted a session for a while, and nobody else has: SoloStatus::Silenced. That is nobody's wish for this
 // program, and whoever does it takes it back.
 using Silenced = std::function<bool(const audio::Session&)>;
@@ -152,9 +156,9 @@ private:
     bool byHand_ = false;
 };
 
-// Tells a device that is gone from one that is missing for a moment. Just after the computer has started the list of devices
-// can be without one that was there three seconds before and is there again five seconds later; and one that has vanished
-// just now may be on its way back, too.
+// Tells a device that is gone from one that is missing for a moment. Some are there only seconds after the user has signed
+// in; and one that has vanished just now may be on its way back, too. One that is there under another id is not missing at
+// all: see Follow.
 class Presence {
 public:
     static constexpr double kReturns = 8;     // seconds that a device has to come back
@@ -178,9 +182,14 @@ class SceneDevices {
 public:
     // What has to be there for `to` to come on, or for everything to go back.
     struct Needs {
-        std::vector<std::wstring> outputs, inputs;
+        std::vector<SoundScene::Device> outputs, inputs;
     };
     Needs NeedsFor(const SoundScene* to) const;
+    // As Follow above, for what is on record. The device that a scene has made the default one is not followed: if that has
+    // another id now, then Windows has chosen the default since, and nobody else. Call these before anything is decided by
+    // ids. Whether anything has changed.
+    bool FollowOutputs(const audio::OutputList& devices);
+    bool FollowInputs(const audio::InputList& devices);
 
     struct Plan {
         // In this order. The volumes that go down, the defaults, then the volumes that go up.
@@ -245,6 +254,7 @@ private:
         Held<float> is;
         bool low = false;  // at no volume for the moment
         int tries = 0;
+        std::wstring name;  // of the device; empty where state.json is from before there were any
     };
 
     void TurnDefaults(std::optional<Role>& role, const std::optional<SoundScene::Defaults>& wanted, const audio::DeviceList& now,
@@ -266,6 +276,9 @@ public:
 
     // From the next Look on these are wanted; or nothing is, and everything goes back.
     void Want(const std::optional<std::vector<SoundScene::App>>& apps);
+    // The ids of sessions begin with that of the device. Where one is there under another id, the records are about its
+    // sessions now. Whether there are such.
+    bool Follow(const audio::OutputList& devices);
     bool Wants() const { return !wanted_.empty(); }
     // Whether anything is still to be given back.
     bool Owes() const;
@@ -306,6 +319,9 @@ private:
         std::wstring path, name;
         std::optional<Held<float>> volume;
         std::optional<Held<bool>> muted;
+        std::wstring device;  // what that is called
+        // It has another id since. Windows does not know the program there, so what its session has is nobody's choice.
+        bool moved = false;
     };
     struct There {  // a session that is there
         double since = 0;

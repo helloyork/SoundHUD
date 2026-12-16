@@ -132,6 +132,8 @@ private:
 
     // ---- what is there
     void Look(bool microphone, std::function<void(const Present&)> done);
+    // What is on record, and the scene that is on or comes on, go by the ids the devices have now. Whether any is another.
+    bool Follow(const audio::OutputList* outputs, const audio::InputList* inputs);
     void WhenHeard(std::function<void()> then);
     void OnSounds(const DeviceSounds& sounds);
     void OnSessions(const audio::Listing& list);

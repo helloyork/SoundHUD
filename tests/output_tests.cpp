@@ -116,6 +116,28 @@ TEST(OutputLabelsTellAllDevicesApart) {
     CHECK(OutputName(kMonitor, {}) == L"QHD Monitor");
 }
 
+// Windows can give a device another id: at another USB socket, with another driver, at a restart.
+TEST(OutputMeantIsTheOneWithTheIdOrTheOnlyOneOfThatName) {
+    const auto id = [](const audio::Device* d) { return d ? d->id : std::wstring(); };
+    const OutputDevice speakers = Device(L"s", L"Speakers", L"Realtek(R) Audio"), first = Device(L"1", L"Headphones", L"WH-1000XM5"),
+                       second = Device(L"2", L"Headphones", L"2- WH-1000XM5"), third = Device(L"3", L"Headphones", L"3- WH-1000XM5");
+    const OutputList both{speakers, first, second};
+    CHECK(OutputName(first, both) == L"WH-1000XM5" && OutputName(second, both) == L"2- WH-1000XM5");
+    CHECK(id(audio::Meant(L"2", L"WH-1000XM5", both)) == L"2");  // the id is stronger than the name
+    // Another id and the same name.
+    CHECK(id(audio::Meant(L"old", L"2- WH-1000XM5", both)) == L"2" && id(audio::Meant(L"old", L"WH-1000XM5", both)) == L"1");
+    // Another USB socket: Windows counts, and alone the number is not shown.
+    CHECK(id(audio::Meant(L"1", L"WH-1000XM5", {speakers, third})) == L"3");
+    // The second of two is away.
+    CHECK(!audio::Meant(L"2", L"2- WH-1000XM5", {speakers, first}));
+    // Nothing to go by, or nothing that is so.
+    CHECK(!audio::Meant(L"old", L"", both) && !audio::Meant(L"old", L"Focusrite USB Audio", both) && !audio::Meant(L"1", L"WH-1000XM5", {}));
+    // Two have this name: neither.
+    const OutputDevice a = Device(L"a", L"X", L"X"), b = Device(L"b", L"X", L"X");
+    const OutputList same{a, b};
+    if (OutputName(a, same) == OutputName(b, same)) CHECK(!audio::Meant(L"old", OutputName(a, same), same));
+}
+
 TEST(OutputReleaseGoesRoundAllDevicesInOrder) {
     // Each release makes the device it went to the default; from anywhere, three releases come back.
     std::wstring current = L"s", visited;

@@ -6,6 +6,7 @@
 #include <cmath>
 #include <utility>
 
+#include "core/log.h"
 #include "rules/program_id.h"
 
 namespace mixbar {
@@ -326,6 +327,33 @@ std::optional<SoundScene::Defaults> DefaultsOf(const DeviceList& devices) {
 
 }  // namespace
 
+namespace {
+
+// Whether `id` is another one now.
+bool Moved(const DeviceList& devices, const std::wstring& name, std::wstring* id) {
+    const audio::Device* d = id->empty() ? nullptr : audio::Meant(*id, name, devices);
+    if (!d || d->id == *id) return false;
+    Log(L"scenes: %ls is %ls now, and was %ls", name.c_str(), d->id.c_str(), id->c_str());
+    *id = d->id;
+    return true;
+}
+
+// Nothing is on record of what the one for communications is called, unless it is the same.
+bool Moved(const DeviceList& devices, const std::wstring& name, std::wstring* device, std::wstring* calls) {
+    const std::wstring before = *device;
+    if (!Moved(devices, name, device)) return false;
+    if (*calls == before) *calls = *device;
+    return true;
+}
+
+}  // namespace
+
+void Follow(const audio::OutputList& outputs, const audio::InputList& inputs, SoundScene* scene) {
+    if (scene->output) Moved(outputs, scene->output->device.name, &scene->output->device.id, &scene->output->calls);
+    if (scene->input) Moved(inputs, scene->input->device.name, &scene->input->device.id, &scene->input->calls);
+    if (scene->volume) Moved(outputs, scene->volume->device.name, &scene->volume->device.id);
+}
+
 SoundScene SceneOf(const Present& now, const Silenced& silenced) {
     SoundScene s;
     s.output = DefaultsOf(now.outputs);
@@ -436,14 +464,32 @@ double Presence::Wait(const std::wstring& device, double now) const {
 }
 
 SceneDevices::Needs SceneDevices::NeedsFor(const SoundScene* to) const {
-    const auto of = [](const std::optional<Role>& role, const std::optional<SoundScene::Defaults>& wanted) -> std::vector<std::wstring> {
-        if (wanted) return {wanted->device.id};
-        if (role && !role->keeper.ByHand()) return {role->is.before.device, role->is.before.calls};
+    const auto of = [](const std::optional<Role>& role, const std::optional<SoundScene::Defaults>& wanted) -> std::vector<SoundScene::Device> {
+        if (wanted) return {wanted->device};
+        if (role && !role->keeper.ByHand()) return {{role->is.before.device, role->name}, {role->is.before.calls, {}}};
         return {};
     };
     Needs needs{of(output_, to ? to->output : std::nullopt), of(input_, to ? to->input : std::nullopt)};
-    if (to && to->volume) needs.outputs.push_back(to->volume->device.id);
+    if (to && to->volume) needs.outputs.push_back(to->volume->device);
     return needs;
+}
+
+bool SceneDevices::FollowOutputs(const audio::OutputList& devices) {
+    bool any = output_ && Moved(devices, output_->name, &output_->is.before.device, &output_->is.before.calls);
+    std::map<std::wstring, Level> all;
+    for (const auto& [id, level] : volumes_) {
+        std::wstring now = id;
+        if (Moved(devices, level.name, &now)) any = true;
+        if (now != id && volumes_.count(now)) continue;  // it has a record of its own by now
+        Level& kept = all[now] = level;
+        if (const std::wstring name = NameIn(devices, now); !name.empty()) kept.name = name;
+    }
+    volumes_ = std::move(all);
+    return any;
+}
+
+bool SceneDevices::FollowInputs(const audio::InputList& devices) {
+    return input_ && Moved(devices, input_->name, &input_->is.before.device, &input_->is.before.calls);
 }
 
 SceneDevices::Plan SceneDevices::Turn(const SoundScene* to, const Present& now, const Around& around) {
@@ -490,6 +536,9 @@ SceneDevices::Plan SceneDevices::Turn(const SoundScene* to, const Present& now, 
         }
     }
 
+    for (auto& [id, level] : volumes_)
+        if (level.name.empty()) level.name = NameIn(now.outputs, id);
+
     if (to && to->muted) {
         if (now.muted) {
             const bool ours = microphone_ && !microphone_->theirs && microphone_->set == *now.muted;
@@ -527,7 +576,7 @@ void SceneDevices::Turned(const SoundScene* to, const Present& after) {
         if (!d) return false;
         Level& level = one.second;
         // Not every device can be set to every volume.
-        level = {{level.is.before, d->volume, {}}, false};
+        level = {{level.is.before, d->volume, {}}, false, 0, level.name};
         return !(to && to->volume && to->volume->device.id == one.first) || SameLevel(level.is.before, level.is.set);
     });
 
@@ -583,7 +632,7 @@ void SceneDevices::Renew(const SoundScene& old, const Present& now, ScenePart pa
         if (!old.volume) return;
         const std::wstring& id = old.volume->device.id;
         if (const DeviceSound* d = now.sounds.Find(id))
-            volumes_.try_emplace(id, Level{{old.volume->volume, d->volume, {}}}).first->second.is.set = d->volume;
+            volumes_.try_emplace(id, Level{{old.volume->volume, d->volume, {}}, false, 0, NameIn(now.outputs, id)}).first->second.is.set = d->volume;
         return;
     }
     case ScenePart::Microphone:
@@ -700,6 +749,7 @@ void SceneDevices::Save(json::Value* to) const {
         for (const auto& [id, level] : volumes_) {
             json::Value v = json::Value::Object();
             v.Set(L"device", id);
+            if (!level.name.empty()) v.Set(L"name", level.name);
             Put(&v, level.is);
             if (level.low) v.Set(L"low", true);
             list.Append(std::move(v));
@@ -724,7 +774,7 @@ void SceneDevices::Load(const json::Value& from) {
     volumes_.clear();
     for (const json::Value& v : from[L"volumes"].Items())
         if (const std::optional<Held<float>> is = Get<float>(v); is && !v[L"device"].AsString().empty())
-            volumes_[v[L"device"].AsString()] = {*is, v[L"low"].AsBool()};
+            volumes_[v[L"device"].AsString()] = {*is, v[L"low"].AsBool(), 0, v[L"name"].AsString()};
     microphone_ = Get<bool>(from[L"microphoneMuted"]);
 }
 
@@ -776,6 +826,21 @@ void SceneApps::Known(const std::vector<Session>& sessions) {
     for (const Session& s : sessions) seen_->insert(s.instance);
 }
 
+bool SceneApps::Follow(const audio::OutputList& devices) {
+    bool any = false;
+    for (Record& r : records_) {
+        const std::wstring before = r.identifier.substr(0, r.identifier.find(L'|'));
+        std::wstring now = before;
+        if (Moved(devices, r.device, &now)) {
+            for (std::wstring* id : {&r.identifier, &r.instance})
+                if (id->starts_with(before)) id->replace(0, before.size(), now);
+            r.moved = any = true;
+        }
+        if (const std::wstring name = NameIn(devices, now); !name.empty()) r.device = name;
+    }
+    return any;
+}
+
 SceneApps::Record* SceneApps::RecordOf(const std::wstring& instance) {
     for (Record& r : records_)
         if (r.instance == instance) return &r;
@@ -784,7 +849,7 @@ SceneApps::Record* SceneApps::RecordOf(const std::wstring& instance) {
 
 SceneApps::Record& SceneApps::Keep(const Session& s) {
     if (Record* r = RecordOf(s.instance)) return *r;
-    return records_.emplace_back(Record{s.identifier, s.instance, s.path, s.name, {}, {}});
+    return records_.emplace_back(Record{s.identifier, s.instance, s.path, s.name, {}, {}, {}, false});
 }
 
 namespace {
@@ -907,6 +972,11 @@ std::vector<Change> SceneApps::Look(const std::vector<Session>& sessions, const 
         const SoundScene::App* app = wanted(s);
         Record* r = RecordOf(s.instance);
         if (!app && !r) continue;
+        if (r && std::exchange(r->moved, false)) {
+            // As if it had that before the scene had got to it.
+            if (r->volume) r->volume->last = s.volume;
+            if (r->muted) r->muted->last = MutedBySomebody(s, silenced);
+        }
         const auto [at, isNew] = there_.try_emplace(s.instance);
         There& there = at->second;
         const bool appears = isNew && on_ && !seen.count(s.instance);
@@ -1000,6 +1070,8 @@ void SceneApps::Save(json::Value* to) const {
             v.Set(L"path", r.path);
             v.Set(L"session", r.identifier);
             v.Set(L"instance", r.instance);
+            if (!r.device.empty()) v.Set(L"device", r.device);
+            if (r.moved) v.Set(L"moved", true);
             if (r.volume) Put(&v.At(L"volume"), *r.volume);
             if (r.muted) Put(&v.At(L"muted"), *r.muted);
             list.Append(std::move(v));
@@ -1023,7 +1095,7 @@ void SceneApps::Load(const json::Value& from, const std::function<bool(const std
     records_.clear();
     for (const json::Value& v : from[L"apps"].Items()) {
         Record r{v[L"session"].AsString(), v[L"instance"].AsString(), v[L"path"].AsString(), v[L"name"].AsString(),
-                 Get<float>(v[L"volume"]), Get<bool>(v[L"muted"])};
+                 Get<float>(v[L"volume"]), Get<bool>(v[L"muted"]), v[L"device"].AsString(), v[L"moved"].AsBool()};
         if (r.identifier.empty() || (!r.path.empty() && !exists(r.path)) || (!r.volume && !r.muted)) continue;
         records_.push_back(std::move(r));
     }

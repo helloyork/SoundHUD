@@ -13,6 +13,9 @@
 # one can be somebody's real microphone, by way of the host. Without it those steps are left out, and a note says so. With
 # two virtual ones, the scenes choose another recording device as well.
 #
+# Windows gives some virtual devices another id at a restart. So the second step finds the devices of the first by what
+# Windows calls them, which the first leaves in <folder>\devices.json, and a note says which have another id now.
+#
 # Mixbar runs as a user starts it, without arguments: with any, it would know no microphone (src\core\reach.h). The pictures
 # (look) are for somebody who looks at them: above all the glyphs of the scenes, which Windows 10 has in another font.
 # ASCII only: Windows PowerShell reads a file without a byte order mark in the code page of the machine.
@@ -32,13 +35,41 @@ $microphone = if ($virtual -and @([Sound]::Inputs()).Count -eq $virtual.Count) {
 $second = if ($microphone -and $virtual.Count -gt 1) { ($virtual[1] -split '\|')[0] }
 
 function Start-Scened { Start-Mixbar }
+# What Mixbar calls the devices, by their ids: a scene goes by that where an id is another.
+function Get-Names {
+    $names = @{}
+    foreach ($line in @(& "$Bin\probe.exe" outputs) + @(& "$Bin\probe.exe" inputs)) {
+        $parts = @($line -split ' \| ')
+        if ($parts.Count -gt 2) { $names[$parts[-1].Trim()] = $parts[1] -replace '^short: ', '' }
+    }
+    $names
+}
+$roles = 'here', 'there', 'microphone', 'second'
+function Save-Devices {
+    $all = @{}
+    foreach ($d in @([Sound]::Outputs()) + @([Sound]::Inputs())) { $id, $name = $d -split '\|', 2; foreach ($r in $roles) { if ((Get-Variable $r -ValueOnly) -eq $id) { $all[$r] = @{ id = $id; name = $name } } } }
+    [IO.File]::WriteAllText("$Out\devices.json", ($all | ConvertTo-Json))
+}
+function Find-Devices {
+    if (-not (Test-Path "$Out\devices.json")) { return Note 'there is no devices.json of the step before; the devices are taken as they come' }
+    $all = [IO.File]::ReadAllText("$Out\devices.json") | ConvertFrom-Json
+    foreach ($r in $roles) {
+        if (-not $all.$r) { continue }
+        $list = if ($r -in 'here', 'there') { [Sound]::Outputs() } else { [Sound]::Inputs() }
+        $now = @($list | Where-Object { ($_ -split '\|', 2)[1] -eq $all.$r.name } | ForEach-Object { ($_ -split '\|', 2)[0] })
+        if ($now.Count -ne 1) { Check "$($all.$r.name) is there after signing in" $false "$($now.Count) of that name"; continue }
+        Set-Variable $r $now[0] -Scope Script
+        Note "$r, $($all.$r.name): $(if ($now[0] -eq $all.$r.id) { "the same id, $($now[0])" } else { "ANOTHER ID: was $($all.$r.id), is $($now[0])" })"
+    }
+}
 # Night: on the other device, at 20 percent and with the microphone muted. Party: on this one, loud and with it open. With
 # a second microphone, Night records with that one, and Party has it for calls only.
 function Set-Up([hashtable]$rules = @{}) {
     $null = Stop-Mixbar
     Set-Panels @('scenes') @{ scenes = 100, 60, 344, 274 }
     $app = { param($name, $volume, $muted) @{ name = $name; path = "$Tones\$name.exe"; volume = $volume; muted = $muted } }
-    $device = { param($id) @{ device = $id; name = 'for the check' } }
+    $names = Get-Names
+    $device = { param($id) @{ device = $id; name = "$($names[$id])" } }
     $one = @{ id = 'night'; icon = 'night'; output = & $device $there; volume = (& $device $there) + @{ percent = 20 }; apps = @((& $app music 30 $false), (& $app chat 40 $true)) }
     $two = @{ id = 'party'; icon = 'music'; name = 'Party'; output = & $device $here; volume = (& $device $here) + @{ percent = 80 }; apps = @(, (& $app music 100 $false)) }
     if ($microphone) { $one.microphone = 'muted'; $two.microphone = 'open' }
@@ -252,11 +283,13 @@ try {
             Start-Tones; Set-Up; Reset-All
             Start-Scened
             Use-Sector $night; Wait-All $atNight 'Night'
+            Save-Devices
             Note 'signing out'
             [IO.File]::WriteAllText("$Out\log.txt", (Read-Shared "$MixbarData\mixbar.log"))
             Leave-Session -Restart:$Restart
         }
         'signed-on' {
+            Find-Devices
             Check 'the scene outlives the session, without Mixbar' ([Sound]::Defaults()[0] -eq $there -and [Math]::Abs([Sound]::Volume($there) - 0.2) -lt 0.005) "$([Sound]::Defaults()[0]) at $([Sound]::Volume($there))"
             Start-Tones
             Start-Scened

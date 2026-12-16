@@ -38,7 +38,9 @@ enum Role : unsigned {
 
 // One device for playing or one for recording. A headset is two: each has its own id.
 struct Device {
-    std::wstring id;       // the same across restarts and replugging; what settings.json holds
+    // What settings.json and state.json hold. The same across restarts and replugging as a rule, but not always: the same device
+    // gets another one at another USB socket, with another driver, and some virtual ones at any restart. See Meant.
+    std::wstring id;
     std::wstring name;     // "Speakers", "Microphone": the part that people can change in Windows' settings
     std::wstring adapter;  // 「Realtek(R) Audio」: what it is plugged into
     DeviceForm form = DeviceForm::Other;
@@ -77,6 +79,12 @@ std::wstring OutputName(const OutputDevice& device, const OutputList& all);
 // The same for recording devices: "WH-1000XM5" for "Microphone (2- WH-1000XM5)".
 inline OutputLabel LabelInput(const InputDevice& device, const InputList& all) { return LabelOutput(device, all); }
 inline std::wstring InputName(const InputDevice& device, const InputList& all) { return OutputName(device, all); }
+
+// The device that is meant by an id on record and the name it had then (OutputName or InputName): the one with this id, or
+// else the only one that is called so now. Null when there is none, or more than one. `all` are those of its direction. Of two
+// headsets of the same kind that were both there, "2- X" is not taken for "X"; but when "X" is the one that is away, the
+// other is called "X" as well as long as it is alone, and nothing tells that from the same one at another socket.
+const Device* Meant(const std::wstring& id, const std::wstring& name, const DeviceList& all);
 
 // The glyph for a device in Segoe Fluent Icons and Segoe MDL2 Assets alike.
 wchar_t Glyph(DeviceForm form);

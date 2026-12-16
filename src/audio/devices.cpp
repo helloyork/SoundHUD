@@ -149,6 +149,19 @@ std::wstring OutputName(const OutputDevice& device, const OutputList& all) {
     return name ? label.name : kind ? label.kind : label.kind + L" (" + label.name + L")";
 }
 
+const Device* Meant(const std::wstring& id, const std::wstring& name, const DeviceList& all) {
+    for (const Device& d : all)
+        if (d.id == id) return &d;
+    if (name.empty()) return nullptr;
+    const Device* found = nullptr;
+    for (const Device& d : all) {
+        if (OutputName(d, all) != name) continue;
+        if (found) return nullptr;
+        found = &d;
+    }
+    return found;
+}
+
 wchar_t Glyph(DeviceForm form) {
     switch (form) {
     case DeviceForm::Headphones: return 0xE7F6;  // Headphone

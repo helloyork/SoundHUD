@@ -49,7 +49,7 @@ struct Scenes::Going {
 
     // Nothing has been changed yet: it waits for devices that are missing.
     bool waiting = false;
-    std::set<std::wstring> missing;
+    SceneDevices::Needs missing;
     std::vector<std::shared_ptr<void>> watches;
 
     SceneDevices::Plan plan;
@@ -144,18 +144,21 @@ void Scenes::Turn(std::wstring to, HWND window) {
 void Scenes::Await(const Present& now, bool microphone) {
     outputsThere_.Look(now.outputs, Now(), outputWatch_ != nullptr);
     inputsThere_.Look(now.inputs, Now(), inputWatch_ != nullptr);
-    const SceneDevices::Needs needs = devices_.NeedsFor(going_->to ? &*going_->to : nullptr);
+    going_->missing = devices_.NeedsFor(going_->to ? &*going_->to : nullptr);
     double wait = 0;
-    const auto look = [&](const std::vector<std::wstring>& ids, const Presence& there) {
-        for (const std::wstring& id : ids)
-            if (const double more = there.Wait(id, Now()); more > 0) going_->missing.insert(id), wait = std::max(wait, more);
+    std::wstring ids;
+    const auto look = [&](std::vector<SoundScene::Device>& needs, const Presence& there) {
+        std::erase_if(needs, [&](const SoundScene::Device& d) {
+            const double more = there.Wait(d.id, Now());
+            wait = std::max(wait, more);
+            if (more > 0) ids += L" " + d.id;
+            return more <= 0;
+        });
     };
-    look(needs.outputs, outputsThere_);
-    look(needs.inputs, inputsThere_);
+    look(going_->missing.outputs, outputsThere_);
+    look(going_->missing.inputs, inputsThere_);
     if (wait <= 0) return Begin(now);
 
-    std::wstring ids;
-    for (const std::wstring& id : going_->missing) ids += L" " + id;
     Log(L"scenes: missing:%ls; that has %.1f s to come back", ids.c_str(), wait);
     going_->waiting = true;
     const auto goOn = [this, microphone] {
@@ -168,15 +171,18 @@ void Scenes::Await(const Present& now, bool microphone) {
             Begin(then);
         });
     };
-    const auto changed = Alive([this, goOn](const audio::DeviceList& devices) {
-        if (!going_ || !going_->waiting) return;
-        for (const audio::Device& d : devices) going_->missing.erase(d.id);
-        if (going_->missing.empty()) goOn();
-    });
+    const auto changed = [this, goOn](std::vector<SoundScene::Device> SceneDevices::Needs::*which) {
+        return Alive([this, goOn, which](const audio::DeviceList& devices) {
+            if (!going_ || !going_->waiting) return;
+            SceneDevices::Needs& missing = going_->missing;
+            std::erase_if(missing.*which, [&](const SoundScene::Device& d) { return audio::Meant(d.id, d.name, devices) != nullptr; });
+            if (missing.outputs.empty() && missing.inputs.empty()) goOn();
+        });
+    };
     going_->timeout = parts_.system->After(wait, Alive([this, goOn] {
         if (going_ && going_->waiting) goOn();
     }));
-    going_->watches = {parts_.outputs->Watch(changed), parts_.microphone.inputs->Watch(changed)};
+    going_->watches = {parts_.outputs->Watch(changed(&SceneDevices::Needs::outputs)), parts_.microphone.inputs->Watch(changed(&SceneDevices::Needs::inputs))};
 }
 
 void Scenes::Resume(bool on) {
@@ -432,10 +438,21 @@ void Scenes::Look(bool microphone, std::function<void(const Present&)> done) {
         now->outputs = outputs;
         parts_.microphone.inputs->Look(Alive([this, now, microphone, sounds](const audio::InputList& inputs) {
             now->inputs = inputs;
+            Follow(&now->outputs, &now->inputs);
             if (microphone) parts_.microphone.microphone->WhenKnown(sounds);
             else sounds();
         }));
     }));
+}
+
+bool Scenes::Follow(const audio::OutputList* outputs, const audio::InputList* inputs) {
+    static const audio::DeviceList kNone;
+    for (SoundScene* scene : {on_ ? &*on_ : nullptr, going_ && going_->to ? &*going_->to : nullptr})
+        if (scene) mixbar::Follow(outputs ? *outputs : kNone, inputs ? *inputs : kNone, scene);
+    bool any = outputs && devices_.FollowOutputs(*outputs);
+    any |= outputs && apps_.Follow(*outputs);
+    any |= inputs && devices_.FollowInputs(*inputs);
+    return any;
 }
 
 void Scenes::WhenHeard(std::function<void()> then) {
@@ -491,22 +508,26 @@ void Scenes::Settle() {
         if (!wanted) watch.reset();
         else if (!watch) watch = start();
     };
-    keep(outputWatch_, on_ && (devices_.HasOutput() || apps_.Wants()), [this] {
+    // What is owed to a device that is away may be owed to one with another id by the time it is back.
+    keep(outputWatch_, on_ ? devices_.HasOutput() || apps_.Wants() : devices_.OwesVolumes() || apps_.Owes(), [this] {
         return parts_.outputs->Watch(Alive([this](const audio::OutputList& devices) {
             const bool another = DefaultsIn(devices).device != DefaultsIn(outputs_).device;
             outputs_ = devices;
             outputsThere_.Look(devices, Now(), true);
             if (going_) return;
+            const bool moved = Follow(&devices, nullptr);
             devices_.LookAtOutputs(devices, Now());
             Keep();
             // Which sessions count depends on the device.
-            if (another && listening_) ReadSessions();
+            if ((another || moved) && listening_) ReadSessions();
+            if (moved && hearing_ && heard_ && !then_) OnSounds(DeviceSounds(sounds_));
         }));
     });
     keep(inputWatch_, on_ && devices_.HasInput(), [this] {
         return parts_.microphone.inputs->Watch(Alive([this](const audio::InputList& devices) {
             inputsThere_.Look(devices, Now(), true);
             if (going_) return;
+            Follow(nullptr, &devices);
             devices_.LookAtInputs(devices, Now());
             Keep();
         }));
@@ -546,6 +567,7 @@ bool Scenes::Act(const Listing& list) {
         apps_.Look(list.sessions, silenced_,
                    {.output = DefaultsIn(going_ ? going_->now.outputs : outputs_).device, .now = Now(), .startsAt = parts_.startsAt, .moving = going_ ? &going_->moving : nullptr,
                     .solo = parts_.solo->On()});
+    apps_.Follow(going_ ? going_->now.outputs : outputs_);  // the new records get the names of their devices
     if (!Write()) {
         Log(L"scenes: %zu apps are left as they are, because state.json could not be written", changes.size());
         apps_.TakeBack();

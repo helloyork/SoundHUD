@@ -364,7 +364,7 @@ TEST(ADeviceThatIsNotThereIsLeftOutAndSaid) {
     CHECK(Same(before, b.at.Now()));
 }
 
-// Just after the computer has started the list can be without a device for some seconds.
+// Some devices come up only seconds after the user has signed in.
 TEST(ADeviceThatIsMissingForAMomentIsWaitedFor) {
     for (const bool output : {true, false}) {
         Bench b;
@@ -405,6 +405,84 @@ TEST(ADeviceIsGoneWhenItDoesNotComeBack) {
     b.scenes().TurnOff(kWindow);
     b.at.Run(Presence::kReturns + 1);
     CHECK(!b.scenes().OnItsWay() && b.Said() == L"Night: Scene off, microphone unmuted, Realtek(R) Audio disconnected");
+}
+
+namespace {
+
+// Windows gives a device another id. Nothing it has on file for programs is about that one.
+void Renumber(ScenesAt& at, const std::wstring& from, const std::wstring& to) {
+    for (audio::DeviceList* list : {&at.outputs->devices, &at.inputs->devices})
+        for (audio::Device& d : *list)
+            if (d.id == from) d.id = to;
+    const bool plays = at.system->current == from;
+    const float volume = (*at.system)[from].volume;
+    at.system->Unplug(from);
+    at.system->all.erase(from);
+    at.system->Plug(to, volume, plays);
+}
+
+}  // namespace
+
+// After a restart of the computer. Every device there is has another id, and the programs start anew on them.
+TEST(ADeviceWithAnotherIdIsStillTheSame) {
+    Bench b;
+    b.Go(L"night");
+    b.at.Exit();
+    Renumber(b.at, L"speakers", L"speakers'");
+    Renumber(b.at, L"headphones", L"headphones'");
+    b.at.sessions->world.clear();
+    for (const auto& [path, pid] : {std::pair{kGame, 11}, {kMusic, 12}, {kChat, 13}}) b.at.sessions->Play(path, pid, L"headphones'");
+    CHECK(Near(b.Of(12).volume, 1) && !b.Of(11).muted);
+    b.at.Start();
+
+    // The programs have what the scene wants, as before.
+    CHECK(b.scenes().On() == L"night" && Near(b.Of(12).volume, 0.3f) && Near(b.Of(13).volume, 0.8f) && b.Of(11).muted);
+    const double began = b.at.system->Awake();
+    b.Off();
+    CHECK(b.at.system->Awake() - began < Presence::kReturns);  // it has not waited for the old one
+    CHECK(b.Said() == L"Night: Scene off, microphone unmuted" && b.at.Output() == L"speakers'" && b.at.Input() == L"headset");
+    CHECK(Near((*b.at.system)[L"speakers'"].volume, 0.5f) && Near((*b.at.system)[L"headphones'"].volume, 0.8f));
+    // On the headphones they had been so before the scene.
+    for (const audio::Session& s : b.at.sessions->world)
+        if (s.device == L"headphones'") CHECK(Near(s.volume, s.pid == 13 ? 0.2f : 1.0f) && !s.muted);
+    CHECK(b.OwesNothing() && b.Listeners() == 0);
+
+    // The scene in settings.json has the old id, and still means these headphones.
+    b.Go(L"night");
+    CHECK(b.Said() == L"Night: Scene on" && b.at.Output() == L"headphones'" && Near((*b.at.system)[L"headphones'"].volume, 0.4f));
+    b.Off();
+    CHECK(b.at.Output() == L"speakers'" && b.OwesNothing());
+}
+
+// What is owed to headphones that were pulled out is theirs at another socket too, though no scene is on any more.
+TEST(WhatIsOwedToADeviceIsGivenToItUnderAnotherId) {
+    Bench b;
+    b.Go(L"night");
+    const audio::Device headphones = *std::ranges::find(b.at.outputs->devices, L"headphones", &audio::Device::id);
+    b.at.Unplug(L"headphones", L"speakers");
+    b.Off();
+    CHECK(!b.OwesNothing() && b.at.system->Watchers() == 1 && b.at.outputs->Watchers() == 1);
+    audio::Device again = headphones;
+    again.id = L"another", again.adapter = L"2- WH-1000XM5", again.roles = 0;
+    b.at.system->Plug(L"another", 0.4f);
+    b.at.PlugIn(again);
+    CHECK(Near((*b.at.system)[L"another"].volume, 0.8f));
+}
+
+// A list without names, from before there were any: it goes by the ids alone, and gets the names as soon as the devices
+// are there.
+TEST(ARecordWithoutNamesGoesByIds) {
+    Bench b;
+    b.Go(L"night");
+    CHECK(b.at.File().find("\"name\": \"WH-1000XM5\"") != std::string::npos);
+    SceneDevices devices;
+    devices.Load(*json::Parse(R"({ "volumes": [ { "device": "headphones", "before": 0.8, "set": 0.4 } ] })"));
+    const audio::OutputList other{{L"new", L"Headphones", L"WH-1000XM5"}};
+    CHECK(!devices.FollowOutputs(other));
+    CHECK(!devices.FollowOutputs(b.at.outputs->devices) && devices.FollowOutputs(other));
+    json::Value saved;
+    devices.Save(&saved);
+    CHECK(saved[L"volumes"].Items().at(0)[L"device"].AsString() == L"new" && saved[L"volumes"].Items().at(0)[L"name"].AsString() == L"WH-1000XM5");
 }
 
 // Nobody waits for headphones that are in a drawer.
