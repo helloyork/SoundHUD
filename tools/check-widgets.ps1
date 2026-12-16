@@ -1,9 +1,11 @@
 # Checks the widgets as they are used, in a real Mixbar: added, moved, set up, hidden, shown, and there again after a
 # restart. Then one each of the spectrum, the oscilloscope and the level meter, with a tone whose place and level are known.
-# Then the countdown, with the timers it shows: their sectors, their panel, and what is kept of them. At last the widgets of
-# what is playing and of the output device.
+# Then the countdown, with the timers it shows: their sectors, their panel, and what is kept of them. Then the widgets of
+# what is playing and of the output device. At last presets: kept, used, copied, pasted and removed. A file in <Work>\data
+# takes the place of the clipboard, which is the user's.
 #
-#   tools\check-widgets.ps1 -Work D:\tmp\mixbar-widgets [-Cost | -EachKind] [-Language en|zh-CN]
+#   tools\check-widgets.ps1 -Work D:\tmp\mixbar-widgets [-Cost | -EachKind | -Presets] [-Language en|zh-CN]
+#                           [-Device <part of an output's id>]
 #
 # Mixbar runs on a hidden desktop with data of its own, sees no programs but copies of tone.exe (--sessions-under), and
 # its windows get the messages that the keyboard hook and the mouse would send. Nothing is pressed or moved on the user's
@@ -20,7 +22,10 @@
 # It sees no players either, as a check is nobody's to show what somebody listens to: what the widget makes of one is for the
 # unit tests and "widgets.exe playing", and that it stays away here is checked. The output device is the real one.
 #
-# Three minutes. -EachKind measures what Mixbar uses with one of each kind of widget that shows a sound: while there
+# -Device has the tones play on another output than the default one: one that nobody listens to (probe.exe outputs). What the
+# sleep timer does when something still plays cannot be seen then.
+#
+# Four minutes. -Presets checks nothing but the presets, without any tone, in half a minute. -EachKind measures what Mixbar uses with one of each kind of widget that shows a sound: while there
 # is some, in silence and hidden, and what it holds after all of them have come and gone many times (seven minutes). -Cost
 # measures the waveform, one and three of them, a timer that runs and the countdown, and what Mixbar holds after a waveform
 # has come and gone many times (five minutes). These widgets draw with DWM's frames, so both start with how often there is
@@ -30,6 +35,8 @@ param(
     [string]$Bin = '',  # build\x64\bin\Release of this checkout
     [switch]$Cost,
     [switch]$EachKind,
+    [switch]$Presets,
+    [string]$Device = '',
     [ValidateSet('en', 'zh-CN')][string]$Language = 'en',  # what Mixbar speaks: written into its settings.json
     [switch]$Inner
 )
@@ -46,9 +53,10 @@ $heard = Get-Sound  # both here and on the hidden desktop: what Mixbar must leav
 
 if (-not $Inner) {
     foreach ($name in 'music', 'game') { Copy-Item "$Bin\tone.exe" "$tones\$name.exe" -Force }
-    foreach ($old in 'result.txt', 'data\state.json', 'data\mixbar.log') { if (Test-Path "$Work\$old") { Remove-Item "$Work\$old" } }
+    foreach ($old in 'result.txt', 'data\state.json', 'data\mixbar.log', 'data\clipboard.txt') { if (Test-Path "$Work\$old") { Remove-Item "$Work\$old" } }
     Get-ChildItem $Work -Filter *.png | Remove-Item
-    $more = if ($Cost) { '-Cost' } elseif ($EachKind) { '-EachKind' } else { '' }
+    $more = if ($Cost) { '-Cost' } elseif ($EachKind) { '-EachKind' } elseif ($Presets) { '-Presets' } else { '' }
+    if ($Device) { $more += " -Device $Device" }
     & "$PSScriptRoot\run-hidden.ps1" -Exe powershell.exe -Seconds 600 -WorkingDirectory $Work `
         -Arguments "-NoProfile -ExecutionPolicy Bypass -File `"$PSCommandPath`" -Work `"$Work`" -Bin `"$Bin`" -Language $Language $more -Inner"
     Get-Content -LiteralPath "$Work\result.txt" -Encoding utf8
@@ -274,14 +282,15 @@ function Add-Widget([int]$after, [int]$type = 0, [string]$name = '') {
     Click ($panel.x + 90 + 160 * ($after % 2)) ($panel.y + 82 + 92 * [Math]::Floor($after / 2) + 69 + 34 * $type)
 }
 function Click-Switch { Click ($panel.x + 250) ($panel.y + 20) }
-# The settings card of a waveform is 320x560, 12 to the right of its widget, and as far up as half of the difference in height, unless
+# The settings card of a waveform is 320x636, 12 to the right of its widget, and as far up as half of the difference in height, unless
 # the screen ends before that.
-function Card($widget) { @(($widget.x + $widget.w + 12), [int][Math]::Min($widget.y + $widget.h / 2 - 280, 1068 - 560)) }
-$on = @{ filled = 160, 70; source = 200, 124; fourth = 200, 269; white = 140, 162; background = 284, 386; capture = 284, 482; remove = 160, 526 }
+function Card($widget) { @(($widget.x + $widget.w + 12), [int][Math]::Max(12, [Math]::Min($widget.y + $widget.h / 2 - 318, 1068 - 636))) }
+$on = @{ filled = 160, 70; source = 200, 124; fourth = 200, 269; white = 140, 162; background = 284, 386; capture = 284, 482; remove = 160, 602
+    copy = 208, 522; paste = 278, 522; forget = 162, 522; preset = 38, 554; second = 88, 554 }  # the first preset, and what comes after it
 function Click-Card($widget, [string]$what) { $c = Card $widget; Click ($c[0] + $on[$what][0]) ($c[1] + $on[$what][1]) }
 
 function Start-Tone([string]$name, [string]$arguments) {
-    $p = Start-Process "$tones\$name.exe" $arguments -PassThru -WindowStyle Hidden -RedirectStandardOutput "$Work\$name.out"
+    $p = Start-Process "$tones\$name.exe" "$(if ($Device) { "--device $Device " })$arguments" -PassThru -WindowStyle Hidden -RedirectStandardOutput "$Work\$name.out"
     $null = $p.Handle
     $p
 }
@@ -603,8 +612,13 @@ function Test-Timers {
     Flick '' 2
     $seen = Wait-Until { (Read-Shared "$data\mixbar.log") -match 'timers: the volume falls' } 15000
     Check 'the volume is to fall, and may not' ($seen -and (Wait-Until { (Read-Shared "$data\mixbar.log") -match 'refused to change the master volume' } 3000))
-    $seen = Wait-Until { (Read-Shared "$data\mixbar.log") -match 'timers: something still plays' } 45000
-    Check 'half a minute later the tone is heard, and the device is to be muted, and may not' ($seen -and (Wait-Until { (Read-Shared "$data\mixbar.log") -match 'refused to change the mute' } 3000))
+    if ($Device) {
+        Say 'note  what the timer does when something still plays is not checked: the tone is not on the device that it would mute'
+        $null = Wait-Until { $t = (State).timers; -not $t.sleep.ends -and -not $t.owed } 45000
+    } else {
+        $seen = Wait-Until { (Read-Shared "$data\mixbar.log") -match 'timers: something still plays' } 45000
+        Check 'half a minute later the tone is heard, and the device is to be muted, and may not' ($seen -and (Wait-Until { (Read-Shared "$data\mixbar.log") -match 'refused to change the mute' } 3000))
+    }
     Start-Sleep -Milliseconds 1200
     $kept = (State).timers
     Check 'it is over, and nobody is owed anything' (-not $kept.sleep.ends -and -not $kept.owed -and (ShownWindows).Count -eq 0) ($kept | ConvertTo-Json -Compress -Depth 5)
@@ -652,6 +666,86 @@ function Test-Playing {
     Check 'Mixbar ends' (Stop-Mixbar)
     Start-Mixbar
     Check 'there again after a restart' ((Windows).Count -eq 2 -and (ShownWindows).Count -eq 1)
+    Check 'Mixbar ends again' (Stop-Mixbar)
+}
+
+# ---- presets
+
+# As settings.json has them.
+function Presets { Start-Sleep -Milliseconds 800; , @(((Read-Shared "$data\settings.json") | ConvertFrom-Json).widgets.presets) }
+function Test-Presets {
+    Say '-- presets'
+    $script:read = 0
+    Remove-Item "$data\mixbar.log", "$data\clipboard.txt" -ErrorAction SilentlyContinue
+    # One in the file that this Mixbar cannot read, and which has to stay there.
+    $file = (Read-Shared "$data\settings.json") | ConvertFrom-Json
+    $file | Add-Member -Force widgets @{ presets = @(@{ format = 1; type = 'comet'; settings = @{ tail = 3 } }) }
+    [IO.File]::WriteAllText("$data\settings.json", ($file | ConvertTo-Json -Depth 6))
+    $look = '"look": { "background": true, "corners": 30, "opacity": 0.8 }'
+    [IO.File]::WriteAllText("$data\state.json", ('{ "overlay": { "open": ["widgets"], "places": [ { "width": 1920, "height": 1080, "dpi": 96, "panels": [' +
+        ' { "id": "widgets", "x": 100, "y": 12, "w": 340, "h": 231, "collapsed": false } ] } ] }, "widgets": { "hidden": false, "all": [' +
+        ' { "id": 1, "type": "waveform", ' + $look + ', "settings": { "program": "c:\\none\\one.exe", "programName": "one", "style": "filled", "colour": "white" } },' +
+        ' { "id": 2, "type": "waveform", "settings": { "program": "c:\\none\\two.exe", "programName": "two" } },' +
+        ' { "id": 3, "type": "meter", "settings": { "program": "c:\\none\\two.exe", "programName": "two" } } ],' +
+        ' "arrangements": [ { "monitors": [ { "x": 0, "y": 0, "width": 1920, "height": 1080, "dpi": 96 } ], "places": [ { "id": 1, "monitor": 0, "x": 780, "y": 100, "w": 360, "h": 96 },' +
+        ' { "id": 2, "monitor": 0, "x": 780, "y": 700, "w": 360, "h": 96 }, { "id": 3, "monitor": 0, "x": 780, "y": 400, "w": 320, "h": 56 } ] } ] } }'))
+    Start-Mixbar
+    $one = Place 1; $two = Place 2
+    Hook 5
+    Click-Tile 1; Click-Card $one 'preset'  # with none, the plus is in its place
+    $all = Presets
+    Check 'the plus keeps the style, and what cannot be read stays' ($all.Count -eq 2 -and $all[0].type -eq 'comet' -and $all[0].settings.tail -eq 3 -and
+        $all[1].type -eq 'waveform' -and $all[1].settings.style -eq 'filled' -and $all[1].look.corners -eq 30) ($all[1] | ConvertTo-Json -Compress -Depth 5)
+    Check 'without the program' (($all[1] | ConvertTo-Json -Depth 5) -notmatch 'program|microphone|\.exe')
+    Click-Card $one 'second'
+    Check 'the same style is kept once' ((Presets).Count -eq 2)
+    Leave; Picture '26-preset'
+    Click-Tile 2; Click-Card $two 'preset'
+    $w = @((State).widgets.all)[1]
+    Check 'another widget takes it, and listens to whom it did' ($w.settings.style -eq 'filled' -and $w.settings.colour -eq 'white' -and $w.look.background -and $w.look.corners -eq 30 -and
+        $w.look.opacity -eq 0.8 -and $w.settings.programName -eq 'two') ($w | ConvertTo-Json -Compress -Depth 5)
+
+    Click-Card $two 'copy'
+    $text = if (Wait-Until { Test-Path "$data\clipboard.txt" } 3000) { Read-Shared "$data\clipboard.txt" } else { '' }
+    Check 'its style is copied as one line, without the program' ($text.StartsWith('mixbar-widget:{"format":1,"type":"waveform"') -and $text -notmatch 'two|program|microphone|\n') $text
+    Leave; Picture '27-copied'
+    # Somebody has put another style into it, and a source.
+    $sly = $text.Replace('"style":"filled"', '"style":"line","microphone":true,"program":"c:\\none\\three.exe","programName":"three"').Replace('"corners":30', '"corners":3000')
+    [IO.File]::WriteAllText("$data\clipboard.txt", "  $sly`r`n")
+    Click-Tile 1; Click-Card $one 'paste'
+    $w = @((State).widgets.all)[0]
+    Check 'pasted, it changes how a widget looks, and not what it shows' ($w.settings.style -eq 'line' -and $w.look.corners -eq 48 -and $w.settings.programName -eq 'one' -and
+        $w.settings.microphone -eq $false) ($w | ConvertTo-Json -Compress -Depth 5)
+    $before = (State).widgets | ConvertTo-Json -Compress -Depth 8
+    [void](LogSince)
+    foreach ($junk in 'hello', $text.Substring(0, $text.Length - 1), ('mixbar-widget:' + '[' * 5000), ($text.Replace('"format":1', '"format":2')), ('x' * 3000000)) {
+        [IO.File]::WriteAllText("$data\clipboard.txt", $junk)
+        Click-Card $one 'paste'
+        Check "what begins with $($junk.Substring(0, [Math]::Min(24, $junk.Length))) and has $($junk.Length) characters is no style" ((LogSince) -match 'is no style for it')
+    }
+    Leave; Picture '28-no-style'
+    [IO.File]::WriteAllText("$data\clipboard.txt", $text)
+    Click-Tile 3
+    $meter = Place 3; Click ($meter.x + $meter.w + 12 + 278) ($meter.y + 28 - 231 + 462 - 114)  # its card is 462 high
+    Check 'nor is that of a waveform one for a level meter' ((LogSince) -match 'widget 3: what was to be pasted is no style for it')
+    Check 'and nothing has changed' (((State).widgets | ConvertTo-Json -Compress -Depth 8) -eq $before)
+
+    # In the list below the plus the presets are beside the name of their type.
+    Click-Tile 4; Leave; Picture '29-which'
+    Click ($panel.x + 90 + 160 - 76 + $(if ($Language -eq 'en') { 187 } else { 170 })) ($panel.y + 82 + 92 + 69)
+    $w = @((State).widgets.all)[3]
+    Check 'a new widget can begin with it' ((LogSince) -match 'widget 4, waveform, added as a preset' -and $w.settings.style -eq 'filled' -and $w.look.corners -eq 30 -and $w.settings.program -eq '')
+    Click-Card (Place 4) 'remove'
+    Check 'Mixbar ends' (Stop-Mixbar)
+
+    Start-Mixbar
+    Hook 5
+    Click-Tile 2; Leave; Picture '30-again'
+    Click-Card $two 'forget'
+    $all = Presets
+    Check 'after a restart it is there, and can be removed' ($all.Count -eq 1 -and $all[0].type -eq 'comet')
+    Check 'the widget keeps the style' (@((State).widgets.all)[1].settings.style -eq 'filled')
+    Check 'nobody asked for the real clipboard' (-not ((Read-Shared "$data\mixbar.log") -match 'the clipboard'))
     Check 'Mixbar ends again' (Stop-Mixbar)
 }
 
@@ -773,7 +867,7 @@ try {
     Set-Content -LiteralPath "$data\settings.json" -Encoding ascii -Value "{ `"language`": `"$Language`", `"wheel`": { `"sectors`": [`"widgets`", `"mute.timed`", `"sleep.timer`", `"none`", `"none`", `"none`", `"none`", `"none`"] } }"
     Set-Content -LiteralPath "$data\state.json" -Encoding ascii -Value ('{ "overlay": { "open": [], "places": [ { "width": 1920, "height": 1080, "dpi": 96, "panels": [' +
         ' { "id": "widgets", "x": 100, "y": 12, "w": 340, "h": 231, "collapsed": false } ] } ] } }')
-    if ($Cost) { Measure-Widgets } elseif ($EachKind) { Measure-Kinds } else { Test-Widgets; Test-Visuals; Test-Timers; Test-Playing }
+    if ($Cost) { Measure-Widgets } elseif ($EachKind) { Measure-Kinds } elseif ($Presets) { Test-Presets } else { Test-Widgets; Test-Visuals; Test-Timers; Test-Playing; Test-Presets }
 } catch {
     $script:wrong++
     Say "WRONG $_ at line $($_.InvocationInfo.ScriptLineNumber)"
