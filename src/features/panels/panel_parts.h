@@ -113,10 +113,12 @@ ui::Color SteadyBar(ui::Color accentFill);
 // Fills a stretch nothing is known about, because nobody was recording yet. It must not look like silence.
 void PaintUnknown(ui::Canvas& canvas, const ui::Rect& r);
 
-// A few words in the middle of a picture of sound, whatever is drawn behind them.
+// A few words in the middle of a picture of sound, whatever is drawn behind them. On a wave their ground is as high as the
+// picture, or the peaks would look out above and below it; on an even pattern it is as high as the words.
 class StateWords : public ui::View {
 public:
-    StateWords();
+    enum class On { Wave, Pattern };
+    explicit StateWords(On on);
     void Set(std::wstring text);  // empty for none
 
 protected:
@@ -125,6 +127,7 @@ protected:
     void Paint(ui::Canvas& canvas) override;
 
 private:
+    const On on_;
     ui::Label* text_;
 };
 

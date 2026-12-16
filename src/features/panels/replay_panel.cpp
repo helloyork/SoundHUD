@@ -315,7 +315,7 @@ class Recorder : public View {
 public:
     Recorder() {
         wave = &Add<Wave>();
-        words = &Add<StateWords>();
+        words = &Add<StateWords>(StateWords::On::Wave);
         save = &Add<SayingButton>(Tr(Str::Save), Button::Kind::Main, kSave);
         last = &Add<LastLine>();
     }

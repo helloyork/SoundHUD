@@ -257,7 +257,7 @@ public:
         marks_[2].SetText(Tr(Str::Now));
         for (TextBlock& t : marks_) t.SetStyle(TextStyle::Caption);
         list_ = &Add<CalmList>();
-        words_ = &Add<StateWords>();
+        words_ = &Add<StateWords>(StateWords::On::Pattern);
     }
     CalmList& Tracks() { return *list_; }
 

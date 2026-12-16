@@ -164,7 +164,7 @@ void PaintUnknown(Canvas& canvas, const Rect& area) {
     canvas.PopClip();
 }
 
-StateWords::StateWords() {
+StateWords::StateWords(On on) : on_(on) {
     text_ = &Add<Label>();
     text_->SetColor(theme::kTextDim);
     text_->SetWrap(true, 2);
@@ -184,7 +184,8 @@ void StateWords::OnLayout() {
 
 void StateWords::Paint(Canvas& canvas) {
     const Rect& t = text_->Bounds();
-    canvas.Fill(canvas.Snap(Rect{t.x - 10, t.y - 4, t.w + 20, t.h + 8}), theme::kRadiusSmall, theme::kBody);
+    const bool wave = on_ == On::Wave;
+    canvas.Fill(canvas.Snap(Rect{t.x - 10, wave ? 0 : t.y - 4, t.w + 20, wave ? GetSize().h : t.h + 8}), wave ? 0 : theme::kRadiusSmall, theme::kBody);
 }
 
 void SayingButton::Say(const std::wstring& words) {

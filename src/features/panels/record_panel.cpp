@@ -173,7 +173,7 @@ class RecorderBody : public View {
 public:
     RecorderBody() {
         wave = &Add<RunningWave>();
-        words = &Add<StateWords>();
+        words = &Add<StateWords>(StateWords::On::Wave);
         // Two buttons in the same place, for each has a glyph of its own.
         record = &Add<Button>(Tr(Str::Record), Button::Kind::Main, kRecord);
         stop = &Add<SayingButton>(Tr(Str::Stop), Button::Kind::Main, kStop);
