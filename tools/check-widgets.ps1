@@ -17,11 +17,10 @@
 # the styles, and no program is ever in front, so hiding behind a full-screen program is left to the unit tests.
 #
 # Two minutes and a half. -EachKind measures what Mixbar uses with one of each kind of widget that shows a sound: while there
-# is some, in silence and hidden (five minutes). -Cost measures instead what Mixbar uses with one waveform while there is sound, in silence and hidden,
-# and with three, with a timer that runs and the countdown, and what it holds after a waveform has come and gone many times
-# (five minutes). The waveform draws with
-# DWM's frames, so this starts with how often there is one: when the monitors are off it is about four times a second, and
-# the numbers say nothing about a screen that is on.
+# is some, in silence and hidden, and what it holds after all of them have come and gone many times (seven minutes). -Cost
+# measures the waveform, one and three of them, a timer that runs and the countdown, and what Mixbar holds after a waveform
+# has come and gone many times (five minutes). These widgets draw with DWM's frames, so both start with how often there is
+# one: when the monitors are off it is about four times a second, and the numbers say nothing about a screen that is on.
 param(
     [Parameter(Mandatory)][string]$Work,
     [string]$Bin = '',  # build\x64\bin\Release of this checkout
@@ -46,7 +45,7 @@ if (-not $Inner) {
     foreach ($old in 'result.txt', 'data\state.json', 'data\mixbar.log') { if (Test-Path "$Work\$old") { Remove-Item "$Work\$old" } }
     Get-ChildItem $Work -Filter *.png | Remove-Item
     $more = if ($Cost) { '-Cost' } elseif ($EachKind) { '-EachKind' } else { '' }
-    & "$PSScriptRoot\run-hidden.ps1" -Exe powershell.exe -Seconds 480 -WorkingDirectory $Work `
+    & "$PSScriptRoot\run-hidden.ps1" -Exe powershell.exe -Seconds 600 -WorkingDirectory $Work `
         -Arguments "-NoProfile -ExecutionPolicy Bypass -File `"$PSCommandPath`" -Work `"$Work`" -Bin `"$Bin`" -Language $Language $more -Inner"
     Get-Content -LiteralPath "$Work\result.txt" -Encoding utf8
     Show-Sound $heard
@@ -667,6 +666,18 @@ function Measure-Kinds {
         Measure-Mixbar 'hidden'
         [void](Stop-Mixbar)
     }
+    Say 'one of each, again and again'
+    $music = Start-Tone 'music' $playing
+    Set-Widgets @(@{ type = 'waveform'; w = 320; h = 60 }, @{ type = 'spectrum'; w = 320; h = 60 }, @{ type = 'spectrum'; settings = '"style": "ring"'; w = 120; h = 120 },
+        @{ type = 'scope'; w = 320; h = 60 }, @{ type = 'meter'; settings = '"gradient": "amber"'; w = 320; h = 56 })
+    Start-Mixbar
+    Start-Sleep -Seconds 3
+    Measure-Mixbar 'five with sound'
+    foreach ($round in 1..4) { Hide-And-Show; Say-Held 'hidden and shown 20 times' }
+    [void](Stop-Mixbar)
+}
+function Hide-And-Show {
+    foreach ($i in 1..40) { foreach ($event in 1, 2, 3) { [void][Win]::PostMessageW($script:main, 0x8000 + 10, [IntPtr]$event, [IntPtr]::Zero); Start-Sleep -Milliseconds 70 } }
 }
 function Say-Frames {
     $flush = [Win]::FlushMs()
@@ -698,7 +709,7 @@ function Measure-Widgets {
     Set-Widgets @(@{ type = 'waveform'; w = 360; h = 96 })
     Start-Mixbar
     foreach ($round in 1..3) {
-        foreach ($i in 1..40) { foreach ($event in 1, 2, 3) { [void][Win]::PostMessageW($script:main, 0x8000 + 10, [IntPtr]$event, [IntPtr]::Zero); Start-Sleep -Milliseconds 70 } }
+        Hide-And-Show
         Say-Held 'hidden and shown 20 times'
     }
     foreach ($round in 1..3) {

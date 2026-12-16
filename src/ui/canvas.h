@@ -39,6 +39,7 @@ public:
     // The part of a gradient running from x = `from` to `to` that lies in r: a slider's fill keeps its
     // colours where they are while its end moves.
     void FillHorizontal(const Rect& r, float radius, Color left, Color right, float from, float to);
+    void FillVertical(const Rect& r, float radius, Color top, Color bottom, float from, float to);
     // A hairline just inside the rectangle.
     void Border(const Rect& r, float radius, Color c);
     void Border(const Rect& r, float radius, Color top, Color bottom);

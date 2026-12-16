@@ -87,7 +87,11 @@ void Canvas::Fill(const Rect& r, float radius, Color c) {
 }
 
 void Canvas::FillVertical(const Rect& r, float radius, Color top, Color bottom) {
-    FillWith(r, radius, Gradient(top, bottom, {0, r.y}, {0, r.Bottom()}));
+    FillVertical(r, radius, top, bottom, r.y, r.Bottom());
+}
+
+void Canvas::FillVertical(const Rect& r, float radius, Color top, Color bottom, float from, float to) {
+    FillWith(r, radius, Gradient(top, bottom, {0, from}, {0, to}));
 }
 
 void Canvas::FillHorizontal(const Rect& r, float radius, Color left, Color right) {

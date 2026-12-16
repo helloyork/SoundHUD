@@ -55,9 +55,12 @@ void PaintMeter(Canvas& canvas, const Meter& meter, const MeterPlan& plan, const
         canvas.Fill(all, round, White(0.16f));
         const float level = PartOf(meter.Level(i)), peak = PartOf(meter.Peak(i));
         if (const float now = level * length; now > 0.5f) {
-            const Color from = look.ink.At(0), to = look.ink.At(level);
-            if (plan.upright) canvas.FillVertical({all.x, all.Bottom() - now, all.w, now}, std::min(round, now / 2), to, from);
-            else canvas.FillHorizontal({all.x, all.y, now, all.h}, std::min(round, now / 2), from, to);
+            const Rect bar = plan.upright ? Rect{all.x, all.Bottom() - now, all.w, now} : Rect{all.x, all.y, now, all.h};
+            const float corner = std::min(round, now / 2);
+            // Always the same gradient, along all of the scale, so that there is one brush and not another for each level.
+            if (!look.ink.into) canvas.Fill(bar, corner, look.ink.ink);
+            else if (plan.upright) canvas.FillVertical(bar, corner, *look.ink.into, look.ink.ink, all.y, all.Bottom());
+            else canvas.FillHorizontal(bar, corner, look.ink.ink, *look.ink.into, all.x, all.Right());
         }
         if (const float at = peak * length; at > kPeak) {
             const Color ink = Mix(look.ink.At(peak), White(1), 0.35f);

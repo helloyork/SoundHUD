@@ -111,7 +111,7 @@ TEST(ScopeFollowsAVoiceWithoutJumping) {
             jumps += alike < 0.6;
         }
         const double mean = sum / (all.size() - 11);
-        if (mean < 0.9 || jumps) printf("    %g ms: %.3f, %d jumps\n", length, mean, jumps);
+        if (mean < 0.9 || jumps > 2) printf("    %g ms: %.3f, %d jumps\n", length, mean, jumps);
         CHECK(mean > 0.9 && jumps <= 2);
     }
 }
