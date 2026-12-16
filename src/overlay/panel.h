@@ -107,6 +107,10 @@ public:
     // there is a view.
     virtual void Refresh() {}
 
+    // The screen is locked, or the user is back; for every panel, open or not, and while it has no view. What opens the
+    // microphone between Start and Stop without being seen lets go of it meanwhile.
+    virtual void SetSeen(bool) {}
+
 protected:
     // The panel's own object in state.json, for what the user sets in it: Settings()[L"seconds"].AsInt(30),
     // Settings().Set(L"seconds", 60). It can be used from the constructor on. Ask for it each time: the

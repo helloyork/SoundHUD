@@ -31,6 +31,7 @@
 #include "core/log.h"
 #include "core/logon_task.h"
 #include "core/reach.h"
+#include "core/session_screen.h"
 #include "core/store.h"
 #include "core/tr.h"
 #include "core/ui_thread.h"
@@ -111,6 +112,7 @@ struct App {
     std::vector<wheel::Item> items;    // what the wheel was last given, so that it is not redrawn for nothing
     wheel::Center center;
     std::unique_ptr<logon_task::Scheduler> tasks;  // from the first time the tray menu opens
+    SessionScreen screen;
 };
 
 App* g_app = nullptr;
@@ -289,6 +291,18 @@ void SetAtLogon(App& app, bool on) {
     if (FAILED(hr)) app.notices.Show(words::AtLogonNotChanged());
 }
 
+// The screen has been locked or unlocked, or the session has lost or got it. While nobody can see them the widgets stop and
+// the overlay is away, and with them goes every use of the microphone that is there to be looked at or listened to: what the
+// widgets show, the level in the panel, Test and Listen. The widgets and Listen come back by themselves; the overlay is asked
+// for again. A voice memo goes on: the user started it, and it is there to be kept.
+void ScreenChanged(App& app, bool before) {
+    const bool seen = app.screen.Seen();
+    if (seen == before) return;
+    Log(L"the screen can%ls be seen", seen ? L"" : L"not");
+    app.widgets->SetSeen(seen);
+    app.overlay->SetSeen(seen);
+}
+
 LRESULT CALLBACK HostProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
     App* app = g_app;
     if (app && msg == Tray::TaskbarCreatedMessage()) {
@@ -319,6 +333,13 @@ LRESULT CALLBACK HostProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         // Mixbar from Settings, which is not elevated, without the message filter below.
         if (app) app->tray.SettingChanged(lp);
         break;
+    case WM_WTSSESSION_CHANGE:
+        if (app) {
+            const bool before = app->screen.Seen();
+            if (app->screen.Happened(wp)) app->screen.Is(AskForSessionScreen());
+            ScreenChanged(*app, before);
+        }
+        return 0;
     case WM_ENDSESSION:
         // Windows ends the process as soon as this returns, without the rest of Run. Features undo now what
         // they undo on exit, or a Solo would outlast the restart, and the panels end what they are writing.
@@ -671,6 +692,11 @@ int Run(HINSTANCE instance, wheel::Renderer renderer, const Checks& checks) {
     app.settings.OnLost([&app](unsigned long error) { app.notices.Show(words::NotSaved(words::Kept::Settings, error)); });
     app.state.OnLost([&app](unsigned long error) { app.notices.Show(words::NotSaved(words::Kept::Layout, error)); });
     app.overlay->StartPanels();
+    // It can be locked already, when the installer of a new version has started this.
+    if (FollowSessionScreen(app.host)) {
+        app.screen.Is(AskForSessionScreen());
+        ScreenChanged(app, true);
+    }
     app.widgets->Start();
     const std::unique_ptr<KeyCheck> keyCheck = checks.keys ? std::make_unique<KeyCheck>(app.keys) : nullptr;
     // One notice: the files first, then the first hotkey that could not be had. The log has all of them.

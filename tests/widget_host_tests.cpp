@@ -12,6 +12,8 @@
 #include "check.h"
 #include "core/json.h"
 #include "core/store.h"
+#include "fake_hearing.h"
+#include "fake_sessions.h"
 #include "panel_bench.h"
 #include "ui/panel_frame.h"
 #include "ui/scroll.h"
@@ -484,6 +486,44 @@ TEST(WidgetHostHiddenMeansNothingIsLeft) {
     CHECK(d.windows[0]->Opacity() == 1);  // at once
     d.Restart();
     CHECK(d.windows.size() == 2);
+}
+
+TEST(WidgetHostStopsWhileTheScreenIsLocked) {
+    Desktop d;
+    d.host->Add(d.dots);
+    d.host->Add(d.dots);
+    d.Run();
+    const auto shows = d.host->Entries().size();
+    d.host->SetSeen(false);
+    CHECK(d.windows.empty() && d.dots.running.empty() && !d.watch);
+    CHECK(d.host->Shown() && d.host->Entries().size() == shows);  // what the user chose is as it was
+    d.host->SetSeen(false);
+    d.host->SetSeen(true);
+    CHECK(d.windows.size() == 2 && d.dots.running.size() == 2 && d.windows[0]->shown);
+
+    // Locked from before it started; and the user had hidden them.
+    d.host->Stop();
+    d.host->SetSeen(false);
+    d.host->Start();
+    CHECK(d.dots.running.empty());
+    d.host->SetShown(false);
+    d.host->SetSeen(true);
+    CHECK(d.dots.running.empty() && !d.host->Shown());
+}
+
+// Windows shows its sign for the microphone as long as somebody records it, and behind the lock screen nobody would look.
+TEST(WidgetHostNobodyHearsTheMicrophoneWhileTheScreenIsLocked) {
+    Desktop d;
+    FakeHearing room([&d] { return static_cast<audio::Ticks>(d.stage.time * audio::kSecond); });
+    d.host.reset();
+    d.types.Add(MakeWaveform(std::make_shared<FakeSessions>(), room.Get()));
+    d.state.Section(L"widgets") = *json::Parse(R"({ "all": [ { "id": 1, "type": "waveform", "settings": { "microphone": true } } ] })");
+    d.Begin();
+    CHECK(room.ears == 1);
+    d.host->SetSeen(false);
+    CHECK(room.ears == 0);
+    d.host->SetSeen(true);
+    CHECK(room.ears == 1);
 }
 
 TEST(WidgetHostHidingOnTheOverlay) {

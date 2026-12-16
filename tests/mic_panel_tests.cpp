@@ -145,6 +145,27 @@ TEST(MicPanelListensUntilItIsClosed) {
     CHECK(b.mic.heard == -1 && b.mic.guarding.ears == 0 && b.mic.at.clock->Alarms() == 0);
 }
 
+TEST(MicPanelDoesNotListenBehindTheLockScreen) {
+    Bench b;
+    b.Open();
+    b.Press(1);
+    b.Pass(4);
+    b.stage->Hide();
+    CHECK(b.mic.heard == 1 && b.mic.guarding.ears == 1);
+    b.mic.panel->SetSeen(false);
+    CHECK(b.mic.heard == -1 && b.mic.guarding.ears == 0 && b.mic.at.clock->Alarms() == 0);
+    b.mic.panel->SetSeen(true);  // from the quiet beginning again
+    CHECK(b.mic.heard >= 0 && b.mic.heard < 0.1f && b.mic.guarding.ears == 1);
+    // Off before: it stays off. And closed while the screen is locked: nothing waits.
+    b.mic.panel->SetSeen(false);
+    b.mic.panel->Stop();
+    b.mic.panel->SetSeen(true);
+    CHECK(b.mic.heard == -1);
+    b.mic.panel->SetSeen(false);
+    b.mic.panel->SetSeen(true);
+    CHECK(b.mic.heard == -1 && b.mic.guarding.ears == 0);
+}
+
 TEST(MicPanelTestsTheMicrophone) {
     Bench b;
     b.Open();

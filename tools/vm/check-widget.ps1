@@ -1,6 +1,6 @@
 # A waveform on the real desktop, where check-widgets.ps1 cannot go: the mouse, the keyboard and the focus belong to what is
 # under it, also while it fades and comes back; it hides behind a program that fills the screen; screenshots are without it
-# when that is wanted. For a virtual machine with a screen of 1920x1080 (see desk.ps1) and Edge.
+# when that is wanted; behind the lock screen it is gone, and the microphone with it. For a virtual machine with a screen of 1920x1080 (see desk.ps1) and Edge.
 #
 #   check-widget.ps1 -Bin <programs> -Out <folder> [-Two]
 #
@@ -161,6 +161,24 @@ function Test-One {
     Check 'the sector hides it' ((Get-Widgets).Count -eq 0)
     Show-Sector 'widget-wheel-hidden' 'the sector shows them again: an eye, marked as switched on'
     Check 'and shows it where it was' ((Get-Where) -eq '780 492 360 96') (Get-Where)
+
+    # ---- the lock screen. The source is the microphone from here on: Windows writes down who has it open, and since when.
+    $null = Stop-Mixbar
+    $state = Read-Shared "$MixbarData\state.json" | ConvertFrom-Json
+    @($state.widgets.all)[0].settings = [pscustomobject]@{ microphone = $true }
+    [IO.File]::WriteAllText("$MixbarData\state.json", ($state | ConvertTo-Json -Depth 20))
+    Start-Mixbar
+    $uses = { @(Get-ChildItem 'HKCU:\Software\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\microphone\NonPackaged' -ErrorAction SilentlyContinue |
+        Where-Object { $_.PSChildName -like '*#mixbar.exe' -and $_.GetValue('LastUsedTimeStop') -eq 0 }).Count }
+    Check 'with the microphone as its source it is there' (Wait-For { (Get-Shown).Count -eq 1 } 5000) (Get-Where)
+    Check 'and Windows says that Mixbar uses it' (Wait-For { (& $uses) -eq 1 } 5000)
+    $null = [Desk]::LockWorkStation()
+    Check 'the machine locks' (Wait-For { Get-Process LogonUI -ErrorAction SilentlyContinue } 15000)
+    Check 'behind the lock screen nothing uses the microphone' (Wait-For { (& $uses) -eq 0 } 5000)
+    Check 'and the widget has gone' ((Get-Widgets).Count -eq 0)
+    Check 'somebody signed in again' (Wait-Outside locked)
+    Check 'the widget is back' (Wait-For { (Get-Shown).Count -eq 1 } 5000) (Get-Where)
+    Check 'and the microphone with it' (Wait-For { (& $uses) -eq 1 } 5000)
 }
 
 function Test-Two {

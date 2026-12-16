@@ -48,6 +48,10 @@ void Host::Stop() {
     Update();
 }
 
+void Host::SetSeen(bool seen) {
+    if (std::exchange(seen_, seen) != seen) Update();
+}
+
 Host::Item* Host::Find(int id) const {
     for (const auto& item : items_)
         if (item->id == id) return item.get();
@@ -76,7 +80,7 @@ void Host::Update() {
         items_.back()->type = type;
     }
 
-    const bool shown = running_ && Shown() && !monitors_.empty();
+    const bool shown = running_ && seen_ && Shown() && !monitors_.empty();
     const bool minds = shown && std::ranges::any_of(items_, [this](const auto& item) { return LookOf(*item).hideOverFullScreen; });
     if (!minds) fullScreen_.reset();
     else if (!fullScreen_) fullScreen_ = outside_.watch([this] { Update(); });

@@ -6,8 +6,9 @@
 // know of. The price is that Hide from screen capture, a property of windows, has no effect on the overlay.
 //
 // A widget runs while it is meant to be seen: not while the user has hidden them all, and not while a full-screen
-// program hides it. Then it has neither window nor view, and whatever it listened to is let go. One that fades away in
-// silence runs on, because it has to notice the end of the silence.
+// program hides it, and not while the screen is locked. Then it has neither window nor view, and whatever it listened to,
+// the microphone above all, is let go. One that fades away in silence runs on, because it has to notice the end of the
+// silence.
 //
 // UI thread only.
 #pragma once
@@ -43,6 +44,8 @@ public:
     bool Shown() const { return !kept_.Hidden(); }
     void SetShown(bool shown);
     bool Empty() const { return items_.empty(); }
+    // Whether there is anybody who could see them (core/session_screen.h). Until then none runs; what the user chose stays.
+    void SetSeen(bool seen);
 
     // ---- For the panel, where they are listed.
 
@@ -121,6 +124,7 @@ private:
     KeptWidgets kept_;
     std::vector<std::unique_ptr<Item>> items_;  // every widget that this Mixbar has the type of
     bool running_ = false;
+    bool seen_ = true;
     Monitors monitors_;
     std::unique_ptr<FullScreen> fullScreen_;  // while one of those that run minds
 

@@ -261,7 +261,19 @@ public:
           volume_(std::move(outside.volume)),
           monitor_(std::move(outside.monitor)) {}
 
-    void Stop() override { monitor_.Set(false); }
+    void Stop() override {
+        pausing_ = false;
+        monitor_.Set(false);
+    }
+    // Listen goes on while the overlay is away, but not behind the lock screen.
+    void SetSeen(bool seen) override {
+        if (!seen) {
+            pausing_ = pausing_ || monitor_.On();
+            monitor_.Set(false);
+        } else if (std::exchange(pausing_, false)) {
+            monitor_.Set(true);
+        }
+    }
 
     std::unique_ptr<View> CreateView() override {
         auto root = std::make_unique<Column>();
@@ -467,6 +479,7 @@ private:
     const std::shared_ptr<audio::Recorders> recorders_;
     audio::InputVolume volume_;
     MicMonitor monitor_;
+    bool pausing_ = false;  // Listen is on, and waits for the screen to be unlocked
     const std::shared_ptr<int> alive_ = std::make_shared<int>();
 
     // While it can be seen.

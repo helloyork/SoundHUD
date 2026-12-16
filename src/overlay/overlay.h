@@ -50,6 +50,9 @@ public:
     // Shows it with this panel open and in front.
     void ShowPanel(const std::wstring& id, HWND front = nullptr);
     void Escape();
+    // Whether anybody can see the screen (core/session_screen.h). When nobody can, the overlay is put away at once and the
+    // panels hear of it. It does not come back by itself: the user asks for it again.
+    void SetSeen(bool seen);
 
     bool Shown() const { return desk_.Shown(); }
     HWND Window() const { return window_.Handle(); }

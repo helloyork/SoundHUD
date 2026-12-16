@@ -8,3 +8,6 @@ target_link_libraries(mixbar_core PUBLIC shell32 ole32 oleaut32 user32 advapi32 
 # What graphics hardware there is: DXGI's list of adapters.
 target_sources(mixbar_core PRIVATE gpu.cpp)
 target_link_libraries(mixbar_core PRIVATE dxgi)
+# Whether the screen is locked.
+target_sources(mixbar_core PRIVATE session_screen.cpp)
+target_link_libraries(mixbar_core PRIVATE wtsapi32)

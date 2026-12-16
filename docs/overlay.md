@@ -25,7 +25,7 @@ The rail on the left opens and closes panels; the first time the overlay opens, 
 | Rules | What Mixbar does by itself, such as keeping an output device below a volume; see [Rules](#rules) |
 | Settings | The gear at the bottom of the rail. Overlay background: Dim or Blur; blur keeps the GPU busy while the overlay is shown, and without a discrete GPU you are asked first. Replay buffer length: 15 seconds to 2 minutes, at once while it records. Push to talk: the key that opens the microphone, or None. Language / 语言: Auto (the Windows display language), English or 中文, at once |
 
-Sound history, Live sources and Replay buffer listen only while their panel is open, and use no processor time once it is closed. The Microphone panel uses the microphone only while it can be seen and the microphone is not muted, and for Listen until the panel is closed; Windows shows its sign in the notification area meanwhile.
+Sound history, Live sources and Replay buffer listen only while their panel is open, and use no processor time once it is closed. The Microphone panel uses the microphone only while it can be seen and the microphone is not muted, and for Listen until the panel is closed; locking the screen closes the overlay, and Listen waits until you sign in again. A voice memo goes on behind the lock screen. Windows shows its sign in the notification area meanwhile.
 
 **Test** records 5 seconds and plays them back at once, then says Level good, Too quiet, Too loud or Background noise; the tip has the numbers. Nothing is kept. **Listen** begins quietly and comes up, and turns itself down when the microphone hears its own sound from loudspeakers, before it howls.
 
@@ -62,7 +62,7 @@ Four widgets show a sound. What they show is never kept, and they fade out in si
 - **Oscilloscope**: the last 10 to 50 milliseconds as one curve, which stands still while the sound is steady. Duration sets how much.
 - **Level meter**: how loud the left channel (above) and the right one are, in dB below full scale; the mark is the peak of the last moments. Make it higher than it is wide and it stands, with the left channel at the left. The scale appears when there is room for it.
 
-The Source of each is System audio, one app, or the default microphone. With the microphone as the source, Windows shows that Mixbar is using it for as long as the widget is on the screen, and the widget doesn't fade out; hidden, it doesn't listen. While the microphone is muted the widget shows silence. Color is the accent color or one of four others, and Gradient adds a second one: it goes up with the height, along a level meter, and round a ring.
+The Source of each is System audio, one app, or the default microphone. With the microphone as the source, Windows shows that Mixbar is using it for as long as the widget is on the screen, and the widget doesn't fade out; hidden, it doesn't listen, and neither does it while the screen is locked: no widget runs then, and they come back when you sign in again. While the microphone is muted the widget shows silence. Color is the accent color or one of four others, and Gradient adds a second one: it goes up with the height, along a level meter, and round a ring.
 
 **Countdown** shows how long the device stays muted, and how long it is to the end of the sleep timer. It is there while a timer runs; while the overlay is open it shows an example, so it can be moved. Make it larger to read it from further away.
 

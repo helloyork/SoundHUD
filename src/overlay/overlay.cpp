@@ -167,6 +167,14 @@ void Overlay::Hide() {
     });
 }
 
+void Overlay::SetSeen(bool seen) {
+    if (!seen) {
+        Hide();
+        PutAway();
+    }
+    for (const auto& panel : panels_.All()) panel->SetSeen(seen);
+}
+
 // The window goes, and with it everything that was drawn.
 void Overlay::PutAway() {
     WatchFront(false);
