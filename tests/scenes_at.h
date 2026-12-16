@@ -181,12 +181,16 @@ public:
             system->Pass(0.05);
             sessions->Pump();
         }
-        // The microphone is seen to in the background.
-        LookUntil([this] {
-            system->Pass(0.01);
+        // The microphone is seen to in the background, and a scene may wait some seconds of this clock for a device. How many
+        // looks there are in a second is up to the computer: so it is given up only after enough of them, however long they take.
+        int looks = 0;
+        const auto done = [&] {
+            system->Pass(++looks > 100 ? 0.1 : 0.01);
             sessions->Pump();
             return !scenes->OnItsWay() || silent;
-        });
+        };
+        while (!LookUntil(done) && looks < 250) {
+        }
         HandlePosted();
         system->Pump();
         sessions->Pump();
