@@ -98,7 +98,7 @@ function Click([int]$x, [int]$y) {
     foreach ($m in @(0x200, 0), @(0x201, 1), @(0x202, 0)) { $null = [Desk]::PostMessageW($h, $m[0], [IntPtr]$m[1], $at) }
     Start-Sleep -Milliseconds 500
 }
-# The panel stands here, and its first two apps are so far down in it.
+# The panel stands here.
 $px = 100; $py = 40; $pw = 460; $ph = 360
 function Shot([string]$name, [string]$shows) {
     Start-Sleep -Milliseconds 500
@@ -107,9 +107,12 @@ function Shot([string]$name, [string]$shows) {
 }
 $outputs = Get-Outputs
 function Place-Of([string]$id) { for ($i = 0; $i -lt $outputs.Count; ++$i) { if ($outputs[$i] -like "*$id*") { return $i } }; -1 }
-# The app in this row, and then the entry of its list for this device, or for the default.
-function Choose([int]$row, [string]$id) {
-    $y = $py + 40 + 38 * $row
+# The panel shows the two devices and the default one in their usual order, 56 apart, and an app level with the device it plays
+# on. The app on this device, and then the entry of its list for `id`, or for the default.
+$usual = (0..($outputs.Count - 1) | Where-Object { $outputs[$_] -match 'default for: .*multimedia' })[0]
+function Choose([string]$on, [string]$id) {
+    $above = @(@($usual, (Place-Of $First), (Place-Of $Second)) | Where-Object { $_ -lt (Place-Of $on) }).Count
+    $y = $py + 40 + 24 + 56 * $above - 17
     Click ($px + 90) ($y + 17)
     $entry = if ($id) { 1 + (Place-Of $id) } else { 0 }
     Click ($px + 90) ($y + 34 + 5 + 5 + 34 * $entry + 17)
@@ -155,14 +158,12 @@ try {
     Remove-Item "$Work\recorded.wav" -ErrorAction SilentlyContinue
     Shot '4-recorded' 'the same without record'
 
-    # Which of the two is the first goes by the order of the devices.
-    $row = if ((Place-Of $Second) -lt (Place-Of $First)) { 0 } else { 1 }
     Check 'music follows the default' ((Route-Of $music) -match 'default') (Route-Of $music)
-    Choose $row $First
+    Choose $Second $First
     Check 'a click gives music a device of its own' (Wait-For { (Route-Of $music) -like "*$First*" }) (Route-Of $music)
     Check 'and game none' ((Route-Of $game) -match 'default') (Route-Of $game)
     Shot '5-own' 'the sign of the device at the right end of music'
-    Choose $row ''
+    Choose $Second ''
     Check 'and the first entry takes it away' (Wait-For { (Route-Of $music) -match 'default' }) (Route-Of $music)
 
     End-Mine $music
