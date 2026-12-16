@@ -102,6 +102,21 @@ void WriteText(const std::wstring& path, const char* text) {
 
 }  // namespace
 
+TEST(JsonInOneLineIsTheSame) {
+    const auto v = json::Parse(R"({ "a": [1, 2.5, []], "b": { "c": "two\nlines", "d": {} }, "e": null })");
+    CHECK(v && json::DumpLine(*v) == R"({"a":[1,2.5,[]],"b":{"c":"two\nlines","d":{}},"e":null})");
+    CHECK(json::Dump(*json::Parse(json::DumpLine(*v))) == json::Dump(*v));
+}
+
+TEST(JsonOfStrangersHasLimits) {
+    const json::Limits few{.depth = 2, .values = 4};
+    json::Failure why;
+    CHECK(json::Parse(R"({ "a": { "b": 1 }, "c": 2 })", &why, few));
+    CHECK(json::Parse("[1, 2, 3, 4]", &why, few) && !json::Parse("[1, 2, 3, 4, 5]", &why, few));
+    CHECK(why.why == L"too many values");
+    CHECK(json::Parse("[[1]]", nullptr, few) && !json::Parse("[[[1]]]", &why, few) && why.why.find(L"deep") != std::wstring::npos);
+}
+
 TEST(StoreKeepsWhatWasSaved) {
     const std::wstring path = TempFile(L"store.json");
     Store a;

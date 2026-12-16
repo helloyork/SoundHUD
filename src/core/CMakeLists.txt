@@ -1,6 +1,6 @@
 # Files, logging, JSON, getting back to the UI thread, what Start knows about a program, and the task that starts
 # Mixbar at sign-in.
-add_library(mixbar_core STATIC as_user.cpp json.cpp log.cpp logon_task.cpp measure.cpp reach.cpp start.cpp store.cpp ui_thread.cpp)
+add_library(mixbar_core STATIC as_user.cpp clipboard.cpp json.cpp log.cpp logon_task.cpp measure.cpp reach.cpp start.cpp store.cpp ui_thread.cpp utf8.cpp)
 # Everything the user reads, in English and Chinese, and which of the two it is said in.
 target_sources(mixbar_core PRIVATE language.cpp tr.cpp strings.inc)
 target_include_directories(mixbar_core PUBLIC ${PROJECT_SOURCE_DIR}/src ${PROJECT_BINARY_DIR}/include)

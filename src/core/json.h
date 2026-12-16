@@ -74,10 +74,18 @@ struct Failure {
     Value before;
 };
 
+// What a text may have at most. A style that a stranger made needs far less than a file of ours.
+struct Limits {
+    int depth = 64;         // how many objects and lists may be inside each other
+    size_t values = ~size_t{0};  // members and items, all together
+};
+
 // Reads UTF-8, with or without a byte order mark.
-std::optional<Value> Parse(std::string_view utf8, Failure* failure = nullptr);
+std::optional<Value> Parse(std::string_view utf8, Failure* failure = nullptr, Limits limits = {});
 
 // UTF-8, indented by two spaces, ending in a newline.
 std::string Dump(const Value& v);
+// The same in one line, with neither spaces nor a newline.
+std::string DumpLine(const Value& v);
 
 }  // namespace mixbar::json

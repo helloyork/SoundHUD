@@ -57,6 +57,9 @@ bool MayChangeProgram(const std::wstring& name, bool limited);
 bool KnowsPlayer(const std::wstring& id);
 // Whether it may be told something.
 bool MayCommandPlayer(const std::wstring& id);
+// Whether the clipboard may be read and written: what is put there takes the place of what somebody has copied, and the
+// history of the clipboard keeps it.
+bool MayUseClipboard();
 // Whether the settings that Windows has for the notifications of apps may be changed.
 bool MayChangeNotifications();
 

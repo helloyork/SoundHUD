@@ -1,37 +1,19 @@
 #include "core/json.h"
 
-#include <windows.h>
-
 #include <algorithm>
 #include <charconv>
 #include <cmath>
 #include <limits>
 
+#include "core/utf8.h"
+
 namespace mixbar::json {
 
 namespace {
 
-constexpr int kMaxDepth = 64;
-
-std::wstring Widen(std::string_view s) {
-    if (s.empty()) return {};
-    const int n = MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, s.data(), static_cast<int>(s.size()), nullptr, 0);
-    std::wstring w(n, L'\0');
-    if (n) MultiByteToWideChar(CP_UTF8, 0, s.data(), static_cast<int>(s.size()), w.data(), n);
-    return w;
-}
-
-std::string Narrow(std::wstring_view w) {
-    if (w.empty()) return {};
-    const int n = WideCharToMultiByte(CP_UTF8, 0, w.data(), static_cast<int>(w.size()), nullptr, 0, nullptr, nullptr);
-    std::string s(n, '\0');
-    WideCharToMultiByte(CP_UTF8, 0, w.data(), static_cast<int>(w.size()), s.data(), n, nullptr, nullptr);
-    return s;
-}
-
 class Reader {
 public:
-    explicit Reader(std::string_view text) : s_(text) {}
+    Reader(std::string_view text, const Limits& limits) : s_(text), limits_(limits) {}
 
     std::optional<Value> Document(Failure* failure) {
         Value v;
@@ -70,8 +52,10 @@ private:
         return true;
     }
 
+    // `depth` is how many objects and lists it is in.
     bool Any(Value* out, int depth) {
-        if (depth > kMaxDepth) return Fail(L"nested too deeply");
+        if (depth > limits_.depth) return Fail(L"nested too deeply");
+        if (depth > 0 && ++values_ > limits_.values) return Fail(L"too many values");
         Space();
         switch (Peek()) {
         case '{': return ReadObject(out, depth);
@@ -147,9 +131,9 @@ private:
         size_t run = at_;
         const auto flush = [&] {
             if (at_ == run) return true;
-            const std::wstring w = Widen(s_.substr(run, at_ - run));
-            if (w.empty()) return Fail(L"not valid UTF-8");
-            *out += w;
+            const std::optional<std::wstring> w = FromUtf8(s_.substr(run, at_ - run));
+            if (!w) return Fail(L"not valid UTF-8");
+            *out += *w;
             return true;
         };
         while (at_ < s_.size()) {
@@ -216,14 +200,15 @@ private:
         return true;
     }
 
-    std::string_view s_;
-    size_t at_ = 0;
+    const std::string_view s_;
+    const Limits limits_;
+    size_t at_ = 0, values_ = 0;
     std::wstring why_;
 };
 
 void Quote(std::string* out, const std::wstring& s) {
     *out += '"';
-    for (const char c : Narrow(s)) {
+    for (const char c : ToUtf8(s)) {
         switch (c) {
         case '"': *out += "\\\""; break;
         case '\\': *out += "\\\\"; break;
@@ -244,8 +229,10 @@ void Quote(std::string* out, const std::wstring& s) {
     *out += '"';
 }
 
-void Write(std::string* out, const Value& v, int depth) {
+// `spread`: over lines, indented.
+void Write(std::string* out, const Value& v, bool spread, int depth = 0) {
     const auto line = [&](int d) {
+        if (!spread) return;
         *out += '\n';
         out->append(static_cast<size_t>(d) * 2, ' ');
     };
@@ -266,7 +253,7 @@ void Write(std::string* out, const Value& v, int depth) {
         for (size_t i = 0; i < v.Items().size(); ++i) {
             if (i) *out += ',';
             line(depth + 1);
-            Write(out, v.Items()[i], depth + 1);
+            Write(out, v.Items()[i], spread, depth + 1);
         }
         if (!v.Items().empty()) line(depth);
         *out += ']';
@@ -277,8 +264,8 @@ void Write(std::string* out, const Value& v, int depth) {
             if (i) *out += ',';
             line(depth + 1);
             Quote(out, v.Members()[i].first);
-            *out += ": ";
-            Write(out, v.Members()[i].second, depth + 1);
+            *out += spread ? ": " : ":";
+            Write(out, v.Members()[i].second, spread, depth + 1);
         }
         if (!v.Members().empty()) line(depth);
         *out += '}';
@@ -330,15 +317,21 @@ void Value::Remove(std::wstring_view key) {
     std::erase_if(members_, [&](const Member& m) { return m.first == key; });
 }
 
-std::optional<Value> Parse(std::string_view utf8, Failure* failure) {
+std::optional<Value> Parse(std::string_view utf8, Failure* failure, Limits limits) {
     if (utf8.substr(0, 3) == "\xEF\xBB\xBF") utf8.remove_prefix(3);
-    return Reader(utf8).Document(failure);
+    return Reader(utf8, limits).Document(failure);
 }
 
 std::string Dump(const Value& v) {
     std::string out;
-    Write(&out, v, 0);
+    Write(&out, v, true);
     out += '\n';
+    return out;
+}
+
+std::string DumpLine(const Value& v) {
+    std::string out;
+    Write(&out, v, false);
     return out;
 }
 

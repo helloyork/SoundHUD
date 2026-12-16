@@ -77,6 +77,11 @@ bool MayChangeProgram(const std::wstring& name, bool limited) {
 bool KnowsPlayer(const std::wstring& id) { return g_reach == Reach::Everything || id.starts_with(kTestPlayers); }
 bool MayCommandPlayer(const std::wstring& id) { return KnowsPlayer(id) || Refuse(L"what " + id + L" plays"); }
 
+bool MayUseClipboard() {
+    if (g_reach == Reach::Everything) return true;
+    Log(L"refused to use the clipboard: this Mixbar runs for a check");
+    return false;
+}
 bool MayChangeNotifications() { return g_reach == Reach::Everything || Refuse(L"the sounds of notifications"); }
 
 }  // namespace mixbar
