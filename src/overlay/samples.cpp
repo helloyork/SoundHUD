@@ -34,7 +34,8 @@ public:
                            .glyph = 0xE713,  // Settings
                            .intent = Intent::Control,
                            .size = {340, 220},
-                           .least = {260, 220}}) {}
+                           .least = {260, 220},
+                          .onRail = true}) {}
 
     std::unique_ptr<View> CreateView() override {
         auto content = std::make_unique<Column>(14.0f);
@@ -122,7 +123,8 @@ public:
                            .intent = Intent::Diagnose,
                            .size = {360, 320},
                            .least = {260, 140},
-                           .refresh = 0.1f}) {}
+                           .refresh = 0.1f,
+                          .onRail = true}) {}
 
     std::unique_ptr<View> CreateView() override {
         auto list = std::make_unique<List>();
@@ -200,7 +202,8 @@ public:
                            .glyph = 0xE7C8,  // Record
                            .intent = Intent::Capture,
                            .size = {300, 150},
-                           .least = {220, 130}}) {}
+                           .least = {220, 130},
+                          .onRail = true}) {}
 
     void Start() override {
         // The thread only says that there is news. It can still be on its way to the UI thread when the panel is

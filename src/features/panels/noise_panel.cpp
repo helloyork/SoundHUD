@@ -71,7 +71,8 @@ public:
                            .glyph = kLoud,
                            .intent = Intent::Diagnose,
                            .size = {380, 285},
-                           .least = {260, 141}}),
+                           .least = {260, 141},
+                           .onRail = true}),
           listening_(std::move(listening)) {}
 
     void Start() override {

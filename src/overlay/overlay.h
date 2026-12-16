@@ -82,6 +82,7 @@ private:
     void PutAway();
     void MonitorsChanged();
     void LogRail();
+    void LogList();
     // Another window has come to the front.
     void WatchFront(bool on);
     void FrontChanged(HWND front);

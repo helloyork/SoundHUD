@@ -169,7 +169,8 @@ public:
                            .intent = Intent::Control,
                            .size = {380, 199},
                            .least = {216, 199},
-                           .openAtFirst = true}),
+                           .openAtFirst = true,
+                           .onRail = true}),
           players_(std::move(players)),
           clock_(std::move(clock)) {}
 

@@ -171,10 +171,7 @@ void Desk::Show(const Screen& screen, POINT origin) {
     if (guests_) guests_->Come(scene_, screen, origin);
     if (!items_.empty()) {
         railLayer_ = &scene_.AddLayer();
-        rail_ = &railLayer_->SetRoot<Rail>(panels_);
-        railLayer_->SetOutset(rail_->GetShadow().Extent());
-        rail_->onClick = [this](Panel& panel) { Toggle(panel); };
-        for (const auto& item : items_) rail_->SetOpen(*item->panel, item->open);
+        BuildRail();
         FadeIn(*railLayer_, seen);
     }
     for (Item* item : order_) {
@@ -188,6 +185,7 @@ void Desk::MoveTo(const Screen& screen, POINT origin) {
     if (!shown_) return;
     KeepRemoved keep;
     BreakOff();
+    scene_.ClosePopup();
     std::vector<std::pair<Item*, bool>> before;
     for (Item* item : order_) before.push_back({item, item->collapsed});
     Load(screen);
@@ -204,12 +202,7 @@ void Desk::MoveTo(const Screen& screen, POINT origin) {
 void Desk::Arrange() {
     const ui::Size screen = screen_.InDips();
     dim_->SetBounds({0, 0, screen.w, screen.h});
-    if (railLayer_) {
-        const float room = screen.h - 2 * kMargin;
-        rail_->FitIn(room);
-        const float height = std::min(railLayer_->Measure({kRailWidth, ui::kUnbounded}).h, room);
-        railLayer_->SetBounds({kMargin, (screen.h - height) / 2, kRailWidth, height});
-    }
+    if (rail_) FillRail(0);
     for (Item* item : order_) item->frame->GlideTo(BoundsOf(*item), 0);
 }
 
@@ -219,11 +212,7 @@ void Desk::Retell() {
     scene_.ClosePopup();
     scene_.HideTip();
     if (guests_) guests_->Dismiss();
-    if (railLayer_) {
-        rail_ = &railLayer_->SetRoot<Rail>(panels_);
-        rail_->onClick = [this](Panel& panel) { Toggle(panel); };
-        for (const auto& item : items_) rail_->SetOpen(*item->panel, item->open);
-    }
+    if (railLayer_) BuildRail();
     for (Item* item : order_) {
         if (!item->frame) continue;
         const bool viewed = item->viewed;
@@ -234,10 +223,117 @@ void Desk::Retell() {
     Arrange();
 }
 
-std::vector<std::pair<std::wstring, Point>> Desk::RailPlaces() {
-    if (!rail_) return {};
+// ---- the rail, and the list of all panels
+
+std::vector<Panel*> Desk::ByIntent() const {
+    std::vector<Panel*> sorted;
+    for (const auto& panel : panels_.All()) sorted.push_back(panel.get());
+    std::stable_sort(sorted.begin(), sorted.end(), [](const Panel* a, const Panel* b) { return a->Info().intent < b->Info().intent; });
+    return sorted;
+}
+
+std::vector<std::wstring> Desk::RailIds() const {
+    if (auto ids = LoadRail(state_.Section(L"overlay"))) return *ids;
+    std::vector<std::wstring> ids;
+    for (const Panel* panel : ByIntent())
+        if (panel->Info().onRail) ids.push_back(panel->Info().id);
+    return ids;
+}
+
+bool Desk::CanBeOnRail(const std::wstring& id) const { return id != kSettingsPanel && panels_.Find(id); }
+
+void Desk::SaveRail(const std::vector<std::wstring>& ids) {
+    overlay::SaveRail(state_.Section(L"overlay"), ids);
+    state_.SaveSoon();
+}
+
+float Desk::RailRoom() const { return screen_.InDips().h - 2 * kMargin; }
+
+void Desk::BuildRail() {
+    rail_ = &railLayer_->SetRoot<Rail>(panels_.Find(kSettingsPanel));
+    railLayer_->SetOutset(rail_->GetShadow().Extent());
+    rail_->onClick = [this](Panel& panel) { Toggle(panel); };
+    rail_->onAll = [this](ui::View& all) { OpenList(all); };
+    rail_->onMoved = [this](int from, int to) {
+        SaveRail(Reordered(RailIds(), [this](const std::wstring& id) { return CanBeOnRail(id); }, from, to));
+        ui::Call(onRailChanged);
+    };
+}
+
+// What the user has on it, as far as this screen has room.
+void Desk::FillRail(float seconds) {
+    std::vector<Panel*> panels;
+    for (const std::wstring& id : RailIds())
+        if (CanBeOnRail(id)) panels.push_back(panels_.Find(id));
+    const RailPlan plan = PlanRail(static_cast<int>(panels.size()), rail_->Fixed(), RailRoom(), screen_.Scale());
+    rail_->Set(panels, plan, {kMargin, (screen_.InDips().h - plan.height) / 2, kRailWidth, plan.height}, seconds);
+    for (const auto& item : items_) rail_->SetOpen(*item->panel, item->open);
+}
+
+void Desk::ShowOpen(const Panel& panel, bool open) {
+    if (rail_) rail_->SetOpen(panel, open);
+    if (list_) list_->Set(Lines());
+}
+
+// Every panel but the settings, and what there is to say of it.
+std::vector<AllPanels::Line> Desk::Lines() const {
+    const std::vector<std::wstring> ids = RailIds();
+    int chosen = 0;
+    for (const std::wstring& id : ids) chosen += CanBeOnRail(id);
+    constexpr int kAny = 1000;
+    const int room = PlanRail(kAny, rail_->Fixed(), RailRoom(), screen_.Scale()).panels;
+    std::vector<AllPanels::Line> lines;
+    for (Panel* panel : ByIntent()) {
+        const std::wstring& id = panel->Info().id;
+        if (!CanBeOnRail(id)) continue;
+        int before = 0;
+        const auto at = std::find(ids.begin(), ids.end(), id);
+        for (auto other = ids.begin(); other != at; ++other) before += CanBeOnRail(*other);
+        using Star = AllPanels::Star;
+        const Star star = at != ids.end() ? (before < room ? Star::On : Star::NoRoom) : chosen < room ? Star::Off : Star::Full;
+        lines.push_back({panel, IsOpen(*panel), star});
+    }
+    return lines;
+}
+
+void Desk::OpenList(ui::View& all) {
+    const std::vector<AllPanels::Line> lines = Lines();
+    if (lines.empty()) return;
+    auto content = std::make_unique<AllPanels>(lines);
+    AllPanels* list = content.get();
+    list->onClick = [this](Panel& panel) {
+        scene_.ClosePopup();
+        Toggle(panel);
+    };
+    list->onStar = [this](Panel& panel, bool on) {
+        const std::wstring& id = panel.Info().id;
+        SaveRail(on ? With(RailIds(), id, listedFrom_) : Without(RailIds(), id));
+        FillRail(theme::Seconds(theme::kMove));
+        if (list_) list_->Set(Lines());
+        ui::Call(onRailChanged);
+    };
+    // Still held, the button can be dragged into the list and let go of there.
+    scene_.ReleasePointer(all);
+    // Level with the button, and clear of the rail that it is on.
+    const Rect at = all.WindowBounds();
+    scene_.OpenPopup(std::move(content), {kMargin, at.y, kRailWidth, at.h}, theme::kPopupShadow,
+                     [this] {
+                         list_ = nullptr;
+                         if (rail_) rail_->SetListOpen(false);
+                     },
+                     ui::Scene::Opens::Beside);
+    list_ = list;
+    listedFrom_ = RailIds();
+    rail_->SetListOpen(true);
+    ui::Call(onListed);
+}
+
+std::vector<std::pair<std::wstring, Point>> Desk::RailPlaces() { return rail_ ? rail_->Places() : std::vector<std::pair<std::wstring, Point>>{}; }
+
+std::vector<AllPanels::Place> Desk::ListPlaces() {
+    if (!list_) return {};
     scene_.Layout();
-    return rail_->Places();
+    return list_->Places();
 }
 
 void Desk::SetVeil(float opacity) {
@@ -358,7 +454,7 @@ void Desk::Open(Panel& panel) {
         item.layer->SetScaleOrigin({item.layer->Bounds().w / 2, item.layer->Bounds().h / 2});
         item.layer->ScaleTo(0.97f, 0);
         item.layer->ScaleTo(1, theme::Seconds(theme::kOpen));
-        rail_->SetOpen(panel, true);
+        ShowOpen(panel, true);
     }
     if (!fresh) {
         Raise(item);
@@ -385,7 +481,7 @@ void Desk::Close(Panel& panel) {
             for (const auto& l : scene.Layers())
                 if (l->Id() == id) return scene.RemoveLayer(*l);
         });
-        rail_->SetOpen(panel, false);
+        ShowOpen(panel, false);
     }
     item.open = false;
     Log(L"panel %ls stops", panel.Info().id.c_str());
@@ -409,6 +505,7 @@ bool Desk::Escape() {
         scene_.ClosePopup();
         return true;
     }
+    if (rail_ && rail_->BreakOff()) return true;
     if (dragger_.Busy()) {
         BreakOff();
         return true;
@@ -437,8 +534,9 @@ void Desk::Drop(Item& item) {
     Save();
 }
 
-// Back to where it was taken.
+// Back to where it was taken: a panel, or a button of the rail.
 void Desk::BreakOff() {
+    if (rail_) rail_->BreakOff();
     const auto held = std::find_if(order_.begin(), order_.end(), [this](const Item* item) { return dragger_.Holds(item->layer); });
     if (held == order_.end()) return;
     (*held)->frame->GlideTo(dragger_.BreakOff().to, theme::Seconds(theme::kMove));

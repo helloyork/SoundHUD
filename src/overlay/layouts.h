@@ -5,7 +5,8 @@
 //     { "width": 2560, "height": 1440, "dpi": 120,
 //       "panels": [ { "id": "volume", "x": 95, "y": 15, "w": 450, "h": 500, "collapsed": false }, ... ] },
 //     ...
-//   ]
+//   ],
+//   "rail": ["volume", "output", "who"]
 //
 // Which panels are open is one answer for all screens: an open panel is a feature that runs. Where they are is
 // kept for each kind of screen, by its size and scaling, so a laptop that goes to its dock and back
@@ -16,6 +17,9 @@
 // Panels are listed from back to front, in pixels of that screen from its top left, unfolded even when they are
 // folded up. Closed ones are kept too, so that they open where they were, and so are those of panels this
 // Mixbar does not have.
+//
+// What is on the rail is one answer for all screens too, from the top. None of it there is not the same as no list: that is
+// a user who has changed nothing, and has what Mixbar puts there.
 #pragma once
 
 #include <optional>
@@ -52,5 +56,9 @@ void SaveOpen(json::Value& overlay, const std::vector<std::wstring>& open);
 std::vector<Placed> LoadPlaces(const json::Value& overlay, const Screen& screen);
 // Writes these, and leaves what is there of other panels behind them.
 void SavePlaces(json::Value& overlay, const Screen& screen, const std::vector<Placed>& places);
+
+// The panels on the rail, each id once, also those this Mixbar does not know; none when the user has not changed them.
+std::optional<std::vector<std::wstring>> LoadRail(const json::Value& overlay);
+void SaveRail(json::Value& overlay, const std::vector<std::wstring>& panels);
 
 }  // namespace mixbar::overlay

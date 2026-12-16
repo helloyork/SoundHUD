@@ -73,7 +73,7 @@ class SettingsPanel : public Panel {
 public:
     SettingsPanel(Services& services, overlay::BackgroundChoice& background, std::shared_ptr<Replay> replay,
                   std::shared_ptr<Microphone> microphone, SettingsOutside outside)
-        : Panel(services, {.id = L"settings",
+        : Panel(services, {.id = kSettingsPanel,
                            .title = Str::Settings,
                            .glyph = kGear,
                            .intent = Intent::Settings,

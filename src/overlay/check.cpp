@@ -117,36 +117,69 @@ bool RenderEmpty(const Screen& screen, const std::wstring& path) {
     return Save(m, screen, path);
 }
 
-// The rail with twelve panels, three of them open. Nothing but their names and icons is of any use here, so words of about
-// the right length do for those that are not in this directory.
-bool RenderRail(const Screen& screen, const std::wstring& path) {
+// The panels of Mixbar itself, which are not in this directory: nothing but their names and icons is of any use here.
+void RegisterNames(Services& services, Panels& panels) {
     class Named : public Panel {
     public:
         using Panel::Panel;
         std::unique_ptr<ui::View> CreateView() override { return std::make_unique<ui::View>(); }
         void DestroyView() override {}
     };
-    struct Button {
-        Intent intent;
-        Str title;
-        std::optional<Str> word;
-        wchar_t glyph;
+    const auto add = [&](const wchar_t* id, Intent intent, Str title, std::optional<Str> word, wchar_t glyph, bool onRail) {
+        panels.Add(std::make_unique<Named>(services, PanelInfo{.id = id, .title = title, .railName = word, .glyph = glyph, .intent = intent,
+                                                               .size = {240, 140}, .least = {200, 140}, .onRail = onRail}));
     };
-    static constexpr Button kButtons[] = {
-        {Intent::Control, Str::AppVolume, Str::RailAppVolume, 0xE9E9},    {Intent::Control, Str::OutputDevices, Str::RailOutputDevices, 0xE7F5},
-        {Intent::Control, Str::Media, {}, 0xE8D6},                        {Intent::Control, Str::Solo, {}, 0xE720},
-        {Intent::Control, Str::Overlay, {}, 0xE916},                      {Intent::Control, Str::Wheel, {}, 0xE8A9},
-        {Intent::Diagnose, Str::SoundHistory, Str::RailSoundHistory, 0xE81C}, {Intent::Diagnose, Str::LiveSources, Str::RailLiveSources, 0xE9D9},
-        {Intent::Capture, Str::ReplayBuffer, Str::RailReplayBuffer, 0xE7C8}, {Intent::Watch, Str::Widgets, {}, 0xE718},
-        {Intent::Settings, Str::Waveform, {}, 0xE9D5},                    {Intent::Settings, Str::Settings, {}, 0xE713}};
-    Model m(screen, [](Services& services, Panels& panels) {
-        int nth = 0;
-        for (const Button& b : kButtons)
-            panels.Add(std::make_unique<Named>(services, PanelInfo{.id = std::to_wstring(++nth), .title = b.title, .railName = b.word, .glyph = b.glyph, .intent = b.intent, .size = {200, 140}, .least = {200, 140}}));
-    });
-    for (const size_t open : {0, 4, 6}) m.desk->Open(*m.panels.All()[open]);
-    m.Wait(0.5);
-    return Save(m, screen, path);
+    add(L"volume", Intent::Control, Str::AppVolume, Str::RailAppVolume, 0xE9E9, true);
+    add(L"output", Intent::Control, Str::OutputDevices, Str::RailOutputDevices, 0xE7F5, true);
+    add(L"media", Intent::Control, Str::Media, {}, 0xE8D6, true);
+    add(L"mic", Intent::Control, Str::Microphone, Str::RailMicrophone, 0xE720, true);
+    add(L"timers", Intent::Control, Str::Timers, {}, 0xE916, false);
+    add(L"scenes", Intent::Control, Str::Scenes, {}, 0xE81E, false);
+    add(L"who", Intent::Diagnose, Str::SoundHistory, Str::RailSoundHistory, 0xE81C, true);
+    add(L"noise", Intent::Diagnose, Str::LiveSources, Str::RailLiveSources, 0xE995, true);
+    add(L"paths", Intent::Diagnose, Str::AudioPaths, Str::RailAudioPaths, 0xF003, false);
+    add(L"replay", Intent::Capture, Str::ReplayBuffer, Str::RailReplayBuffer, 0xE7C8, true);
+    add(L"record", Intent::Capture, Str::AppRecorder, Str::RailAppRecorder, 0xE93E, false);
+    add(L"widgets", Intent::Watch, Str::Widgets, {}, 0xE718, true);
+    add(L"rules", Intent::Settings, Str::Rules, {}, 0xE945, false);
+    add(kSettingsPanel, Intent::Settings, Str::Settings, {}, 0xE713, false);
+}
+
+// The rail as it is at first, with two panels open; the list that All opens; both with every panel chosen, as far as there
+// is room, and the pointer on a star; and a button on its way to another place.
+bool RenderRail(const Screen& screen, const std::wstring& folder, const std::wstring& name) {
+    const auto place = [](Desk& desk, const wchar_t* id) {
+        for (const auto& [button, at] : desk.RailPlaces())
+            if (button == id) return at;
+        return Point{};
+    };
+    bool ok = true;
+    for (const bool full : {false, true}) {
+        Model m(screen, RegisterNames);
+        if (full) {
+            std::vector<std::wstring> all;
+            for (const auto& panel : m.panels.All()) all.push_back(panel->Info().id);
+            SaveRail(m.state.Section(L"overlay"), all);
+            m.desk->MoveTo(screen);
+        }
+        for (const wchar_t* open : {L"volume", L"replay"}) m.desk->Open(*m.panels.Find(open));
+        m.Wait(0.5);
+        ok = Save(m, screen, folder + (full ? L"overlay-rail-full-" : L"overlay-rail-") + name) && ok;
+        m.Press(place(*m.desk, L"all"));
+        m.scene.PointerUp(place(*m.desk, L"all"));
+        m.Wait(0.5);
+        if (const auto lines = m.desk->ListPlaces(); !lines.empty()) m.scene.PointerMove(full ? lines.back().star : lines[4].star);
+        m.Wait(1);
+        ok = Save(m, screen, folder + (full ? L"overlay-list-full-" : L"overlay-list-") + name) && ok;
+        if (full) continue;
+        m.desk->Escape();
+        m.Wait(0.5);
+        const Point from = place(*m.desk, L"mic"), to = place(*m.desk, L"output");
+        m.Press(from);
+        m.Move(from, {from.x + 6, to.y + (from.y - to.y) * 0.1f});
+        ok = Save(m, screen, folder + L"overlay-rail-drag-" + name) && ok;
+    }
+    return ok;
 }
 
 // ---- costs
@@ -213,7 +246,7 @@ bool RenderOverlay(const std::wstring& folder, const std::vector<Screen>& screen
         const std::wstring name = Fmt(L"%dx%d@%d.png", s.width, s.height, s.dpi);
         ok = RenderPanels(s, full + (L"\\overlay-" + name)) && ok;
         ok = RenderEmpty(s, full + (L"\\overlay-empty-" + name)) && ok;
-        ok = RenderRail(s, full + (L"\\overlay-rail-" + name)) && ok;
+        ok = RenderRail(s, full + std::wstring(L"\\"), name) && ok;
     }
     return ok;
 }

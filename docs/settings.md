@@ -85,7 +85,7 @@ It is the same as the text of Copy style without `mixbar-widget:` in front. `loo
 
 In the same folder:
 
-- `state.json`: the layout of the overlay, the widgets, the timers, the volumes of the apps that are kept and which apps have been heard, the scene that is on, where the last recording of an app was saved, and what the scene, Solo, A/B, the timers, a muted microphone and push to talk have to put back.
+- `state.json`: the layout of the overlay, what is on its rail, the widgets, the timers, the volumes of the apps that are kept and which apps have been heard, the scene that is on, where the last recording of an app was saved, and what the scene, Solo, A/B, the timers, a muted microphone and push to talk have to put back.
 - `mixbar.log`: the log, in English, started anew at the next start once it is over 1 MB.
 
 Delete the whole folder after exiting Mixbar to start from scratch. Saved replays, recordings and voice memos are in `replay.folder` and stay where they are.

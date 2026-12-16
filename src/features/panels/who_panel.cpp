@@ -335,7 +335,8 @@ public:
                            .glyph = kHistory,
                            .intent = Intent::Diagnose,
                            .size = {560, 317},
-                           .least = {340, 173}}),
+                           .least = {340, 173},
+                           .onRail = true}),
           listening_(std::move(listening)) {}
 
     void Start() override {

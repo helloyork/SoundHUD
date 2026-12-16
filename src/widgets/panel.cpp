@@ -91,7 +91,8 @@ public:
                            .glyph = kPin,
                            .intent = Intent::Watch,
                            .size = {340, 231},
-                           .least = {180, 139}}),
+                           .least = {180, 139},
+                           .onRail = true}),
           host_(host) {}
 
     std::unique_ptr<View> CreateView() override {

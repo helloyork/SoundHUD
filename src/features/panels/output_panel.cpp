@@ -111,7 +111,8 @@ public:
                            .intent = Intent::Control,
                            .size = {344, 290},   // four devices, and the line below them
                            .least = {200, 234},  // one, the edge of the next, and the line in two parts
-                           .openAtFirst = true}),
+                           .openAtFirst = true,
+                           .onRail = true}),
           outputs_(std::move(outputs)),
           formats_(std::move(formats)) {}
 

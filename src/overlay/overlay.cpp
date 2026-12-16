@@ -87,6 +87,8 @@ Overlay::Overlay(Store& state, Panels& panels) : panels_(panels), desk_(window_.
     desk_.onClickAway = [this] {
         if (!JustShown()) Hide();  // or it is the second half of a double click on what brought it up
     };
+    desk_.onRailChanged = [this] { LogRail(); };
+    desk_.onListed = [this] { LogList(); };
     window_.onKey = [this](UINT vk) {
         if (vk == VK_ESCAPE) Escape();  // when the hook has not taken it
     };
@@ -141,14 +143,24 @@ void Overlay::Show(HWND front) {
     LogRail();
 }
 
-// Where the buttons of the rail are, in pixels from the top left of the overlay: "rail: volume 50,291; output 50,351".
-// The check scripts press them there (tools\rail.ps1), so that a panel more or less is none of their business.
+// Where the buttons of the rail are, in pixels from the top left of the overlay: "rail: volume 50,291; output 50,351; ...;
+// all 50,700; settings 50,760", each time one has another place. The check scripts press them there (tools\rail.ps1), so
+// that a panel more or less is none of their business.
 void Overlay::LogRail() {
     std::wstring places;
     for (const auto& [id, at] : desk_.RailPlaces())
         places += Fmt(L"%ls%ls %d,%d", places.empty() ? L"" : L"; ", id.c_str(), static_cast<int>(std::lround(at.x * place_.screen.Scale())),
                       static_cast<int>(std::lround(at.y * place_.screen.Scale())));
     Log(L"rail: %ls", places.c_str());
+}
+
+// The same for the list of all panels when it opens, with the x of the star at the end: "all panels: volume 190,240,322; ...".
+void Overlay::LogList() {
+    const auto px = [this](float dips) { return static_cast<int>(std::lround(dips * place_.screen.Scale())); };
+    std::wstring places;
+    for (const auto& [id, line, star] : desk_.ListPlaces())
+        places += Fmt(L"%ls%ls %d,%d,%d", places.empty() ? L"" : L"; ", id.c_str(), px(line.x), px(line.y), px(star.x));
+    Log(L"all panels: %ls", places.c_str());
 }
 
 void Overlay::Hide() {

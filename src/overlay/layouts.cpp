@@ -39,22 +39,32 @@ const json::Value* EntryFor(const json::Value& overlay, const Screen& screen) {
     return nullptr;
 }
 
-}  // namespace
-
-std::optional<std::vector<std::wstring>> LoadOpen(const json::Value& overlay) {
-    const json::Value& open = overlay[L"open"];
-    if (!open.IsArray()) return std::nullopt;
+std::optional<std::vector<std::wstring>> LoadIds(const json::Value& list) {
+    if (!list.IsArray()) return std::nullopt;
     std::vector<std::wstring> ids;
-    for (const json::Value& id : open.Items())
+    for (const json::Value& id : list.Items())
         if (!id.AsString().empty()) ids.push_back(id.AsString());
     return ids;
 }
 
-void SaveOpen(json::Value& overlay, const std::vector<std::wstring>& open) {
-    json::Value ids = json::Value::Array();
-    for (const std::wstring& id : open) ids.Append(id);
-    overlay.Set(L"open", std::move(ids));
+void SaveIds(json::Value& overlay, const wchar_t* name, const std::vector<std::wstring>& ids) {
+    json::Value list = json::Value::Array();
+    for (const std::wstring& id : ids) list.Append(id);
+    overlay.Set(name, std::move(list));
 }
+
+}  // namespace
+
+std::optional<std::vector<std::wstring>> LoadOpen(const json::Value& overlay) { return LoadIds(overlay[L"open"]); }
+void SaveOpen(json::Value& overlay, const std::vector<std::wstring>& open) { SaveIds(overlay, L"open", open); }
+
+std::optional<std::vector<std::wstring>> LoadRail(const json::Value& overlay) {
+    auto ids = LoadIds(overlay[L"rail"]);
+    if (!ids) return ids;
+    for (auto id = ids->begin(); id != ids->end();) id = std::find(ids->begin(), id, *id) != id ? ids->erase(id) : id + 1;
+    return ids;
+}
+void SaveRail(json::Value& overlay, const std::vector<std::wstring>& panels) { SaveIds(overlay, L"rail", panels); }
 
 std::vector<Placed> LoadPlaces(const json::Value& overlay, const Screen& screen) {
     if (const json::Value* entry = EntryFor(overlay, screen)) return PlacesOf(*entry);

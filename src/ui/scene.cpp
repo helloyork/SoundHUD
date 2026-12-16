@@ -10,6 +10,7 @@ namespace mixbar::ui {
 namespace {
 
 constexpr float kPopupGap = 5;      // between a popup and what it belongs to
+constexpr float kPopupGapBeside = 8;  // the same where it opens beside it
 constexpr float kPopupMargin = 8;   // between a popup and the window's edge
 constexpr float kSlack = 4;         // a hand that clicks moves this much without meaning it
 constexpr double kDoubleClick = 0.5;
@@ -179,7 +180,13 @@ void Scene::Cancel(Timer timer) {
 
 // ---- popups
 
-Rect PlacePopup(Size popup, const Rect& anchor, Size window) {
+Rect PlacePopup(Size popup, const Rect& anchor, Size window, Scene::Opens where) {
+    if (where == Scene::Opens::Beside) {
+        const Size most{std::max(0.0f, window.w - 2 * kPopupMargin), std::max(0.0f, window.h - 2 * kPopupMargin)};
+        const Rect r{0, 0, std::min(popup.w, most.w), std::min(popup.h, most.h)};
+        return r.Offset({std::max(kPopupMargin, std::min(anchor.Right() + kPopupGapBeside, window.w - kPopupMargin - r.w)),
+                         std::clamp(anchor.Bottom() - r.h, kPopupMargin, window.h - kPopupMargin - r.h)});
+    }
     const float below = window.h - kPopupMargin - (anchor.Bottom() + kPopupGap);
     const float above = anchor.y - kPopupGap - kPopupMargin;
     Rect r{anchor.x, 0, std::min(popup.w, std::max(0.0f, window.w - 2 * kPopupMargin)), popup.h};
@@ -195,15 +202,16 @@ Rect PlacePopup(Size popup, const Rect& anchor, Size window) {
 }
 
 Layer& Scene::OpenPopup(std::unique_ptr<View> content, const Rect& anchor, const Shadow& shadow,
-                        std::function<void()> onClosed) {
+                        std::function<void()> onClosed, Opens where) {
     ClosePopup();
     Layer& layer = AddLayer();
     layer.ReplaceRoot(std::move(content));
     layer.SetOutset(shadow.Extent());
-    const Rect r = PlacePopup(layer.Measure({kUnbounded, kUnbounded}), anchor, size_);
+    const Rect r = PlacePopup(layer.Measure({kUnbounded, kUnbounded}), anchor, size_, where);
     layer.SetBounds(r);
     // Grows out of what it belongs to.
-    layer.SetScaleOrigin({std::clamp(anchor.Center().x - r.x, 0.0f, r.w), r.y >= anchor.y ? 0 : r.h});
+    layer.SetScaleOrigin({std::clamp(anchor.Center().x - r.x, 0.0f, r.w),
+                          where == Opens::Beside ? std::clamp(anchor.Center().y - r.y, 0.0f, r.h) : r.y >= anchor.y ? 0 : r.h});
     layer.FadeTo(0, 0);
     layer.ScaleTo(0.96f, 0);
     layer.FadeTo(1, theme::Seconds(theme::kOpen));
@@ -311,9 +319,10 @@ void Scene::AimTip() {
 
 void Scene::ShowTip() {
     tipTimer_ = 0;
-    if (!tipped_ || captured_ || popup_) return;
+    if (!tipped_ || captured_ || (popup_ && tipped_->layer_ != popup_)) return;
     const Rect at = tipped_->WindowBounds();
     Layer& layer = AddLayer();
+    if (popup_) std::swap(layers_[layers_.size() - 2], layers_.back());  // it is about something in there
     tip_ = layer.Id();
     layer.SetTakesPointer(false);
     layer.SetOutset(theme::kPopupShadow.Extent());

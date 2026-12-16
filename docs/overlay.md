@@ -4,9 +4,19 @@
 
 Open the overlay with Win+Shift+X or a click on the tray icon, or with the Overlay sector, which can be put on [the wheel](wheel.md#sectors); press it again, press Esc or click an empty spot to put it away, and the focus goes back to the app it came from.
 
-The rail on the left opens and closes panels; the first time the overlay opens, the first three are open. Panels can be moved, resized and collapsed, and snap to the edges of the screen and to each other. Which panels are open, and where, is kept across restarts, separately for each size of screen. Buttons with only an icon, and the shorter names on the rail, show the whole name when the pointer rests on them.
+The rail on the left opens and closes panels; the first time the overlay opens, the first three are open. See [the rail](#the-rail) for what is on it. Panels can be moved, resized and collapsed, and snap to the edges of the screen and to each other. Which panels are open, and where, is kept across restarts, separately for each size of screen. Buttons with only an icon, and the shorter names on the rail, show the whole name when the pointer rests on them.
 
 **Putting the overlay away doesn't close the panels**: open panels keep working, after a restart too.
+
+## The rail
+
+The rail has the panels you want at hand, All, and the gear of the settings. At first these are App volume, Output devices, Media, Microphone, Sound history, Live sources, Replay buffer and Widgets.
+
+- **All** opens the list of every panel. Select a name to open or close that panel, whether it is on the rail or not.
+- The **star** beside a name says whether the panel is on the rail; select it to put the panel there or take it off. A panel that is open stays open when it leaves the rail.
+- **Drag** a button of the rail up or down to change the order. Esc puts it back.
+
+What is on the rail, and in which order, is the same on every screen and kept across restarts. On a low screen the last panels stay out of it, and their stars are dimmed; they are still in the list, and back on the rail of a higher screen. When the rail is full, the stars of the other panels do nothing until you take one off.
 
 ## Panels
 

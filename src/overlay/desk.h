@@ -13,6 +13,7 @@
 #include <vector>
 
 #include "core/store.h"
+#include "overlay/all_panels.h"
 #include "overlay/dragger.h"
 #include "overlay/geometry.h"
 #include "overlay/guests.h"
@@ -64,19 +65,23 @@ public:
     // Opens it if it is closed, unfolds it if it is folded up, and brings it to the front.
     void Open(Panel& panel);
     void Close(Panel& panel);
-    // What a click on the rail does: closes a panel that can be seen, and opens it otherwise.
+    // What a click on the rail or in the list does: closes a panel that can be seen, and opens it otherwise.
     void Toggle(Panel& panel);
     bool IsOpen(const Panel& panel) const;
 
     // The screen it is on, or was on the last time.
     const Screen& On() const { return screen_; }
-    // Where the middle of each button of the rail is there, in DIPs, with the id of its panel. For whoever presses them
-    // from outside.
+    // Where the middle of each button of the rail is there, in DIPs, with the id of its panel ("all" for the one that opens
+    // the list). For whoever presses them from outside.
     std::vector<std::pair<std::wstring, Point>> RailPlaces();
+    // The same for the list of all panels, while it is open.
+    std::vector<AllPanels::Place> ListPlaces();
+    // The list has come up; or the user has put a panel on the rail, has taken one off or has moved one.
+    std::function<void()> onListed, onRailChanged;
     // Where an open panel is there, or is on its way to.
     Rect BoundsOf(const Panel& panel) { return BoundsOf(ItemFor(panel)); }
 
-    // Esc: closes a list that is open, puts a panel that is being dragged back, or dismisses something of a guest's.
+    // Esc: closes a list that is open, puts a panel or a button that is being dragged back, or dismisses something of a guest's.
     // False when there was nothing of the kind.
     bool Escape();
 
@@ -105,6 +110,18 @@ private:
     void SaveOpen();
     void FindPlaceFor(Item& item);
 
+    // The panels on the rail, as the user has them: the ids in state.json, and of those the panels there are.
+    std::vector<std::wstring> RailIds() const;
+    bool CanBeOnRail(const std::wstring& id) const;
+    void SaveRail(const std::vector<std::wstring>& ids);
+    void BuildRail();
+    void FillRail(float seconds);
+    float RailRoom() const;
+    void ShowOpen(const Panel& panel, bool open);  // on the rail and in the list
+    void OpenList(ui::View& all);
+    std::vector<AllPanels::Line> Lines() const;
+    std::vector<Panel*> ByIntent() const;
+
     void Build(Item& item);
     void Arrange();
     void FadeIn(ui::Layer& layer, float from = 0);
@@ -132,6 +149,8 @@ private:
     ui::Layer* dim_ = nullptr;
     ui::Layer* railLayer_ = nullptr;
     Rail* rail_ = nullptr;
+    AllPanels* list_ = nullptr;  // while it is open
+    std::vector<std::wstring> listedFrom_;  // what was on the rail when it opened
 
     Dragger dragger_;
     Guests* guests_ = nullptr;

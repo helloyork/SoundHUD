@@ -25,11 +25,11 @@ MIXBAR_STR(Wheel, L"Wheel", L"轮盘")
 MIXBAR_STR(Solo, L"Solo", L"Solo")
 MIXBAR_STR(Waveform, L"Waveform", L"波形")
 // On the overlay's rail, which has room for a word: the panels whose names are longer. Their titles are the tips there.
-MIXBAR_STR(RailAppVolume, L"Volume", L"应用音量")
-MIXBAR_STR(RailOutputDevices, L"Outputs", L"输出设备")
-MIXBAR_STR(RailSoundHistory, L"History", L"发声记录")
-MIXBAR_STR(RailLiveSources, L"Live", L"实时声源")
-MIXBAR_STR(RailReplayBuffer, L"Replay", L"回放缓冲")
+MIXBAR_STR(RailAppVolume, L"Volume", L"音量")
+MIXBAR_STR(RailOutputDevices, L"Outputs", L"输出")
+MIXBAR_STR(RailSoundHistory, L"History", L"记录")
+MIXBAR_STR(RailLiveSources, L"Live", L"声源")
+MIXBAR_STR(RailReplayBuffer, L"Replay", L"回放")
 
 // ---- The sectors of the wheel, and its centre
 
@@ -438,7 +438,7 @@ MIXBAR_STR(Violet, L"Violet", L"紫色")
 // ---- Audio paths: which app plays on which device, and why a Bluetooth headset sounds like a telephone
 
 MIXBAR_STR(AudioPaths, L"Audio paths", L"音频通路")
-MIXBAR_STR(RailAudioPaths, L"Paths", L"音频通路")
+MIXBAR_STR(RailAudioPaths, L"Paths", L"通路")
 // On the headset, while Bluetooth carries all its sound as it carries a call.
 MIXBAR_STR(CallQuality, L"Call quality", L"通话音质")
 MIXBAR_STR(MicrophoneInUseBy, L"Microphone in use by {0}", L"麦克风被 {0} 使用")
@@ -448,7 +448,7 @@ MIXBAR_STR(UseAsMicrophone, L"Use {0} as the microphone", L"改用 {0} 录音")
 // ---- App recorder: one app and nothing else into a file
 
 MIXBAR_STR(AppRecorder, L"App recorder", L"录制应用")
-MIXBAR_STR(RailAppRecorder, L"Record", L"录制应用")
+MIXBAR_STR(RailAppRecorder, L"Record", L"录制")
 MIXBAR_STR(Record, L"Record", L"录制")
 // On the button and on the wheel, with the time that has passed.
 MIXBAR_STR(Stop, L"Stop", L"停止")
@@ -480,3 +480,14 @@ MIXBAR_STR(CouldNotCopy, L"Couldn't copy", L"复制失败")
 MIXBAR_STR(NotAWidgetStyle, L"Not a widget style", L"不是挂件样式")
 // How round the background of a widget is, with the number.
 MIXBAR_STR(Corners, L"Corners: {0}", L"圆角：{0}")
+
+// ---- The rail, and the list of all panels
+
+MIXBAR_STR(RailAll, L"All", L"全部")
+MIXBAR_STR(AllPanels, L"All panels", L"全部面板")
+// What the star on a line of the list does, or why it does nothing.
+MIXBAR_STR(ShowOnRail, L"Show on the rail", L"放到面板栏")
+MIXBAR_STR(RemoveFromRail, L"Remove from the rail", L"从面板栏移除")
+MIXBAR_STR(RailFull, L"The rail is full", L"面板栏已满")
+// It is on the rail, but this screen is too low to show it there.
+MIXBAR_STR(NoRoomOnScreen, L"No room on this screen", L"此屏幕放不下")

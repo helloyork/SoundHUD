@@ -137,8 +137,10 @@ public:
     // or above when there is more room, stays inside the window, and is limited to the room there is.
     // While it is open nothing else takes the pointer, and a press outside closes it and does nothing
     // more. One at a time. `onClosed` is called when it closes, for whatever reason.
+    // With Beside it opens at the right of the anchor, level with its lower edge, and may be as high as the window.
+    enum class Opens { Below, Beside };
     Layer& OpenPopup(std::unique_ptr<View> content, const Rect& anchor, const Shadow& shadow,
-                     std::function<void()> onClosed);
+                     std::function<void()> onClosed, Opens where = Opens::Below);
     void ClosePopup();
     Layer* Popup() const { return popup_; }
 
@@ -241,6 +243,6 @@ private:
 };
 
 // Where a popup of this size goes (see OpenPopup).
-Rect PlacePopup(Size popup, const Rect& anchor, Size window);
+Rect PlacePopup(Size popup, const Rect& anchor, Size window, Scene::Opens where = Scene::Opens::Below);
 
 }  // namespace mixbar::ui

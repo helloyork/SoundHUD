@@ -53,19 +53,23 @@
 
 namespace mixbar {
 
-// What the user is after. The rail at the edge of the overlay groups the panels by it, in this order.
+// What the user is after. The list of all panels groups them by it, in this order, and so does the rail at the edge of the
+// overlay until the user arranges it.
 enum class Intent {
     Control,   // to change something about the sound
     Diagnose,  // to find out who it is, or why
     Capture,   // to keep a piece of sound
     Watch,     // to have something in sight all the time
-    Settings,  // to set up Mixbar itself: the gear at the bottom of the rail
+    Settings,  // to set up Mixbar itself
 };
+
+// The id of the panel behind the gear, which is always at the bottom of the rail.
+inline constexpr wchar_t kSettingsPanel[] = L"settings";
 
 struct PanelInfo {
     std::wstring id;     // names it in state.json and for Shell::ShowPanel; never changes once released
-    Str title;           // on the title bar, and on the rail unless railName is given
-    // A word for the rail where the title does not fit there (it is 76 wide); the title is then its tip.
+    Str title;           // on the title bar and in the list of all panels, and on the rail unless railName is given
+    // A word for the rail where the title is longer than one (it is 76 wide); the title is then its tip.
     std::optional<Str> railName;
     wchar_t glyph = 0;   // on the rail: a code point of Segoe Fluent Icons that Segoe MDL2 Assets (Windows 10) has as well
     Intent intent = Intent::Control;
@@ -74,6 +78,7 @@ struct PanelInfo {
     ui::Size least{240, 140};  // the user cannot make it smaller; a screen that has less room can
     float refresh = 0;         // seconds between calls of Refresh while there is a view; 0 for none
     bool openAtFirst = false;  // open until the user has arranged anything. Never for a panel that records.
+    bool onRail = false;       // on the rail until the user has changed what is there: what is wanted every day
 };
 
 class Panel {
@@ -132,7 +137,7 @@ private:
     const PanelInfo info_;
 };
 
-// Every panel there is, in the order they have on the rail within their intent; and what the settings panel decides
+// Every panel there is, in the order they have in the list within their intent; and what the settings panel decides
 // for the overlay as a whole.
 class Panels {
 public:
