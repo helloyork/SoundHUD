@@ -97,9 +97,11 @@ try {
     foreach ($what in $junk.Keys) {
         & $junk[$what]
         Click-Card $two 'paste'
-        Check "$what is no style" (Wait-Log 'is no style for it')
+        $refused = Wait-Log 'is no style for it'
+        # At once: the words are there for two and a half seconds.
+        if ($what -eq 'a text') { Start-Sleep -Milliseconds 250; Look 'presets-no-style' 'the line of the presets says Not a widget style' }
+        Check "$what is no style" $refused
     }
-    Look 'presets-no-style' 'the line of the presets says Not a widget style'
     Check 'and none of it has changed the widget' ((Get-Widget 1 | ConvertTo-Json -Compress -Depth 5) -eq $before)
 
     # ---- others at the clipboard
