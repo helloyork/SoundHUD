@@ -24,7 +24,7 @@ using Outcome = SavedReplay::Outcome;
 
 namespace {
 
-constexpr wchar_t kRecord = 0xE7C8, kSave = 0xE74E, kFolder = 0xE838;  // Record, Save, FolderOpen
+constexpr wchar_t kRecord = 0xE7C8, kSave = 0xE74E;  // Record, Save
 
 // What state.json calls the source that is everything played. Not shown, and not to be changed: files from before would be
 // those of a program of that name. Whatever the language, the file has these words.
@@ -33,8 +33,6 @@ constexpr wchar_t kEverythingStored[] = L"整台电脑";
 constexpr double kHighlight = 6;  // seconds for which the line of a file just saved is lit
 constexpr double kSlow = 0.4;     // seconds after which saving is worth a word
 constexpr double kLeftover = 60;  // seconds at least for which what another source left over can be saved
-
-constexpr float kLine = 36;  // the height of the line under the button
 
 }  // namespace
 
@@ -252,63 +250,6 @@ private:
     float peak_ = 0;
 };
 
-// What the line under the button says: the latest thing that happened, and what can be done about it.
-struct Line {
-    enum class Kind {
-        None,      // nothing has happened yet
-        Failure,   // a file could not be saved
-        Leftover,  // what the source before this one left over can still be saved
-        Saved,     // the file saved last
-    } kind = Kind::None;
-    std::wstring first;          // in the colour of text
-    std::wstring second, third;  // dimmer; the second only if there is one, the third takes the rest of the line
-    std::wstring tip;
-    std::wstring path;  // of the file
-    bool lit = false, missing = false;
-
-    bool operator==(const Line&) const = default;
-};
-
-class LastLine : public ListRow {
-public:
-    LastLine() : ListRow(12) {
-        SetPadding({theme::kPadding - 8, 0, 4, 0});
-        first_ = &Add<Label>();
-        second_ = &Add<Label>();
-        second_->SetColor(theme::kTextDim);
-        third_ = &Add<Label>();
-        third_->SetColor(theme::kTextDim);
-        third_->SetGrow(1);
-        button_ = &Add<IconButton>(kFolder);
-        button_->SetQuiet(true);
-        button_->onClick = [this] { Call(onClick); };
-        SetVisible(false);
-    }
-
-    void Bind(const Line& line, std::function<void()> act) {
-        const bool leftover = line.kind == Line::Kind::Leftover;
-        SetVisible(line.kind != Line::Kind::None);
-        first_->SetText(line.first);
-        first_->SetColor(line.missing ? theme::kTextDim : theme::kText);
-        second_->SetText(line.second);
-        second_->SetVisible(!line.second.empty());
-        third_->SetText(line.third);
-        button_->SetGlyph(leftover ? kSave : kFolder);
-        button_->SetTip(Tr(leftover ? Str::Save : Str::OpenFolder));
-        button_->SetEnabled(!line.missing);
-        button_->SetVisible(line.kind == Line::Kind::Leftover || line.kind == Line::Kind::Saved);
-        SetTip(line.tip);
-        SetCurrent(line.lit);
-        onClick = line.missing ? nullptr : std::move(act);
-    }
-
-private:
-    Label* first_;
-    Label* second_;
-    Label* third_;
-    IconButton* button_;
-};
-
 // The wave with what is to be said about it, the button, and the line under the button. The button never moves: the
 // line has its room also while there is nothing to say.
 class Recorder : public View {
@@ -317,24 +258,24 @@ public:
         wave = &Add<Wave>();
         words = &Add<StateWords>(StateWords::On::Wave);
         save = &Add<SayingButton>(Tr(Str::Save), Button::Kind::Main, kSave);
-        last = &Add<LastLine>();
+        last = &Add<LastFile>();
     }
 
     Wave* wave;
     StateWords* words;
     SayingButton* save;
-    LastLine* last;
+    LastFile* last;
 
 protected:
     Size OnMeasure(Size available) override { return available; }
     void OnLayout() override {
         constexpr float kAbove = 12, kBelow = 8;  // round the button
         const float w = Bounds().w, h = Bounds().h;
-        const float line = h - kBelow - kLine, button = line - kBelow - theme::kMainHeight, room = std::max(0.0f, button - kAbove);
+        const float line = h - kBelow - LastFile::kHeight, button = line - kBelow - theme::kMainHeight, room = std::max(0.0f, button - kAbove);
         wave->Arrange({1, 0, std::max(0.0f, w - 2), room});  // not over the edge of the panel
         words->Arrange({0, 0, w, room});
         save->Arrange({theme::kPadding, button, w - 2 * theme::kPadding, theme::kMainHeight});
-        last->Arrange({8, line, std::max(0.0f, w - 16), kLine});
+        last->Arrange({8, line, std::max(0.0f, w - 16), LastFile::kHeight});
     }
 };
 
@@ -636,19 +577,15 @@ private:
 
     // The line under the button: what could not be saved, else what the source before left over while it can still be
     // saved, else the file saved last. Before any of that, nothing.
-    Line WhatHappenedLast(const Replay::State& state) {
-        Line line;
-        if (failed_) {
-            line = {Line::Kind::Failure, Tr(Str::CouldNotSave), L"", ReplayNotice(*failed_).text, failed_->folder};
-            line.lit = true;
-            return line;
-        }
+    LastFile::Words WhatHappenedLast(const Replay::State& state) {
+        using Offers = LastFile::Words::Offers;
+        if (failed_) return {.first = Tr(Str::CouldNotSave), .third = ReplayNotice(*failed_).text, .tip = failed_->folder, .lit = true};
         if (state.leftover) {
             const std::wstring whose = state.leftover->program.empty() ? Tr(Str::SystemAudio) : state.leftover->program;
-            return {Line::Kind::Leftover, Tr(Str::BeforeSwitching, ReplayLength(state.leftover->seconds)), L"", whose};
+            return {.first = Tr(Str::BeforeSwitching, ReplayLength(state.leftover->seconds)), .third = whose, .offers = Offers::Save};
         }
         const std::optional<File> f = Newest();
-        if (!f) return line;
+        if (!f) return {};
         const SYSTEMTIME at = ClockAt(f->at), now = ClockAt(outside_.clock());
         const bool today = at.wDay == now.wDay && at.wMonth == now.wMonth && at.wYear == now.wYear;
         // Whose it is only if that is not what is being recorded now.
@@ -658,19 +595,21 @@ private:
                                    : f->silent ? Tr(Str::Silent)
                                    : whose != (state.program.empty() ? everything : state.program) ? whose
                                                                                                     : L"";
-        line = {Line::Kind::Saved, Tr(Str::Saved), today ? OnTheClock(at, now, true) : OnTheDay(at),
-                ReplayLength(f->seconds) + (about.empty() ? L"" : L" · " + about), f->path, f->path};
-        line.lit = SceneTime() < highlightUntil_;
-        line.missing = f->missing;
-        return line;
+        return {.first = Tr(Str::Saved),
+                .second = today ? OnTheClock(at, now, true) : OnTheDay(at),
+                .third = ReplayLength(f->seconds) + (about.empty() ? L"" : L" · " + about),
+                .tip = f->path,
+                .path = f->path,
+                .offers = Offers::Folder,
+                .lit = SceneTime() < highlightUntil_,
+                .missing = f->missing};
     }
 
     void ShowLine(const Replay::State& state) {
-        Line line = WhatHappenedLast(state);
+        LastFile::Words line = WhatHappenedLast(state);
         if (line == line_) return;
-        std::function<void()> act;
-        if (line.kind == Line::Kind::Saved) act = [this, path = line.path] { Open(path); };
-        if (line.kind == Line::Kind::Leftover)
+        std::function<void()> act = [this, path = line.path] { Open(path); };
+        if (line.offers == LastFile::Words::Offers::Save)
             act = [this] {
                 failed_.reset();
                 replay_->SaveLeftover();
@@ -701,7 +640,7 @@ private:
     double highlightUntil_ = 0, savingSince_ = 0;  // on the scene's clock
     std::vector<Source> sources_;                  // what view_.source offers
     std::vector<Choice> choices_;
-    std::optional<Line> line_;  // what the line under the button says
+    std::optional<LastFile::Words> line_;  // what the line under the button says
 };
 
 }  // namespace

@@ -3,6 +3,8 @@
 #include <algorithm>
 #include <cmath>
 
+#include "core/tr.h"
+
 namespace mixbar {
 
 using namespace ui;
@@ -11,6 +13,8 @@ namespace {
 
 // Segoe Fluent Icons, all in Segoe MDL2 Assets too.
 constexpr wchar_t kVolume = 0xE767, kMute = 0xE74F, kBell = 0xEA8F;  // Volume, Mute, Ringer
+
+constexpr wchar_t kSave = 0xE74E, kFolder = 0xE838;                 // Save, FolderOpen
 
 constexpr double kInUse = 2.5;  // seconds
 
@@ -191,6 +195,41 @@ void StateWords::Paint(Canvas& canvas) {
 void SayingButton::Say(const std::wstring& words) {
     says_ = words;
     SetText(words);
+}
+
+// ---- LastFile
+
+LastFile::LastFile() : ListRow(12) {
+    SetPadding({theme::kPadding - 8, 0, 4, 0});
+    first_ = &Add<Label>();
+    second_ = &Add<Label>();
+    second_->SetColor(theme::kTextDim);
+    third_ = &Add<Label>();
+    third_->SetColor(theme::kTextDim);
+    third_->SetGrow(1);
+    button_ = &Add<IconButton>(kFolder);
+    button_->SetQuiet(true);
+    button_->onClick = [this] {
+        if (onClick) onClick();
+    };
+    SetVisible(false);
+}
+
+void LastFile::Bind(const Words& says, std::function<void()> act) {
+    const bool save = says.offers == Words::Offers::Save;
+    SetVisible(!says.first.empty());
+    first_->SetText(says.first);
+    first_->SetColor(says.missing ? theme::kTextDim : theme::kText);
+    second_->SetText(says.second);
+    second_->SetVisible(!says.second.empty());
+    third_->SetText(says.third);
+    button_->SetGlyph(save ? kSave : kFolder);
+    button_->SetTip(Tr(save ? Str::Save : Str::OpenFolder));
+    button_->SetEnabled(!says.missing);
+    button_->SetVisible(says.offers != Words::Offers::Nothing);
+    SetTip(says.tip);
+    SetCurrent(says.lit);
+    onClick = says.missing || says.offers == Words::Offers::Nothing ? nullptr : std::move(act);
 }
 
 }  // namespace mixbar

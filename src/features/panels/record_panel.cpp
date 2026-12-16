@@ -19,11 +19,10 @@ using namespace ui;
 
 namespace {
 
-constexpr wchar_t kRecord = 0xE7C8, kStop = 0xE71A, kFolder = 0xE838;  // Record, Stop, FolderOpen
+constexpr wchar_t kRecord = 0xE7C8, kStop = 0xE71A;  // Record, Stop
 
 constexpr double kShown = 30;     // seconds across the wave
 constexpr double kHighlight = 6;  // seconds for which the line of a file just saved is lit
-constexpr float kLine = 36;       // the height of the line under the button
 
 bool CanBeChosen(const audio::Program& p) { return !p.system && p.pid && CanBeRecordedAlone(p.path); }
 
@@ -119,54 +118,6 @@ private:
     bool recording_ = false, moves_ = false;
 };
 
-// What the line under the button says: the file saved last, or why there is none.
-struct LastWords {
-    std::wstring first, second, third;
-    std::wstring tip;
-    std::wstring path;
-    bool lit = false, missing = false;
-    bool operator==(const LastWords&) const = default;
-};
-
-class LastFile : public ListRow {
-public:
-    LastFile() : ListRow(12) {
-        SetPadding({theme::kPadding - 8, 0, 4, 0});
-        first_ = &Add<Label>();
-        second_ = &Add<Label>();
-        second_->SetColor(theme::kTextDim);
-        third_ = &Add<Label>();
-        third_->SetColor(theme::kTextDim);
-        third_->SetGrow(1);
-        button_ = &Add<IconButton>(kFolder);
-        button_->SetQuiet(true);
-        button_->onClick = [this] {
-            if (onClick) onClick();
-        };
-        SetVisible(false);
-    }
-    void Bind(const LastWords& says, std::function<void()> open) {
-        SetVisible(!says.first.empty());
-        first_->SetText(says.first);
-        first_->SetColor(says.missing ? theme::kTextDim : theme::kText);
-        second_->SetText(says.second);
-        second_->SetVisible(!says.second.empty());
-        third_->SetText(says.third);
-        button_->SetTip(Tr(Str::OpenFolder));
-        button_->SetEnabled(!says.missing);
-        button_->SetVisible(!says.path.empty());
-        SetTip(says.tip);
-        SetCurrent(says.lit);
-        onClick = says.missing || says.path.empty() ? nullptr : std::move(open);
-    }
-
-private:
-    Label* first_;
-    Label* second_;
-    Label* third_;
-    IconButton* button_;
-};
-
 // The wave with what is to be said about it, the button, and the line under the button, where the replay buffer has them too.
 // The button never moves: the line has its room also while there is nothing to say.
 class RecorderBody : public View {
@@ -192,11 +143,11 @@ protected:
     void OnLayout() override {
         constexpr float kAbove = 12, kBelow = 8;  // round the button
         const float w = Bounds().w, h = Bounds().h;
-        const float line = h - kBelow - kLine, button = line - kBelow - theme::kMainHeight, room = std::max(0.0f, button - kAbove);
+        const float line = h - kBelow - LastFile::kHeight, button = line - kBelow - theme::kMainHeight, room = std::max(0.0f, button - kAbove);
         wave->Arrange({1, 0, std::max(0.0f, w - 2), room});  // not over the edge of the panel
         words->Arrange({0, 0, w, room});
         for (Button* b : {record, static_cast<Button*>(stop)}) b->Arrange({theme::kPadding, button, w - 2 * theme::kPadding, theme::kMainHeight});
-        last->Arrange({8, line, std::max(0.0f, w - 16), kLine});
+        last->Arrange({8, line, std::max(0.0f, w - 16), LastFile::kHeight});
     }
 };
 
@@ -439,7 +390,7 @@ private:
     }
 
     // Why the last recording left no file, until that has been seen or another begins; else the file saved last.
-    LastWords WhatCameOfIt() const {
+    LastFile::Words WhatCameOfIt() const {
         const std::optional<Notice>& said = recording_->Said();
         const std::optional<AppRecording::File> file = recording_->Last();
         const bool news = said && !outcomeSeen_;
@@ -459,11 +410,12 @@ private:
                 .third = ReplayLength(file->seconds) + (about.empty() ? L"" : L" · " + about),
                 .tip = file->path,
                 .path = file->path,
+                .offers = LastFile::Words::Offers::Folder,
                 .lit = SceneTime() < highlightUntil_,
                 .missing = missing};
     }
     void ShowLine() {
-        LastWords says = WhatCameOfIt();
+        LastFile::Words says = WhatCameOfIt();
         if (says == line_) return;
         view_.body->last->Bind(says, [this, path = says.path] { Open(path); });
         line_ = std::move(says);
@@ -496,7 +448,7 @@ private:
     } view_;
     std::vector<Source> sources_;  // what view_.source offers
     std::vector<Choice> choices_;
-    std::optional<LastWords> line_;
+    std::optional<LastFile::Words> line_;
 };
 
 }  // namespace

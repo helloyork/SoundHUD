@@ -142,4 +142,27 @@ private:
     std::wstring says_;
 };
 
+// The line under that button: the file saved last, or whatever else has come of it, and what can be done about it. Without words
+// it is not there.
+class LastFile : public ui::ListRow {
+public:
+    struct Words {
+        enum class Offers { Nothing, Folder, Save };
+        std::wstring first, second, third;
+        std::wstring tip;
+        std::wstring path;  // of the file
+        Offers offers = Offers::Nothing;
+        bool lit = false, missing = false;  // is new; was looked for and not found
+        bool operator==(const Words&) const = default;
+    };
+    static constexpr float kHeight = 36;
+
+    LastFile();
+    void Bind(const Words& says, std::function<void()> act);
+
+private:
+    ui::Label *first_, *second_, *third_;
+    ui::IconButton* button_;
+};
+
 }  // namespace mixbar
