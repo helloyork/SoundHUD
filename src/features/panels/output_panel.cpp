@@ -120,7 +120,7 @@ public:
         auto content = std::make_unique<Column>();
         tiles_ = &content->Add<TileList>(kTileWidth, kTileHeight);
         tiles_->SetGrow(1);
-        tiles_->Content().SetPadding({theme::kPadding, 0, theme::kPadding, 8});
+        tiles_->Content().SetPadding({theme::kPadding, 0, theme::kPadding, 7});  // with more, four devices would scroll by a hair
         nothing_ = &content->Add<Placeholder>(Tr(Str::NoOutputDevices));
         nothing_->SetGrow(1);
         line_ = &content->Add<DeviceLine>(services_, formats_);

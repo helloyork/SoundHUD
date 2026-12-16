@@ -291,7 +291,7 @@ TEST(FormatMenuIsInOrderAndHasTheCurrentOne) {
 TEST(OutputPanelSaysWhatTheCurrentDeviceIsSetTo) {
     Bench b;
     b.formats->devices = {{L"s", kCd}, {L"h", kStudio}};
-    b.system->Set({kSpeakers, kHeadphones}, L"s");
+    b.system->Set({kSpeakers, kHeadphones, kMonitor, {L"x", L"", L"USB Audio"}}, L"s");
     b.Open();
     CHECK(b.Format()->Text() == L"44.1 kHz，16 位" && b.Format()->Tip() == audio::FullName(kSpeakers));
     CHECK(b.Exclusive()->On() && Says(*b.stage->content, L"独占模式"));
