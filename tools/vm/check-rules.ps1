@@ -6,6 +6,7 @@
 #
 #   check-rules.ps1 -Bin <programs> -Out <folder>                 about four minutes; results in <folder>\result.txt
 #   check-rules.ps1 -Bin <programs> -Out <folder> -Step limit     one part of it: limit, keys, unplug or sounds
+#   check-rules.ps1 -Bin <programs> -Out <folder> -Step flyout    a click on the overlay while a flyout of Windows is open
 #   check-rules.ps1 -Bin <programs> -Out <folder> -Step sleep     a player plays on headphones; then let the machine sleep
 #   check-rules.ps1 -Bin <programs> -Out <folder> -Step woken     and wake it: it must still play
 #
@@ -15,7 +16,7 @@
 param(
     [Parameter(Mandatory)][string]$Bin,
     [Parameter(Mandatory)][string]$Out,
-    [ValidateSet('all', 'limit', 'keys', 'unplug', 'sounds', 'sleep', 'woken')][string]$Step = 'all'
+    [ValidateSet('all', 'limit', 'keys', 'unplug', 'sounds', 'flyout', 'sleep', 'woken')][string]$Step = 'all'
 )
 . "$PSScriptRoot\desk.ps1" -Bin $Bin -Out $Out
 . "$PSScriptRoot\notifications.ps1"
@@ -191,6 +192,43 @@ function Test-Keys {
     Check 'Mixbar ends' (Stop-Mixbar)
 }
 
+# One click on a switch of the overlay while the list of networks is open. That is in front then and stays so when the
+# overlay comes, closes itself at the click, and Explorer goes in front. A click has been lost there. What is written down of each
+# press tells where: whether it reached the overlay ("captured"), and whether the overlay still had the mouse when the button
+# was let go of. One press without a flyout is there to compare with, and one is held for longer.
+function Test-Flyout {
+    Say '-- a click while a flyout of Windows is open'
+    Set-Up @{ volumeKeys = $true }
+    Start-Ruled
+    $kept = { (Read-Shared "$MixbarData\settings.json") -match 'volumeKeys' }
+    $round = 0
+    foreach ($one in @($false, 50), @($true, 50), @($true, 50), @($true, 250), @($false, 250)) {
+        $flyout, $held = $one
+        $round++
+        $what = "$(if ($flyout) { 'the list of networks is open' } else { 'nothing is open' }), the button is held for $held ms"
+        if ($flyout) {
+            $was = Get-Front
+            Start-Process 'ms-availablenetworks:'
+            $open = Wait-For { (Get-Front) -ne $was } 8000
+            Start-Sleep -Milliseconds 1200
+            Check "$round. a flyout is open" $open (Get-Front)
+        }
+        $null = Show-Overlay
+        $front = Get-Front
+        [Desk]::MoveTo(446, 156); Start-Sleep -Milliseconds 120
+        $on = & $kept
+        $way = [Desk]::Press((Get-Overlay), $held, 400)
+        $done = Wait-For { (& $kept) -ne $on } 2500
+        Check "$round. $what`: the click counts" $done "in front before: $front; after: $(Get-Front)"
+        foreach ($line in $way) { Note "   $line" }
+        if (-not $done) { Look "rules-flyout-$round" 'the second switch: is it lit, and is it as it was?' $screen }
+        $null = Hide-Overlay
+        if ($flyout) { [Desk]::Tap($VK.Esc) }
+        Start-Sleep -Milliseconds 600
+    }
+    Check 'Mixbar ends' (Stop-Mixbar)
+}
+
 # Says that the first device is headphones. Few virtual machines have any.
 function Use-Headphones {
     Note "form: $(Ask-Admin "form $here 3")"
@@ -269,6 +307,7 @@ try {
         'keys' { Test-Keys }
         'unplug' { Test-Unplug }
         'sounds' { Test-Sounds }
+        'flyout' { Test-Flyout }
         'sleep' {
             if (Use-Headphones) {
                 Set-Up @{ pauseOnUnplug = $true; volumeLimits = @{ $here = 50 } }

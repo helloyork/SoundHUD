@@ -65,6 +65,36 @@ public static class Desk {
     [DllImport("user32")] public static extern bool LockWorkStation();
     // Without this Windows scales every pixel that goes in or out.
     public static void Aware() { SetProcessDpiAwarenessContext((IntPtr)(-4)); SetThreadDpiAwarenessContext((IntPtr)(-4)); }
+    // Whether the thread of this window has the mouse for it, and whether it is the active one there and in front: "captured,
+    // active, in front of nobody" is what it is while the left button is held on it. Who is in front, otherwise.
+    [StructLayout(LayoutKind.Sequential)] struct GUITHREADINFO { public int size, flags; public IntPtr active, focus, capture, menu, moveSize, caret; public RECT at; }
+    [DllImport("user32")] static extern bool GetGUIThreadInfo(uint thread, ref GUITHREADINFO info);
+    public static string StateOf(IntPtr h) {
+        int pid;
+        var info = new GUITHREADINFO { size = Marshal.SizeOf(typeof(GUITHREADINFO)) };
+        if (!GetGUIThreadInfo(GetWindowThreadProcessId(h, out pid), ref info)) return "gone";
+        IntPtr front = GetForegroundWindow();
+        return (info.capture == h ? "captured" : "NOT captured") + (info.active == h ? ", active" : ", not active") +
+               (front == h ? ", in front" : ", in front is " + (front == IntPtr.Zero ? "nobody" : ClassOf(front)));
+    }
+    // Holds the left button for so long where the pointer is, which is on this window, and looks at it every millisecond or
+    // two from before that to `after` ms after it. What it was at first, and each time that this was another.
+    public static string[] Press(IntPtr h, int held, int after) {
+        var all = new List<string>();
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        string last = StateOf(h);
+        all.Add("before: " + last);
+        Button(true);
+        bool up = false;
+        while (clock.ElapsedMilliseconds < held + after) {
+            if (!up && clock.ElapsedMilliseconds >= held) { Button(false); up = true; all.Add(clock.ElapsedMilliseconds + " ms: the button is let go of"); }
+            string now = StateOf(h);
+            if (now != last) all.Add(clock.ElapsedMilliseconds + " ms: " + now);
+            last = now;
+            Thread.Sleep(1);
+        }
+        return all.ToArray();
+    }
     public static string ClassOf(IntPtr h) { var s = new StringBuilder(256); GetClassNameW(h, s, 256); return s.ToString(); }
     public static string TitleOf(IntPtr h) { var s = new StringBuilder(512); GetWindowTextW(h, s, 512); return s.ToString(); }
     public static int PidOf(IntPtr h) { int pid; GetWindowThreadProcessId(h, out pid); return pid; }
