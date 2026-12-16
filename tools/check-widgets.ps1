@@ -1,6 +1,7 @@
 # Checks the widgets as they are used, in a real Mixbar: added, moved, set up, hidden, shown, and there again after a
 # restart. Then one each of the spectrum, the oscilloscope and the level meter, with a tone whose place and level are known.
-# Then the countdown, with the timers it shows: their sectors, their panel, and what is kept of them.
+# Then the countdown, with the timers it shows: their sectors, their panel, and what is kept of them. At last the widgets of
+# what is playing and of the output device.
 #
 #   tools\check-widgets.ps1 -Work D:\tmp\mixbar-widgets [-Cost | -EachKind] [-Language en|zh-CN]
 #
@@ -16,7 +17,10 @@
 # window of a hidden desktop cannot show: Windows gives none of them the focus, so "takes no focus" is only known from
 # the styles, and no program is ever in front, so hiding behind a full-screen program is left to the unit tests.
 #
-# Two minutes and a half. -EachKind measures what Mixbar uses with one of each kind of widget that shows a sound: while there
+# It sees no players either, as a check is nobody's to show what somebody listens to: what the widget makes of one is for the
+# unit tests and "widgets.exe playing", and that it stays away here is checked. The output device is the real one.
+#
+# Three minutes. -EachKind measures what Mixbar uses with one of each kind of widget that shows a sound: while there
 # is some, in silence and hidden, and what it holds after all of them have come and gone many times (seven minutes). -Cost
 # measures the waveform, one and three of them, a timer that runs and the countdown, and what Mixbar holds after a waveform
 # has come and gone many times (five minutes). These widgets draw with DWM's frames, so both start with how often there is
@@ -262,7 +266,8 @@ function Picture([string]$name) { [Win]::Shot((Overlay), "$Work\$name.png", 0, 0
 # 152x84 in a row, with 8 between; the one after the last widget adds another.
 $panel = @{ x = 100; y = 12; w = 340; h = 231 }
 function Click-Tile([int]$tile) { Click ($panel.x + 90 + 160 * (($tile - 1) % 2)) ($panel.y + 82 + 92 * [Math]::Floor(($tile - 1) / 2)) }
-# It asks which, in a list below the tile: 0 a waveform, 1 a spectrum, 2 an oscilloscope, 3 a level meter, 4 a countdown.
+# It asks which, in a list below the tile: 0 a waveform, 1 a spectrum, 2 an oscilloscope, 3 a level meter, 4 a countdown,
+# 5 the microphone, 6 what is playing, 7 the output device.
 function Add-Widget([int]$after, [int]$type = 0, [string]$name = '') {
     Click-Tile ($after + 1)
     if ($name) { Leave; Picture $name }
@@ -607,6 +612,49 @@ function Test-Timers {
     Check 'Mixbar ends once more' (Stop-Mixbar)
 }
 
+# ---- what is playing, and the output device
+
+function Test-Playing {
+    Say '-- what is playing, and the output device'
+    [IO.File]::WriteAllText("$data\state.json", '{ "overlay": { "open": ["widgets"], "places": [ { "width": 1920, "height": 1080, "dpi": 96, "panels": [' +
+        ' { "id": "widgets", "x": 100, "y": 12, "w": 340, "h": 231, "collapsed": false } ] } ] } }')
+    $script:read = 0
+    Remove-Item "$data\mixbar.log" -ErrorAction SilentlyContinue
+    Start-Mixbar
+    Hook 5
+    $n = 0
+    foreach ($kind in @('media', 6), @('output', 7)) {
+        [void](LogSince)
+        Add-Widget $n $kind[1]
+        $n++
+        Check "$($kind[0]) can be added" ((LogSince) -match "widget $n, $($kind[0]), starts")
+    }
+    Leave; Picture '24-playing-output'
+    $all = @((State).widgets.all)
+    Check 'they are kept with all their settings' ($all.Count -eq 2 -and $all[0].settings.fade -eq $false -and $all[0].settings.colour -eq 'accent' -and
+        $all[1].settings.style -eq 'bar' -and $all[1].settings.always -eq $false) ($all | ConvertTo-Json -Compress -Depth 5)
+    Hook 6; Hook 6
+    # Both have a window. A check sees nobody's players, so the first one has nothing to show and the second one is there.
+    Check 'the output device is there, and nothing of what somebody plays' ((Windows).Count -eq 2 -and (Wait-Until { (ShownWindows).Count -eq 1 } 3000)) "$((ShownWindows).Count) of $((Windows).Count)"
+    $place = Place 2
+    $at = [Win]::Bounds((ShownWindows)[0])
+    Check 'where it was put' ($at[0] -eq $place.x -and $at[1] -eq $place.y -and $at[2] -eq $place.w -and $at[3] -eq $place.h) "$at, and kept is $(Text $place)"
+    [Win]::Shot((ShownWindows)[0], "$Work\25-output.png", 0, 0, 0, 0)
+    Start-Sleep -Seconds 3
+    $cycles = [Win]::Cycles($script:mixbar.Handle)
+    Start-Sleep -Seconds 10
+    $ms = ([Win]::Cycles($script:mixbar.Handle) - $cycles) / $perMs
+    Check 'while nothing changes they do nothing' ($ms -lt 10) ('{0:0.0} ms of CPU in 10 s' -f $ms)
+    Flick
+    Check 'hidden, they are gone' ((Windows).Count -eq 0)
+    Flick
+    Check 'and come back' (Wait-Until { (Windows).Count -eq 2 -and (ShownWindows).Count -eq 1 } 3000)
+    Check 'Mixbar ends' (Stop-Mixbar)
+    Start-Mixbar
+    Check 'there again after a restart' ((Windows).Count -eq 2 -and (ShownWindows).Count -eq 1)
+    Check 'Mixbar ends again' (Stop-Mixbar)
+}
+
 # ---- what it costs
 
 function Measure-Mixbar([string]$what) {
@@ -725,7 +773,7 @@ try {
     Set-Content -LiteralPath "$data\settings.json" -Encoding ascii -Value "{ `"language`": `"$Language`", `"wheel`": { `"sectors`": [`"widgets`", `"mute.timed`", `"sleep.timer`", `"none`", `"none`", `"none`", `"none`", `"none`"] } }"
     Set-Content -LiteralPath "$data\state.json" -Encoding ascii -Value ('{ "overlay": { "open": [], "places": [ { "width": 1920, "height": 1080, "dpi": 96, "panels": [' +
         ' { "id": "widgets", "x": 100, "y": 12, "w": 340, "h": 231, "collapsed": false } ] } ] } }')
-    if ($Cost) { Measure-Widgets } elseif ($EachKind) { Measure-Kinds } else { Test-Widgets; Test-Visuals; Test-Timers }
+    if ($Cost) { Measure-Widgets } elseif ($EachKind) { Measure-Kinds } else { Test-Widgets; Test-Visuals; Test-Timers; Test-Playing }
 } catch {
     $script:wrong++
     Say "WRONG $_ at line $($_.InvocationInfo.ScriptLineNumber)"
