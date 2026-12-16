@@ -6,7 +6,8 @@
 //
 // The usual, the crowded, the failing and the empty case of each, at the size it opens with, the least it can have
 // and a large one side by side, at 96, 144 and 192 DPI. With a name ("volume-many"), only the cases that have it in
-// theirs. In English unless --lang says otherwise, and the made-up names and titles with it. --cover: the media panels
+// theirs. "desk-3", "desk-5" and so on are whole screens, from a small one to a large one, on which so many panels have been
+// opened one after another, the first three being those that are there at first. In English unless --lang says otherwise, and the made-up names and titles with it. --cover: the media panels
 // show this picture (JPEG, PNG, whatever WIC reads) as the cover instead of the drawn one. Nothing is shown, heard or
 // changed.
 
@@ -50,6 +51,7 @@
 #include "features/silencer.h"
 #include "mic_panel_at.h"
 #include "microphone_at.h"
+#include "overlay/desk.h"
 #include "panel_stage.h"
 #include "paths_at.h"
 #include "recording_at.h"
@@ -1776,6 +1778,55 @@ std::vector<Shot> PathsShots() {
     return shots;
 }
 
+// The overlay after these panels have been opened on it, one after another.
+bool DrawDesk(const std::vector<Shot>& shots, const std::wstring& path, const overlay::Screen& screen) {
+    std::vector<std::unique_ptr<Surroundings>> around;
+    Panels panels;
+    for (const Shot& shot : shots) panels.Add(shot.make(*around.emplace_back(std::make_unique<Surroundings>())));
+    Store state;
+    ui::Scene scene;
+    double time = 1;
+    scene.clock = [&time] { return time; };
+    scene.Resize(screen.InDips(), screen.Scale());
+    const auto wait = [&](int steps) {
+        for (int i = 0; i < steps; ++i) {
+            for (const Shot& shot : shots) shot.run();
+            time += 1 / 30.0;
+            MSG msg;
+            while (PeekMessageW(&msg, nullptr, 0, 0, PM_REMOVE)) DispatchMessageW(&msg);
+            scene.RunTimers();
+            if (scene.WantsFrame()) scene.Frame();
+            scene.Layout();
+            Sleep(3);
+        }
+    };
+    overlay::Desk desk(scene, state, panels);
+    desk.Show(screen);
+    wait(5);
+    for (const auto& panel : panels.All()) {
+        desk.Open(*panel);
+        wait(5);
+    }
+    wait(40);
+    ui::Offscreen out(screen.InDips(), screen.Scale());
+    if (!out.Ok()) return false;
+    out.Backdrop();
+    out.Draw(scene, {0, 0});
+    return out.Save(path);
+}
+
+// Each panel in its usual state, first the three that are open at first.
+std::vector<Shot> OnTheDesk() {
+    std::vector<Shot> all, chosen;
+    for (const auto& shots : {VolumeShots, OutputShots, MediaShots, MicShots, ReplayShots, PathsShots, TimersShots, SettingsShots, ScenesShots, RulesShots, RecorderShots})
+        for (Shot& shot : shots()) all.push_back(std::move(shot));
+    for (const wchar_t* name : {L"volume-usual", L"output-usual", L"media-usual", L"mic-usual", L"replay-saved", L"paths-usual", L"settings-dim",
+                                L"timers-running", L"scenes-off", L"rules-usual", L"record-ready"})
+        for (const Shot& shot : all)
+            if (shot.name == name) chosen.push_back(shot);
+    return chosen;
+}
+
 int Render(const std::wstring& folder, const std::wstring& only) {
     wchar_t full[MAX_PATH];
     if (!GetFullPathNameW(folder.c_str(), MAX_PATH, full, nullptr)) return 1;
@@ -1854,6 +1905,18 @@ int Render(const std::wstring& folder, const std::wstring& only) {
             ++failed;
             std::printf("failed: volume-notice at %d\n", dpi);
         }
+    for (const size_t count : {3, 5, 7, 9, 11}) {
+        const std::wstring name = Fmt(L"desk-%d", static_cast<int>(count));
+        if (!only.empty() && name.find(only) == std::wstring::npos) continue;
+        std::vector<Shot> shots = OnTheDesk();
+        shots.resize(std::min(shots.size(), count));
+        for (const overlay::Screen& s : {overlay::Screen{1920, 1080, 192}, {1280, 720, 96}, {1366, 768, 96}, {1920, 1080, 96}}) {
+            ++drawn;
+            if (DrawDesk(shots, full + Fmt(L"\\%ls-%dx%d@%d.png", name.c_str(), s.width, s.height, s.dpi), s)) continue;
+            ++failed;
+            std::printf("failed: %ls on %dx%d\n", name.c_str(), s.width, s.height);
+        }
+    }
     std::printf("%d pictures, %d failed\n", drawn, failed);
     return failed ? 1 : 0;
 }
