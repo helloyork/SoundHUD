@@ -48,7 +48,8 @@ function Click-Card($w, [string]$what) {
 # When the changes of the last action are in the file.
 function Get-Widget([int]$i) { Start-Sleep -Milliseconds 900; @((Read-Shared "$MixbarData\state.json" | ConvertFrom-Json).widgets.all)[$i] }
 function Get-Text { [Windows.Forms.Clipboard]::GetText() }
-function Wait-Log([string]$what) { $script:seen = ''; Wait-For { $script:seen += Get-NewLog; $script:seen -match $what } 5000 }
+# Not $what: in what Wait-For calls, that is the argument of Wait-For.
+function Wait-Log([string]$said) { $script:seen = ''; Wait-For { $script:seen += Get-NewLog; $script:seen -match $said } 5000 }
 
 try {
     if (-not (Stop-Mixbar)) { throw 'a Mixbar is still running' }
