@@ -93,6 +93,13 @@ TEST(TheMicrophoneOfferedInsteadIsOneThatWouldHelp) {
     CHECK(instead({kOwn}).empty());  // there is no other
     CHECK(instead({kOwn, Make(L"bt", L"BTHENUM", DeviceForm::Headset), Make(L"line", L"HDAUDIO", DeviceForm::LineIn)}).empty());
     CHECK(instead({kOwn, kBuiltIn, Make(L"usb", L"USB", DeviceForm::Microphone)}) == L"mic");  // the first
+    // A virtual cable comes first by its name, and nobody speaks into it. One that the user has made the default is another matter.
+    const Device cable = Make(L"cable", L"ROOT", DeviceForm::Microphone);
+    CHECK(instead({kOwn, cable, kBuiltIn}) == L"mic");
+    CHECK(instead({kOwn, cable}).empty());
+    Device chosen = cable;
+    chosen.roles = kConsole | kMultimedia;
+    CHECK(instead({Make(L"in", L"BTHENUM", DeviceForm::Headset, kCommunications), chosen, kBuiltIn}) == L"cable");
     // The headset is only for calls, and something else is the default already: that one, wherever it is in the list.
     Device current = Make(L"usb", L"USB", DeviceForm::Microphone, kConsole | kMultimedia);
     CHECK(instead({Make(L"in", L"BTHENUM", DeviceForm::Headset, kCommunications), kBuiltIn, current}) == L"usb");

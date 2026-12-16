@@ -39,12 +39,17 @@ bool Has(const std::vector<std::wstring>& ids, const std::wstring& id) {
     return std::find(ids.begin(), ids.end(), id) != ids.end();
 }
 
+// Nobody speaks into these: they pass on what a program plays to them, and the others on a call would hear nothing.
+bool IsVirtual(const Device& d) {
+    return _wcsicmp(d.bus.c_str(), L"ROOT") == 0 || _wcsicmp(d.bus.c_str(), L"SWD") == 0;
+}
+
 // The microphone to use in place of the one of `headset`. See CallQuality::instead.
 std::wstring Another(const Headset& headset, const HeadsetList& headsets, const InputList& inputs) {
     const auto current = std::find_if(inputs.begin(), inputs.end(), [](const InputDevice& d) { return d.IsDefault(); });
     if (current != inputs.end() && !Has(headset.inputs, current->id)) return current->roles == kAllRoles ? L"" : current->id;
     for (const InputDevice& d : inputs) {
-        if (_wcsnicmp(d.bus.c_str(), L"BTH", 3) == 0 || d.form == DeviceForm::LineIn || d.form == DeviceForm::Digital) continue;
+        if (_wcsnicmp(d.bus.c_str(), L"BTH", 3) == 0 || d.form == DeviceForm::LineIn || d.form == DeviceForm::Digital || IsVirtual(d)) continue;
         if (std::none_of(headsets.begin(), headsets.end(), [&](const Headset& h) { return Has(h.inputs, d.id); })) return d.id;
     }
     return {};

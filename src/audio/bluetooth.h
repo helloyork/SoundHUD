@@ -58,8 +58,9 @@ struct CallQuality {
     std::wstring input;                 // its microphone
     std::vector<std::wstring> holders;  // Recorder::key of the apps that record from that; none when it is not known who
     // The microphone that would do instead, if it became the default: the one that is the default for most things already, if
-    // that is another one, or else the first that is not a Bluetooth one. Empty when there is none, when nobody records,
-    // and when it is the default for everything: then the app has chosen the headset itself, and no default changes that.
+    // that is another one, or else the first that is neither a Bluetooth one nor virtual. Empty when there is none, when
+    // nobody records, and when it is the default for everything: then the app has chosen the headset itself, and no default
+    // changes that.
     std::wstring instead;
     bool operator==(const CallQuality&) const = default;
 };
