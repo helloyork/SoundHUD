@@ -1,6 +1,7 @@
 ﻿# Checks the panels that listen and record where they belong: on the overlay of a real Mixbar.
 #
 #   tools\check-listeners-overlay.ps1 -Work D:\tmp\mixbar-listeners [-Cost] [-Language en|zh-CN]
+#                                      [-Device <part of an output's id>]
 #
 # Mixbar runs on a hidden desktop with data of its own, sees no programs but copies of tone.exe at -55 dBFS and below
 # (--sessions-under), and gets the messages that its keyboard hook, the tray icon and the mouse would send it. What the
@@ -10,11 +11,13 @@
 # Replay buffer records one program here, never everything: nobody's own sound gets into the files.
 #
 # About a minute and a half. -Cost measures instead what Mixbar uses while each panel is seen, open but not seen, and
-# closed, with a tone playing (about five minutes).
+# closed, with a tone playing (about five minutes). -Device has the tones play on another output than the default one: one
+# that nobody listens to (probe.exe outputs).
 param(
     [Parameter(Mandatory)][string]$Work,
     [string]$Bin = '',  # build\x64\bin\Release of this checkout
     [switch]$Cost,
+    [string]$Device = '',
     [ValidateSet('en', 'zh-CN')][string]$Language = 'en',  # what Mixbar speaks: written into its settings.json
     [switch]$Inner
 )
@@ -36,6 +39,7 @@ if (-not $Inner) {
     foreach ($old in $result, $data) { if (Test-Path $old) { Remove-Item $old -Recurse } }
     Get-ChildItem $Work -Filter *.png | Remove-Item
     $more = if ($Cost) { '-Cost' } else { '' }
+    if ($Device) { $more += " -Device $Device" }
     & "$PSScriptRoot\run-hidden.ps1" -Exe powershell.exe -Seconds 400 -WorkingDirectory $Work `
         -Arguments "-NoProfile -ExecutionPolicy Bypass -File `"$PSCommandPath`" -Work `"$Work`" -Bin `"$Bin`" -Language $Language $more -Inner"
     Get-Content -LiteralPath $result -Encoding utf8
@@ -168,7 +172,7 @@ function Save-Shot([string]$name, $place, [string]$shows) {
     $when
 }
 function Start-Tone([string]$name, [string]$arguments) {
-    $p = Start-Process "$tones\$name.exe" "--say-when $arguments" -PassThru -WindowStyle Hidden -RedirectStandardOutput "$Work\$name.out"
+    $p = Start-Process "$tones\$name.exe" "--say-when $(if ($Device) { "--device $Device " })$arguments" -PassThru -WindowStyle Hidden -RedirectStandardOutput "$Work\$name.out"
     $null = $p.Handle
     $p
 }
