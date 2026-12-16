@@ -402,6 +402,7 @@ TEST(ADeviceIsGoneWhenItDoesNotComeBack) {
     CHECK(!b.scenes().OnItsWay() && b.scenes().On() == L"night");
     b.at.Run(Presence::kReturns + 1);
     CHECK(b.Said() == L"Night: Scene on" && b.scenes().On() == L"night");
+    b.at.silent = false;
     b.scenes().TurnOff(kWindow);
     b.at.Run(Presence::kReturns + 1);
     CHECK(!b.scenes().OnItsWay() && b.Said() == L"Night: Scene off, microphone unmuted, Realtek(R) Audio disconnected");
@@ -507,8 +508,9 @@ TEST(ADeviceThatHasLongBeenGoneIsNotWaitedFor) {
     b.at.Run(Presence::kArriving);
     b.at.silent = true;
     b.scenes().TurnOn(L"night", kWindow);
-    b.at.Run(1);
-    CHECK(!b.scenes().OnItsWay() && b.Said() == L"Night: Scene on, WH-1000XM5 disconnected");
+    const double began = b.at.system->Awake();
+    CHECK(b.at.Until([&] { return !b.scenes().OnItsWay(); }) && b.at.system->Awake() == began);  // in no time at all
+    CHECK(b.Said() == L"Night: Scene on, WH-1000XM5 disconnected");
 }
 
 // Windows takes another one when the headphones are pulled out: that is nobody's choice, and what was before comes back.
