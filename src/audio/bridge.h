@@ -14,6 +14,7 @@
 #include <cstddef>
 #include <cstdint>
 
+#include <optional>
 #include <vector>
 
 #include "audio/ring.h"
@@ -32,17 +33,19 @@ public:
     double Most() const { return most_; }
 
 private:
-    const double least_;
+    double least_;
     double most_, before_ = 0, now_ = 0, since_ = 0;
 };
 
 // How much has to be waiting at an output device, so that it never runs dry before it asks for more. A sound card asks
 // each time it has taken a piece, and to have one more ready is enough. But some devices, virtual ones above all, take
 // two or more at once now and then and none for a while after that. That is found out as it happens: a little more than is
-// needed is always there, so a device that has left nothing at all wanted more than there was.
+// needed is always there, so a device that has left nothing at all wanted more than there was. Each time it costs a break, so
+// what is known about a device is kept for when the same one is opened again.
 class Supply {
 public:
-    explicit Supply(double period) : period_(period), taken_(period) {}
+    // `before`: what it was for the same device with the same period, until that went away a moment ago.
+    explicit Supply(double period, const Supply* before = nullptr) : period_(period), taken_(before ? before->taken_ : Habit(period)) {}
     // The device asks, `passed` seconds after the last time, and so much is still waiting, in seconds. Returns how much
     // should be waiting after it has been given more.
     double Wanted(double passed, double queued);
@@ -57,8 +60,16 @@ private:
 
 class Bridge {
 public:
-    // The rates in frames a second, and how long the pieces are that come, in seconds.
-    Bridge(int inRate, int outRate, double inPeriod);
+    // What it has found out, each time with a gap: how late the sound can be between these two devices.
+    struct Habits {
+        Habit lateness;
+        double allowed;
+    };
+
+    // The rates in frames a second, and how long the pieces are that come, in seconds. `known` is from the one before, if that
+    // was for the same devices. Nothing else of it is of use: the sound is another, and so is the moment.
+    Bridge(int inRate, int outRate, double inPeriod, const std::optional<Habits>& known = {});
+    Habits Known() const { return {lateness_, allowed_}; }
 
     // Sound that began at `at`. Pieces follow each other.
     void Write(Ticks at, const Frame* frames, size_t count);

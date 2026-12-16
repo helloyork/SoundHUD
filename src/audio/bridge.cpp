@@ -59,8 +59,9 @@ double Supply::Wanted(double passed, double queued) {
     return left_ = std::max(taken_.Most() + kSpare, queued);
 }
 
-Bridge::Bridge(int inRate, int outRate, double inPeriod)
-    : inRate_(inRate), outRate_(outRate), inPeriod_(inPeriod), lateness_(inPeriod), allowed_(inPeriod + kMargin) {
+Bridge::Bridge(int inRate, int outRate, double inPeriod, const std::optional<Habits>& known)
+    : inRate_(inRate), outRate_(outRate), inPeriod_(inPeriod), lateness_(known ? known->lateness : Habit(inPeriod)),
+      allowed_(known ? known->allowed : inPeriod + kMargin) {
     held_.resize(static_cast<size_t>(inRate));  // a second
     // A low pass at the lower of the two limits, cut to kTaps with a Kaiser window; a row for each of kPhases places
     // between two input frames. Places in between are interpolated.

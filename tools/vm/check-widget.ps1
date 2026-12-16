@@ -1,6 +1,7 @@
 # A waveform on the real desktop, where check-widgets.ps1 cannot go: the mouse, the keyboard and the focus belong to what is
 # under it, also while it fades and comes back; it hides behind a program that fills the screen; screenshots are without it
-# when that is wanted; behind the lock screen it is gone, and the microphone with it. For a virtual machine with a screen of 1920x1080 (see desk.ps1) and Edge.
+# when that is wanted; behind the lock screen it is gone, and the microphone with it. For a virtual machine with a screen of
+# 1920x1080 (see desk.ps1) and Edge.
 #
 #   check-widget.ps1 -Bin <programs> -Out <folder> [-Two]
 #

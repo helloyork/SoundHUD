@@ -182,6 +182,8 @@ try {
         $said = Read-Shared "$Out\listening.txt"
         Check 'and it said so each time' ($said -match '(?s)running.*no microphone.*running.*no output.*running')
         Say-Said 'listening'
+        # The output is back some seconds before the tool begins to judge: Mixbar knows the devices from before, and does not
+        # have to find out again how punctual they are. The tool says when each break was.
         # The tool calls every pulse wrong that did not come out, also those for which there was no output. What else it calls
         # wrong counts; a break that is there "going in" as well is one of the virtual cable.
         $lines = @($said -split "`r?`n")

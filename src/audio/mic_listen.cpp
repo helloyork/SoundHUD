@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <atomic>
+#include <optional>
 #include <vector>
 
 #include "audio/bridge.h"
@@ -147,6 +148,15 @@ struct MicListen::Engine : std::enable_shared_from_this<Engine> {
     UINT32 room = 0;  // what the output can hold at most
     std::unique_ptr<Bridge> bridge;
     std::unique_ptr<Supply> supply;
+    // Which devices the last two were for. When one of them goes away and comes back, what was found out about it still holds;
+    // to find it out again would be heard, for half a minute (see bridge.h).
+    struct Known {
+        std::wstring device;
+        int rate = 0;
+        UINT32 period = 0;
+        bool operator==(const Known&) const = default;
+    } knownIn, knownOut;
+    std::optional<Bridge::Habits> habits;
     int broken = 0;    // what the two of them had counted last
     Ticks asked = 0;   // when the output did last
     ComPtr<IAudioClock> clock;
@@ -202,6 +212,7 @@ struct MicListen::Engine : std::enable_shared_from_this<Engine> {
         Separate();
     }
     void Separate() {
+        if (bridge) habits = bridge->Known();
         bridge.reset();
         delay = 0;
     }
@@ -335,8 +346,12 @@ void MicListen::Engine::Run() {
                 gain = 0;
                 asked = opened;
                 broken = 0;
-                supply = std::make_unique<Supply>(static_cast<double>(out.period) / out.rate);
-                bridge = std::make_unique<Bridge>(in.rate, out.rate, static_cast<double>(in.period) / in.rate);
+                const Known newIn{in.device, in.rate, in.period}, newOut{out.device, out.rate, out.period};
+                const bool sameOut = supply && newOut == knownOut, same = sameOut && newIn == knownIn;
+                supply = std::make_unique<Supply>(static_cast<double>(out.period) / out.rate, sameOut ? supply.get() : nullptr);
+                bridge = std::make_unique<Bridge>(in.rate, out.rate, static_cast<double>(in.period) / in.rate, same ? habits : std::nullopt);
+                if (same) Log(L"listening: the same devices again, and what was found out about them holds");
+                knownIn = newIn, knownOut = newOut;
             }
             if (now != told) {
                 Log(L"listening: %ls (0x%08X)", now.kind == ListenState::Kind::Running

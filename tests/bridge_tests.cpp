@@ -251,33 +251,86 @@ TEST(BridgeIsSoonAsLateAsItHasToBe) {
     CHECK(bridge.Gaps() == 0 && bridge.Jumps() == 0 && bridge.Wanted() > 0.027);
 }
 
+namespace {
+
+// As measured with virtual devices: an output that takes two pieces at once now and then and none the next time, and a
+// microphone that gives nothing twice and then three pieces. Sooner or later both happen at once.
+struct Virtual {
+    int outEvery = 17, inEvery = 23;  // pieces of 10 ms
+    int i = 0;
+
+    // Both begin to run, and go on for so many pieces.
+    template <class Each>
+    void Run(Supply& supply, Bridge& bridge, int pieces, Each each) {
+        const std::vector<Frame> loud(480, Frame{0.5f, 0.5f});
+        std::vector<Frame> out;
+        int owedIn = 0;
+        size_t queued = 480;
+        for (const int end = i + pieces; i < end;) {
+            ++i;
+            const Ticks now = 1000 * kSecond + i * (kSecond / 100);
+            ++owedIn;
+            if (i % inEvery > 1)
+                for (; owedIn; --owedIn) bridge.Write(now - owedIn * (kSecond / 100), loud.data(), loud.size());
+            const size_t take = i % outEvery == 0 ? 960 : i % outEvery == 1 ? 0 : 480;
+            queued -= std::min(take, queued);
+            const size_t full = static_cast<size_t>(std::lround(supply.Wanted(0.01, static_cast<double>(queued) / 48000) * 48000));
+            if (full > queued) {
+                out.resize(full - queued);
+                bridge.Read(now + kSecond / 1000, queued, out.data(), out.size());
+                queued = full;
+            }
+            each();
+        }
+    }
+};
+
+}  // namespace
+
+TEST(BridgeKnowsTheDevicesAgainWhenTheyComeBack) {
+    // The output goes after 18 s, and is back 4 s later. Every way to be unpunctual has been seen by then, though some show
+    // only every ten seconds.
+    for (const auto& [outEvery, inEvery] : {std::pair{17, 1009}, {1009, 23}, {701, 907}, {61, 23}}) {
+        Virtual devices{outEvery, inEvery};
+        Supply supply(0.01);
+        Bridge bridge(48000, 48000, 0.01);
+        devices.Run(supply, bridge, 1800, [] {});
+        const double before = bridge.Delay();
+        CHECK(bridge.Gaps() + supply.Dry() > 0);
+        devices.i += 400;
+
+        // Anew, all of that has to be found out again, with a break each time: that was how it did it.
+        Virtual same = devices;
+        Supply freshSupply(0.01);
+        Bridge freshBridge(48000, 48000, 0.01);
+        same.Run(freshSupply, freshBridge, 2800, [] {});
+        CHECK(freshBridge.Gaps() + freshSupply.Dry() > 0);
+
+        Supply nextSupply(0.01, &supply);
+        Bridge nextBridge(48000, 48000, 0.01, bridge.Known());
+        double least = 1, most = 0;
+        devices.Run(nextSupply, nextBridge, 2800, [&] {
+            if (nextBridge.Delay() > 0) least = std::min(least, nextBridge.Delay()), most = std::max(most, nextBridge.Delay());
+        });
+        CHECK(nextBridge.Gaps() + nextBridge.Jumps() + nextSupply.Dry() == 0);
+        CHECK(least > before - 0.012 && most < before + 0.012);
+        if (nextBridge.Gaps() + nextSupply.Dry() || most >= before + 0.012 || least <= before - 0.012)
+            std::printf("    %d, %d: %d gaps, %d dry, %.1f ms before, then %.1f to %.1f\n", outEvery, inEvery, nextBridge.Gaps(), nextSupply.Dry(), before * 1000,
+                        least * 1000, most * 1000);
+    }
+}
+
 TEST(BridgeStandsTwoVirtualDevices) {
-    // As measured: an output that takes two pieces at once now and then and none the next time, and a microphone that gives
-    // nothing twice and then three pieces. Sooner or later both happen at once.
     Supply supply(0.01);
     Bridge bridge(48000, 48000, 0.01);
-    const std::vector<Frame> loud(480, Frame{0.5f, 0.5f});
-    std::vector<Frame> out;
-    int owedIn = 0, gaps = 0, dry = 0;
+    int gaps = 0, dry = 0;
     double least = 1, most = 0;
-    size_t queued = 480;
     constexpr int kMinute = 6000;
-    for (int i = 1; i < 10 * kMinute; ++i) {
-        const Ticks now = 1000 * kSecond + i * (kSecond / 100);
-        ++owedIn;
-        if (i % 23 > 1)
-            for (; owedIn; --owedIn) bridge.Write(now - owedIn * (kSecond / 100), loud.data(), loud.size());
-        const size_t take = i % 17 == 0 ? 960 : i % 17 == 1 ? 0 : 480;
-        queued -= std::min(take, queued);
-        const size_t full = static_cast<size_t>(std::lround(supply.Wanted(0.01, static_cast<double>(queued) / 48000) * 48000));
-        if (full > queued) {
-            out.resize(full - queued);
-            bridge.Read(now + kSecond / 1000, queued, out.data(), out.size());
-            queued = full;
-        }
-        if (i == kMinute) gaps = bridge.Gaps(), dry = supply.Dry();
-        if (i >= kMinute) least = std::min(least, bridge.Delay()), most = std::max(most, bridge.Delay());
-    }
+    Virtual devices;
+    devices.Run(supply, bridge, 10 * kMinute, [&] {
+        if (devices.i == kMinute) gaps = bridge.Gaps(), dry = supply.Dry();
+        if (devices.i >= kMinute) least = std::min(least, bridge.Delay()), most = std::max(most, bridge.Delay());
+    });
     CHECK(gaps + dry <= 6);  // until it knows them
     CHECK(bridge.Gaps() == gaps && supply.Dry() == dry && bridge.Jumps() == 0);
     CHECK(least > 0.05 && most < 0.075);  // 30 ms of one, 20 of the other, 10 for both at once

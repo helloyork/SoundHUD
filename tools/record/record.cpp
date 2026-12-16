@@ -34,7 +34,9 @@
 //        lets the microphone be heard on that output, which may not be the default one, and records both. They have to carry a
 //        1000 Hz tone in pulses, 900 ms on and 100 off: how much later each comes out than it went in, and whether the
 //        tone is ever anything but a sine, is printed every minute and at the end. What happens in the first 30 s, in which it
-//        finds out how punctual the devices are, is printed but not judged
+//        finds out how punctual the devices are, is printed but not judged. A device may go away meanwhile and come back: it
+//        has to be without a break from then on, as it knows the devices, but how late the sound is is compared only since
+//        that, for what a device holds on to by itself is another each time it is opened
 //   record play <file> <part of an output's id> [--stop s]
 //        plays a file once, on an output that is not the default one
 //   record costs <recording device> <part of an output's id>
@@ -856,16 +858,18 @@ int Listen() {
     heard.device = output;
     const double start = Ms(), seconds = _wtof(Arg(3).c_str());
     std::unique_ptr<audio::MicListen> listen;
+    bool opened = false;
     listen = std::make_unique<audio::MicListen>([&] {
         static const wchar_t* const kKinds[] = {L"starting", L"running", L"no microphone", L"no permission", L"microphone in use", L"no output", L"output in use", L"failed"};
         const audio::ListenState& s = listen->State();
         Print(Fmt(L"%8.0f ms  %ls (0x%08X)", Ms() - start, kKinds[static_cast<int>(s.kind)], static_cast<unsigned>(s.error)));
+        opened = opened || s.kind == audio::ListenState::Kind::Running;
     }, microphone.device, output);
     const audio::Capture in(microphone, 10), out(heard, 10);
     Pump(2000);
     Pulses went(*in.Sound()), came(*out.Sound());
     std::vector<double> delays;
-    size_t matched = 0, from = 0, judged = 0;
+    size_t matched = 0, from = 0, judged = 0, sinceOpened = 0;
     int bad = 0, breaks = 0, breaksBefore = 0;
     double worst = 0, worstAt = 0, firstMean = 0, lastMean = 0;
     const auto report = [&](bool judge) {
@@ -892,8 +896,11 @@ int Listen() {
     };
     double next = start + 30000;
     bool settled = false;
+    int known = 0;
     while (Ms() - start < seconds * 1000) {
         Pump(1000);
+        if (const int all = listen->Breaks(); std::exchange(known, all) != all)
+            Print(Fmt(L"%8.0f ms  %d breaks by now; its own account %.1f ms", Ms() - start, all, listen->Delay() * 1000));
         went.Look();
         came.Look();
         // Each comes out a moment after it went in, and they are a second apart.
@@ -904,6 +911,7 @@ int Listen() {
             if (*it - rise < 500) delays.push_back(*it - rise);
             else Print(Fmt(L"WRONG the pulse at %.0f ms did not come out", rise - start)), ++bad;
         }
+        if (std::exchange(opened, false)) sinceOpened = delays.size(), firstMean = lastMean = 0;
         if (Ms() >= next) {
             report(settled);
             settled = true;
@@ -912,6 +920,7 @@ int Listen() {
     }
     if (delays.size() > from + 5) report(settled);
     if (delays.size() > judged) {
+        if (sinceOpened < delays.size()) judged = std::max(judged, sinceOpened);
         const auto [least, most] = std::minmax_element(delays.begin() + static_cast<ptrdiff_t>(judged), delays.end());
         const int broke = listen->Breaks() - breaksBefore;
         const bool steady = *most - *least < 12 && std::abs(lastMean - firstMean) < 3, whole = !broke && worst < 0.01;
