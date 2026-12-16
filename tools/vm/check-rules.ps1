@@ -175,6 +175,12 @@ function Test-Keys {
     Start-Ruled
     $null = Show-Overlay
     Click-At 446 156  # the second line
+    # Once, on Windows 10, this click did nothing, with the pointer on the switch; why is not known. If it happens again, what
+    # is said here tells whose click it was, and Mixbar's log is kept, which the next part deletes.
+    $off = Wait-For { (Read-Shared "$MixbarData\settings.json") -notmatch 'volumeKeys' } 3000
+    $under = [Desk]::At(446, 156)
+    Check 'a click on the switch turns it off' $off "in front: $(Get-Front); under the pointer: $([Desk]::ClassOf($under)) of $([Desk]::PidOf($under)), Mixbar is $($mixbar.Id)"
+    if (-not $off) { [IO.File]::WriteAllText("$Out\log-click.txt", (Read-Shared "$MixbarData\mixbar.log")) }
     Look 'rules-keys-off' 'the panel: Volume key notice is off' $screen
     $null = Hide-Overlay
     [Sound]::SetVolume($here, 0.4)
