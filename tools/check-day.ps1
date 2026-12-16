@@ -3,6 +3,7 @@
 # at one part closely; this one looks at whether the parts get along.
 #
 #   tools\check-day.ps1 -Work D:\tmp\mixbar-day [-Screen 3840x2160@96] [-Openings 800] [-Language en|zh-CN]
+#                       [-Device <part of an output's id>]
 #
 # Mixbar runs on a hidden desktop with data of its own and sees no programs but copies of tone.exe (--sessions-under),
 # at 90 dB below full scale. Its windows get the messages that the keyboard hook and the mouse would send. It does not
@@ -13,6 +14,8 @@
 # panels side by side: the rail brings a panel behind another forward instead of closing it. 800 take about half an hour.
 # These numbers are for reading, not checked.
 #
+# -Device has the programs play on another output than the default one: one that nobody listens to (probe.exe outputs).
+#
 # Prints a line for each step and ends with the number of steps that went wrong. Pictures are in <Work>\*.png.
 param(
     [Parameter(Mandatory)][string]$Work,
@@ -20,6 +23,7 @@ param(
     [ValidatePattern('^\d+x\d+@\d+$')][string]$Screen = '1920x1080@96',
     [int]$Openings = 0,
     [ValidateSet('en', 'zh-CN')][string]$Language = 'en',  # what Mixbar speaks: written into its settings.json
+    [string]$Device = '',
     [switch]$Inner
 )
 $ErrorActionPreference = 'Stop'
@@ -41,7 +45,7 @@ if (-not $Inner) {
     Get-ChildItem $Work -Filter *.png | Remove-Item
     Get-ChildItem "$Work\saved" -Filter *.wav | Remove-Item
     & "$PSScriptRoot\run-hidden.ps1" -Exe powershell.exe -Seconds (600 + 3 * $Openings) -WorkingDirectory $Work `
-        -Arguments "-NoProfile -ExecutionPolicy Bypass -File `"$PSCommandPath`" -Work `"$Work`" -Bin `"$Bin`" -Screen $Screen -Openings $Openings -Language $Language -Inner"
+        -Arguments "-NoProfile -ExecutionPolicy Bypass -File `"$PSCommandPath`" -Work `"$Work`" -Bin `"$Bin`" -Screen $Screen -Openings $Openings -Language $Language $(if ($Device) { "-Device $Device " })-Inner"
     $said = @(Get-Content -LiteralPath "$Work\result.txt" -Encoding utf8)
     $said
     if ($said[-1] -notmatch '^\d+ wrong$') { 'WRONG it was ended before it was through'; '1 wrong' }
@@ -230,7 +234,7 @@ function Click-Rail([string]$id, [int]$wait = 300) { $x, $y = (Rail)[$id]; Click
 
 $script:tone = @{}
 function Start-Tone([string]$name, [string]$arguments) {
-    $p = Start-Process "$tones\$name.exe" "--seconds $(580 + 3 * $Openings) --db -90 $arguments" -PassThru -WindowStyle Hidden -RedirectStandardOutput "$Work\$name.out"
+    $p = Start-Process "$tones\$name.exe" "--seconds $(580 + 3 * $Openings) --db -90 $(if ($Device) { "--device $Device " })$arguments" -PassThru -WindowStyle Hidden -RedirectStandardOutput "$Work\$name.out"
     $null = $p.Handle
     $script:tone[$name] = $p
 }
