@@ -13,6 +13,7 @@
 #include "audio/sessions.h"
 #include "features/hearing.h"
 #include "ui/controls.h"
+#include "widgets/card_settings.h"
 #include "widgets/sound_settings.h"
 #include "widgets/sound_view.h"
 #include "widgets/widget.h"
@@ -74,24 +75,6 @@ private:
     bool quiet_ = false;
 };
 
-// The settings a card is about, for all the controls on it.
-class CardSettings {
-public:
-    CardSettings(json::Value all, WidgetType::Changed changed) : all_(std::move(all)), changed_(std::move(changed)) {}
-
-    const json::Value& All() const { return all_; }
-    // A control has changed this one. `done` is false while a slider is being dragged.
-    void Set(const wchar_t* key, json::Value value, bool done = true) { Set({{key, std::move(value)}}, done); }
-    void Set(std::vector<std::pair<const wchar_t*, json::Value>> values, bool done = true);
-    // Calls it now and after each change: for what on the card depends on the settings.
-    void Follow(std::function<void(const json::Value& all)> show);
-
-private:
-    json::Value all_;
-    const WidgetType::Changed changed_;
-    std::vector<std::function<void(const json::Value&)>> followers_;
-};
-
 class SoundType : public WidgetType {
 public:
     std::wstring Summary(const json::Value& settings) const final;
@@ -101,11 +84,7 @@ protected:
     SoundType(WidgetInfo info, SoundParts parts) : WidgetType(std::move(info)), parts_(std::move(parts)) {}
     const SoundParts& Parts() const { return parts_; }
 
-    // The ways to draw it, if there are several: the setting "style", and what each is called. Shown by drawing them.
-    struct Style {
-        const wchar_t* id;
-        Str name;
-    };
+    // The ways to draw it, if there are several.
     virtual std::vector<Style> Styles() const { return {}; }
     // Of the settings of a tile that stands for a style: what would make two of them look alike is taken out.
     virtual void Plain(json::Value*) const {}

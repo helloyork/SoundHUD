@@ -114,34 +114,7 @@ void SoundWidget::Find(DWORD exited) {
 
 // ---------------------------------------------------------------- its settings
 
-void CardSettings::Set(std::vector<std::pair<const wchar_t*, json::Value>> values, bool done) {
-    for (auto& [key, value] : values) all_.Set(key, std::move(value));
-    for (const auto& show : followers_) show(all_);
-    changed_(all_, done);
-}
-
-void CardSettings::Follow(std::function<void(const json::Value&)> show) {
-    show(all_);
-    followers_.push_back(std::move(show));
-}
-
 namespace {
-
-// A way to draw it, shown by drawing it.
-class StyleTile : public ui::Tile {
-public:
-    explicit StyleTile(std::unique_ptr<Miniature> picture) : picture_(picture.get()) { Insert(0, std::move(picture)); }
-    void Show(const json::Value& settings, bool selected) {
-        SetMark(selected ? Mark::Selected : Mark::None);
-        picture_->Show(settings);
-    }
-
-protected:
-    void OnLayout() override { picture_->Arrange(LocalBounds().Inset(9)); }
-
-private:
-    Miniature* const picture_;
-};
 
 // Everything, the microphone, or one of the programs that have a session now.
 class SourceList : public ui::DropDown {
@@ -205,24 +178,7 @@ void SoundType::AddControls(const CardParts& to, const json::Value& settings, Ch
     const auto now = std::make_shared<CardSettings>(settings, std::move(changed));
     const SoundSettings sound = LoadSound(settings);
 
-    if (const std::vector<Style> styles = Styles(); !styles.empty()) {
-        auto& row = to.look.Add<ui::Row>(ui::theme::kGap);
-        row.SetMargin({0, 0, 0, 4});
-        for (const Style& style : styles) {
-            auto& tile = row.Add<StyleTile>(CreateMiniature());
-            tile.SetHeight(56);
-            tile.SetGrow(1);
-            tile.SetTip(Tr(style.name));
-            now->Follow([this, &tile, id = style.id](const json::Value& all) {
-                json::Value its = all;
-                const bool chosen = all[L"style"].AsString() == id;
-                its.Set(L"style", id);
-                Plain(&its);
-                tile.Show(its, chosen);
-            });
-            tile.onClick = [now, id = style.id] { now->Set(L"style", id); };
-        }
-    }
+    if (const std::vector<Style> styles = Styles(); !styles.empty()) AddStyles(to.look, *this, now, styles, [this](json::Value* its) { Plain(its); });
 
     auto& source = AddLine(to.look, Tr(Str::Source)).Add<SourceList>(*parts_.sessions, sound);
     source.SetGrow(1);
@@ -230,19 +186,7 @@ void SoundType::AddControls(const CardParts& to, const json::Value& settings, Ch
         now->Set({{L"program", program}, {L"programName", name}, {L"microphone", microphone}});
     };
 
-    // The same colours under each other, so that the two of a gradient are in sight together.
-    std::vector<Ink> inks;
-    size_t ink = 0, into = std::size(kSpots);
-    for (const Spot spot : kSpots) {
-        if (spot == sound.inks.ink) ink = inks.size();
-        if (spot == sound.inks.into) into = inks.size();
-        inks.push_back({ColorOf(spot), Tr(NameOf(spot))});
-    }
-    AddInks(to.look, Tr(Str::Color), inks, ink, [now](size_t i) { now->Set(L"colour", IdOf(kSpots[i])); });
-    inks.push_back({.name = Tr(Str::NoGradient), .none = true});
-    AddInks(to.look, Tr(Str::Gradient), inks, into,
-            [now](size_t i) { now->Set(L"gradient", i < std::size(kSpots) ? IdOf(kSpots[i]) : L"none"); });
-
+    AddInkLines(to.look, now);
     AddLines(to, now);
 
     auto& fade = AddSwitch(to.hiding, Tr(Str::FadeWhenSilent), sound.fade, [now](bool on) { now->Set(L"fade", on); });

@@ -39,7 +39,6 @@ namespace {
 // Parts of the height of one timer.
 constexpr float kLine = 0.085f, kIcon = 0.46f, kGap = 0.24f;
 constexpr float kNumber = 0.80f, kUnit = 0.42f, kWord = 0.50f, kSpace = 0.13f;  // type sizes, and what is between the two
-constexpr float kCap = 0.7f;  // how high the digits of Segoe UI are, in parts of the type size
 
 // One timer as it is drawn.
 struct Face {

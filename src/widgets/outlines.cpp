@@ -3,6 +3,8 @@
 #include <dwrite_2.h>
 #include <wrl/implements.h>
 
+#include <algorithm>
+#include <utility>
 #include <vector>
 
 #include "ui/text.h"
@@ -41,7 +43,10 @@ public:
     }
     STDMETHODIMP DrawUnderline(void*, FLOAT, FLOAT, const DWRITE_UNDERLINE*, IUnknown*) override { return S_OK; }
     STDMETHODIMP DrawStrikethrough(void*, FLOAT, FLOAT, const DWRITE_STRIKETHROUGH*, IUnknown*) override { return S_OK; }
-    STDMETHODIMP DrawInlineObject(void*, FLOAT, FLOAT, IDWriteInlineObject*, BOOL, BOOL, IUnknown*) override { return S_OK; }
+    // The ellipsis where a text was cut short.
+    STDMETHODIMP DrawInlineObject(void* context, FLOAT x, FLOAT y, IDWriteInlineObject* object, BOOL sideways, BOOL rightToLeft, IUnknown* effect) override {
+        return object->Draw(context, this, x, y, sideways, rightToLeft, effect);
+    }
 
 private:
     ID2D1Factory* const factory_;
@@ -66,9 +71,9 @@ constexpr float kType = 26;  // of TextStyle::Value
 
 float WidthOf(const std::wstring& text) { return TextBlock(text, TextStyle::Value).Measure(kUnbounded).w / kType; }
 
-TextShape ShapeOf(const std::wstring& text, ID2D1Factory* factory) {
+TextShape ShapeOf(const std::wstring& text, ID2D1Factory* factory, float room) {
     TextBlock block(text, TextStyle::Value);
-    const float width = block.Measure(kUnbounded).w;
+    const float width = std::min(block.Measure(kUnbounded).w, room * kType);
     IDWriteTextLayout* layout = block.Layout(width);
     DWRITE_LINE_METRICS line{};
     UINT32 lines = 0;
@@ -122,6 +127,53 @@ void PaintHalo(Canvas& canvas, ID2D1Geometry* shape, Point at, float size, float
 void PaintShape(Canvas& canvas, ID2D1Geometry* shape, Point at, float size, Color ink) {
     if (!shape || size <= 0) return;
     At(canvas, at, size, [&](ID2D1DeviceContext* dc) { dc->FillGeometry(shape, canvas.Brush(ink)); });
+}
+
+void PaintBar(Canvas& canvas, const Rect& all, float full, const Shade& shade, bool halo) {
+    const float radius = all.h / 2;
+    if (halo) HaloOf(kBarHalo, [&](float wider, Color dark) { canvas.Fill(all.Outset(wider / 2), radius + wider / 2, dark); });
+    canvas.Fill(all, radius, White(halo ? 0.34f : 0.16f));
+    if (full <= 0) return;
+    // A little of something is still a dot, and round.
+    const Rect part{all.x, all.y, std::clamp(all.w * full, std::min(all.h, all.w), all.w), all.h};
+    if (shade.into) canvas.FillHorizontal(part, radius, shade.ink, *shade.into, all.x, all.Right());
+    else canvas.Fill(part, radius, shade.ink);
+}
+
+void OutlinedText::SetText(std::wstring text) {
+    if (text == text_) return;
+    text_ = std::move(text);
+    Invalidate();
+}
+
+void OutlinedText::SetType(float size, TextAlign align) {
+    if (size == size_ && align == align_) return;
+    Invalidate();  // what the halo of before covered
+    size_ = size;
+    align_ = align;
+    Invalidate();
+}
+
+void OutlinedText::SetLook(Color ink, bool halo) {
+    if (ink == ink_ && halo == halo_) return;
+    Invalidate();
+    ink_ = ink;
+    halo_ = halo;
+    Invalidate();
+}
+
+float OutlinedText::Reach() const { return std::clamp(size_ * 0.2f, 3.0f, 6.0f); }
+
+void OutlinedText::Paint(Canvas& canvas) {
+    const Size room = GetSize();
+    if (text_.empty() || size_ <= 0 || room.w <= 0) return;
+    ComPtr<ID2D1Factory> factory;
+    canvas.D2D()->GetFactory(&factory);
+    const TextShape words = ShapeOf(text_, factory.Get(), room.w / size_);
+    const float left = room.w - words.width * size_;
+    const Point at{align_ == TextAlign::Near ? 0 : align_ == TextAlign::Center ? left / 2 : left, (room.h + size_ * kCap) / 2};
+    if (halo_) PaintHalo(canvas, words.shape.Get(), at, size_, Reach());
+    PaintShape(canvas, words.shape.Get(), at, size_, ink_);
 }
 
 }  // namespace mixbar::widgets

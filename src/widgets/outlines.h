@@ -8,16 +8,21 @@
 #include <string>
 
 #include "ui/canvas.h"
+#include "ui/view.h"
+#include "widgets/inks.h"
 
 namespace mixbar::widgets {
 
+// How high capitals and digits are, in parts of the type size. The middle of a Chinese character is close to half of it.
+inline constexpr float kCap = 0.7f;
+
 // A text in Segoe UI Semibold, with Chinese in YaHei UI, whose type size is 1. It begins at x = 0, and its baseline is
-// y = 0.
+// y = 0. What is wider than `room` is cut short and ends in an ellipsis.
 struct TextShape {
     Microsoft::WRL::ComPtr<ID2D1Geometry> shape;  // null for empty text
     float width = 0;
 };
-TextShape ShapeOf(const std::wstring& text, ID2D1Factory* factory);
+TextShape ShapeOf(const std::wstring& text, ID2D1Factory* factory, float room = ui::kUnbounded);
 float WidthOf(const std::wstring& text);  // the same, without the shape
 
 // An icon 1 wide and high, with the middle of what it draws at (0, 0).
@@ -36,5 +41,31 @@ void HaloOf(float halo, const F& line) {
         line(2 * halo * reach, ui::Black(0.03f + 0.42f * (1 - reach) * (1 - reach)));
     }
 }
+
+// A bar with round ends that is full from the left up to `full`, which is from 0 to 1.
+void PaintBar(ui::Canvas& canvas, const ui::Rect& all, float full, const Shade& shade, bool halo);
+inline constexpr float kBarHalo = 3;
+
+// One line of text, in the middle of the height it is given, and cut short where there is no more room.
+class OutlinedText : public ui::View {
+public:
+    void SetText(std::wstring text);
+    void SetType(float size, ui::TextAlign align);
+    void SetLook(ui::Color ink, bool halo);
+    const std::wstring& Text() const { return text_; }
+
+protected:
+    void Paint(ui::Canvas& canvas) override;
+    float PaintOutset() const override { return halo_ ? Reach() : 0; }
+
+private:
+    float Reach() const;  // how far the halo does
+
+    std::wstring text_;
+    float size_ = 12;
+    ui::TextAlign align_ = ui::TextAlign::Near;
+    ui::Color ink_ = ui::White(1);
+    bool halo_ = false;
+};
 
 }  // namespace mixbar::widgets

@@ -18,7 +18,7 @@ namespace {
 
 constexpr float kEdge = 2;                          // DIPs round everything, for the dark seam
 constexpr float kRounding = 3, kPeak = 2;           // of a bar, and how wide the mark of the peak is
-constexpr float kType = 10.5f, kCap = 0.7f;         // of the scale, and how high digits are in parts of that
+constexpr float kType = 10.5f;                      // of the scale
 constexpr float kScaleHeight = 15, kScaleWidth = 24;
 constexpr float kLeastMark = 26, kLeastUprightMark = 15;  // from one mark to the next
 
