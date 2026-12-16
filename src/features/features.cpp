@@ -1,7 +1,9 @@
 #include "features/features.h"
 
 #include "audio/app_routes.h"
+#include "audio/bluetooth.h"
 #include "audio/device_format.h"
+#include "audio/recorders.h"
 #include "audio/sessions.h"
 #include "core/tr.h"
 #include "features/ab.h"
@@ -15,6 +17,7 @@
 #include "features/panels/mic_panel.h"
 #include "features/panels/noise_panel.h"
 #include "features/panels/output_panel.h"
+#include "features/panels/paths_panel.h"
 #include "features/panels/replay_panel.h"
 #include "features/panels/rules_panel.h"
 #include "features/panels/scenes_panel.h"
@@ -105,6 +108,12 @@ void RegisterFeatures(Services& services, Actions& actions, Panels& panels, cons
     const auto listening = std::make_shared<Listening>(sessions);
     RegisterWho(services, actions, panels, listening);
     RegisterNoise(services, panels, listening);
+    panels.Add(MakePathsPanel(services, {.sessions = sessions,
+                                         .recorders = std::make_shared<audio::Recorders>(),
+                                         .outputs = outputs,
+                                         .inputs = microphone.inputs,
+                                         .routes = audio::WindowsRoutes(),
+                                         .headsets = audio::WindowsHeadsets()}));
     RegisterReplayPanel(services, panels, replay, sessions);
     panels.Add(MakeRulesPanel(services, rules));
     panels.Add(MakeSettingsPanel(services, panels.ChosenBackground(), replay, microphone.microphone));

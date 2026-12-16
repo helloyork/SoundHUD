@@ -434,3 +434,13 @@ MIXBAR_STR(NoGradient, L"None", L"无")
 MIXBAR_STR(Amber, L"Amber", L"琥珀色")
 MIXBAR_STR(Green, L"Green", L"绿色")
 MIXBAR_STR(Violet, L"Violet", L"紫色")
+
+// ---- Audio paths: which app plays on which device, and why a Bluetooth headset sounds like a telephone
+
+MIXBAR_STR(AudioPaths, L"Audio paths", L"音频通路")
+MIXBAR_STR(RailAudioPaths, L"Paths", L"音频通路")
+// On the headset, while Bluetooth carries all its sound as it carries a call.
+MIXBAR_STR(CallQuality, L"Call quality", L"通话音质")
+MIXBAR_STR(MicrophoneInUseBy, L"Microphone in use by {0}", L"麦克风被 {0} 使用")
+// A button that makes another microphone the default one.
+MIXBAR_STR(UseAsMicrophone, L"Use {0} as the microphone", L"改用 {0} 录音")

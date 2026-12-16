@@ -20,6 +20,7 @@ The rail on the left opens and closes panels; the first time the overlay opens, 
 | Scenes | A tile for each scene; a click turns it on, and off again. Select + to make one of the sound as it is now; see [Scenes](#scenes) |
 | Sound history | When each app was heard in the last 60 seconds, with a button to mute it. Only loudness and times are kept, no sound |
 | Live sources | The apps playing now, the loudest first; those playing for more than 10 seconds show for how long |
+| Audio paths | A line from each app to the output device it plays on, and below them one from each microphone to the app that records from it. Lines that sound are in the accent color; a gray one is an app that has the device open and is silent or muted. Select an app to give it an output device of its own, as in App volume. It also shows [why a Bluetooth headset sounds like a telephone](#a-bluetooth-headset-at-call-quality) |
 | Replay buffer | Keeps the last stretch of sound, and writes a WAV file only when you select Save; while it records, the line through the waveform has the accent color. The source (System audio or one app) is chosen on the title bar, the length in the Settings panel. The line under the button has the latest outcome: why saving failed, the sound from before the source changed (which can still be saved for a minute) or the file saved last (a click selects it in File Explorer). It records only while the panel is open, and closing the panel clears it |
 | Widgets | Select + to add a waveform, a spectrum, an oscilloscope, a level meter, a countdown or the microphone, a tile to open its settings; the switch on the title bar shows or hides all widgets |
 | Rules | What Mixbar does by itself, such as keeping an output device below a volume; see [Rules](#rules) |
@@ -28,6 +29,12 @@ The rail on the left opens and closes panels; the first time the overlay opens, 
 Sound history, Live sources and Replay buffer listen only while their panel is open, and use no processor time once it is closed. The Microphone panel uses the microphone only while it can be seen and the microphone is not muted, and for Listen until the panel is closed; locking the screen closes the overlay, and Listen waits until you sign in again. A voice memo goes on behind the lock screen. Windows shows its sign in the notification area meanwhile.
 
 **Test** records 5 seconds and plays them back at once, then says Level good, Too quiet, Too loud or Background noise; the tip has the numbers. Nothing is kept. **Listen** begins quietly and comes up, and turns itself down when the microphone hears its own sound from loudspeakers, before it howls.
+
+## A Bluetooth headset at call quality
+
+Bluetooth can send music to a headset in stereo, or sound both ways at once as in a telephone call, but with most headsets not both. So when one app uses the headset's microphone, everything else on the headset sounds like a telephone too. Audio paths then shows Call quality on the headset and, on its microphone, which app uses it. If there is another microphone, the button below makes that one the default for everything, calls included; apps that use the default microphone go over, and the headset gets its full sound back some seconds after the last one has let go. An app in which the headset was chosen by hand has to be changed there.
+
+Call quality is shown only when Windows really mixes the sound for the headset in mono at up to 32 kHz, or at 16 kHz or less. A headset that keeps its stereo sound during a call, as with LE Audio, is shown without it.
 
 ## Scenes
 
@@ -79,4 +86,4 @@ After muting, Solo, switching a device, muting the microphone or saving a record
 - On Windows 10, some apps that have an output device of their own start on the default device when they are opened again, although Windows still names the other one. It is the same when the device was chosen in the Settings app of Windows.
 - While an app uses an output device in exclusive mode, Sound history, Live sources and Replay buffer can't get its sound.
 - Windows sometimes doesn't give the overlay the focus when it opens. The panels and Esc still work, but a game may keep the mouse until the overlay is clicked.
-- Not yet tried on real hardware: games in exclusive full screen, unplugging headphones and Bluetooth disconnecting, two displays with different scaling, multichannel devices.
+- Not yet tried on real hardware: Call quality of a Bluetooth headset, games in exclusive full screen, unplugging headphones and Bluetooth disconnecting, two displays with different scaling, multichannel devices.

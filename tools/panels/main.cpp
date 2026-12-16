@@ -50,6 +50,7 @@
 #include "mic_panel_at.h"
 #include "microphone_at.h"
 #include "panel_stage.h"
+#include "paths_at.h"
 #include "rules_at.h"
 #include "scenes_at.h"
 #include "timers_at.h"
@@ -1512,12 +1513,150 @@ bool DrawLevels(const std::wstring& folder, int dpi) {
     return out.Save(folder + Fmt(L"\\volume-notice-%d.png", dpi));
 }
 
+// ---- Audio paths
+
+struct PathsWorld : PathsAt {
+    // Four outputs and two microphones; the first of each is the default one. The headset has one end in both lists.
+    PathsWorld() {
+        using audio::DeviceForm;
+        outputs->Set(UsualDevices(), L"1");
+        inputs->Set({{L"m", Sample(L"Microphone", L"麦克风"), L"Realtek(R) Audio", DeviceForm::Microphone, 0, L"HDAUDIO"},
+                     {L"h", Sample(L"Headset", L"头戴式耳机"), L"WH-1000XM5", DeviceForm::Headset, 0, L"BTHENUM"}},
+                    L"m");
+    }
+    static std::wstring Edge() { return Folder(L"%ProgramFiles(x86)%") + L"\\Microsoft\\Edge\\Application\\msedge.exe"; }
+    static std::wstring Player() { return Folder(L"%ProgramFiles(x86)%") + L"\\Windows Media Player\\wmplayer.exe"; }
+    static std::wstring Explorer() { return Folder(L"%SystemRoot%") + L"\\explorer.exe"; }
+    static std::wstring Call() { return Folder(L"%SystemRoot%") + L"\\System32\\mmc.exe"; }
+    void System(const std::wstring& device) {
+        FakeSessions::Session& s = playing->PlaySystemSounds(device);
+        s.active = false;
+        s.volume = 1;
+    }
+    Shot Make(const std::wstring& name) const {
+        Shot shot;
+        shot.name = L"paths-" + name;
+        shot.large = {800, 560};
+        shot.make = [w = *this](Surroundings& around) { return static_cast<const PathsAt&>(w).Make(around.services); };
+        shot.run = [w = *this] { w.Tell(); };
+        return shot;
+    }
+};
+
+PathsWorld UsualPaths() {
+    PathsWorld w;
+    w.Play(w.Edge(), L"Microsoft Edge", 100, L"1");
+    w.Play(w.Player(), L"Windows Media Player", 101, L"2");
+    w.Play(w.Explorer(), Sample(L"Windows Explorer", L"资源管理器"), 102, L"1", false);
+    w.Play(w.Call(), Sample(L"Meeting", L"会议"), 103, L"1", false);
+    w.System(L"1");
+    w.System(L"2");
+    w.routes->kept[w.Player()] = L"2";
+    w.Record(w.Call(), Sample(L"Meeting", L"会议"), 103, L"m");
+    return w;
+}
+
+// A headset that is the default for everything, and an app that has its microphone open. `mix`: what it is mixed in then.
+PathsWorld HeadsetPaths(audio::MixFormat mix) {
+    PathsWorld w;
+    w.outputs->Set(UsualDevices(), L"2");
+    w.inputs->Set(w.inputs->devices, L"h");
+    w.Play(w.Edge(), L"Microsoft Edge", 100, L"2");
+    w.Play(w.Player(), L"Windows Media Player", 101, L"2", false);
+    w.Play(w.Call(), Sample(L"Meeting", L"会议"), 103, L"2");
+    w.System(L"2");
+    w.Record(w.Call(), Sample(L"Meeting", L"会议"), 103, L"h");
+    w.headsets->list = {{{{L"2", mix}}, {L"h"}}};
+    return w;
+}
+
+std::vector<Shot> PathsShots() {
+    using audio::DeviceForm;
+    std::vector<Shot> shots;
+    const PathsWorld usual = UsualPaths();
+    shots.push_back(usual.Make(L"usual"));
+    // The pointer on an app, and its list open.
+    shots.push_back(usual.Make(L"list"));
+    shots.back().pose = [](PanelStage& stage) {
+        for (ui::MenuButton* b : FindViews<ui::MenuButton>(*stage.content))
+            if (b->menu && b->menu().selected > 0) return stage.Click(*b);
+    };
+    PathsWorld one;
+    one.Play(one.Edge(), L"Microsoft Edge", 100, L"1");
+    shots.push_back(one.Make(L"one"));
+    shots.push_back(PathsWorld().Make(L"nothing"));
+    PathsWorld none;
+    none.outputs->Set({}, L"");
+    none.inputs->Set({}, L"");
+    shots.push_back(none.Make(L"no-devices"));
+
+    shots.push_back(HeadsetPaths({16000, 1}).Make(L"headset"));
+    shots.push_back(HeadsetPaths({32000, 2}).Make(L"headset-le"));
+    {
+        // Windows 10 has one device for music and one for calls.
+        PathsWorld two = HeadsetPaths({48000, 2});
+        audio::OutputList list = UsualDevices();
+        list.push_back({L"call", Sample(L"Headset", L"耳机"), L"WH-1000XM5 Hands-Free AG Audio", DeviceForm::Headset});
+        two.outputs->Set(list, L"2", L"call");
+        for (FakeSessions::Session& s : two.playing->world)
+            if (s.pid == 103) s.device = L"call";
+        two.headsets->list = {{{{L"2", {48000, 2}}, {L"call", {16000, 1}}}, {L"h"}}};
+        shots.push_back(two.Make(L"headset-two"));
+    }
+    {
+        PathsWorld w = HeadsetPaths({16000, 1});
+        for (FakeSessions::Session& s : w.playing->world)
+            if (s.pid >= 101) s.name = LongName();
+        w.recording->world.front().name = LongName();
+        w.outputs->Set({{L"1", Sample(L"Output device with a name too long for a whole line (S/PDIF)", L"名字很长的输出设备，写满一整行还不够 (S/PDIF)"),
+                         L"Focusrite Scarlett 18i20 USB Audio Interface (3rd Generation)", DeviceForm::Speakers},
+                        {L"2", Sample(L"Headphones", L"头戴式耳机"), L"Noise Cancelling Headphones 1000X Series, Limited Anniversary Edition", DeviceForm::Headphones}},
+                       L"2");
+        w.inputs->Set({{L"m", Sample(L"Analogue inputs 1 and 2", L"模拟输入 1 和 2"), L"Focusrite Scarlett 18i20 USB Audio Interface (3rd Generation)", DeviceForm::Microphone},
+                       {L"h", Sample(L"Headset", L"头戴式耳机"), L"Noise Cancelling Headphones 1000X Series, Limited Anniversary Edition", DeviceForm::Headset}},
+                      L"h");
+        w.routes->kept[w.Player()] = L"away";
+        w.routes->devices = {{L"away", Sample(L"Headphones", L"耳机"), L"AirPods Pro", DeviceForm::Headphones}};
+        shots.push_back(w.Make(L"long"));
+    }
+    {
+        PathsWorld w;
+        audio::OutputList list = UsualDevices();
+        list.push_back({L"5", Sample(L"Speakers", L"扬声器"), L"USB Audio", DeviceForm::Speakers});
+        list.push_back({L"6", L"Line 5/6", L"Focusrite USB Audio", DeviceForm::Other});
+        w.outputs->Set(list, L"1");
+        const World many = ManyPrograms();
+        DWORD pid = 200;
+        for (const FakeSessions::Session& s : many.sessions->world) {
+            if (s.system) continue;
+            const DWORD n = pid++ - 200;
+            const std::wstring device = n % 5 == 4 ? std::to_wstring(2 + n / 5) : n % 7 == 3 ? L"6" : L"1";
+            w.Play(s.path, s.name, 200 + n, device, n % 3 != 1);
+            if (n % 9 == 2) w.Play(s.path, s.name, 300 + n, L"3", true);  // it plays on two
+        }
+        w.System(L"1");
+        w.Record(w.Call(), Sample(L"Meeting", L"会议"), 103, L"m");
+        w.Record(w.Edge(), L"Microsoft Edge", 100, L"m");
+        w.Record(w.Player(), L"Windows Media Player", 101, L"h");
+        shots.push_back(w.Make(L"many"));
+        shots.back().large = {620, 1100};
+        // In the middle of it: the devices of the apps that can be seen are there as well.
+        shots.push_back(w.Make(L"scrolled"));
+        shots.back().pose = [](PanelStage& stage) {
+            auto* list = FindView<ui::ScrollView>(*stage.content);
+            stage.scene.PointerMove(list->WindowBounds().Center());
+            for (int i = 0; i < 4; ++i) stage.scene.PointerWheel(list->WindowBounds().Center(), -1);
+        };
+    }
+    return shots;
+}
+
 int Render(const std::wstring& folder, const std::wstring& only) {
     wchar_t full[MAX_PATH];
     if (!GetFullPathNameW(folder.c_str(), MAX_PATH, full, nullptr)) return 1;
     SHCreateDirectoryExW(nullptr, full, nullptr);
     int failed = 0, drawn = 0;
-    for (const auto& shots : {VolumeShots, OutputShots, MicShots, MediaShots, TimersShots, ScenesShots, ReplayShots, RulesShots, SettingsShots}) {
+    for (const auto& shots : {VolumeShots, OutputShots, MicShots, MediaShots, TimersShots, ScenesShots, PathsShots, ReplayShots, RulesShots, SettingsShots}) {
         for (const Shot& shot : shots()) {
             if (!only.empty() && shot.name.find(only) == std::wstring::npos) continue;
             for (const int dpi : {96, 144, 192}) {
