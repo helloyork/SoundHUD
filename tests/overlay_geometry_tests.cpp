@@ -338,6 +338,22 @@ TEST(OverlayWithoutRoomPanelsCascade) {
     }
 }
 
+// On a screen that is too small for them, the beginning of every title bar, with the name on it, stays in sight.
+TEST(OverlayWithoutRoomPanelsLeaveTheNamesOfTheOthersInSight) {
+    const Size sizes[] = {{575, 430}, {344, 290}, {380, 199}, {340, 228}, {380, 300}, {460, 360}, {380, 207}, {360, 268}, {560, 317}};
+    const struct { Size screen; int panels; } cases[] = {{{960, 540}, 5}, {{1280, 720}, 9}, {{1366, 768}, 9}};
+    for (const auto& c : cases) {
+        const Rect room = RoomOn(c.screen);
+        std::vector<Rect> panels;
+        for (int i = 0; i < c.panels; ++i) {
+            const Rect r = FindPlace(sizes[i], panels, room);
+            CHECK(room.Contains(r));
+            for (const Rect& other : panels) CHECK(Intersect(r, {other.x, other.y, 120, 40}).Empty());
+            panels.push_back(r);
+        }
+    }
+}
+
 // ---- another screen
 
 TEST(OverlayPanelsKeepTheirDistanceToTheNearerEdge) {

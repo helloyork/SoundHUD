@@ -25,7 +25,9 @@ Rect RoomOn(Size screen);
 Rect Fit(Rect r, const Rect& room);
 
 // Where a panel that has no place yet goes: as far up as there is room for it among the others, and there as
-// far to the left. When there is none, where it covers the least, and never right on top of another.
+// far to the left. When there is none, on the others, where the names on their title bars can still be seen and its own
+// stays in sight when one of them is brought to the front; of those places, where it covers the least. With so many that
+// there is no such place either, where it hides the fewest names, and never right on top of another.
 Rect FindPlace(Size size, const std::vector<Rect>& others, const Rect& room);
 
 // Whether one of the others begins where this one does, so that one title bar hides the other.

@@ -4,6 +4,8 @@
 #include <cmath>
 #include <utility>
 
+#include "ui/panel_frame.h"
+
 namespace mixbar::overlay {
 
 namespace {
@@ -39,6 +41,12 @@ struct Span {
           acrossHi(horizontal ? r.Bottom() : r.Right()) {}
 };
 
+// So much of a title bar, from its left end, has the name on it: long enough for every panel Mixbar has.
+constexpr float kName = 120;
+Rect NameOf(const Rect& panel) {
+    return {panel.x, panel.y, std::min(panel.w, kName), std::min(panel.h, ui::PanelFrame::kTitleHeight)};
+}
+
 float ClampTo(float v, float lo, float hi) { return std::max(lo, std::min(v, hi)); }
 
 }  // namespace
@@ -69,23 +77,51 @@ Rect FindPlace(Size size, const std::vector<Rect>& others, const Rect& room) {
         xs.push_back(o.Right() + kGap);
         ys.push_back(o.Bottom() + kGap);
     }
-    std::sort(xs.begin(), xs.end());
-    std::sort(ys.begin(), ys.end());
+    // Every place these make that is inside the room, from the top and there from the left, until one is taken.
+    const auto each = [&](const auto& take) {
+        std::sort(xs.begin(), xs.end());
+        std::sort(ys.begin(), ys.end());
+        for (const float y : ys)
+            for (const float x : xs) {
+                const Rect r{x, y, first.w, first.h};
+                if (x < room.x || y < room.y || r.Right() > room.Right() + kHair || r.Bottom() > room.Bottom() + kHair) continue;
+                if (take(r)) return true;
+            }
+        return false;
+    };
 
     Rect best = first;
-    float least = Covered(first, others);
-    for (const float y : ys) {
-        for (const float x : xs) {
-            const Rect r{x, y, first.w, first.h};
-            if (x < room.x || y < room.y || r.Right() > room.Right() + kHair || r.Bottom() > room.Bottom() + kHair) continue;
-            // Room for it is room for the gaps round it as well.
-            const bool free = std::all_of(others.begin(), others.end(),
-                                          [&](const Rect& o) { return Intersect(r.Outset(kGap - kHair), o).Empty(); });
-            if (free) return r;
-            if (const float share = Covered(r, others); share < least - 0.001f) best = r, least = share;
-        }
+    // Room for it is room for the gaps round it as well.
+    if (each([&](const Rect& r) {
+            best = r;
+            return std::all_of(others.begin(), others.end(),
+                               [&](const Rect& o) { return Intersect(r.Outset(kGap - kHair), o).Empty(); });
+        }))
+        return best;
+
+    // There is none: on the others, if possible below their title bars or beside the names there.
+    for (const Rect& o : others) {
+        for (const float x : {o.x, o.x + kName}) xs.push_back(x);
+        for (const float y : {o.y, o.y + ui::PanelFrame::kTitleHeight}) ys.push_back(y);
     }
-    // Every title bar can be reached: step aside until no other begins here.
+    const auto clashes = [&](const Rect& r) {
+        int theirs = 0, own = 0;
+        for (const Rect& o : others) {
+            if (!Intersect(r, NameOf(o)).Empty()) ++theirs;
+            if (!Intersect(NameOf(r), o).Empty()) ++own;
+        }
+        return std::pair{theirs, own};
+    };
+    best = first;
+    auto names = clashes(first);
+    float share = Covered(first, others);
+    each([&](const Rect& r) {
+        const auto n = clashes(r);
+        if (n > names) return false;
+        if (const float s = Covered(r, others); n < names || s < share - 0.005f) best = r, names = n, share = s;
+        return false;
+    });
+    // However many there are, two never begin at the same point: it steps aside until no other begins here.
     for (size_t i = 0; i < others.size() && RightOnTop(best, others); ++i) {
         best.x += kCascade;
         best.y += kCascade;
