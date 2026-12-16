@@ -1,14 +1,14 @@
 # Checks the panel Audio paths on the real sound stack, beside somebody who is listening to this computer.
 #
-#   tools\check-paths.ps1 -Work D:\tmp\mixbar-paths [-First <part of an output's id>] [-Second ...] [-Language en|zh-CN]
+#   tools\check-paths.ps1 -Work D:\tmp\mixbar-paths [-First <part of an output's name or id>] [-Second ...] [-Language en|zh-CN]
 #
 # Two copies of tone.exe play at -60 dBFS on two output devices, neither of them the default one, and record.exe records
 # "Steam Streaming Microphone", the virtual one that Steam installs, which is the only microphone this Mixbar knows. Mixbar
 # runs on a hidden desktop with its own data folder and sees no programs but these. The panel is clicked: one of the two gets an
 # output device of its own, and follows the default again at the end. Nothing else is changed.
 #
-# Without -First and -Second: that virtual microphone's output, and the digital one. Look first whether somebody plays on
-# them (sessions.exe). Takes a minute and a half. Prints a line for each step and ends with the number of those that went
+# Without -First and -Second: that virtual microphone's output, and the digital one, or else "Steam Streaming Speakers", which
+# nobody hears either. Look first whether somebody plays on them (sessions.exe). Takes a minute and a half. Prints a line for each step and ends with the number of those that went
 # wrong. What the panel looks like is in <Work>\*.png, with the step that each has to show. A Bluetooth headset is not a
 # part of this: what one is mixed in is in Mixbar's log ("bluetooth:") whenever the panel is open with one connected. ASCII
 # only, see check-microphone.ps1.
@@ -34,8 +34,10 @@ if (-not $Inner) {
     $Work = (Resolve-Path -LiteralPath $Work).Path; $programs = "$Work\programs"; $data = "$Work\data"
     $outputs = Get-Outputs
     if (-not $First) { $First = (@($outputs | Where-Object { $_ -match '\(Steam Streaming Microphone\)' })[0] -split ' \| ')[-1] }
-    if (-not $Second) { $Second = (@($outputs | Where-Object { $_ -match '\| digital \|' })[0] -split ' \| ')[-1] }
+    if (-not $Second) { $Second = (@(@($outputs | Where-Object { $_ -match '\| digital \|' }) + @($outputs | Where-Object { $_ -match '\(Steam Streaming Speakers\)' }))[0] -split ' \| ')[-1] }
     if (-not $Microphone) { $Microphone = (@(& "$Bin\probe.exe" inputs | Where-Object { $_ -match '\(Steam Streaming Microphone\)' })[0] -split ' \| ')[-1] }
+    # By name, too; from here on by id.
+    $First, $Second = foreach ($part in $First, $Second) { (@($outputs | Where-Object { $part -and $_.Contains($part) })[0] -split ' \| ')[-1] }
     if (-not $First -or -not $Second -or -not $Microphone) { throw 'a device is missing: name two outputs with -First and -Second' }
     foreach ($d in $outputs) { if ($d -match 'default for: \w' -and ($d -like "*$First*" -or $d -like "*$Second*")) { throw "one of them is a default device: $d" } }
     foreach ($old in 'result.txt', 'data\state.json', 'data\mixbar.log') { if (Test-Path "$Work\$old") { Remove-Item "$Work\$old" } }

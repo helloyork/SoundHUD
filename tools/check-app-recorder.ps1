@@ -1,6 +1,6 @@
 # Checks App recorder on the real sound stack, beside somebody who is listening to this computer.
 #
-#   tools\check-app-recorder.ps1 -Work D:\tmp\mixbar-recorder [-First <part of an output's id>] [-Second ...] [-Language en|zh-CN]
+#   tools\check-app-recorder.ps1 -Work D:\tmp\mixbar-recorder [-First <part of an output's name or id>] [-Second ...] [-Language en|zh-CN]
 #                                [-Minutes 0]
 #
 # Two copies of tone.exe play at -60 dBFS, one at 1000 Hz and one at 3000 Hz, on two output devices, neither of them the default
@@ -8,8 +8,8 @@
 # what else plays; the files are in <Work>\files. The only microphone it knows is "Steam Streaming Microphone", the virtual one that
 # Steam installs: it carries silence, for a memo beside the recording of the app. Nothing of anybody else's is changed.
 #
-# Without -First and -Second: the output that belongs to that microphone, and the digital one. Look first whether somebody plays
-# on them (sessions.exe). Takes four minutes, and as many more as -Minutes says: those are one recording, to see whether
+# Without -First and -Second: the output that belongs to that microphone, and the digital one, or else "Steam Streaming
+# Speakers", which nobody hears either. Look first whether somebody plays on them (sessions.exe). Takes four minutes, and as many more as -Minutes says: those are one recording, to see whether
 # the memory grows; 300 of them are more than one file can hold (4.3 GB). Prints a line for each step and ends with the number of those that went
 # wrong; the pictures in <Work> are named with what they have to show. ASCII only, see check-microphone.ps1.
 param(
@@ -32,8 +32,10 @@ if (-not $Inner) {
     $Work = (Resolve-Path -LiteralPath $Work).Path; $programs = "$Work\programs"; $data = "$Work\data"; $files = "$Work\files"
     $outputs = @(& "$Bin\probe.exe" outputs | Where-Object { $_ -match '\{0\.0\.0' })
     if (-not $First) { $First = (@($outputs | Where-Object { $_ -match '\(Steam Streaming Microphone\)' })[0] -split ' \| ')[-1] }
-    if (-not $Second) { $Second = (@($outputs | Where-Object { $_ -match '\| digital \|' })[0] -split ' \| ')[-1] }
+    if (-not $Second) { $Second = (@(@($outputs | Where-Object { $_ -match '\| digital \|' }) + @($outputs | Where-Object { $_ -match '\(Steam Streaming Speakers\)' }))[0] -split ' \| ')[-1] }
     if (-not $Microphone) { $Microphone = (@(& "$Bin\probe.exe" inputs | Where-Object { $_ -match '\(Steam Streaming Microphone\)' })[0] -split ' \| ')[-1] }
+    # By name, too; from here on by id.
+    $First, $Second = foreach ($part in $First, $Second) { (@($outputs | Where-Object { $part -and $_.Contains($part) })[0] -split ' \| ')[-1] }
     if (-not $First -or -not $Second -or -not $Microphone) { throw 'a device is missing: name two outputs with -First and -Second' }
     foreach ($d in $outputs) { if ($d -match 'default for: \w' -and ($d -like "*$First*" -or $d -like "*$Second*")) { throw "one of them is a default device: $d" } }
     foreach ($old in 'result.txt', 'data\state.json', 'data\mixbar.log') { if (Test-Path "$Work\$old") { Remove-Item "$Work\$old" } }
