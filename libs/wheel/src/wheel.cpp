@@ -27,7 +27,7 @@ constexpr float kIndicatorSeconds = 0.07f;
 
 // In DIPs. Inside the dead zone the mouse points at nothing; it is well inside the centre disc, so
 // a short flick is enough, but a nudge while pressing the hotkey is not.
-constexpr float kDeadZoneDips = 20.0f;
+constexpr float kDeadZoneDips = 30.0f;
 // How far the virtual pointer can get from the centre while a game hides the cursor.
 constexpr float kLockedRadiusDips = 110.0f;
 // Just enough to stop the highlight flickering while the pointer sits on a boundary.
