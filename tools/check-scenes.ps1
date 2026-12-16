@@ -260,7 +260,7 @@ try {
             @{ id = 'talk'; icon = 'streaming'; microphone = 'open' }) }
     [IO.File]::WriteAllText("$data\settings.json", ($settings | ConvertTo-Json -Depth 8))
     $panel = @{ id = 'scenes'; x = 100; y = 60; w = 344; h = 274; collapsed = $false }
-    $state = @{ overlay = @{ open = @('scenes'); places = @(@{ width = 1920; height = 1080; dpi = 96; panels = @($panel) }) } }
+    $state = @{ overlay = @{ open = @('scenes'); rail = @('scenes'); places = @(@{ width = 1920; height = 1080; dpi = 96; panels = @($panel) }) } }
     [IO.File]::WriteAllText("$data\state.json", ($state | ConvertTo-Json -Depth 8))
     foreach ($name in 'music', 'game', 'chat') { Start-Tone $name 880 }
     Start-Sleep -Milliseconds 800

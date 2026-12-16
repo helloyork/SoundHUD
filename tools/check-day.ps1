@@ -9,6 +9,9 @@
 # at 90 dB below full scale. Its windows get the messages that the keyboard hook and the mouse would send. It does not
 # touch the output device or the master volume (src\core\reach.h), and the sector of the devices is not in this wheel.
 #
+# Every panel is on the rail. Where the screen is too low for all of them, the last ones are opened from the list of all
+# panels instead.
+#
 # -Openings measures each panel alone, then opens everything that many times, the wheel, the overlay, every panel, a
 # notice and the widget, and says now and then what Mixbar holds. Use it with -Screen 3840x2160@96, which has room for all
 # panels side by side: the rail brings a panel behind another forward instead of closing it. 800 take about half an hour.
@@ -226,9 +229,20 @@ function Drag([double[]]$from, [double[]]$to) {
     [Win]::Up($h, (Px $to[0]), (Px $to[1])); Start-Sleep -Milliseconds 300
 }
 function Leave { [Win]::Move((Overlay), ($width - 4), ($height - 4), $false); Start-Sleep -Milliseconds 500 }
-# Every panel, from the top of the rail. The screen stays the same, so once the log has said where the buttons are, that holds.
+# Every panel, from the top of the rail. The screen stays the same, so once the log has said where the buttons are, that holds,
+# and so it is with the list of all panels, for those that the rail has no room for.
+$onRail = 'volume', 'output', 'media', 'mic', 'timers', 'scenes', 'who', 'noise', 'paths', 'replay', 'record', 'widgets', 'rules'
+$panels = $onRail + 'settings'
 function Rail { if (-not $script:rail) { $script:rail = Get-Rail "$data\mixbar.log" }; $script:rail }
-function Click-Rail([string]$id, [int]$wait = 300) { $x, $y = (Rail)[$id]; Click ($x / $scale) ($y / $scale) $wait }
+function Click-Rail([string]$id, [int]$wait = 300) {
+    if ((Rail).Contains($id)) { $x, $y = (Rail)[$id] }
+    else {
+        $x, $y = (Rail)['all']; Click ($x / $scale) ($y / $scale) ([Math]::Min($wait, 30))
+        if (-not $script:list) { $script:list = Get-RailList "$data\mixbar.log" }
+        $x, $y = $script:list[$id][0, 1]
+    }
+    Click ($x / $scale) ($y / $scale) $wait
+}
 # Where there is no room for all of them side by side, one can be behind others: the rail brings it forward, or closes it when it is not.
 function Show-InFront([string]$id) { Click-Rail $id; if (@((State).overlay.open) -notcontains $id) { Click-Rail $id }; Leave }
 
@@ -303,9 +317,11 @@ function Test-Day {
     Choose 'overlay' $game
     Check 'its sector shows it' (Seen)
     Leave; Picture '7-overlay-empty'
-    foreach ($id in @((Rail).Keys)) { Click-Rail $id }
+    $listed = @($panels | Where-Object { -not (Rail).Contains($_) })
+    Check 'All and the settings are at the bottom of the rail' ("$(@((Rail).Keys)[-2, -1])" -eq 'all settings') (@((Rail).Keys) -join ' ')
+    foreach ($id in $panels) { Click-Rail $id }
     $open = @((State).overlay.open)
-    Check 'the rail opens every panel' ($open.Count -eq (Rail).Count) ($open -join ' ')
+    Check "the rail opens every panel$(if ($listed) { ", and the list $($listed -join ', ')" })" ($open.Count -eq $panels.Count) ($open -join ' ')
     Start-Sleep -Seconds 4
     Leave; Picture '8-everything'
     Choose 'replay.save' $game 900
@@ -339,7 +355,7 @@ function Test-Day {
     [void](LogSince)
     Start-Mixbar
     $log = LogSince
-    Check 'it starts again, and every panel goes on before anybody looks' ([regex]::Matches($log, 'panel \S+ starts; it was open').Count -eq (Rail).Count -and -not (Seen))
+    Check 'it starts again, and every panel goes on before anybody looks' ([regex]::Matches($log, 'panel \S+ starts; it was open').Count -eq $panels.Count -and -not (Seen))
     Check 'the widget is still hidden' ($log -match '1 widgets, hidden')
     Hook 5 $game
     Check 'the hotkey shows the overlay' (Seen)
@@ -351,7 +367,7 @@ function Test-Day {
         [void][Win]::SendMessageW($script:main, 0x8001, [IntPtr]::Zero, [IntPtr]0x400); Start-Sleep -Milliseconds 400
         Check "a click on the icon in the tray $(if ($seen) { 'shows it' } else { 'puts it away' })" ((Seen) -eq $seen)
     }
-    foreach ($id in @((Rail).Keys)) { Click-Rail $id; if (@((State).overlay.open) -contains $id) { Click-Rail $id } }  # one behind others comes forward first
+    foreach ($id in $panels) { Click-Rail $id; if (@((State).overlay.open) -contains $id) { Click-Rail $id } }  # one behind others comes forward first
     Check 'the rail closes every panel' (@((State).overlay.open | Where-Object { $_ }).Count -eq 0)
     Hook 5 $game
     Choose 'widgets' $game
@@ -384,7 +400,7 @@ function Test-Openings([IntPtr]$game) {
     Click-Rail 'noise'; $n = Place 'noise'
     Drag @(($n.x + 100), ($n.y + $bar)) @(($width / $scale - 400), ($height / $scale - 320))
     Click-Rail 'noise'
-    foreach ($id in @((Rail).Keys)) { Click-Rail $id; Leave; Say-Held "$id on the screen" 10; Click-Rail $id }
+    foreach ($id in $panels) { Click-Rail $id; Leave; Say-Held "$id on the screen" 10; Click-Rail $id }
     Hook 5 $game
     Say "-- everything, $Openings times"
     $step = [Math]::Max(1, [int]($Openings / 8))
@@ -394,9 +410,9 @@ function Test-Openings([IntPtr]$game) {
         Choose 'mute.foreground' $game 20  # a notice each time; after an even number the program is heard
         Choose 'widgets' $game 20
         Hook 5 $game 40
-        foreach ($id in @((Rail).Keys)) { Click-Rail $id 0 }
+        foreach ($id in $panels) { Click-Rail $id 0 }
         Start-Sleep -Milliseconds 60
-        foreach ($id in @((Rail).Keys)) { Click-Rail $id 0 }
+        foreach ($id in $panels) { Click-Rail $id 0 }
         Hook 5 $game 40
         if ($i % $step -eq 0) { Say-Held "after $i" }
     }
@@ -419,7 +435,7 @@ try {
     $widget = "{ `"id`": 1, `"type`": `"waveform`", `"settings`": { `"program`": `"$key`", `"programName`": `"music`" } }"
     $monitor = "{ `"x`": 0, `"y`": 0, `"width`": $width, `"height`": $height, `"dpi`": $($scale * 96) }"
     $at = "{ `"id`": 1, `"monitor`": 0, `"x`": $(Px 1300), `"y`": $(Px 850), `"w`": $(Px 360), `"h`": $(Px 96) }"
-    [IO.File]::WriteAllText("$data\state.json", "{ `"overlay`": { `"open`": [] }, `"panels`": { `"replay`": { $program } }, `"widgets`": { `"hidden`": false, `"all`": [ $widget ], `"arrangements`": [ { `"monitors`": [ $monitor ], `"places`": [ $at ] } ] } }")
+    [IO.File]::WriteAllText("$data\state.json", "{ `"overlay`": { `"open`": [], `"rail`": [ `"$($onRail -join '", "')`" ] }, `"panels`": { `"replay`": { $program } }, `"widgets`": { `"hidden`": false, `"all`": [ $widget ], `"arrangements`": [ { `"monitors`": [ $monitor ], `"places`": [ $at ] } ] } }")
     Test-Day
 } catch {
     $script:wrong++

@@ -285,6 +285,7 @@ try {
     # No sector, for the wheel is not used here, and nothing else that would do something by itself.
     $none = (1..8 | ForEach-Object { '"none"' }) -join ', '
     Set-Content -LiteralPath "$data\settings.json" -Value "{ `"language`": `"$Language`", `"wheel`": { `"sectors`": [$none] } }" -Encoding ascii
+    Set-Content -LiteralPath "$data\state.json" -Value '{ "overlay": { "rail": ["rules"] } }' -Encoding ascii
 
     Say 'Everything off'
     Start-Mixbar
