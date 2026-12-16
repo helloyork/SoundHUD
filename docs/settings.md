@@ -62,6 +62,25 @@ Scenes are made and changed in the Scenes panel; names and the order are changed
 
 A part that isn't understood is left out, and stays in the file as it is.
 
+## Widgets
+
+`widgets.presets` holds the styles that have been kept as presets, each like this:
+
+```json
+"widgets": {
+  "presets": [
+    {
+      "format": 1,
+      "type": "waveform",
+      "look": { "opacity": 0.8, "background": true, "corners": 24, "hideOverFullScreen": false, "hideFromCapture": false },
+      "settings": { "style": "filled", "colour": "violet", "gradient": "amber", "lineWidth": 2.5, "smoothing": 0.4, "mirrored": true, "fade": true }
+    }
+  ]
+}
+```
+
+It is the same as the text of Copy style without `mixbar-widget:` in front. What is missing is as in a new widget, and `settings` are those of the type. The first 12 of a type are shown. A preset that isn't understood isn't shown, and stays in the file as it is.
+
 ## Other files
 
 In the same folder:

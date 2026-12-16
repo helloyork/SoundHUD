@@ -70,6 +70,9 @@ Nothing has been released yet; everything below is new.
 - Now playing: the cover, the title, the artist and the progress of what plays in the player that the wheel controls. Wide, the cover is at the left; high or square, it is at the top. While paused it is dimmed, and it can be set to fade out then. It has no buttons: those are on the wheel and in the Media panel.
 - Output device: the sign and the name of the default device. The volume joins them for two seconds when it changes, as a bar or a ring, or is always there; while the device is muted the sign is red.
 - The Widgets panel: a tile for each widget, in its own style. Select + to add a waveform, a spectrum, an oscilloscope, a level meter, a countdown, the microphone, what is playing or the output device, and a tile to open its settings, as many as you like; the switch on the title bar shows or hides all widgets. While the overlay is open, widgets can be dragged, and their edges resize them. Where they are is kept for each arrangement of displays.
+- Presets: the style of a widget is kept with + on its settings card, and a click on it puts it on another widget of that type. Adding a widget offers them too. Up to 12 for each type.
+- Copy style and Paste style: a style is one line of text, to be put on another widget or sent to somebody. It doesn't say which app the widget shows, and pasting one changes neither that nor anything about the microphone.
+- The background of a widget has a slider for its corners, from square to as round as it can be.
 - Each widget can be set to Hide in full screen or Hide from screen capture (screenshots don't show it either); both are off by default.
 
 ### Installation

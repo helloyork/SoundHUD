@@ -23,7 +23,7 @@ The rail on the left opens and closes panels; the first time the overlay opens, 
 | Audio paths | A line from each app to the output device it plays on, and below them one from each microphone to the app that records from it. Lines that sound are in the accent color; a gray one is an app that has the device open and is silent or muted. Select an app to give it an output device of its own, as in App volume. It also shows [why a Bluetooth headset sounds like a telephone](#a-bluetooth-headset-at-call-quality) |
 | Replay buffer | Keeps the last stretch of sound, and writes a WAV file only when you select Save; while it records, the line through the waveform has the accent color. The source (System audio or one app) is chosen on the title bar, the length in the Settings panel. The line under the button has the latest outcome: why saving failed, the sound from before the source changed (which can still be saved for a minute) or the file saved last (a click selects it in File Explorer). It records only while the panel is open, and closing the panel clears it |
 | App recorder | Records one app and nothing else into a WAV file, from Record until Stop; see [App recorder](#app-recorder) |
-| Widgets | Select + to add a waveform, a spectrum, an oscilloscope, a level meter, a countdown, the microphone, what is playing or the output device, a tile to open its settings; the switch on the title bar shows or hides all widgets |
+| Widgets | Select + to add a waveform, a spectrum, an oscilloscope, a level meter, a countdown, the microphone, what is playing or the output device, or one of their presets, and a tile to open its settings; the switch on the title bar shows or hides all widgets |
 | Rules | What Mixbar does by itself, such as keeping an output device below a volume; see [Rules](#rules) |
 | Settings | The gear at the bottom of the rail. Overlay background: Dim or Blur; blur keeps the GPU busy while the overlay is shown, and without a discrete GPU you are asked first. Replay buffer length: 15 seconds to 2 minutes, at once while it records. Push to talk: the key that opens the microphone, or None. Language / 语言: Auto (the Windows display language), English or 中文, at once |
 
@@ -92,6 +92,12 @@ The Source of each is System audio, one app, or the default microphone. With the
 **Output device** shows the default device with its sign and its name, the new one at once when it changes. The volume joins them for two seconds when it changes, as a bar or as a ring round the sign, or stays there with Always show volume. While the device is muted the sign is a crossed-out speaker in red.
 
 Both have the colors and gradients of the widgets above, for the progress and for the volume.
+
+Every widget can have a background; the slider beside the switch makes its corners rounder.
+
+**Presets** keep the style of a widget: everything on its settings card but the Source. Select + in the line of the presets to keep the present style, and a preset to use it; the one the widget looks like is outlined, and the bin beside Presets removes it. There can be 12 for each type of widget. In the list for adding a widget they are beside the name of their type.
+
+Copy style puts the style on the clipboard as one line of text that begins with `mixbar-widget:`, to be pasted on another widget of that type or sent to somebody else, and Paste style uses the one on the clipboard. The line doesn't say what the widget shows, and pasting one doesn't change that; a line from somebody else can't make a widget listen to another app or to the microphone.
 
 Widgets are above other windows, out of the way of the mouse, and never take the focus. While the overlay is open they can be dragged, and their edges resize them; where they are is kept for each arrangement of displays. Each widget can be set to Hide in full screen or Hide from screen capture (screenshots don't show it either). Hide widgets on the wheel hides them all, and hidden widgets stop completely.
 
