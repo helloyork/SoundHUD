@@ -192,6 +192,45 @@ public static class Desk {
         }
         return n;
     }
+    static int[] Pixels(int x, int y, int w, int h) {
+        using (var b = new Bitmap(w, h, PixelFormat.Format32bppRgb)) {
+            using (var g = Graphics.FromImage(b)) g.CopyFromScreen(x, y, 0, 0, new Size(w, h));
+            var data = b.LockBits(new Rectangle(0, 0, w, h), ImageLockMode.ReadOnly, PixelFormat.Format32bppRgb);
+            var all = new int[w * h];
+            Marshal.Copy(data.Scan0, all, 0, all.Length);
+            b.UnlockBits(data);
+            return all;
+        }
+    }
+    static int Green(int pixel) { return pixel >> 8 & 0xFF; }
+    // A number for what a part of the screen looks like: the same only for the same picture.
+    public static string Print(int x, int y, int w, int h) {
+        ulong n = 14695981039346656037;
+        foreach (int p in Pixels(x, y, w, h)) n = (n ^ (uint)(p & 0xFFFFFF)) * 1099511628211;
+        return n.ToString("X16");
+    }
+    // White on black: how many rows down the first bright pixel of each column is, or the height where there is none.
+    public static int[] Tops(int x, int y, int w, int h) {
+        int[] all = Pixels(x, y, w, h), tops = new int[w];
+        for (int i = 0; i < w; ++i) while (tops[i] < h && Green(all[tops[i] * w + i]) < 150) ++tops[i];
+        return tops;
+    }
+    // And how far bright pixels go to the right in one row.
+    public static int Reach(int x, int y, int w) {
+        int[] row = Pixels(x, y, w, 1);
+        int i = w;
+        while (i > 0 && Green(row[i - 1]) < 150) --i;
+        return i;
+    }
+    // The share of the pixels, in hundredths, that are another one after so long.
+    public static double Changed(int x, int y, int w, int h, int ms) {
+        int[] a = Pixels(x, y, w, h);
+        Thread.Sleep(ms);
+        int[] b = Pixels(x, y, w, h);
+        int other = 0;
+        for (int i = 0; i < a.Length; ++i) if (Math.Abs(Green(a[i]) - Green(b[i])) > 40) ++other;
+        return 100.0 * other / a.Length;
+    }
     [StructLayout(LayoutKind.Sequential)] struct LUID { public uint low; public int high; }
     [StructLayout(LayoutKind.Sequential)] struct SCALE { public int type, size; public LUID adapter; public uint id; public int a, b, c; }
     [DllImport("user32")] static extern int GetDisplayConfigBufferSizes(uint flags, out uint paths, out uint modes);
