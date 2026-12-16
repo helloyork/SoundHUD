@@ -52,9 +52,16 @@ public:
     explicit Row(Panel& panel) : ListRow(12), panel(panel) {
         SetPadding({10, 0, 3, 0});
         SetHeight(kRowHeight);
-        Add<Icon>(panel.Info().glyph, theme::kIcon, White(0.8f));
-        Add<Label>(Tr(panel.Info().title)).SetGrow(1);
+        icon_ = &Add<Icon>(panel.Info().glyph, theme::kIcon);
+        name_ = &Add<Label>(Tr(panel.Info().title));
+        name_->SetGrow(1);
         star = &Add<StarButton>();
+    }
+    // As on the rail: an open panel is bright and has a fill, the others are dim. The fill alone is what the pointer makes too.
+    void SetOpen(bool open) {
+        SetCurrent(open);
+        icon_->SetColor(open ? theme::kText : theme::kTextDim);
+        name_->SetColor(open ? theme::kText : theme::kTextDim);
     }
     Panel& panel;
     StarButton* star;
@@ -62,6 +69,10 @@ public:
 protected:
     // Pressed on All, dragged here and let go of.
     void OnDrop(const PointerEvent&) override { Call(onClick); }
+
+private:
+    Icon* icon_;
+    Label* name_;
 };
 
 AllPanels::AllPanels(const std::vector<Line>& lines) : Card(theme::kBodyRaised, theme::kRadiusControl + 3, theme::kPopupShadow) {
@@ -83,7 +94,7 @@ AllPanels::AllPanels(const std::vector<Line>& lines) : Card(theme::kBodyRaised, 
 
 void AllPanels::Set(const std::vector<Line>& lines) {
     for (size_t i = 0; i < rows_.size() && i < lines.size(); ++i) {
-        rows_[i]->SetCurrent(lines[i].open);
+        rows_[i]->SetOpen(lines[i].open);
         rows_[i]->star->Set(lines[i].star);
     }
 }
