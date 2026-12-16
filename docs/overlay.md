@@ -23,7 +23,7 @@ The rail on the left opens and closes panels; the first time the overlay opens, 
 | Audio paths | A line from each app to the output device it plays on, and below them one from each microphone to the app that records from it. Lines that sound are in the accent color; a gray one is an app that has the device open and is silent or muted. Select an app to give it an output device of its own, as in App volume. It also shows [why a Bluetooth headset sounds like a telephone](#a-bluetooth-headset-at-call-quality) |
 | Replay buffer | Keeps the last stretch of sound, and writes a WAV file only when you select Save; while it records, the line through the waveform has the accent color. The source (System audio or one app) is chosen on the title bar, the length in the Settings panel. The line under the button has the latest outcome: why saving failed, the sound from before the source changed (which can still be saved for a minute) or the file saved last (a click selects it in File Explorer). It records only while the panel is open, and closing the panel clears it |
 | App recorder | Records one app and nothing else into a WAV file, from Record until Stop; see [App recorder](#app-recorder) |
-| Widgets | Select + to add a waveform, a spectrum, an oscilloscope, a level meter, a countdown or the microphone, a tile to open its settings; the switch on the title bar shows or hides all widgets |
+| Widgets | Select + to add a waveform, a spectrum, an oscilloscope, a level meter, a countdown, the microphone, what is playing or the output device, a tile to open its settings; the switch on the title bar shows or hides all widgets |
 | Rules | What Mixbar does by itself, such as keeping an output device below a volume; see [Rules](#rules) |
 | Settings | The gear at the bottom of the rail. Overlay background: Dim or Blur; blur keeps the GPU busy while the overlay is shown, and without a discrete GPU you are asked first. Replay buffer length: 15 seconds to 2 minutes, at once while it records. Push to talk: the key that opens the microphone, or None. Language / 语言: Auto (the Windows display language), English or 中文, at once |
 
@@ -86,6 +86,12 @@ The Source of each is System audio, one app, or the default microphone. With the
 **Countdown** shows how long the device stays muted, and how long it is to the end of the sleep timer. It is there while a timer runs; while the overlay is open it shows an example, so it can be moved. Make it larger to read it from further away.
 
 **Microphone** shows whether others can hear you: a disc in the accent color while they can, with a ring round it while the key for push to talk is held; a dark one with a red microphone while it is muted, and with a grey one while push to talk waits for the key. Make it wider to see the apps that record beside it. It can be there always, or only while the microphone is in use or muted, and never uses the microphone itself.
+
+**Now playing** shows the cover, the title, the artist and the progress of what plays in the player that the wheel controls. A piece without a cover has the icon of the app instead. Make it wide and the cover is at the left, high or square and it is at the top; what doesn't fit is left out, the title last. While paused it is dimmed, and with Fade out when paused it goes away after 10 seconds, until something plays again. Without a player there is nothing to see. The buttons are on the wheel and in the Media panel.
+
+**Output device** shows the default device with its sign and its name, the new one at once when it changes. The volume joins them for two seconds when it changes, as a bar or as a ring round the sign, or stays there with Always show volume. While the device is muted the sign is a crossed-out speaker in red.
+
+Both have the colors and gradients of the widgets above, for the progress and for the volume.
 
 Widgets are above other windows, out of the way of the mouse, and never take the focus. While the overlay is open they can be dragged, and their edges resize them; where they are is kept for each arrangement of displays. Each widget can be set to Hide in full screen or Hide from screen capture (screenshots don't show it either). Hide widgets on the wheel hides them all, and hidden widgets stop completely.
 

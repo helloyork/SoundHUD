@@ -456,3 +456,11 @@ MIXBAR_STR(RecordingSaved, L"Recording saved", L"已保存录音")
 MIXBAR_STR(NothingRecorded, L"Nothing recorded", L"未录到声音")
 // The name of the file, with that of the app, before the date: 「Recording Spotify 2026-12-07 14-03-22.wav」.
 MIXBAR_STR(RecordingFileOf, L"Recording {0}", L"录音 {0}")
+
+// ---- Widgets: now playing, output device
+
+MIXBAR_STR(NowPlaying, L"Now playing", L"正在播放")
+MIXBAR_STR(FadeWhenPaused, L"Fade out when paused", L"暂停时淡出")
+// How the output device widget shows the volume.
+MIXBAR_STR(VolumeBar, L"Bar", L"条形")
+MIXBAR_STR(VolumeAlways, L"Always show volume", L"始终显示音量")

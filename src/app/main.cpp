@@ -49,8 +49,10 @@
 #include "wheel/wheel.h"
 #include "widgets/countdown.h"
 #include "widgets/host.h"
+#include "widgets/media_widget.h"
 #include "widgets/meter_widget.h"
 #include "widgets/microphone.h"
+#include "widgets/output_widget.h"
 #include "widgets/panel.h"
 #include "widgets/scope_widget.h"
 #include "widgets/spectrum_widget.h"
@@ -634,6 +636,8 @@ int Run(HINSTANCE instance, wheel::Renderer renderer, const Checks& checks) {
     app.widgetTypes.Add(widgets::MakeMeter(sessions));
     app.widgetTypes.Add(widgets::MakeCountdown(TimersOf(app.actions)));
     app.widgetTypes.Add(widgets::MakeMicrophone(MicrophoneOf(app.actions).microphone));
+    app.widgetTypes.Add(widgets::MakeMedia(PlayersOf(app.actions)));
+    app.widgetTypes.Add(widgets::MakeOutput());
     app.widgets = std::make_unique<widgets::Host>(app.state, app.widgetTypes, widgets::Outside::Real(checks.screen));
     app.panels.Add(widgets::MakeWidgetsPanel(app.services, *app.widgets));
     if (checks.samplePanels) RegisterSamplePanels(app.services, app.panels);

@@ -14,6 +14,8 @@ add_library(mixbar_widgets STATIC
     outlines.cpp countdown.cpp
     # Whether others can hear the microphone.
     microphone.cpp
+    # What plays, and where it is heard.
+    media_widget.cpp output_widget.cpp
     # All of them on the screen: in windows of their own, and on the overlay to be moved and set up.
     outside.cpp frame.cpp card.cpp host.cpp panel.cpp)
 target_link_libraries(mixbar_widgets PUBLIC mixbar_core mixbar_audio mixbar_ui mixbar_overlay mixbar_features)
