@@ -2,8 +2,11 @@
 
 #include <windows.h>
 
+#include <cmath>
+
 #include "core/log.h"
 #include "core/tr.h"
+#include "mark.h"
 #include "ui/canvas.h"
 
 namespace mixbar::setup {
@@ -13,10 +16,9 @@ using namespace ui;
 namespace {
 
 constexpr wchar_t kClose = 0xE8BB;
-constexpr wchar_t kSpeaker = 0xE767;
 constexpr float kButton = 28;
 
-// Mixbar's mark, as on its tray icon: a violet rounded square with a speaker.
+// Mixbar's mark, as its icon has it.
 class Logo : public View {
 public:
     static constexpr float kSize = 20;
@@ -24,9 +26,14 @@ public:
 protected:
     Size OnMeasure(Size) override { return {kSize, kSize}; }
     void Paint(Canvas& canvas) override {
-        const Rect r = LocalBounds();
-        canvas.Fill(r, r.w * 0.24f, Rgb(0x6D5DFC));
-        canvas.GlyphInTheMiddle(kSpeaker, r, r.w * 0.62f, White(1));
+        // Worked out in whole pixels of the screen, so that the bars are sharp.
+        const float scale = canvas.Scale();
+        const mark::Bars bars = mark::FromDrawing(static_cast<int>(std::lround(kSize * scale)));
+        for (int i = 0; i < mark::kBars; ++i) {
+            const mark::Bar& b = bars[i];
+            const Rect bar{b.x0 / scale, b.y0 / scale, (b.x1 - b.x0) / scale, (b.y1 - b.y0) / scale};
+            canvas.Fill(bar, bar.w / 2, Rgb(i == mark::kLit ? mark::kLitColour : mark::kRestColour));
+        }
     }
 };
 

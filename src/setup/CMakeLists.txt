@@ -2,6 +2,7 @@
 
 # What installs and what it shows; the tests take this too.
 add_library(mixbar_setup STATIC install.cpp machine.cpp setup_view.cpp)
+target_include_directories(mixbar_setup PRIVATE ${PROJECT_SOURCE_DIR}/tools)  # mark.h, which the icons are drawn from
 target_link_libraries(mixbar_setup PUBLIC mixbar_ui mixbar_core PRIVATE advapi32 ole32 shell32)
 
 # The mixbar.exe of the same build goes in as a resource. The resource compiler is given its path in a file of its own

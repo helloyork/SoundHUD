@@ -1,6 +1,6 @@
 // Mixbar's mark, as geometry: five capsule bars of a waveform, symmetric about the middle row, with the middle and
-// tallest one lit. tools/icon draws the icons from it and tools/banner the logo in the README's banner, so that both are
-// the same drawing.
+// tallest one lit. tools/icon draws the icons from it, tools/banner the logo in the README's banner and the setup program the
+// one on its window, so that all are the same drawing.
 #pragma once
 
 #include <array>
