@@ -51,6 +51,16 @@ protected:
     bool TakesPointer() const override { return true; }
 };
 
+// Those beside a type in the list, which scrolls itself where the window is low: at its end the line leaves the mouse wheel
+// to the list.
+class LineInList : public SideScrollView {
+protected:
+    bool OnWheel(const PointerEvent& e, float notches) override {
+        const bool atEnd = notches < 0 ? Offset() >= MaxOffset() : Offset() <= 0;
+        return !atEnd && SideScrollView::OnWheel(e, notches);
+    }
+};
+
 }  // namespace
 
 // ---------------------------------------------------------------- one preset
@@ -72,21 +82,25 @@ void PresetTile::OnLayout() {
 
 std::unique_ptr<View> PresetsBeside(const WidgetType& type, const std::vector<WidgetStyle>& presets,
                                     std::function<void(const WidgetStyle&)> choose) {
-    constexpr size_t kInLine = 4;
+    constexpr size_t kInSight = 4;
     if (presets.empty()) return nullptr;
-    auto lines = std::make_unique<Column>(kBetween);
-    lines->SetPadding({0, 1, 12, 1});  // as high as the choice beside it, where there is one line; and room for the bar
-    lines->SetAlign(Align::Start);
-    for (size_t i = 0; i < presets.size(); ++i) {
-        if (i % kInLine == 0) lines->Add<Row>(kBetween);
-        auto& tile = lines->Children().back()->Add<PresetTile>(type, presets[i]);
+    const bool scrolls = presets.size() > kInSight;
+    auto line = std::make_unique<LineInList>();
+    line->SetSize(kInSight * PresetTile::kWidth + (kInSight - 1) * kBetween, PresetTile::kHeight + (scrolls ? kBarRoom : 0));
+    // As high as the choice beside it, but for the bar under the presets; and at the right room for the bar of the list.
+    line->SetMargin({0, 1, 12, scrolls ? 0.0f : 1.0f});
+    line->SetAlign(Align::Start);
+    line->Content().SetGap(kBetween);
+    for (const WidgetStyle& preset : presets) {
+        auto& tile = line->Content().Add<PresetTile>(type, preset);
+        tile.SetAlign(Align::Start);
         tile.onClick = [&tile, choose] {
             const WidgetStyle style = tile.Style();
             if (Scene* scene = tile.GetScene()) scene->ClosePopup();
             choose(style);
         };
     }
-    return lines;
+    return line;
 }
 
 // ---------------------------------------------------------------- on the settings card

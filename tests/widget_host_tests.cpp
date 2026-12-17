@@ -1129,24 +1129,145 @@ TEST(WidgetsPanelOffersThePresetsBesideTheirType) {
     std::vector<PresetTile*> tiles;
     PanelOnItsOwn::Collect<PresetTile>(p.stage.scene.Layers().back()->Root(), nullptr, &tiles);
     CHECK(tiles.size() == 5);
-    const Rect first = tiles.at(0)->WindowBounds(), fourth = tiles.at(3)->WindowBounds(), fifth = tiles.at(4)->WindowBounds();
-    CHECK(first.y == fourth.y && fifth.x == first.x && fifth.y > first.Bottom());
+    for (const PresetTile* tile : tiles) CHECK(tile->WindowBounds().y == tiles[0]->WindowBounds().y);
     p.Click(*tiles[1]);
     CHECK(!p.stage.scene.Popup() && d.host->Entries().size() == 2 && d.host->Entries()[1].summary == L"blue" && d.host->Entries()[1].selected);
     CHECK(Line(d).Marked(1));
-    // Held, taken to a preset and let go there.
+    // Held, taken to the presets, turned on to the last one and let go there.
     p.stage.Run(1);
     const Point plus = p.Plus().WindowBounds().Center();
     p.stage.scene.PointerMove(plus);
     p.stage.scene.PointerDown(plus);
     tiles.clear();
     PanelOnItsOwn::Collect<PresetTile>(p.stage.scene.Layers().back()->Root(), nullptr, &tiles);
+    p.stage.scene.PointerWheel(tiles.at(0)->WindowBounds().Center(), -5);
+    p.stage.Run(1);
     const Point at = tiles.at(4)->WindowBounds().Center();
     p.stage.scene.PointerMove(at);
     p.stage.scene.PointerUp(at);
     CHECK(!p.stage.scene.Popup() && d.host->Entries().size() == 3 && d.host->Entries()[2].summary == L"green");
     p.Away();
     d.Go();
+}
+
+namespace {
+
+// A list of types with so many presets each, in a window of its own.
+struct ListOfTypes {
+    DotType type;
+    ui::Stage stage;
+    Point plus;
+    std::vector<float> chosen;  // how round, which is another one for each preset: 1 for the first, and so on
+
+    ListOfTypes(const std::vector<int>& counts, ui::Size window, const Rect& at) : stage(1, window), plus(at.Center()) {
+        auto& button = stage.Add(at).SetRoot<ui::MenuButton>(L'+');
+        button.menu = [this, counts] {
+            ui::MenuButton::Menu menu;
+            for (size_t i = 0; i < counts.size(); ++i) menu.choices.push_back({L"Type"});
+            menu.beside = [this, counts](int i) {
+                std::vector<WidgetStyle> presets;
+                for (int n = 1; n <= counts[i]; ++n) presets.push_back(StyleOf(type, {.background = true, .corners = static_cast<float>(n)}, Coloured(L"red")));
+                return PresetsBeside(type, presets, [this](const WidgetStyle& style) { chosen.push_back(style.look.corners); });
+            };
+            return menu;
+        };
+        stage.scene.Layout();
+    }
+    void Open() {
+        stage.Click(plus);
+        stage.Run(1);
+    }
+    template <class T>
+    std::vector<T*> All() {
+        std::vector<T*> all;
+        CHECK(stage.scene.Popup());
+        if (ui::Layer* popup = stage.scene.Popup()) PanelOnItsOwn::Collect<T>(popup->Root(), nullptr, &all);
+        return all;
+    }
+    ui::ScrollView& List() { return *All<ui::ScrollView>().at(0); }
+    ui::SideScrollView& Line(int i = 0) { return *All<ui::SideScrollView>().at(i); }
+    void Wheel(Point at, float notches) {
+        stage.scene.PointerWheel(at, notches);
+        stage.Run(1);
+    }
+};
+
+}  // namespace
+
+TEST(PresetsInTheListAreOnOneLineAsWideAsFour) {
+    for (const int count : {0, 1, 4, 5, 12}) {
+        ListOfTypes l({count, 1}, {800, 600}, {20, 20, 100, 40});
+        l.Open();
+        const auto lines = l.All<ui::SideScrollView>();
+        CHECK(lines.size() == (count ? 2u : 1u));
+        for (const ui::SideScrollView* line : lines)
+            CHECK(line->Bounds().w == 4 * 44 + 3 * 6 && line->WindowBounds().x == lines[0]->WindowBounds().x);
+        const auto tiles = l.All<PresetTile>();
+        CHECK(static_cast<int>(tiles.size()) == count + 1);
+        for (int i = 0; i < count; ++i) CHECK(tiles[i]->WindowBounds().y == tiles[0]->WindowBounds().y);
+        CHECK(lines[0]->MaxOffset() == (count > 4 ? (count - 4) * 50 : 0));
+        // Two lines as without presets, but for the bar; and no higher with twelve than with five.
+        CHECK(l.stage.scene.Popup()->Bounds().h == 2 * 34 + 10 + (count > 4 ? 5 : 0));
+        l.stage.Click(tiles[0]->WindowBounds().Center());
+        CHECK(!l.stage.scene.Popup() && l.chosen == std::vector{1.0f});
+    }
+}
+
+TEST(PresetsInTheListScrollToTheLastOne) {
+    ListOfTypes l({12}, {800, 600}, {20, 20, 100, 40});
+    l.Open();
+    const Rect line = l.Line().WindowBounds();
+    const auto last = [&] { return l.All<PresetTile>().at(11)->WindowBounds(); };
+    CHECK(last().x > line.Right());
+    l.Wheel(l.All<PresetTile>()[1]->WindowBounds().Center(), -20);
+    CHECK(l.Line().Offset() == l.Line().MaxOffset() && last().Right() == line.Right());
+    l.stage.Click(last().Center());
+    CHECK(l.chosen == std::vector{12.0f});
+
+    // With the button held, over the line and its bar: nothing scrolls by that. The wheel does it then too, and the preset
+    // on which the button is let go is taken, also where only a piece of it is to be seen.
+    l.stage.Run(1);
+    l.stage.scene.PointerMove(l.plus);
+    l.stage.scene.PointerDown(l.plus);
+    for (float x = 0; x <= line.w; x += 10) l.stage.scene.PointerMove({line.x + x, line.Bottom() - 1 - x / 10});
+    l.stage.Run(1);
+    CHECK(l.Line().Offset() == 0);
+    l.Wheel(line.Center(), -1);
+    const Rect second = l.All<PresetTile>()[1]->WindowBounds();
+    CHECK(second.x < line.x && second.Right() > line.x + 8);
+    const Point piece{line.x + 4, second.Center().y};
+    l.stage.scene.PointerMove(piece);
+    l.stage.scene.PointerUp(piece);
+    CHECK(!l.stage.scene.Popup() && l.chosen == std::vector({12.0f, 2.0f}));
+}
+
+TEST(PresetsInTheListLeaveTheWheelToTheListAtTheirEnd) {
+    ListOfTypes l({12, 2, 0, 0, 0, 0, 0, 0}, {800, 260}, {20, 20, 100, 40});
+    l.Open();
+    CHECK(l.List().MaxOffset() > 34);
+    const Point on = l.Line().WindowBounds().Center();
+    l.Wheel(on, -1);
+    CHECK(l.Line().Offset() > 0 && l.List().Offset() == 0);
+    l.Wheel(on, -20);
+    CHECK(l.Line().Offset() == l.Line().MaxOffset() && l.List().Offset() == 0);
+    l.Wheel(on, -1);
+    CHECK(l.List().Offset() > 0);
+    // And back: what is under the pointer now is the line with two, which has nothing to scroll.
+    l.Wheel(l.Line(1).WindowBounds().Center(), 5);
+    CHECK(l.List().Offset() == 0 && l.Line().Offset() == l.Line().MaxOffset());
+    l.Wheel(on, 20);
+    CHECK(l.Line().Offset() == 0);
+    l.Wheel(l.Line(1).WindowBounds().Center(), -1);
+    CHECK(l.List().Offset() > 0);
+}
+
+// Wherever the plus is on a screen of 1366x768, with as many presets of each type as there can be.
+TEST(PresetsDoNotPushTheTypesOutOfSight) {
+    for (float y = 0; y <= 684; y += 38) {
+        ListOfTypes l(std::vector<int>(8, static_cast<int>(Presets::kMost)), {1366, 768}, {600, y, 152, 84});
+        l.Open();
+        CHECK(l.List().MaxOffset() == 0);
+    }
 }
 
 // The slider is on the line of the switch, and only while there is a background.

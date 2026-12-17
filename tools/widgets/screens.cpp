@@ -624,7 +624,8 @@ bool DrawPresets(const std::wstring& folder) {
     std::vector<Preset> spectra{{R"({ "style": "ring", "colour": "violet" })"}, {R"({ "style": "line", "gradient": "green" })", {.background = true}}, {R"({ "bars": 64 })"}};
     for (int i = 0; i < 9; ++i) spectra.push_back({i % 2 ? R"({ "style": "ring", "gradient": "amber" })" : R"({ "colour": "green" })", {.opacity = 0.2f + 0.08f * i}});
     const std::vector<Preset> media{{}, {R"({ "colour": "amber" })", {.background = true}}, {R"({ "colour": "green" })", {.background = true, .corners = 48}}};
-    const std::vector<Preset> outputs{{R"({ "style": "ring", "colour": "green" })"}, {R"({ "gradient": "violet" })", {.background = true}}};
+    const std::vector<Preset> outputs{{R"({ "style": "ring", "colour": "green" })"}, {R"({ "gradient": "violet" })", {.background = true}}, {},
+                                      {R"({ "colour": "amber" })", {.background = true, .corners = 48}}, {R"({ "style": "ring" })", {.opacity = 0.4f}}};
     const auto styles = [&](const wchar_t* id, const std::vector<Preset>& presets) {
         std::vector<WidgetStyle> all;
         for (const Preset& p : presets) all.push_back(StyleOf(*every.types.Find(id), p.look, *json::Parse(p.settings)));
@@ -678,9 +679,9 @@ bool DrawPresets(const std::wstring& folder) {
             x += SettingsCard::kWidth + kAround;
         }
 
-        // The list, with the pointer on a preset of the second type.
-        {
-            PanelAlone p({{}}, {}, sheet, {kAround, 730}, scale, sound, 0);
+        // The list, with the pointer on a preset of the second type; and at the right, after a notch of the mouse wheel there.
+        for (const bool turned : {false, true}) {
+            PanelAlone p({{}}, {}, sheet, {turned ? 2280 : kAround, 730}, scale, sound, 0);
             Presets presets(p.settings, p.types);
             for (const auto& [id, all] : {std::pair{L"waveform", waves}, {L"spectrum", spectra}, {L"media", media}, {L"output", outputs}})
                 for (const Preset& one : all) presets.Keep(StyleOf(*p.types.Find(id), one.look, *json::Parse(one.settings)));
@@ -690,7 +691,11 @@ bool DrawPresets(const std::wstring& folder) {
             p.scene.PointerDown(plus);
             p.scene.PointerUp(plus);
             p.Settle(0.3);
-            if (ui::Layer* list = p.scene.Popup()) p.scene.PointerMove({list->Bounds().Right() - 40, list->Bounds().y + 60});
+            if (ui::Layer* list = p.scene.Popup()) {
+                const Point at{list->Bounds().Right() - 40, list->Bounds().y + 60};
+                p.scene.PointerMove(at);
+                if (turned) p.scene.PointerWheel(at, -1);
+            }
             p.Settle(0.5);
             out.Draw(p.scene, {0, 0});
         }

@@ -772,7 +772,8 @@ void OpenList(View& at, const std::vector<Choice>& choices, int selected, const 
         line.Insert(1, std::move(more));
     }
     for (View* item : first) item->SetWidth(widest);  // so that what is beside them is in line
-    card->SetMaxHeight(kMenuMaxHeight);
+    // One with more on its lines is there to be looked through, so it is as high as it has to be, if the window is.
+    if (first.empty()) card->SetMaxHeight(kMenuMaxHeight);
     // Give the pointer up, so that a button still held can be dragged into the list.
     scene.ReleasePointer(at);
     scene.OpenPopup(std::move(card), at.WindowBounds(), theme::kPopupShadow, std::move(closed));

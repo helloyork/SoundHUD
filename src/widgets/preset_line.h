@@ -35,7 +35,8 @@ private:
     WidgetBody* body_;
 };
 
-// Those beside a type in the list: a few in each line. Null without any. `choose` is called once the list has closed.
+// Those beside a type in the list: on one line, as wide as four however many there are, which scrolls to the rest. Null without
+// any. `choose` is called once the list has closed.
 std::unique_ptr<ui::View> PresetsBeside(const WidgetType& type, const std::vector<WidgetStyle>& presets,
                                         std::function<void(const WidgetStyle&)> choose);
 
