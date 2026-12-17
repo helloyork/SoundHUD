@@ -64,7 +64,7 @@ const std::vector<SceneIcon>& SceneIcons() {
         {L"movie", Str::SceneMovie, 0xE8B2},          // Movies
         {L"night", Str::SceneNight, 0xF08C},          // BlueLight: the night light of Windows
         {L"work", Str::SceneWork, 0xE821},            // Work
-        {L"streaming", Str::SceneStreaming, 0xE93E},  // Streaming
+        {L"streaming", Str::SceneStreaming, 0xE714},  // Video: a camera
     };
     return icons;
 }

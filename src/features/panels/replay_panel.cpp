@@ -24,7 +24,7 @@ using Outcome = SavedReplay::Outcome;
 
 namespace {
 
-constexpr wchar_t kRecord = 0xE7C8, kSave = 0xE74E;  // Record, Save
+constexpr wchar_t kSave = 0xE74E;  // Save
 
 // What state.json calls the source that is everything played. Not shown, and not to be changed: files from before would be
 // those of a program of that name. Whatever the language, the file has these words.
@@ -297,7 +297,7 @@ public:
         : Panel(services, {.id = L"replay",
                            .title = Str::ReplayBuffer,
                            .railName = Str::RailReplayBuffer,
-                           .glyph = kRecord,
+                           .glyph = kReplayGlyph,
                            .intent = Intent::Capture,
                            .size = {380, 300},
                            .least = {304, 200},  // the title and "System audio" beside it, whole in English too

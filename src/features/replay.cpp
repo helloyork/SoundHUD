@@ -25,7 +25,7 @@ using Outcome = SavedReplay::Outcome;
 namespace {
 
 // Segoe Fluent Icons.
-constexpr wchar_t kRecord = 0xE7C8, kSaved = 0xE74E;  // Record, Save
+constexpr wchar_t kSaved = 0xE74E;  // Save
 
 constexpr int kDefaultSeconds = 30, kLeastSeconds = 5, kMostSeconds = 300;
 constexpr int64_t kTooLittle = kRate / 10;  // frames not worth a file
@@ -121,7 +121,7 @@ std::wstring ReplayLength(double seconds) {
 }
 
 wheel::Item ReplaySector(const Replay::State& state) {
-    wheel::Item item{Tr(Str::SaveReplay), kRecord};
+    wheel::Item item{Tr(Str::SaveReplay), kReplayGlyph};
     if (!state.running) {
         item.label = Tr(Str::ReplayBuffer);
         item.detail = Tr(state.waiting ? Str::Waiting : Str::Off);
@@ -133,7 +133,7 @@ wheel::Item ReplaySector(const Replay::State& state) {
 
 ui::Notice ReplayNotice(const SavedReplay& saved) {
     ui::Notice n;
-    n.glyph = kRecord;
+    n.glyph = kReplayGlyph;
     n.tone = ui::Notice::Tone::Quiet;
     switch (saved.outcome) {
     case Outcome::Done:

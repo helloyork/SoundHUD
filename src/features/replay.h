@@ -21,6 +21,8 @@
 
 namespace mixbar {
 
+inline constexpr wchar_t kReplayGlyph = 0xEC57;  // an arrow that goes round, with a play sign in it
+
 // What came of saving.
 struct SavedReplay {
     enum class Outcome {

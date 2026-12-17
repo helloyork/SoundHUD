@@ -4,6 +4,7 @@
 #include "features/ab.h"
 #include "features/app_recording.h"
 #include "features/microphone.h"
+#include "features/replay.h"
 #include "features/scene_rules.h"
 #include "features/solo.h"
 #include "features/timers.h"
@@ -32,7 +33,7 @@ const Plain kDefaults[] = {
     {L"solo", Str::Solo, 0, kSoloIcon},
     {L"mute.foreground", Str::MuteApp, 0xE74F},  // Mute
     {L"widgets", Str::HideWidgets, 0xE77A},      // Unpin
-    {L"replay.save", Str::SaveReplay, 0xE7C8},   // Record
+    {L"replay.save", Str::SaveReplay, kReplayGlyph},
     {L"mic.mute", Str::WheelMuteMicrophone, kMicOffGlyph},
     {L"who", Str::SoundHistory, 0xE81C},         // History
 };

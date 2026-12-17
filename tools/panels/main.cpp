@@ -906,7 +906,7 @@ bool DrawRecordSectors(const std::wstring& folder, int dpi) {
     const wheel::Item on{.label = Tr(Str::Stop), .glyph = kAppRecorderGlyph, .on = true, .detail = L"1:02:33"};
     wheel::Wheel w;
     if (!w.Create(GetModuleHandleW(nullptr))) return false;
-    w.SetItems({idle, on, {Tr(Str::SaveReplay), 0xE7C8}, idle, on, {Tr(Str::VoiceMemo), 0xE70B}, idle, {Tr(Str::SoundHistory), 0xE81C}});
+    w.SetItems({idle, on, {Tr(Str::SaveReplay), kReplayGlyph}, idle, on, {Tr(Str::VoiceMemo), 0xE70B}, idle, {Tr(Str::SoundHistory), 0xE81C}});
     std::wstring error;
     return w.RenderPng(folder + Fmt(L"\\wheel-record-%d.png", dpi), static_cast<UINT>(dpi), 1, 90, true, &error);
 }
@@ -1509,7 +1509,7 @@ bool DrawSectors(const TimersCase& c, const std::wstring& folder, int dpi) {
     const wheel::Item m = mute.Describe(nullptr), s = sleep.Describe(nullptr);
     wheel::Wheel w;
     if (!w.Create(GetModuleHandleW(nullptr))) return false;
-    w.SetItems({m, {Tr(Str::PlayPause), 0xE768}, s, {Tr(Str::Overlay), 0xE8A9}, s, {Tr(Str::SaveReplay), 0xE7C8}, m, {Tr(Str::SoundHistory), 0xE81C}});
+    w.SetItems({m, {Tr(Str::PlayPause), 0xE768}, s, {Tr(Str::Overlay), 0xE8A9}, s, {Tr(Str::SaveReplay), kReplayGlyph}, m, {Tr(Str::SoundHistory), 0xE81C}});
     wheel::Center center;
     sleep.Scroll(1, &center);
     w.SetCenter(center);

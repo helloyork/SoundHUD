@@ -14,6 +14,8 @@
 
 namespace mixbar {
 
+inline constexpr wchar_t kListenGlyph = 0xF270;  // an ear: headphones are the sign of a device
+
 // Pure: from what the microphone hears to how loud it may be played.
 class HowlGuard {
 public:

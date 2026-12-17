@@ -25,7 +25,7 @@ using State = Microphone::State;
 using Stage = MicTest::Stage;
 using Verdict = VoiceReport::Verdict;
 
-constexpr wchar_t kListen = 0xE7F6, kTest = 0xEC71, kGood = 0xE73E, kAttention = 0xE7BA;  // Headphone, MicOn, CheckMark, Warning
+constexpr wchar_t kTest = 0xEC71, kGood = 0xE73E, kAttention = 0xE7BA;  // MicOn, CheckMark, Warning
 
 constexpr double kFrame = 1 / 30.0;   // seconds between two looks at the level
 constexpr size_t kLook = audio::kRate / 20;  // and how much is looked at, so that no peak falls between two
@@ -205,7 +205,7 @@ public:
         trouble = &Add<Label>();
         trouble->SetColor(theme::kTextDim);
         trouble->SetTextAlign(TextAlign::Center);
-        listen = &Add<StateButton>(kListen, Str::Listen);
+        listen = &Add<StateButton>(kListenGlyph, Str::Listen);
         test = &Add<StateButton>(kTest, Str::Test);
         who = &Add<RecorderIcons>();
     }
@@ -420,7 +420,7 @@ private:
         const bool hears = Usable() && microphone_->Now() != State::Muted;
         const Color accent = theme::Accent().bright;
         body_->listen->SetEnabled(monitor_.On() || hears);
-        body_->listen->Set(kListen, Tr(Str::Listen), monitor_.On() ? std::optional(accent) : std::nullopt);
+        body_->listen->Set(kListenGlyph, Tr(Str::Listen), monitor_.On() ? std::optional(accent) : std::nullopt);
         StateButton& test = *body_->test;
         test.SetEnabled(test_->Running() || hears);
         std::wstring tip;

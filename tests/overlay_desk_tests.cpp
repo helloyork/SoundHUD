@@ -81,7 +81,7 @@ struct DeskStage {
     DeskStage() {
         a = Add({.id = L"a", .title = Str::AppVolume, .glyph = 0xE767, .intent = Intent::Control, .size = {360, 400}, .least = {240, 140}, .onRail = true});
         b = Add({.id = L"b", .title = Str::SoundHistory, .glyph = 0xE9D9, .intent = Intent::Diagnose, .size = {400, 300}, .least = {240, 140}, .refresh = 0.1f, .onRail = true});
-        c = Add({.id = L"c", .title = Str::ReplayBuffer, .glyph = 0xE7C8, .intent = Intent::Capture, .size = {300, 200}, .least = {200, 120}, .onRail = true});
+        c = Add({.id = L"c", .title = Str::ReplayBuffer, .glyph = 0xEC57, .intent = Intent::Capture, .size = {300, 200}, .least = {200, 120}, .onRail = true});
         Restart();
     }
     Recorder* Add(PanelInfo info) {

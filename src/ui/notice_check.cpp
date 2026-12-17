@@ -127,7 +127,7 @@ std::vector<Notice> Examples() {
         {Tr(Str::ReplaySaved), Tr(Str::LengthSilent, Tr(Str::MinutesAndSeconds, 1, 20)), L"", 0xE74E, Tone::Plain},
         {Tr(Str::CouldNotSave), Tr(Str::DiskFull), L"", 0xE74E, Tone::Quiet},
         {Tr(Str::CouldNotSave), Tr(Str::CannotWriteToFolder), L"", 0xE74E, Tone::Quiet},
-        {Tr(Str::ReplayBufferOff), L"", L"", 0xE7C8, Tone::Quiet},
+        {Tr(Str::ReplayBufferOff), L"", L"", 0xEC57, Tone::Quiet},
         {Tr(Str::Microphone), Tr(Str::Muted), L"", 0xEC54, Tone::Off},
         {Tr(Str::Microphone), Tr(Str::Unmuted), L"", 0xE720, Tone::Plain},
         {Tr(Str::Microphone), Tr(Str::PushToTalk), L"", 0xE720, Tone::Plain},

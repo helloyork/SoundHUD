@@ -138,7 +138,7 @@ void RegisterNames(Services& services, Panels& panels) {
     add(L"who", Intent::Diagnose, Str::SoundHistory, Str::RailSoundHistory, 0xE81C, true);
     add(L"noise", Intent::Diagnose, Str::LiveSources, Str::RailLiveSources, 0xE995, true);
     add(L"paths", Intent::Diagnose, Str::AudioPaths, Str::RailAudioPaths, 0xF003, false);
-    add(L"replay", Intent::Capture, Str::ReplayBuffer, Str::RailReplayBuffer, 0xE7C8, true);
+    add(L"replay", Intent::Capture, Str::ReplayBuffer, Str::RailReplayBuffer, 0xEC57, true);
     add(L"record", Intent::Capture, Str::AppRecorder, Str::RailAppRecorder, 0xE93E, false);
     add(L"widgets", Intent::Watch, Str::Widgets, {}, 0xE718, true);
     add(L"rules", Intent::Settings, Str::Rules, {}, 0xE945, false);
