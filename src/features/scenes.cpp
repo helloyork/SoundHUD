@@ -61,6 +61,7 @@ struct Scenes::Going {
     bool apps = false, appsDone = false;
     std::set<DWORD> moving;  // the processes that play on the device before
     std::set<DWORD> silent;  // those of them that Mixbar keeps silent for a while
+    bool expects = false;    // and some of them may come up on the other device with what a scene has given them
     bool late = false;       // they have had their time
     std::shared_ptr<void> timeout;
 };
@@ -222,6 +223,8 @@ void Scenes::Begin(const Present& now) {
     going_->plan = devices_.Turn(
         to, now, {.limit = [this](const std::wstring& id) { return Limit(id); }, .now = Now(), .hold = others && !going_->moving.empty()});
     apps_.Want(to ? to->apps : std::nullopt);
+    going_->expects = parts_.carries && going_->plan.output && going_->plan.output->device != output &&
+                      apps_.Expect(now.sessions.sessions, silenced_, output, going_->plan.output->device);
     apps_.Known(now.sessions.sessions);
     unfinished_ = false;
     if (to) on_ = *to;
@@ -237,6 +240,7 @@ void Scenes::Begin(const Present& now) {
         Say(Tr(Str::CouldNotTurnOnScene), Notice::Tone::Quiet);
         return Next();
     }
+    if (going_->expects) expecting_.reset();  // these get a time of their own
 
     if (!going_->plan.mute.value_or(false)) return Lower();
     const auto done = Alive([this](audio::MicOutcome outcome) {
@@ -310,6 +314,7 @@ void Scenes::Switched() {
 }
 
 void Scenes::SetApps() {
+    if (going_->expects) WaitForApps();
     if (!apps_.Wants() && !apps_.Owes() && !going_->plan.held) {
         going_->appsDone = true;
         return Raise();
@@ -341,6 +346,17 @@ void Scenes::AppsMaybeSet(const Listing& list) {
     going_->appsDone = true;
     going_->timeout.reset();
     Raise();
+}
+
+void Scenes::WaitForApps() {
+    Log(L"scenes: apps may come to the other device with what the scene has given them, for %.0f s", SceneApps::kComes);
+    expecting_ = parts_.system->After(SceneApps::kComes, Alive([this] {
+        expecting_.reset();
+        Log(L"scenes: not every app has come to the other device");
+        apps_.ExpectNobody();
+        Write();
+        Settle();
+    }));
 }
 
 void Scenes::Raise() {
@@ -389,6 +405,8 @@ void Scenes::Next() {
     if (const auto next = std::exchange(next_, {}); next && next->first != On()) Turn(next->first, next->second);
     if (going_) return;
     Settle();
+    // Nobody has looked at the programs while the devices got their volumes.
+    if (listening_) ReadSessions();
     Tell();
     for (const std::function<void()>& then : std::exchange(whenStill_, {})) WhenStill(then);
 }
@@ -566,8 +584,9 @@ bool Scenes::Act(const Listing& list) {
     std::vector<audio::Change> changes =
         apps_.Look(list.sessions, silenced_,
                    {.output = DefaultsIn(going_ ? going_->now.outputs : outputs_).device, .now = Now(), .startsAt = parts_.startsAt, .moving = going_ ? &going_->moving : nullptr,
-                    .solo = parts_.solo->On()});
+                    .solo = parts_.solo->On(), .carries = parts_.carries});
     apps_.Follow(going_ ? going_->now.outputs : outputs_);  // the new records get the names of their devices
+    if (!apps_.Expects()) expecting_.reset();
     if (!Write()) {
         Log(L"scenes: %zu apps are left as they are, because state.json could not be written", changes.size());
         apps_.TakeBack();
@@ -765,7 +784,7 @@ void Scenes::Tell() {
 void Scenes::Close() {
     if (std::exchange(closed_, true)) return;
     alive_.reset();
-    outputWatch_.reset(), inputWatch_.reset(), microphoneWatch_.reset(), soloWatch_.reset(), hearing_.reset(), listening_.reset();
+    outputWatch_.reset(), inputWatch_.reset(), microphoneWatch_.reset(), soloWatch_.reset(), hearing_.reset(), listening_.reset(), expecting_.reset();
     if (!going_) return;
     Log(L"scenes: Mixbar exits while %ls", going_->to ? L"a scene comes on" : L"a scene goes");
     going_->timeout.reset();

@@ -34,6 +34,7 @@ struct Story {
     std::vector<bool> muted;  // at first, as in kMics
     // The headset and the camera are called the same. Which is which under another id nobody can tell, so they may stay muted.
     bool twins = false;
+    bool carries = false;  // see ScenesAt
     std::vector<Step> steps;
 };
 
@@ -44,6 +45,7 @@ Story Invent(unsigned seed, bool byHand) {
     Story story;
     for (size_t i = 0; i < std::size(kMics); ++i) story.muted.push_back(random() % 3 != 0);
     story.twins = byHand && seed % 2;
+    story.carries = seed % 3 == 0;
     const size_t length = 3 + random() % 10;
     while (story.steps.size() < length) {
         const Step step{static_cast<Do>(random() % static_cast<int>(Do::kCount)), random() % 3};
@@ -56,6 +58,8 @@ class Teller {
 public:
     explicit Teller(const Story& story) {
         b.at.Exit();
+        b.at.carries = story.carries;
+        b.at.takes = 0.3;
         b.at.mics->Add(L"camera", false, false, story.twins ? L"WH-1000XM5" : L"HD Webcam");
         for (size_t i = 0; i < std::size(kMics); ++i) {
             b.at.mics->ByHand(kMics[i], story.muted[i]);

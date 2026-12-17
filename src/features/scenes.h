@@ -63,6 +63,9 @@ public:
         std::function<float(const std::wstring& device)> limit;
         std::function<std::optional<float>(const audio::Session&)> startsAt;
         std::function<bool(const std::wstring& path)> exists;  // see as_user::MayExist
+        // See SceneApps::Around. Build 26200 does so, and 19045 does not: there a program has what it had on that device the
+        // last time, and if that happens to be what the scene has given it on the other one, it is still its own.
+        bool carries = false;
     };
     Scenes(Services& services, Parts parts);
     ~Scenes();
@@ -122,6 +125,8 @@ private:
     void Switched();
     void SetApps();
     void AppsMaybeSet(const audio::Listing& list);
+    // Starts the time that programs have to come up on the other device. The scene does not wait for them.
+    void WaitForApps();
     void Raise();
     void Open();
     void End();
@@ -192,6 +197,7 @@ private:
     std::vector<std::function<void()>> onHeard_;
     std::unique_ptr<audio::Subscription> listening_;
     uint64_t applied_ = 0;  // and of a session
+    std::shared_ptr<void> expecting_;  // the end of the time that programs have to come up on another device
 
     std::vector<std::weak_ptr<std::function<void()>>> watchers_;
     bool closed_ = false;

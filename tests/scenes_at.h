@@ -3,6 +3,7 @@
 //
 // It has the properties of Windows that matter here. A program that plays moves to another default device and has the volume
 // and the mute there that it had on that device the last time. Both are remembered for the next process of that program.
+// With `carries` it does as Windows 11 does: the program has what it had on the device before.
 //
 // A UiThread (posted.h) has to be there.
 #pragma once
@@ -37,6 +38,12 @@ inline constexpr wchar_t kGame[] = L"C:\\Games\\game.exe", kMusic[] = L"C:\\Musi
 
 class ScenesAt {
 public:
+    // A program on its way to another device: what it had on the one before, and when it is there.
+    struct Coming {
+        mixbar::audio::Session was;
+        std::wstring to;
+        double at = 0;
+    };
     // Everything at one moment: the computer, and state.json.
     struct Moment {
         std::string state;
@@ -47,6 +54,7 @@ public:
         std::wstring current;
         mixbar::audio::DeviceList outputs, inputs;
         std::map<std::wstring, bool> microphones;
+        std::vector<Coming> comings;
 
         // How loud a program is at this moment, as it gets out of the device that plays.
         float Loudness(const std::wstring& path) const {
@@ -146,7 +154,8 @@ public:
                                  .timers = timers,
                                  .limit = [this](const std::wstring& id) { return limits.count(id) ? limits[id] : rules->Limit(id) / 100.0f; },
                                  .startsAt = [this](const audio::Session& s) { return rules->AtStart(s); },
-                                 .exists = [this](const std::wstring& p) { return p != uninstalled; }});
+                                 .exists = [this](const std::wstring& p) { return p != uninstalled; },
+                                 .carries = carries});
         Run();
     }
     void Exit() {
@@ -165,6 +174,8 @@ public:
         system->current = m.current;
         outputs->devices = m.outputs;
         inputs->devices = m.inputs;
+        comings = m.comings;
+        for (Coming& c : comings) c.at = std::min(c.at, system->Awake() + takes);  // that was another clock
         for (auto& [id, one] : mics->all) {
             one.volume->muted = m.microphones.at(id);
             for (const auto& d : m.inputs)
@@ -179,6 +190,7 @@ public:
             outputs->Tell();
             inputs->Tell();
             system->Pass(0.05);
+            Arrive();
             sessions->Pump();
         }
         // The microphone is seen to in the background, and a scene may wait some seconds of this clock for a device. How many
@@ -186,6 +198,7 @@ public:
         int looks = 0;
         const auto done = [&] {
             system->Pass(++looks > 100 ? 0.1 : 0.01);
+            Arrive();
             sessions->Pump();
             return !scenes->OnItsWay() || silent;
         };
@@ -237,7 +250,8 @@ public:
 
     Moment Now() const {
         Moment m{.state = File(), .world = sessions->world, .muted = sessions->remembered, .volumes = sessions->volumes, .sounds = system->all,
-                 .current = system->current, .outputs = outputs->devices, .inputs = inputs->devices};
+                 .current = system->current, .outputs = outputs->devices, .inputs = inputs->devices,
+                 .comings = comings};
         for (auto& [id, one] : mics->all) m.microphones[id] = one.volume->muted;
         return m;
     }
@@ -257,6 +271,9 @@ public:
     std::wstring uninstalled;
     bool silent = false;  // a scene waits for programs that do not come, and Run does not wait for it
     bool moves = true;        // programs go along with the default device
+    bool carries = false;     // and take their volume and their mute with them, unless they have been there before
+    double takes = 0;         // how many seconds they are on their way then
+    std::vector<Coming> comings;
 
     std::vector<Moment> moments;  // while `noting`: before and after each single change that Mixbar has made
     bool noting = false;
@@ -282,6 +299,7 @@ private:
         const std::wstring from = std::exchange(system->current, id);
         system->Tell();
         if (!moves || from == id) return;
+        for (Coming& c : comings) c.to = id;
         std::vector<mixbar::audio::Session> playing;
         for (mixbar::audio::Session& s : sessions->world)
             if (s.device == from && s.active) playing.push_back(s);
@@ -292,7 +310,30 @@ private:
                                             [&](const auto& other) { return other.device == id && other.pid == s.pid && other.path == s.path; });
             if (there != sessions->world.end()) there->active = true;
             else if (s.system) sessions->PlaySystemSounds(id);
+            else if (carries) comings.push_back({s, id, system->Awake() + takes});
             else sessions->Play(s.path, s.pid, id);
+        }
+        Arrive();
+    }
+    void Arrive() {
+        const double now = system->Awake();
+        std::vector<Coming> there;
+        for (const Coming& c : comings)
+            if (c.at <= now) there.push_back(c);
+        std::erase_if(comings, [&](const Coming& c) { return c.at <= now; });
+        for (const Coming& c : there) {
+            mixbar::audio::Session* before = nullptr;
+            bool runs = false;
+            for (mixbar::audio::Session& s : sessions->world) {
+                if (s.pid != c.was.pid) continue;
+                runs = true;
+                if (s.device == c.to) before = &s;
+            }
+            if (before) before->active = true;
+            if (before || !runs) continue;
+            mixbar::audio::Session& s = sessions->Play(c.was.path, c.was.pid, c.to);
+            sessions->volumes[s.identifier] = s.volume = c.was.volume;
+            sessions->remembered[s.identifier] = s.muted = c.was.muted;
         }
     }
 

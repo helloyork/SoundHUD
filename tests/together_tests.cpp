@@ -1,8 +1,9 @@
 // Everything at once that takes something from the sound and gives it back: scenes, Solo, A/B, the timed mute, the sleep
 // timer, push to talk and the rules, on one made-up computer, begun and ended in any order, while programs and devices
 // come and go and Mixbar is closed, or killed, and started again, perhaps with the computer: then Windows may have given a
-// microphone another id, under which it is muted as it was. In the end all of it is over, and everything is as it was
-// before, but for what somebody has changed by hand.
+// microphone another id, under which it is muted as it was. In some of the stories a program takes its volume and its mute
+// along to another device, and perhaps a while for that. In the end all of it is over, and everything is as it was before,
+// but for what somebody has changed by hand.
 //
 // What happens is a list of steps that a number stands for. When the end is not as it should be, the list is cut down to
 // the steps it needs, and those are printed. A longer run than the one that belongs to the tests:
@@ -15,6 +16,7 @@
 #include <random>
 #include <set>
 
+#include "core/log.h"
 #include "fake_keyboard.h"
 #include "features/ab.h"
 #include "scenes_bench.h"
@@ -53,17 +55,22 @@ struct Step {
 struct Story {
     unsigned world = 0;
     bool byHand = false;
+    bool carries = false;  // see ScenesAt
+    double takes = 0;
     std::vector<Step> steps;
 };
 
 Story Invent(unsigned seed, bool byHand) {
     std::mt19937 random(seed);
-    Story story{static_cast<unsigned>(random()), byHand, {}};
+    const double takes[] = {0, 0.3, 2};
+    Story story{static_cast<unsigned>(random()), byHand, seed % 3 == 0, takes[seed / 3 % 3], {}};
     const size_t length = 4 + random() % 16;
     while (story.steps.size() < length) {
         const Do what = static_cast<Do>(random() % (byHand ? static_cast<int>(Do::kCount) : kTemporary));
         // Devices come and go less often than people change their minds.
         if ((what == Do::Unplug || what == Do::Restart) && random() % 2) continue;
+        // Solo and A/B go by the device that they have muted a program on.
+        if (story.carries && (what == Do::Solo || what == Do::Switch)) continue;
         story.steps.push_back({what, static_cast<unsigned>(random() % 840), static_cast<unsigned>(random() % 840), random() % 4 == 0});
     }
     return story;
@@ -79,7 +86,12 @@ public:
                 same_ |= same;
                 at.sessions->volumes[On(device, path)] = same ? 0.1f * (1 + random_() % 8) : 0.015f + 0.01f * (10 + random_() % 85);
                 at.sessions->remembered[On(device, path)] = random_() % 4 == 0;
+                if (!story.carries || device == kDevices[0]) continue;
+                at.sessions->volumes[On(device, path)] = at.sessions->volumes[On(kDevices[0], path)];
+                at.sessions->remembered[On(device, path)] = at.sessions->remembered[On(kDevices[0], path)];
             }
+        at.carries = story.carries;
+        at.takes = story.takes;
         for (const wchar_t* path : kPaths) Play(path);
         at.mics->ByHand(L"desk", random_() % 2 == 0);
         at.mics->ByHand(L"headset", random_() % 4 == 0);
@@ -194,9 +206,10 @@ public:
         // What is over costs nothing: the rules listen while they are on, and nobody else does.
         const json::Value& rules = settings.Root()[L"rules"];
         // Nobody can tell a volume that is for now from one that happens to be the same; and it is in the file a moment after
-        // the volume itself.
+        // the volume itself. And where a program takes its volume along it can have lost that one on the way, while no rule was on
+        // that would have seen it.
         const json::Value* forNow = state.Root()[L"rules"].Find(L"forNow");
-        if (!byHand_ && !same_ && !killed_ && forNow) Wrong("state.json still has volumes for now: " + json::Dump(*forNow));
+        if (!byHand_ && !same_ && !killed_ && !at.carries && forNow) Wrong("state.json still has volumes for now: " + json::Dump(*forNow));
         const size_t sessions = rules[L"keepAppVolumes"].AsBool() || rules[L"newAppVolume"].AsInt() ? 1 : 0;
         if (!wrongs_.empty()) wrongs_ += file + "\n";
         if (at.sessions->Subscribers() != sessions) Wrong(std::to_string(at.sessions->Subscribers()) + " still listen to the programs");
@@ -215,6 +228,8 @@ private:
     DWORD Running(const wchar_t* path) const {
         for (const audio::Session& s : at.sessions->world)
             if (s.path == path && s.active) return s.pid;
+        for (const ScenesAt::Coming& c : at.comings)
+            if (c.was.path == path) return c.was.pid;
         return 0;
     }
     audio::Session* Of(const wchar_t* path) {
@@ -330,21 +345,21 @@ private:
         case Do::AppVolume:
             Run(6);  // what it changes as it starts is the program's own doing, for the scenes and the rules
             if (audio::Session* s = Of(path)) {
-                Touch(s->identifier + L" volume", volume);
+                TouchApp(path, L" volume", volume);
                 at.sessions->volumes[s->identifier] = s->volume = volume;
                 at.sessions->Tell();
             }
             break;
         case Do::AppVolumeHere:
             if (const audio::Session* s = Of(path)) {
-                Touch(s->identifier + L" volume", volume);
+                TouchApp(path, L" volume", volume);
                 at.rules->ByHand()->Apply({{s->instance, {}, volume}});
             }
             break;
         case Do::AppMute:
             Run(6);
             if (audio::Session* s = Of(path)) {
-                Touch(s->identifier + L" muted", yes);
+                TouchApp(path, L" muted", yes);
                 at.sessions->remembered[s->identifier] = s->muted = yes;
                 at.sessions->Tell();
             }
@@ -377,6 +392,11 @@ private:
     // What somebody has set it to himself. It may be that in the end, or what it was before: while something of Mixbar's lies
     // on top, the features say themselves which. With nothing on top it is that, whatever comes afterwards.
     void Touch(const std::wstring& what, float value) { touched_[what].insert(value); }
+    // Where the program takes that along, it may be so on the other device as well.
+    void TouchApp(const wchar_t* path, const wchar_t* what, float value) {
+        for (const wchar_t* device : kDevices)
+            if (at.carries || device == at.system->current) Touch(On(device, path) + what, value);
+    }
     bool Touched(const std::wstring& what) const { return touched_.count(what) != 0; }
 
     // While it is on, it is.
@@ -480,7 +500,8 @@ void TellStories(bool byHand) {
         ++wrong;
         CHECK(!"everything is as before");
         const Story least = Shortest(story);
-        std::printf("    number %u, %s:\n", seed, byHand ? "with changes by hand" : "without changes by hand");
+        std::printf("    number %u, %s%s:\n", seed, byHand ? "with changes by hand" : "without changes by hand",
+                    story.carries ? Narrow(Fmt(L", volumes go along in %.1f s", story.takes)).c_str() : "");
         for (const Step& s : least.steps)
             std::printf("      %s %u %u%s\n", kNames[static_cast<int>(s.what)], s.which, s.how, s.atOnce ? ", and at once" : "");
         std::string told;

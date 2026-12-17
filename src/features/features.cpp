@@ -5,6 +5,7 @@
 #include "audio/device_format.h"
 #include "audio/recorders.h"
 #include "audio/sessions.h"
+#include "audio/streams.h"
 #include "core/tr.h"
 #include "features/ab.h"
 #include "features/app_recording.h"
@@ -104,7 +105,8 @@ void RegisterFeatures(Services& services, Actions& actions, Panels& panels, cons
                                                          .timers = timers,
                                                          .limit = [rules](const std::wstring& device) { return rules->Limit(device) / 100.0f; },
                                                          .startsAt = [rules](const audio::Session& s) { return rules->AtStart(s); },
-                                                         .exists = {}})));
+                                                         .exists = {},
+                                                         .carries = audio::WindowsBuild() >= 22000})));
     const auto replay = std::make_shared<Replay>(services.settings);
     RegisterReplay(services, actions, replay);
     const auto listening = std::make_shared<Listening>(sessions);

@@ -269,16 +269,27 @@ private:
 // The programs. One that starts while a scene is on gets what the scene has for it, and what it had then comes back with
 // the rest. One that is not running when the scene goes gets it when it is there again: Windows remembers what a session
 // was set to, by device and executable.
+//
+// Windows 11 does not go by the device: a program that moves to another one while it plays has there what it had on the one
+// before. If that is what a scene has given it, it is the scene's there too, though the scene has never set it on this device.
 class SceneApps {
 public:
     static constexpr double kStarts = 3;  // seconds in which a program that has just started may set itself
     static constexpr int kTimes = 3;      // how often that is undone
+    static constexpr double kComes = 5;   // seconds that a program has to come up on another device
 
     // From the next Look on these are wanted; or nothing is, and everything goes back.
     void Want(const std::optional<std::vector<SoundScene::App>>& apps);
     // The ids of sessions begin with that of the device. Where one is there under another id, the records are about its
     // sessions now. Whether there are such.
     bool Follow(const audio::OutputList& devices);
+    // The output device is about to change. The programs that play on `from` with something of a scene's are expected on `to`:
+    // one that comes up there with exactly what it has now gets what it had before, and one that comes up with anything else
+    // has that. Call this after Want. Whether there are such programs.
+    bool Expect(const std::vector<audio::Session>& sessions, const Silenced& silenced, const std::wstring& from, const std::wstring& to);
+    // Whether any of them has not come up yet; and they are not waited for any longer.
+    bool Expects() const;
+    void ExpectNobody();
     bool Wants() const { return !wanted_.empty(); }
     // Whether anything is still to be given back.
     bool Owes() const;
@@ -291,6 +302,7 @@ public:
         std::function<std::optional<float>(const audio::Session&)> startsAt;
         const std::set<DWORD>* moving = nullptr;  // processes that go along to another device just now: they do not start
         bool solo = false;                        // Solo is on
+        bool carries = false;                     // a program that moves has on the other device what it had on the one before
     };
     // These are there already. Whatever else comes is new.
     void Known(const std::vector<audio::Session>& sessions);
@@ -322,6 +334,7 @@ private:
         std::wstring device;  // what that is called
         // It has another id since. Windows does not know the program there, so what its session has is nobody's choice.
         bool moved = false;
+        bool comes = false;  // there is no such session yet: see Expect
     };
     struct There {  // a session that is there
         double since = 0;
@@ -336,6 +349,8 @@ private:
         bool volume = false, muted = false;
     };
 
+    static bool Along(const Record& other, const audio::Session& s, bool muted);
+    static void TakeAlong(const audio::Session& s, const Silenced& silenced, Record* r);
     Record* RecordOf(const std::wstring& instance);
     Record& Keep(const audio::Session& s);
 

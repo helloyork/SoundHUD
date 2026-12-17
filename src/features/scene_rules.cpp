@@ -841,6 +841,54 @@ bool SceneApps::Follow(const audio::OutputList& devices) {
     return any;
 }
 
+bool SceneApps::Expect(const std::vector<Session>& sessions, const Silenced& silenced, const std::wstring& from, const std::wstring& to) {
+    bool any = false;
+    for (const Session& s : sessions) {
+        const Record* r = RecordOf(s.instance);
+        if (!s.active || s.device != from || !r || (!Owed(r->volume) && !Owed(r->muted))) continue;
+        Record there = *r;
+        for (std::wstring* id : {&there.identifier, &there.instance}) id->replace(0, id->find(L'|'), to);
+        // One that has been there keeps what it had there.
+        if (std::any_of(sessions.begin(), sessions.end(), [&](const Session& other) { return other.identifier == there.identifier; })) continue;
+        std::erase_if(records_, [&](const Record& other) { return other.comes && other.instance == there.instance; });
+        TakeAlong(s, silenced, &there);
+        there.device.clear();
+        there.moved = false;
+        there.comes = true;
+        if (!Owed(there.volume) && !Owed(there.muted)) continue;
+        records_.push_back(std::move(there));
+        any = true;
+    }
+    return any;
+}
+
+bool SceneApps::Expects() const {
+    return std::any_of(records_.begin(), records_.end(), [](const Record& r) { return r.comes; });
+}
+
+void SceneApps::ExpectNobody() {
+    std::erase_if(records_, [](const Record& r) { return r.comes; });
+}
+
+// Makes a record of what `s` has on one device the record of the same program on another, where it has the same. The volume
+// and the mute, whatever of it is the scene's: that is what the program is recognised by. But whether a mute that Mixbar
+// has made for a while comes along as one, or as somebody's, is not told here.
+void SceneApps::TakeAlong(const Session& s, const Silenced& silenced, Record* r) {
+    const auto before = [](const auto& held, auto is) { return held && !held->theirs && Same(is, held->set) ? held->before : is; };
+    // The rules that keep volumes take what it comes with for somebody's wish, so what it had before has to be wanted anew.
+    r->volume = Held<float>{before(r->volume, s.volume), s.volume, {}, false, true};
+    if (s.muted && silenced(s)) r->muted.reset();
+    else r->muted = Held<bool>{before(r->muted, s.muted), s.muted};
+}
+
+// Whether a session has on its device just what a scene has given to the same program on another one.
+bool SceneApps::Along(const Record& other, const Session& s, bool muted) {
+    const auto after = [](const std::wstring& id) { return std::wstring_view(id).substr(std::min(id.find(L'|'), id.size())); };
+    const bool volume = other.volume && !other.volume->theirs, mute = other.muted && !other.muted->theirs;
+    return (volume || mute) && after(other.identifier) == after(s.identifier) && (!volume || Same(s.volume, other.volume->set)) &&
+           (!mute || muted == other.muted->set);
+}
+
 SceneApps::Record* SceneApps::RecordOf(const std::wstring& instance) {
     for (Record& r : records_)
         if (r.instance == instance) return &r;
@@ -939,10 +987,20 @@ std::vector<Change> SceneApps::Look(const std::vector<Session>& sessions, const 
         for (Record& r : records_)
             if (r.identifier == s.identifier && !live.count(r.instance)) {
                 r.instance = s.instance;
-                returned.insert(s.instance);
+                if (!r.comes) returned.insert(s.instance);
                 break;
             }
     }
+    // One that was expected here has come. With anything else than it had it is not the scene's.
+    for (const Session& s : sessions) {
+        Record* r = RecordOf(s.instance);
+        if (!r || !std::exchange(r->comes, false)) continue;
+        const bool same = Same(s.volume, r->volume->set) && (!r->muted || MutedBySomebody(s, silenced) == r->muted->set);
+        Log(L"scenes: %ls (%u) has come to %ls with %ls", s.name.c_str(), s.pid, s.device.c_str(), same ? L"what a scene has given it" : L"something else");
+        if (!same) r->volume.reset(), r->muted.reset();
+        else if (around.startsAt) r->volume->before = around.startsAt(s).value_or(r->volume->before);
+    }
+    std::erase_if(records_, [](const Record& r) { return !r.volume && !r.muted; });
 
     const std::set<std::wstring> onOutput = KeysOn(sessions, around.output);
     const auto wanted = [&](const Session& s) -> const SoundScene::App* {
@@ -990,12 +1048,19 @@ std::vector<Change> SceneApps::Look(const std::vector<Session>& sessions, const 
         bool startMuted = MutedBySomebody(s, silenced);
         if (!r) {
             startVolume = there.own.value_or(s.volume);
+            std::optional<Record> along;
             for (const Record& other : records_) {
+                if (around.carries && appears && !along && Along(other, s, startMuted)) along = other;
                 if (other.identifier != s.identifier) continue;
                 if (other.volume && (Same(startVolume, other.volume->set) || Same(s.volume, other.volume->set))) startVolume = other.volume->before;
                 if (other.muted && startMuted == other.muted->set) startMuted = other.muted->before;
             }
             r = &Keep(s);
+            if (along && along->identifier != s.identifier) {
+                TakeAlong(s, silenced, &*along);
+                r->volume = along->volume, r->muted = along->muted;
+                r->volume->before = there.own.value_or(r->volume->before);
+            }
         }
         Theirs& theirs = theirs_[key];
         const bool mayUndo = there.young && around.now - there.since < kStarts;
@@ -1072,6 +1137,7 @@ void SceneApps::Save(json::Value* to) const {
             v.Set(L"instance", r.instance);
             if (!r.device.empty()) v.Set(L"device", r.device);
             if (r.moved) v.Set(L"moved", true);
+            if (r.comes) v.Set(L"comes", true);
             if (r.volume) Put(&v.At(L"volume"), *r.volume);
             if (r.muted) Put(&v.At(L"muted"), *r.muted);
             list.Append(std::move(v));
@@ -1095,7 +1161,8 @@ void SceneApps::Load(const json::Value& from, const std::function<bool(const std
     records_.clear();
     for (const json::Value& v : from[L"apps"].Items()) {
         Record r{v[L"session"].AsString(), v[L"instance"].AsString(), v[L"path"].AsString(), v[L"name"].AsString(),
-                 Get<float>(v[L"volume"]), Get<bool>(v[L"muted"]), v[L"device"].AsString(), v[L"moved"].AsBool()};
+                 Get<float>(v[L"volume"]), Get<bool>(v[L"muted"]), v[L"device"].AsString(), v[L"moved"].AsBool(), v[L"comes"].AsBool()};
+        r.comes = r.comes && r.volume;
         if (r.identifier.empty() || (!r.path.empty() && !exists(r.path)) || (!r.volume && !r.muted)) continue;
         records_.push_back(std::move(r));
     }
