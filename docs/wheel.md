@@ -27,7 +27,18 @@ The wheel doesn't take the focus: the app in front goes on as before. If a UAC p
 | Left | Mute mic | Mutes the microphone for every app; choose it again to unmute |
 | Up left | Sound history | Opens the Sound history panel |
 
-The centre of the wheel shows the current output device and the master volume; sectors that are on are lit. `wheel.sectors` in `settings.json` changes the sectors, with A/B, Overlay, Input, Test mic, Voice memo, App recorder, Next, Previous, Timed mute, Sleep timer and Scene to choose from as well; see [the settings file](settings.md).
+The centre of the wheel shows the current output device and the master volume; sectors that are on are lit. These eight are the wheel as it comes; the Wheel panel changes it.
+
+## Arranging the wheel
+
+Open the Settings panel and select Edit in the line Wheel, or open Wheel in the list of all panels. The panel shows the wheel, as large as it is on the screen:
+
+- **Select a sector** to give it another function. One that is elsewhere on the wheel is dimmed in the list, and choosing it swaps the two. Besides the eight above there are Input, A/B, Timed mute, Sleep timer, Scene, each [scene](overlay.md#scenes) by itself, Previous, Next, Test mic, Voice memo, App recorder and Overlay. Remove, at the end of the list, takes the sector off the wheel; two are the fewest.
+- **Select the plus in the middle** to add a sector, which goes to the left of the one at the top. With eight sectors there is no room for another.
+- **Drag a sector onto another one** to swap them; the others stay where they are. Let go anywhere else, or press Esc, and nothing changes.
+- **Reset** on the title bar brings back the wheel as it comes, and Undo after that what there was before.
+
+The next time the wheel opens it has the change. The same list is `wheel.sectors` in [the settings file](settings.md).
 
 ## Solo
 
@@ -42,7 +53,7 @@ Two groups of apps take turns: while one is heard, the other is silent. With the
 Put the apps into their groups in the [App volume panel](overlay.md#panels): rest the pointer on an app, and select A/B below Solo. It is in A then; select the letter to move it to B, and again to take it out. To switch there are
 
 - the letters A and B on the title bar of that panel. The one that is heard is filled; select it to turn A/B off
-- a sector, which is not on the wheel at first: add `ab` to `wheel.sectors`. While a group has no app yet, it adds the app in front to that group. While A/B is on, scroll on the sector to choose Off
+- a sector, which is not on the wheel at first; put it there [in the Wheel panel](#arranging-the-wheel). While a group has no app yet, it adds the app in front to that group. While A/B is on, scroll on the sector to choose Off
 - a hotkey, which there isn't at first: set `ab.hotkey` in [the settings file](settings.md)
 
 An app of the silent group that starts playing is silent from the start. An app that you mute or unmute yourself stays that way until you switch. With Solo as well, only the group that is heard is heard, and Solo goes along when you switch.
@@ -55,7 +66,7 @@ To Windows, and so to Mixbar, all tabs and windows of one browser are one app: t
 
 Apps can record from any microphone, so Mute mic mutes every one that is plugged in, and one that is plugged in while the mute is on as well. Choosing it again opens the default microphone, and the others only if Mixbar muted them: one that was muted before stays muted. The mute stays when Mixbar exits, and Windows shows it. If the microphone is unmuted in Windows or by another app, the mute is over, and a notice says so.
 
-Input is not on the wheel at first; add `input` to `wheel.sectors`. It switches to the next microphone as Output does for the outputs, and scrolling on the sector picks one. Test mic (`mic.test`) opens the [Microphone panel](overlay.md#panels) and starts its test.
+Input is not on the wheel at first; put it there [in the Wheel panel](#arranging-the-wheel). It switches to the next microphone as Output does for the outputs, and scrolling on the sector picks one. Test mic, another one to put there, opens the [Microphone panel](overlay.md#panels) and starts its test.
 
 ## Push to talk
 
@@ -67,15 +78,15 @@ If Mixbar is ended by force or crashes, the microphone stays as it is at that mo
 
 ## Voice memo
 
-Voice memo is not on the wheel at first; add `memo` to `wheel.sectors`. Letting go starts recording the microphone, and choosing the sector again saves the recording as a WAV file where replays are saved, with Memo, the date and the time in its name. While it records, a line with a red dot and the time stays at the bottom of the screen. A recording ends by itself after 2 hours, when the disk is full and when Mixbar exits, and what there is by then is saved. While the microphone is muted, nothing is recorded, and a notice says so.
+Voice memo is not on the wheel at first; put it there [in the Wheel panel](#arranging-the-wheel). Letting go starts recording the microphone, and choosing the sector again saves the recording as a WAV file where replays are saved, with Memo, the date and the time in its name. While it records, a line with a red dot and the time stays at the bottom of the screen. A recording ends by itself after 2 hours, when the disk is full and when Mixbar exits, and what there is by then is saved. While the microphone is muted, nothing is recorded, and a notice says so.
 
 ## App recorder
 
-App recorder is not on the wheel at first; add `record` to `wheel.sectors`. Letting go starts recording the app in front, and nothing else; while it records, the sector says Stop, with the time, and choosing it again saves the recording, whichever app is in front by then. What is recorded, where it is saved and when it ends by itself is in [the overlay](overlay.md#app-recorder).
+App recorder is not on the wheel at first; put it there [in the Wheel panel](#arranging-the-wheel). Letting go starts recording the app in front, and nothing else; while it records, the sector says Stop, with the time, and choosing it again saves the recording, whichever app is in front by then. What is recorded, where it is saved and when it ends by itself is in [the overlay](overlay.md#app-recorder).
 
 ## Timed mute and Sleep timer
 
-These two are not on the wheel at first; add `mute.timed` and `sleep.timer` to `wheel.sectors`. Letting go starts the timer with the time under its name, or cancels the one that runs. Scroll on the sector to choose another time, from 5 minutes to 2 hours; letting go then starts the timer with it, also when one runs already.
+These two are not on the wheel at first; put them there [in the Wheel panel](#arranging-the-wheel). Letting go starts the timer with the time under its name, or cancels the one that runs. Scroll on the sector to choose another time, from 5 minutes to 2 hours; letting go then starts the timer with it, also when one runs already.
 
 **Timed mute** mutes the output device and unmutes it when the time is up. If another device becomes the default, that one is muted and the first gets its sound back. Unmuting the device anywhere else ends the timer. Nothing happens if the device is muted already. When Mixbar exits or you sign out of Windows, the device is unmuted.
 
@@ -85,9 +96,9 @@ Both go by the clock, also while the computer sleeps. A sleep timer whose time w
 
 ## Scene
 
-Scene is not on the wheel at first; add `scene` to `wheel.sectors`. Letting go turns on the [scene](overlay.md#scenes) that was on last, or turns off the one that is on. Scroll on the sector to choose another one. While there are no scenes, the sector opens the Scenes panel.
+Scene is not on the wheel at first; put it there [in the Wheel panel](#arranging-the-wheel). Letting go turns on the [scene](overlay.md#scenes) that was on last, or turns off the one that is on. Scroll on the sector to choose another one. While there are no scenes, the sector opens the Scenes panel.
 
-`scene.` with the `id` of a scene, such as `scene.night`, is a sector for that one; the ids are in [the settings file](settings.md#scenes). A scene made while Mixbar runs can have a sector of its own from the next start.
+A scene can have a sector of its own as well, with its name and icon; letting go turns that one on, or off again. The list of the Wheel panel has every scene, from the moment it is made. When a scene is removed, its sector stays where it is, with a question mark, until it gets another function.
 
 ## Known limitations
 

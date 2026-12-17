@@ -2,7 +2,7 @@
 
 ## Overlay
 
-Open the overlay with Win+Shift+X or a click on the tray icon, or with the Overlay sector, which can be put on [the wheel](wheel.md#sectors); press it again, press Esc or click an empty spot to put it away, and the focus goes back to the app it came from.
+Open the overlay with Win+Shift+X or a click on the tray icon, or with the Overlay sector, which can be put on [the wheel](wheel.md#arranging-the-wheel); press it again, press Esc or click an empty spot to put it away, and the focus goes back to the app it came from.
 
 The rail on the left opens and closes panels; the first time the overlay opens, the first three are open. See [the rail](#the-rail) for what is on it. Panels can be moved, resized and collapsed, and snap to the edges of the screen and to each other. Which panels are open, and where, is kept across restarts, separately for each size of screen. Buttons with only an icon, and the shorter names on the rail, show the whole name when the pointer rests on them.
 
@@ -35,7 +35,8 @@ What is on the rail, and in which order, is the same on every screen and kept ac
 | App recorder | Records one app and nothing else into a WAV file, from Record until Stop; see [App recorder](#app-recorder) |
 | Widgets | Select + to add a waveform, a spectrum, an oscilloscope, a level meter, a countdown, the microphone, what is playing or the output device, or one of their presets, and a tile to open its settings; the switch on the title bar shows or hides all widgets |
 | Rules | What Mixbar does by itself, such as keeping an output device below a volume; see [Rules](#rules) |
-| Settings | The gear at the bottom of the rail. Overlay background: Dim or Blur; blur keeps the GPU busy while the overlay is shown, and without a discrete GPU you are asked first. Replay buffer length: 15 seconds to 2 minutes, at once while it records. Push to talk: the key that opens the microphone, or None. Language / 语言: Auto (the Windows display language), English or 中文, at once |
+| Wheel | The wheel itself, to be arranged: select a sector to give it another function, drag it onto another one to swap them; see [Arranging the wheel](wheel.md#arranging-the-wheel) |
+| Settings | The gear at the bottom of the rail. Wheel: Edit opens the Wheel panel. Overlay background: Dim or Blur; blur keeps the GPU busy while the overlay is shown, and without a discrete GPU you are asked first. Replay buffer length: 15 seconds to 2 minutes, at once while it records. Push to talk: the key that opens the microphone, or None. Language / 语言: Auto (the Windows display language), English or 中文, at once |
 
 Sound history, Live sources and Replay buffer listen only while their panel is open, and use no processor time once it is closed. The Microphone panel uses the microphone only while it can be seen and the microphone is not muted, and for Listen until the panel is closed; locking the screen closes the overlay, and Listen waits until you sign in again. App recorder records only between Record and Stop, and is idle the rest of the time. A voice memo and the recording of an app go on behind the lock screen. Windows shows its sign for the microphone in the notification area meanwhile.
 

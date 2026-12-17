@@ -14,7 +14,7 @@ Most settings are changed in the panels. These are in `%LOCALAPPDATA%\Mixbar\set
 | Key | What it holds | Default |
 | --- | --- | --- |
 | `language` | The language of the interface: `auto` (Chinese when Windows is displayed in Chinese of any kind, English otherwise), `en` or `zh-CN`. Changed in the Settings panel, at once | `auto` |
-| `wheel.sectors` | The sectors of the wheel, clockwise from the top, at most 8: `output`, `media.play_pause`, `media.next`, `media.previous`, `solo`, `ab`, `mute.foreground`, `widgets`, `replay.save`, `overlay`, `who`, `mic.mute`, `mic.test`, `input`, `memo`, `record`, `mute.timed`, `sleep.timer`, `scene`, and `scene.` with the `id` of [a scene](#scenes) | The 8 in [the wheel and the hotkeys](wheel.md#sectors) |
+| `wheel.sectors` | The sectors of the wheel, clockwise from the top, at most 8; changed in [the Wheel panel](wheel.md#arranging-the-wheel): `output`, `media.play_pause`, `media.next`, `media.previous`, `solo`, `ab`, `mute.foreground`, `widgets`, `replay.save`, `overlay`, `who`, `mic.mute`, `mic.test`, `input`, `memo`, `record`, `mute.timed`, `sleep.timer`, `scene`, and `scene.` with the `id` of [a scene](#scenes) | The 8 in [the wheel and the hotkeys](wheel.md#sectors) |
 | `overlay.hotkey` | The overlay's hotkey: `ctrl`, `alt`, `shift`, `win` and a letter, a digit or F1 to F24; `none` for no hotkey | `win+shift+x` |
 | `mute.hotkey` | The hotkey that mutes the app in front, written like `overlay.hotkey`; with `none` there is no hotkey and Win+Shift+M goes back to Windows (which restores minimized windows with it) | `win+shift+m` |
 | `ab.hotkey` | The hotkey that switches between the two groups of [A/B](wheel.md#ab), written like `overlay.hotkey` | None |
