@@ -184,7 +184,7 @@ TEST(SectorsASceneMadeAfterTheStartRunsFromItsSector) {
     const std::vector<SoundScene> before = b.scenes().All();
     b.scenes().Add(Icon(L"game"));
     b.at.Run();
-    CHECK(b.scenes().All().size() == before.size() + 1);
+    CHECK(b.at.Until([&] { return b.scenes().All().size() == before.size() + 1; }));
     const std::wstring id = b.scenes().All().back().id, sector = L"scene." + id;
     CHECK(SectorGroups(b.settings.Root()).front().back() == sector);
     SectorAction* action = b.at.actions.Find(sector);

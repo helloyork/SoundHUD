@@ -144,6 +144,10 @@ struct Bench {
         return at.sessions->Subscribers() + at.outputs->Watchers() + at.inputs->Watchers() + at.system->Watchers() + at.system->Alarms() +
                at.mics->Registered();
     }
+    // Nothing is left of a scene that has gone. The microphone's thread ends its part in its own time.
+    bool IsOver() {
+        return at.Until([&] { return OwesNothing() && Listeners() == 0; });
+    }
 };
 
 inline bool Near(float a, float b) { return std::fabs(a - b) < 0.004f; }

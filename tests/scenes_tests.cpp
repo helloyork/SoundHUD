@@ -385,7 +385,7 @@ TEST(ADeviceThatIsMissingForAMomentIsWaitedFor) {
         b.at.silent = false;
         b.at.Run();
         CHECK(b.Said() == L"Night: Scene off, microphone unmuted");
-        CHECK(Same(before, b.at.Now()) && b.OwesNothing() && b.Listeners() == 0);
+        CHECK(Same(before, b.at.Now()) && b.IsOver());
     }
 }
 
@@ -446,7 +446,7 @@ TEST(ADeviceWithAnotherIdIsStillTheSame) {
     // On the headphones they had been so before the scene.
     for (const audio::Session& s : b.at.sessions->world)
         if (s.device == L"headphones'") CHECK(Near(s.volume, s.pid == 13 ? 0.2f : 1.0f) && !s.muted);
-    CHECK(b.OwesNothing() && b.Listeners() == 0);
+    CHECK(b.IsOver());
 
     // The scene in settings.json has the old id, and still means these headphones.
     b.Go(L"night");

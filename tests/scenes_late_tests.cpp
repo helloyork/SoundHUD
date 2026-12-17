@@ -62,7 +62,7 @@ TEST(AProgramThatArrivesWithWhatTheSceneHasGivenItIsAsBefore) {
             b.at.Run(takes - 0.5);
         }
         CHECK(b.at.comings.empty() && b.Of(12).device == L"speakers" && Same(before, b.at.Now()));
-        CHECK(b.OwesNothing() && b.Listeners() == 0);
+        CHECK(b.IsOver());
         // Once the device can be heard, nobody can do anything about one that comes later and was louder in the scene.
         if (takes < 0.6) CHECK(NeverLouder(b.at.moments, night, b.at.Now(), "late"));
     }
@@ -85,7 +85,7 @@ TEST(AProgramThatArrivesLateGetsTheVolumeOfTheScene) {
         CHECK(Near(b.Of(11).volume, 0.6f) && !b.Of(11).muted);
         b.Off();
         b.at.Run(5);
-        CHECK(Same(before, b.at.Now()) && b.OwesNothing() && b.Listeners() == 0);
+        CHECK(Same(before, b.at.Now()) && b.IsOver());
     }
 }
 
@@ -118,7 +118,7 @@ TEST(AProgramThatArrivesWithAnythingElseKeepsThat) {
     }
     b.at.Run(2);
     CHECK(b.at.comings.empty() && Near(b.Of(12).volume, 0.45f) && !b.Of(11).muted && Near(b.Of(13).volume, 0.8f) && b.Of(13).muted);
-    CHECK(b.OwesNothing() && b.Listeners() == 0);
+    CHECK(b.IsOver());
 
     Carrying c(2);
     c.OffAfterSignIn();
@@ -174,7 +174,7 @@ TEST(NobodyWaitsForLongForAProgramThatDoesNotArrive) {
         b.at.Run(SceneApps::kComes - 2);
         CHECK(!b.OwesNothing() && b.at.sessions->Subscribers() == 1 && b.at.system->Alarms() == 1);
         b.at.Run(2);
-        CHECK(b.OwesNothing() && b.Listeners() == 0);
+        CHECK(b.IsOver());
         const int applies = b.at.sessions->applies;
         b.at.Run(70);
         CHECK(b.at.sessions->applies == applies && b.at.comings.empty());
@@ -193,7 +193,7 @@ TEST(ASceneGoesOnAndOffWhileProgramsAreOnTheirWay) {
         b.Go(L"night");
         b.Off();
         b.at.Run(10);
-        CHECK(Same(before, b.at.Now()) && b.OwesNothing() && b.Listeners() == 0);
+        CHECK(Same(before, b.at.Now()) && b.IsOver());
     }
 }
 
