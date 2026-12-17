@@ -885,8 +885,8 @@ void SceneApps::TakeAlong(const Session& s, const Silenced& silenced, Record* r)
 bool SceneApps::Along(const Record& other, const Session& s, bool muted) {
     const auto after = [](const std::wstring& id) { return std::wstring_view(id).substr(std::min(id.find(L'|'), id.size())); };
     const bool volume = other.volume && !other.volume->theirs, mute = other.muted && !other.muted->theirs;
-    return (volume || mute) && after(other.identifier) == after(s.identifier) && (!volume || Same(s.volume, other.volume->set)) &&
-           (!mute || muted == other.muted->set);
+    return (volume || mute) && other.identifier != s.identifier && after(other.identifier) == after(s.identifier) &&
+           (!volume || Same(s.volume, other.volume->set)) && (!mute || muted == other.muted->set);
 }
 
 SceneApps::Record* SceneApps::RecordOf(const std::wstring& instance) {
@@ -1029,7 +1029,12 @@ std::vector<Change> SceneApps::Look(const std::vector<Session>& sessions, const 
         if (key.empty()) continue;
         const SoundScene::App* app = wanted(s);
         Record* r = RecordOf(s.instance);
-        if (!app && !r) continue;
+        // It may come up with what a scene has given the program on another device.
+        std::optional<Record> along;
+        if (around.carries && !r && !seen.count(s.instance))
+            for (const Record& other : records_)
+                if (!along && Along(other, s, MutedBySomebody(s, silenced))) along = other;
+        if (!app && !r && !along) continue;
         if (r && std::exchange(r->moved, false)) {
             // As if it had that before the scene had got to it.
             if (r->volume) r->volume->last = s.volume;
@@ -1048,15 +1053,13 @@ std::vector<Change> SceneApps::Look(const std::vector<Session>& sessions, const 
         bool startMuted = MutedBySomebody(s, silenced);
         if (!r) {
             startVolume = there.own.value_or(s.volume);
-            std::optional<Record> along;
             for (const Record& other : records_) {
-                if (around.carries && appears && !along && Along(other, s, startMuted)) along = other;
                 if (other.identifier != s.identifier) continue;
                 if (other.volume && (Same(startVolume, other.volume->set) || Same(s.volume, other.volume->set))) startVolume = other.volume->before;
                 if (other.muted && startMuted == other.muted->set) startMuted = other.muted->before;
             }
             r = &Keep(s);
-            if (along && along->identifier != s.identifier) {
+            if (along) {
                 TakeAlong(s, silenced, &*along);
                 r->volume = along->volume, r->muted = along->muted;
                 r->volume->before = there.own.value_or(r->volume->before);

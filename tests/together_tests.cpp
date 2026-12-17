@@ -71,6 +71,12 @@ Story Invent(unsigned seed, bool byHand) {
         if ((what == Do::Unplug || what == Do::Restart) && random() % 2) continue;
         // Solo and A/B go by the device that they have muted a program on.
         if (story.carries && (what == Do::Solo || what == Do::Switch)) continue;
+        // And nobody sees with what a program comes where somebody changes the device at the very moment at which a scene goes,
+        // or under one that was killed on its way.
+        if (story.carries && (what == Do::Unplug || what == Do::Output)) {
+            if (std::ranges::any_of(story.steps, [](const Step& s) { return s.what == Do::Kill; })) continue;
+            if (!story.steps.empty()) story.steps.back().atOnce = false;
+        }
         story.steps.push_back({what, static_cast<unsigned>(random() % 840), static_cast<unsigned>(random() % 840), random() % 4 == 0});
     }
     return story;

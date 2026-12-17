@@ -145,6 +145,24 @@ TEST(AProgramThatComesBackToItsOwnVolumeKeepsIt) {
     }
 }
 
+// It was closed while the scene was on, and is started on the other device long after it.
+TEST(AProgramThatStartsOnTheOtherDeviceWithWhatTheSceneHasGivenItIsAsBefore) {
+    Carrying b;
+    b.Go(L"night");
+    b.SignIn();
+    b.at.sessions->Quit(12);
+    b.at.sessions->Quit(13);
+    b.at.Run();
+    b.Off();
+    b.at.Run(60);
+    b.at.sessions->volumes[On(L"speakers", kMusic)] = 0.3f;
+    b.at.sessions->volumes[On(L"speakers", kChat)] = 0.7f;  // somebody has seen to that since
+    b.at.sessions->Play(kMusic, 20);
+    b.at.sessions->Play(kChat, 30);
+    b.at.Run();
+    CHECK(Near(b.Of(20).volume, 0.9f) && Near(b.Of(30).volume, 0.7f));
+}
+
 // It is no longer there, or stays where it is: after some seconds nobody waits for it.
 TEST(NobodyWaitsForLongForAProgramThatDoesNotArrive) {
     for (const bool quits : {true, false}) {
