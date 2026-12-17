@@ -78,7 +78,7 @@ void PaintFace(Canvas& canvas, const Face& face, Point at, float h, float halo) 
     const Point middle{at.x + h / 2, at.y + h / 2};
     const float radius = h * (0.5f - kLine / 2), line = h * kLine;
     const bool silent = face.muted || face.kind == TimerKind::Mute;
-    std::vector<Piece> pieces{{ShapeOf(face.muted ? kTimedMuteGlyph : GlyphOf(face.kind), factory.Get()), middle, h * kIcon, White(1)}};
+    std::vector<Piece> pieces{{ShapeOf(face.muted ? kMutedGlyph : GlyphOf(face.kind), factory.Get()), middle, h * kIcon, White(1)}};
     const float x = at.x + h * (1 + kGap);
     const auto add = [&](const std::wstring& text, float from, float size, float baseline) {
         const TextShape words = ShapeOf(text, factory.Get());

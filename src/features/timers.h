@@ -37,10 +37,10 @@ enum class TimerKind { Mute, Sleep };
 // What can be chosen.
 inline constexpr int kTimerMinutes[] = {5, 10, 15, 30, 45, 60, 90, 120};
 
-inline constexpr wchar_t kTimersGlyph = 0xE916;     // Stopwatch
-inline constexpr wchar_t kTimedMuteGlyph = 0xE74F;  // Mute
-inline constexpr wchar_t kSleepGlyph = 0xE708;      // QuietHours, a moon
-inline wchar_t GlyphOf(TimerKind kind) { return kind == TimerKind::Mute ? kTimedMuteGlyph : kSleepGlyph; }
+inline constexpr wchar_t kTimersGlyph = 0xE916;  // Stopwatch; the timed mute has it too, as Mute is what Mute app has
+inline constexpr wchar_t kMutedGlyph = 0xE74F;   // Mute, for a device that stays muted
+inline constexpr wchar_t kSleepGlyph = 0xE708;   // QuietHours, a moon
+inline wchar_t GlyphOf(TimerKind kind) { return kind == TimerKind::Mute ? kTimersGlyph : kSleepGlyph; }
 const std::wstring& NameOf(TimerKind kind);
 
 struct TimerState {

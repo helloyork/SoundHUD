@@ -853,7 +853,7 @@ TEST(TimerSectorsShowWhatTheyWillDo) {
     Bench b;
     SectorAction& mute = b.Sector(kMute);
     wheel::Item item = mute.Describe(kWindow);
-    CHECK(item.label == L"Timed mute" && item.detail == L"15 min" && !item.on && item.glyph == kTimedMuteGlyph);
+    CHECK(item.label == L"Timed mute" && item.detail == L"15 min" && !item.on && item.glyph == kTimersGlyph);
     CHECK(b.Sector(kSleep).Describe(kWindow).label == L"Sleep timer" && b.Sector(kSleep).Describe(kWindow).detail == L"30 min");
     b.Sector(kSleep).Dismiss();
     mute.Run(kWindow);

@@ -80,7 +80,7 @@ public:
         button_.SetText(Tr(!now.on ? Str::Start : now.muted ? Str::Unmute : Str::Cancel));
         // Silence has the colour of what is silenced, and a timer that only counts the one of what is on.
         const bool silent = now.muted || kind_ == TimerKind::Mute;
-        dial_.Set(now.muted ? kTimedMuteGlyph : GlyphOf(kind_), now.muted ? 1 : now.on ? static_cast<float>(now.left / now.length) : 0,
+        dial_.Set(now.muted ? kMutedGlyph : GlyphOf(kind_), now.muted ? 1 : now.on ? static_cast<float>(now.left / now.length) : 0,
                   now.on ? std::optional(silent ? theme::kOff : theme::Accent().bright) : std::nullopt);
     }
 

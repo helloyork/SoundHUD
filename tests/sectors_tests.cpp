@@ -65,8 +65,7 @@ TEST(SectorsEveryFunctionIsThereOnceWithANameAndASymbol) {
                 ++names[item.label];
                 ++signs[item.iconText.empty() ? std::wstring(1, item.glyph) : item.iconText];
             }
-        // Mute app and Timed mute both have the crossed-out speaker.
-        CHECK(names.size() == 19 && signs.size() == 18);
+        CHECK(names.size() == 19 && signs.size() == 19);  // no two have the same
     }
     for (const std::wstring& id : DefaultSectors())
         CHECK(std::ranges::any_of(expected, [&](const WheelIds& g) { return std::ranges::find(g, id) != g.end(); }));

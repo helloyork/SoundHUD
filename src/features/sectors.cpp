@@ -39,7 +39,7 @@ const Function kFunctions[] = {
     {Group::Sound, L"mute.foreground", Str::MuteApp, 0xE74F},  // Mute
     {Group::Sound, L"solo", Str::Solo, 0, kSoloIcon},
     {Group::Sound, L"ab", Str::Ab, 0, kAbIcon},
-    {Group::Sound, L"mute.timed", Str::TimedMute, kTimedMuteGlyph},
+    {Group::Sound, L"mute.timed", Str::TimedMute, kTimersGlyph},
     {Group::Sound, L"sleep.timer", Str::SleepTimer, kSleepGlyph},
     {Group::Sound, L"scene", Str::WheelScene, kScenesGlyph},
     {Group::Media, L"media.previous", Str::Previous, 0xE892},     // Previous
