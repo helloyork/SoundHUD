@@ -151,7 +151,7 @@ function Carry([string]$id, [string]$to) {
 function Let-Go([int[]]$at) { [Win]::Up((Overlay), $at[0], $at[1]); Start-Sleep -Milliseconds 350 }
 
 $first = 'volume output media mic who noise replay widgets'
-$all = 'volume output media mic timers scenes who noise paths replay record widgets rules'
+$all = 'volume output media mic timers scenes who noise paths replay record widgets rules wheel'
 
 function Test-Rail {
     Say '-- at first, 1920x1080'

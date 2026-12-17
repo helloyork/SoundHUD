@@ -231,7 +231,7 @@ function Drag([double[]]$from, [double[]]$to) {
 function Leave { [Win]::Move((Overlay), ($width - 4), ($height - 4), $false); Start-Sleep -Milliseconds 500 }
 # Every panel, from the top of the rail. The screen stays the same, so once the log has said where the buttons are, that holds,
 # and so it is with the list of all panels, for those that the rail has no room for.
-$onRail = 'volume', 'output', 'media', 'mic', 'timers', 'scenes', 'who', 'noise', 'paths', 'replay', 'record', 'widgets', 'rules'
+$onRail = 'volume', 'output', 'media', 'mic', 'timers', 'scenes', 'who', 'noise', 'paths', 'replay', 'record', 'widgets', 'rules', 'wheel'
 $panels = $onRail + 'settings'
 function Rail { if (-not $script:rail) { $script:rail = Get-Rail "$data\mixbar.log" }; $script:rail }
 function Click-Rail([string]$id, [int]$wait = 300) {
