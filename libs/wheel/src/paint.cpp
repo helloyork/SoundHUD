@@ -1,4 +1,4 @@
-#include "paint.h"
+#include "wheel/paint.h"
 
 #include <windows.h>
 
@@ -160,12 +160,54 @@ void Painter::PaintPointer(ID2D1RenderTarget* rt, D2D1_POINT_2F c, D2D1_COLOR_F 
     }
 }
 
+D2D1_POINT_2F Painter::Place(D2D1_POINT_2F c, int i, int n) {
+    return Polar(c, (kInner + kOuter) / 2 + 2.0f, i * 360.0f / n);
+}
+
+void Painter::PaintItem(ID2D1RenderTarget* rt, D2D1_POINT_2F at, const Item& item, bool selected) const {
+    ComPtr<ID2D1SolidColorBrush> brush;
+    if (SUCCEEDED(rt->CreateSolidColorBrush(White(1), &brush))) PaintItem(rt, at, item, selected, brush.Get());
+}
+
+// The glyph with its label under it, and the detail under that. With a detail the other two move up, so that the whole
+// stays centred in the sector.
+void Painter::PaintItem(ID2D1RenderTarget* rt, D2D1_POINT_2F p, const Item& item, bool selected,
+                        ID2D1SolidColorBrush* brush) const {
+    if (!item.detail.empty()) p.y -= 6.0f;
+    const float middle = p.y - (item.on ? 12.5f : 11.0f);
+    if (item.on) {
+        // A switch that is on: the glyph is dark on a bright disc. The disc is a shape of its own, so it
+        // tells on from off without colour, and it stands out from the ring and from the fill of the
+        // selected sector alike.
+        brush->SetColor(White(selected ? 1.0f : 0.90f));
+        rt->FillEllipse(D2D1::Ellipse(D2D1::Point2F(p.x, middle), 15.0f, 15.0f), brush);
+    }
+    brush->SetColor(item.on ? D2D1::ColorF(0.075f, 0.078f, 0.094f) : White(selected ? 1.0f : 0.86f));
+    if (!item.iconText.empty()) {
+        PaintIconText(rt, item.iconText, item.on ? textOn_ : text_, D2D1::Point2F(p.x, middle), brush);
+    } else if (item.glyph) {
+        const wchar_t g = item.glyph;
+        rt->DrawTextW(&g, 1, (item.on ? glyphOn_ : glyph_).Get(),
+                      D2D1::RectF(p.x - 20, middle - 13, p.x + 20, middle + 13), brush);
+    }
+    brush->SetColor(White(selected ? 1.0f : item.on ? 0.90f : 0.62f));
+    rt->DrawTextW(item.label.c_str(), static_cast<UINT32>(item.label.size()), label_.Get(),
+                  D2D1::RectF(p.x - 42, p.y + 4, p.x + 42, p.y + 22), brush);
+    if (!item.detail.empty()) {
+        // Narrower than the label: at the top of the wheel this line is the one nearest the centre,
+        // where the sector is at its narrowest.
+        brush->SetColor(White(selected ? 0.86f : 0.50f));
+        rt->DrawTextW(item.detail.c_str(), static_cast<UINT32>(item.detail.size()), detail_.Get(),
+                      D2D1::RectF(p.x - 34, p.y + 20, p.x + 34, p.y + 35), brush);
+    }
+}
+
 void Painter::Paint(ID2D1RenderTarget* rt, D2D1_POINT_2F c, const PaintState& s) const {
     ComPtr<ID2D1SolidColorBrush> brush;
     if (FAILED(rt->CreateSolidColorBrush(White(1), &brush))) return;
 
     // Soft shadow: a radial fade from under the ring's edge to nothing.
-    {
+    if (s.shadow) {
         const D2D1_GRADIENT_STOP stops[] = {
             {0.0f, D2D1::ColorF(0, 0, 0, 0.45f)},
             {(kOuter - 10.0f) / kExtent, D2D1::ColorF(0, 0, 0, 0.45f)},
@@ -213,41 +255,8 @@ void Painter::Paint(ID2D1RenderTarget* rt, D2D1_POINT_2F c, const PaintState& s)
         }
     }
 
-    // Each sector's glyph with its label under it, and the detail under that. With a detail the
-    // other two move up, so that the whole stays centred in the sector.
-    const float r = (kInner + kOuter) / 2 + 2.0f;
-    for (int i = 0; i < n; ++i) {
-        const Item& item = (*s.items)[i];
-        D2D1_POINT_2F p = Polar(c, r, i * width);
-        if (!item.detail.empty()) p.y -= 6.0f;
-        const bool selected = i == s.selected;
-        const float middle = p.y - (item.on ? 12.5f : 11.0f);
-        if (item.on) {
-            // A switch that is on: the glyph is dark on a bright disc. The disc is a shape of its own, so it
-            // tells on from off without colour, and it stands out from the ring and from the fill of the
-            // selected sector alike.
-            brush->SetColor(White(selected ? 1.0f : 0.90f));
-            rt->FillEllipse(D2D1::Ellipse(D2D1::Point2F(p.x, middle), 15.0f, 15.0f), brush.Get());
-        }
-        brush->SetColor(item.on ? D2D1::ColorF(0.075f, 0.078f, 0.094f) : White(selected ? 1.0f : 0.86f));
-        if (!item.iconText.empty()) {
-            PaintIconText(rt, item.iconText, item.on ? textOn_ : text_, D2D1::Point2F(p.x, middle), brush.Get());
-        } else if (item.glyph) {
-            const wchar_t g = item.glyph;
-            rt->DrawTextW(&g, 1, (item.on ? glyphOn_ : glyph_).Get(),
-                          D2D1::RectF(p.x - 20, middle - 13, p.x + 20, middle + 13), brush.Get());
-        }
-        brush->SetColor(White(selected ? 1.0f : item.on ? 0.90f : 0.62f));
-        rt->DrawTextW(item.label.c_str(), static_cast<UINT32>(item.label.size()), label_.Get(),
-                      D2D1::RectF(p.x - 42, p.y + 4, p.x + 42, p.y + 22), brush.Get());
-        if (!item.detail.empty()) {
-            // Narrower than the label: at the top of the wheel this line is the one nearest the centre,
-            // where the sector is at its narrowest.
-            brush->SetColor(White(selected ? 0.86f : 0.50f));
-            rt->DrawTextW(item.detail.c_str(), static_cast<UINT32>(item.detail.size()), detail_.Get(),
-                          D2D1::RectF(p.x - 34, p.y + 20, p.x + 34, p.y + 35), brush.Get());
-        }
-    }
+    for (int i = 0; i < n; ++i)
+        if (i != s.empty) PaintItem(rt, Place(c, i, n), (*s.items)[i], i == s.selected, brush.Get());
 
     // The centre disc: a value and a caption.
     brush->SetColor(White(0.05f));

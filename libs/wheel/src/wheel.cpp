@@ -11,7 +11,7 @@
 #include <cwchar>
 #include <optional>
 
-#include "paint.h"
+#include "wheel/paint.h"
 
 namespace wheel {
 

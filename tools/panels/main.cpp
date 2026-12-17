@@ -1,4 +1,4 @@
-// panels: draws the control panels of the overlay, Replay buffer, App recorder, Rules and Settings into PNGs, the sectors of the timers,
+// panels: draws the control panels of the overlay, Replay buffer, App recorder, Rules, Settings and Wheel into PNGs, the sectors of the timers,
 // the scenes, A/B and the microphone as the wheel shows them, and the notices of the scenes, A/B and the volume keys, with
 // made-up data.
 //
@@ -46,6 +46,7 @@
 #include "features/panels/rules_panel.h"
 #include "features/panels/scenes_panel.h"
 #include "features/panels/settings_panel.h"
+#include "features/panels/wheel_panel.h"
 #include "features/panels/timers_panel.h"
 #include "features/panels/volume_panel.h"
 #include "features/silencer.h"
@@ -1139,6 +1140,84 @@ std::vector<Shot> ScenesShots() {
     return shots;
 }
 
+// ---- Wheel: the panel in which it is arranged
+
+struct WheelCase {
+    const wchar_t* name;
+    std::vector<std::wstring> sectors;
+    json::Value scenes = json::Value::Array();
+    // With the pointer: where the middle of the ring is, and how far from it the symbols are.
+    std::function<void(ui::Scene&, ui::Point middle, float away)> pose = [](ui::Scene&, ui::Point, float) {};
+    bool desk = false;  // on the overlay, where there is room for the card, and not by itself in three sizes
+};
+
+// The panel with the world behind it.
+std::unique_ptr<Panel> WheelPanelOf(const WheelCase& c, Surroundings& around) {
+    struct Both : Panel {
+        Both(Services& services, std::unique_ptr<ScenesAt> w, std::unique_ptr<Panel> p)
+            : Panel(services, p->Info()), world(std::move(w)), panel(std::move(p)) {}
+        std::unique_ptr<ui::View> CreateView() override { return panel->CreateView(); }
+        std::unique_ptr<ui::View> CreateBar() override { return panel->CreateBar(); }
+        void DestroyView() override { panel->DestroyView(); }
+        void Refresh() override { panel->Refresh(); }
+        std::unique_ptr<ScenesAt> world;
+        std::unique_ptr<Panel> panel;
+    };
+    auto world = SceneWorld({L"", c.scenes}, around.services, around.settings, around.state);
+    const auto sectors = std::make_shared<Sectors>(around.settings);
+    if (!c.sectors.empty()) sectors->Set(c.sectors);
+    auto panel = MakeWheelPanel(around.services, sectors, world->scenes);
+    return std::make_unique<Both>(around.services, std::move(world), std::move(panel));
+}
+
+std::vector<WheelCase> WheelCases() {
+    const auto click = [](ui::Scene& scene, ui::Point at) { scene.PointerMove(at), scene.PointerDown(at), scene.PointerUp(at); };
+    const auto top = [click](ui::Scene& scene, ui::Point middle, float away) {
+        click(scene, {middle.x, middle.y - away});
+        scene.PointerMove({middle.x + 230, middle.y});
+    };
+    const std::vector<std::wstring> seven{L"output", L"media.play_pause", L"solo", L"mute.foreground", L"scene", L"replay.save", L"mic.mute"},
+        five{L"output", L"media.previous", L"media.play_pause", L"media.next", L"ab"};
+    return {
+        {L"eight", {}},
+        {L"seven", seven},
+        {L"five", five},
+        {L"three", {L"output", L"solo", L"mute.foreground"}},
+        {L"two", {L"mic.mute", L"scene.night"}, SomeScenes()},
+        {L"strange", {L"output", L"output.next", L"solo", L"scene.gone", L"solo", L"scene.stream"}, ManyScenes()},
+        {L"lit", {}, json::Value::Array(), [](ui::Scene& scene, ui::Point middle, float away) { scene.PointerMove({middle.x + away, middle.y}); }},
+        {L"plus", five, json::Value::Array(), [](ui::Scene& scene, ui::Point middle, float) { scene.PointerMove(middle); }},
+        {L"dragged", {}, json::Value::Array(), [](ui::Scene& scene, ui::Point middle, float away) {
+             const ui::Point from{middle.x, middle.y - away};
+             scene.PointerMove(from), scene.PointerDown(from);
+             scene.PointerMove({middle.x + away * 0.8f, middle.y - away * 0.4f});
+             scene.PointerMove({middle.x + away * 0.95f, middle.y + away * 0.25f});
+         }},
+        {L"card", {}, json::Value::Array(), top, true},
+        {L"card-scenes", seven, SomeScenes(), top, true},
+        {L"card-many", seven, ManyScenes(), top, true},
+        {L"card-plus", five, json::Value::Array(), [click](ui::Scene& scene, ui::Point middle, float) { click(scene, middle); }, true},
+    };
+}
+
+std::vector<Shot> WheelShots() {
+    std::vector<Shot> shots;
+    for (const WheelCase& c : WheelCases()) {
+        if (c.desk) continue;
+        Shot shot;
+        shot.name = std::wstring(L"wheel-panel-") + c.name;
+        shot.large = {460, 480};
+        shot.make = [c](Surroundings& around) { return WheelPanelOf(c, around); };
+        shot.pose = [c](PanelStage& stage) {
+            const ui::Rect r = stage.content->WindowBounds();
+            const float wide = std::min(std::min(r.w - 28, r.h - 14), 300.0f);
+            c.pose(stage.scene, {r.x + r.w / 2, r.y + (r.h - 14) / 2}, 106 * wide / 300);
+        };
+        shots.push_back(std::move(shot));
+    }
+    return shots;
+}
+
 // wheel-scenes-<case>-<dpi>.png: the sector of the scenes at the top and at the side, one of its own for some of them, and
 // the one at the top being scrolled on.
 bool DrawSceneSectors(const ScenesCase& c, const std::wstring& folder, int dpi) {
@@ -1815,6 +1894,39 @@ bool DrawDesk(const std::vector<Shot>& shots, const std::wstring& path, const ov
     return out.Save(path);
 }
 
+// wheel-panel-<case>-<size>@<dpi>.png: the panel on the overlay with its card open, on the lowest screen there is and on a
+// usual one.
+bool DrawWheelDesk(const WheelCase& c, const std::wstring& path, const overlay::Screen& screen) {
+    Surroundings around;
+    Panels panels;
+    panels.Add(WheelPanelOf(c, around));
+    Store state;
+    ui::Scene scene;
+    double time = 1;
+    scene.clock = [&time] { return time; };
+    scene.Resize(screen.InDips(), screen.Scale());
+    const auto wait = [&] {
+        for (int i = 0; i < 30; ++i) {
+            time += 1 / 30.0;
+            scene.RunTimers();
+            if (scene.WantsFrame()) scene.Frame();
+            scene.Layout();
+        }
+    };
+    overlay::Desk desk(scene, state, panels);
+    desk.Show(screen);
+    desk.Open(*panels.Find(kWheelPanel));
+    wait();
+    const ui::Rect at = scene.Layers().back()->Bounds();
+    c.pose(scene, {at.x + at.w / 2, at.y + 40 + (at.h - 54) / 2}, 106);
+    wait();
+    ui::Offscreen out(screen.InDips(), screen.Scale());
+    if (!out.Ok()) return false;
+    out.Backdrop();
+    out.Draw(scene, {0, 0});
+    return out.Save(path);
+}
+
 // Each panel in its usual state, first the three that are open at first.
 std::vector<Shot> OnTheDesk() {
     std::vector<Shot> all, chosen;
@@ -1832,7 +1944,7 @@ int Render(const std::wstring& folder, const std::wstring& only) {
     if (!GetFullPathNameW(folder.c_str(), MAX_PATH, full, nullptr)) return 1;
     SHCreateDirectoryExW(nullptr, full, nullptr);
     int failed = 0, drawn = 0;
-    for (const auto& shots : {VolumeShots, OutputShots, MicShots, MediaShots, TimersShots, ScenesShots, PathsShots, ReplayShots, RecorderShots, RulesShots, SettingsShots}) {
+    for (const auto& shots : {VolumeShots, OutputShots, MicShots, MediaShots, TimersShots, ScenesShots, PathsShots, ReplayShots, RecorderShots, RulesShots, SettingsShots, WheelShots}) {
         for (const Shot& shot : shots()) {
             if (!only.empty() && shot.name.find(only) == std::wstring::npos) continue;
             for (const int dpi : {96, 144, 192}) {
@@ -1905,6 +2017,16 @@ int Render(const std::wstring& folder, const std::wstring& only) {
             ++failed;
             std::printf("failed: volume-notice at %d\n", dpi);
         }
+    for (const WheelCase& c : WheelCases()) {
+        const std::wstring name = std::wstring(L"wheel-panel-") + c.name;
+        if (!c.desk || (!only.empty() && name.find(only) == std::wstring::npos)) continue;
+        for (const overlay::Screen& screen : {overlay::Screen{1440, 810, 144}, {1920, 1080, 144}}) {
+            ++drawn;
+            if (DrawWheelDesk(c, full + Fmt(L"\\%ls-%dx%d@%d.png", name.c_str(), screen.width, screen.height, screen.dpi), screen)) continue;
+            ++failed;
+            std::printf("failed: %ls on %dx%d\n", name.c_str(), screen.width, screen.height);
+        }
+    }
     for (const size_t count : {3, 5, 7, 9, 11}) {
         const std::wstring name = Fmt(L"desk-%d", static_cast<int>(count));
         if (!only.empty() && name.find(only) == std::wstring::npos) continue;

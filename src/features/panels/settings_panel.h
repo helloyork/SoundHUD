@@ -1,5 +1,6 @@
 // The panel Settings (`settings`): how Mixbar itself is set up, one line for each thing. The gear at the bottom of the rail
-// opens it. Its lines are kept in settings.json:
+// opens it. The first line, Wheel, has a button that opens the panel in which the wheel is arranged (wheel_panel.h). The
+// others are kept in settings.json:
 //   Overlay background      Dim or Blur (overlay/background.h)
 //   Replay buffer length    how many seconds the replay buffer keeps (replay.seconds)
 //   Push to talk           the key the microphone is open with (mic.pushToTalk); features/microphone.h does the rest. Not

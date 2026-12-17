@@ -1,5 +1,6 @@
 // Draws the wheel. The same code paints the live window (a DirectComposition surface) and the PNG
-// preview (a WIC bitmap), so what the preview shows is what the screen shows.
+// preview (a WIC bitmap), so what the preview shows is what the screen shows. A window of somebody
+// else's that shows the ring, to arrange it for example, paints with it too.
 #pragma once
 
 #include <d2d1_1.h>
@@ -19,6 +20,8 @@ struct PaintState {
     const Center* center = nullptr;
     int selected = -1;
     D2D1_COLOR_F accent{};
+    int empty = -1;      // a sector that is drawn without its item, which is somewhere else at the moment
+    bool shadow = true;  // the ring floats over something; not where it lies on a body of its own
 };
 
 class Painter {
@@ -33,6 +36,12 @@ public:
 
     // Paints centred on `c` (in DIPs) onto a target that has been cleared.
     void Paint(ID2D1RenderTarget* rt, D2D1_POINT_2F c, const PaintState& s) const;
+
+    // Where the item of sector i of n goes on a ring round `c`, and the item itself, there or anywhere else. It lies
+    // within kItemWidth by kItemHeight round that point.
+    static constexpr float kItemWidth = 84.0f, kItemHeight = 56.0f;
+    static D2D1_POINT_2F Place(D2D1_POINT_2F c, int i, int n);
+    void PaintItem(ID2D1RenderTarget* rt, D2D1_POINT_2F at, const Item& item, bool selected) const;
 
     // The direction indicator: a short bright arc on the rim of the centre disc, pointing straight
     // up from `c`. The live window turns it with a composition transform, so following the mouse
@@ -51,6 +60,8 @@ private:
     // Draws it with the middle of its capitals on `middle`.
     void PaintIconText(ID2D1RenderTarget* rt, const std::wstring& text, const IconText& how, D2D1_POINT_2F middle,
                        ID2D1Brush* brush) const;
+
+    void PaintItem(ID2D1RenderTarget* rt, D2D1_POINT_2F at, const Item& item, bool selected, ID2D1SolidColorBrush* brush) const;
 
     ComPtr<ID2D1PathGeometry> Sector(D2D1_POINT_2F c, float r0, float r1, float a0, float a1) const;
 

@@ -640,7 +640,7 @@ int Run(HINSTANCE instance, wheel::Renderer renderer, const Checks& checks) {
     };
     const std::shared_ptr<audio::Sessions> sessions = audio::OpenSessions();
     app.chosen = std::make_shared<Sectors>(app.settings);
-    RegisterFeatures(app.services, app.actions, app.panels, sessions);
+    RegisterFeatures(app.services, app.actions, app.panels, sessions, app.chosen);
     app.widgetTypes.Add(widgets::MakeWaveform(sessions));
     app.widgetTypes.Add(widgets::MakeSpectrum(sessions));
     app.widgetTypes.Add(widgets::MakeScope(sessions));

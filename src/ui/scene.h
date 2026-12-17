@@ -161,6 +161,8 @@ public:
     void PointerWheel(Point at, float notches, bool sideways = false);  // see PointerEvent
     void PointerLeave();   // the pointer is no longer on the window
     void PointerLost();    // the system took the mouse away in the middle of a press
+    // Esc goes to the view that is being dragged, if any. Whether it was for that one (View::OnEscape).
+    bool Escape();
     Cursor CurrentCursor() const;
     // Something moved under a pointer that did not: look again what it is on, with the next layout.
     void HoverMayHaveChanged() {

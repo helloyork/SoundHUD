@@ -6,10 +6,13 @@
 
 #include "audio/sessions.h"
 #include "features/feature.h"
+#include "features/sectors.h"
 #include "overlay/panel.h"
 
 namespace mixbar {
 
-void RegisterFeatures(Services& services, Actions& actions, Panels& panels, const std::shared_ptr<audio::Sessions>& sessions);
+// `sectors`: what is on the wheel, for the panel that arranges it.
+void RegisterFeatures(Services& services, Actions& actions, Panels& panels, const std::shared_ptr<audio::Sessions>& sessions,
+                      const std::shared_ptr<Sectors>& sectors);
 
 }  // namespace mixbar

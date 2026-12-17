@@ -165,6 +165,9 @@ protected:
     virtual void OnDrag(const PointerEvent&) {}
     virtual void OnRelease(const PointerEvent&) {}
     virtual void OnCancel() {}
+    // Esc, while it is pressed. What has been dragged goes back to where it was, the moves until the release do nothing
+    // any more, and this is true. False when there is nothing like that; Esc then does what it does anyway.
+    virtual bool OnEscape() { return false; }
     // The button was pressed elsewhere, on something that then let go of the pointer (a drop-down that
     // opened its list), and released here.
     virtual void OnDrop(const PointerEvent&) {}

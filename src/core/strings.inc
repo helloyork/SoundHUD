@@ -491,3 +491,16 @@ MIXBAR_STR(RemoveFromRail, L"Remove from the rail", L"从面板栏移除")
 MIXBAR_STR(RailFull, L"The rail is full", L"面板栏已满")
 // It is on the rail, but this screen is too low to show it there.
 MIXBAR_STR(NoRoomOnScreen, L"No room on this screen", L"此屏幕放不下")
+
+// ---- The wheel, arranged in its panel
+
+// In the settings: opens that panel.
+MIXBAR_STR(EditWheel, L"Edit", L"编辑")
+// The tip of a sector: a click gives it another function.
+MIXBAR_STR(ChangeSector, L"Change", L"更换")
+// The tip of the plus in the middle, while there is room for one more.
+MIXBAR_STR(AddSector, L"Add", L"添加")
+MIXBAR_STR(RemoveSector, L"Remove", L"移除")
+// Back to the wheel that Mixbar comes with; and after that, back to what there was.
+MIXBAR_STR(ResetWheel, L"Reset", L"恢复默认")
+MIXBAR_STR(UndoReset, L"Undo", L"撤销")

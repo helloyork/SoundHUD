@@ -462,6 +462,13 @@ void Scene::PointerLost() {
     }
 }
 
+bool Scene::Escape() {
+    KeepRemoved keep;
+    if (!captured_ || !captured_->OnEscape()) return false;
+    Layout();
+    return true;
+}
+
 void Scene::ReleasePointer(View& view) {
     if (captured_ != &view) return;
     captured_ = nullptr;

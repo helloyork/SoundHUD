@@ -45,7 +45,7 @@ struct Bench {
     void Open(float scale = 1) {
         stage = nullptr;  // the view that was, before the next is made
         // Higher than it opens, or the stage would have no room for its lists.
-        stage = std::make_unique<PanelStage>(*panel, ui::Size{panel->Info().size.w, 320}, scale);
+        stage = std::make_unique<PanelStage>(*panel, ui::Size{panel->Info().size.w, 360}, scale);
     }
 
     ui::Segmented& Choice() { return *FindView<ui::Segmented>(*stage->content); }
@@ -56,8 +56,12 @@ struct Bench {
         stage->Run(0.3);
     }
     bool Asking() { return Says(*stage->content, Tr(Str::NoDiscreteGpu)); }
-    // 使用模糊, then 取消: they are there only while it asks.
-    std::vector<ui::Button*> Answers() { return FindViews<ui::Button>(*stage->content); }
+    // 使用模糊, then 取消: they are there only while it asks. Before them is the button of the first line, 编辑.
+    std::vector<ui::Button*> Answers() {
+        std::vector<ui::Button*> all = FindViews<ui::Button>(*stage->content);
+        all.erase(all.begin());
+        return all;
+    }
     void Answer(bool yes) {
         stage->Click(*Answers()[yes ? 0 : 1]);
         stage->Run(0.3);
@@ -112,6 +116,30 @@ TEST(SettingsPanelIsTheGearAtTheBottomOfTheRail) {
     CHECK(b.panel->Info().id == L"settings" && b.panel->Info().title == Str::Settings && Tr(b.panel->Info().title) == L"设置");
     CHECK(b.panel->Info().intent == Intent::Settings && b.panel->Info().glyph == 0xE713);
     CHECK(!b.panel->Info().openAtFirst);
+}
+
+TEST(SettingsPanelTheFirstLineOpensTheWheel) {
+    struct Shown : FakeShell {
+        void ShowPanel(const std::wstring& panel) override { shown = panel; }
+        std::wstring shown;
+    } shell;
+    for (const Language language : {Language::Chinese, Language::English}) {
+        SpeakingIn speaking(language);
+        Surroundings around;
+        Services services{.settings = around.settings, .state = around.state, .notices = around.notices, .shell = shell};
+        overlay::BackgroundChoice background;
+        const auto panel = MakeSettingsPanel(services, background, std::make_shared<FakeReplay>(around.settings), IdleMicrophone(services), {});
+        shell.shown.clear();
+        PanelStage stage(*panel);
+        CHECK(Texts(*stage.content).front() == (language == Language::Chinese ? L"轮盘" : L"Wheel"));
+        ui::Button& edit = *FindView<ui::Button>(*stage.content);
+        CHECK(edit.Text() == (language == Language::Chinese ? L"编辑" : L"Edit"));
+        stage.Click(edit);
+        CHECK(shell.shown == L"wheel");
+        // All five lines are in sight as it opens.
+        const auto* lines = dynamic_cast<ui::ScrollView*>(stage.content);
+        CHECK(lines && lines->Content().GetSize().h <= lines->GetSize().h + 0.5f);
+    }
 }
 
 TEST(SettingsPanelShowsWhatTheFileSays) {

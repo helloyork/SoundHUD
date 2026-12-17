@@ -13,6 +13,7 @@
 #include "core/tr.h"
 #include "features/panels/replay_panel.h"
 #include "features/panels/time_words.h"
+#include "features/panels/wheel_panel.h"
 #include "ui/controls.h"
 #include "ui/key_picker.h"
 #include "ui/layout.h"
@@ -27,7 +28,7 @@ using overlay::Background;
 
 constexpr wchar_t kGear = 0xE713;  // Settings
 
-constexpr Str kNames[] = {Str::OverlayBackground, Str::ReplayBufferLength, Str::PushToTalk, Str::LanguageBoth};
+constexpr Str kNames[] = {Str::Wheel, Str::OverlayBackground, Str::ReplayBufferLength, Str::PushToTalk, Str::LanguageBoth};
 
 // The choices of the language, in the order of LanguageChoice.
 constexpr LanguageChoice kLanguages[] = {LanguageChoice::Auto, LanguageChoice::English, LanguageChoice::Chinese};
@@ -43,15 +44,15 @@ float NameWidth() {
 }
 
 // A line: the name on the left, in grey, and what is chosen on the right.
-template <class Choosing>
-Choosing& AddLine(Column& lines, Str text, float names) {
+template <class Choosing, class... Args>
+Choosing& AddLine(Column& lines, Str text, float names, Args&&... args) {
     auto& line = lines.Add<Row>(12.0f);
     line.SetHeight(theme::kControlHeight);
     auto& name = line.Add<Label>(Tr(text));
     name.SetColor(theme::kTextDim);
     name.SetWidth(names);
     line.Add<Spacer>();
-    return line.Add<Choosing>();
+    return line.Add<Choosing>(std::forward<Args>(args)...);
 }
 
 // Asks DXGI, and says in the log what it found. A few milliseconds, once for each time blur is chosen.
@@ -77,8 +78,8 @@ public:
                            .title = Str::Settings,
                            .glyph = kGear,
                            .intent = Intent::Settings,
-                           .size = {380, 207},     // the four lines
-                           .least = {280, 207}}),  // and the question whole, with its line wrapped, in either language
+                           .size = {380, 247},     // the five lines
+                           .least = {280, 247}}),  // and the question whole, with its line wrapped, in either language
           background_(background),
           replay_(std::move(replay)),
           microphone_(std::move(microphone)),
@@ -94,6 +95,8 @@ public:
         lines.SetPadding({theme::kPadding, 0, theme::kPadding, theme::kPadding});
         lines.SetGap(theme::kGap);
         const float names = NameWidth();
+
+        AddLine<Button>(lines, Str::Wheel, names, Tr(Str::EditWheel)).onClick = [this] { services_.shell.ShowPanel(kWheelPanel); };
 
         choice_ = &AddLine<Segmented>(lines, Str::OverlayBackground, names);
         choice_->SetChoices({{Tr(Str::Dim)}, {Tr(Str::Blur)}});

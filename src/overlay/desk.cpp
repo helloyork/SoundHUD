@@ -506,6 +506,7 @@ bool Desk::Escape() {
         return true;
     }
     if (rail_ && rail_->BreakOff()) return true;
+    if (scene_.Escape()) return true;  // something in a panel that is being dragged
     if (dragger_.Busy()) {
         BreakOff();
         return true;
