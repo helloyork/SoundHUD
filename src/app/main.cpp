@@ -19,7 +19,6 @@
 #include <utility>
 #include <vector>
 
-#include "app/actions.h"
 #include "app/hotkeys.h"
 #include "app/key_check.h"
 #include "app/keys.h"
@@ -38,6 +37,7 @@
 #include "core/ui_thread.h"
 #include "features/features.h"
 #include "features/replay.h"
+#include "features/sectors.h"
 #include "mixbar/version.h"
 #include "overlay/check.h"
 #include "overlay/overlay.h"
@@ -106,8 +106,9 @@ struct App {
     Tray tray;
     wheel::Wheel wheel;
     wheel::Chord chord;
-    Hotkeys hotkeys;                    // the hook's other hotkeys, and what each does
-    std::vector<std::wstring> sectors;  // action ids, clockwise from the top
+    Hotkeys hotkeys;                  // the hook's other hotkeys, and what each does
+    std::shared_ptr<Sectors> chosen;  // what the user has on the wheel
+    WheelIds sectors;                 // what it was opened with, which nobody changes until it opens again
     audio::MasterVolume volume;
     HWND foreground = nullptr;  // in front when the wheel was summoned
     int scrollRemainder = 0;    // high-resolution wheels send less than a notch at a time
@@ -142,8 +143,15 @@ void RefreshCenter(App& app) {
     app.wheel.SetCenter(std::move(center));
 }
 
+// What the user has put on the wheel since it was open the last time.
+void TakeSectors(App& app) {
+    if (app.sectors == app.chosen->Ids()) return;
+    app.sectors = app.chosen->Ids();
+    Log(L"sectors: %ls", ListOf(app.sectors).c_str());
+}
+
 void RefreshSectors(App& app) {
-    std::vector<wheel::Item> items = DescribeSectors(app.sectors, app.actions, app.foreground);
+    std::vector<wheel::Item> items = DescribeSectors(app.sectors, app.settings.Root(), app.actions, app.foreground);
     const auto same = [](const wheel::Item& a, const wheel::Item& b) {
         return a.label == b.label && a.glyph == b.glyph && a.on == b.on && a.detail == b.detail && a.iconText == b.iconText;
     };
@@ -221,6 +229,7 @@ void OnHookEvent(App& app, wheel::Event event, int hotkey, LPARAM lp) {
         // the sectors answer with what they know. Until then the centre is empty rather than what it was
         // at the last opening. Both are set before the wheel opens, so that it is drawn once and old values
         // are never on screen.
+        TakeSectors(app);
         app.foreground = app.overlay->Meant(reinterpret_cast<HWND>(lp));
         app.scrollRemainder = 0;
         app.scrolled = nullptr;
@@ -458,7 +467,7 @@ int RenderWheel(HINSTANCE instance, const std::vector<std::wstring>& args) {
     }
     Store settings;
     settings.Load(DataDir() + L"\\settings.json");
-    std::vector<wheel::Item> items = DescribeSectors(SectorIds(settings), Actions(), nullptr);
+    std::vector<wheel::Item> items = DescribeSectors(ReadSectors(settings.Root()), settings.Root(), Actions(), nullptr);
     if (const std::wstring* on = Arg(args, L"--on"))
         for (const wchar_t digit : *on)
             if (digit >= L'0' && digit < L'0' + static_cast<int>(items.size())) items[digit - L'0'].on = true;
@@ -487,7 +496,7 @@ int ShowWheel(HINSTANCE instance, const std::vector<std::wstring>& args, wheel::
         Log(L"show: could not create the wheel");
         return 2;
     }
-    w.SetItems(DescribeSectors(SectorIds(Store()), Actions(), nullptr));
+    w.SetItems(DescribeSectors(DefaultSectors(), {}, Actions(), nullptr));
     audio::MasterVolume volume;
     volume.Acquire();
     w.SetCenter(CenterFor(volume));
@@ -630,6 +639,7 @@ int Run(HINSTANCE instance, wheel::Renderer renderer, const Checks& checks) {
         RefreshCenter(app);
     };
     const std::shared_ptr<audio::Sessions> sessions = audio::OpenSessions();
+    app.chosen = std::make_shared<Sectors>(app.settings);
     RegisterFeatures(app.services, app.actions, app.panels, sessions);
     app.widgetTypes.Add(widgets::MakeWaveform(sessions));
     app.widgetTypes.Add(widgets::MakeSpectrum(sessions));
@@ -649,13 +659,10 @@ int Run(HINSTANCE instance, wheel::Renderer renderer, const Checks& checks) {
     app.overlay->GetDesk().SetGuests(app.widgets.get());
     app.shell.overlay = app.overlay.get();
     app.shell.widgets = app.widgets.get();
-    app.sectors = SectorIds(app.settings);
-    std::wstring sectors;
-    for (const std::wstring& id : app.sectors) sectors += (sectors.empty() ? L"" : L", ") + id;
-    Log(L"sectors: %ls", sectors.c_str());
+    TakeSectors(app);
     // Create draws the wheel once, so that the first opening finds the glyphs rasterised. These are the
     // plain sectors: the actions are only asked when the wheel opens.
-    app.wheel.SetItems(DescribeSectors(app.sectors, Actions(), nullptr));
+    app.wheel.SetItems(DescribeSectors(app.sectors, app.settings.Root(), Actions(), nullptr));
     if (!app.host || !app.wheel.Create(instance, renderer)) {
         Log(L"startup failed: could not create the wheel window or its graphics device");
         MessageBoxW(nullptr, words::CannotStart(DataDir() + L"\\mixbar.log").c_str(), L"Mixbar", MB_OK | MB_ICONERROR);

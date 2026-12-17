@@ -75,7 +75,7 @@ bool Copy(const std::wstring& from, const std::wstring& to) {
     return user && CopyFileW(from.c_str(), to.c_str(), TRUE);
 }
 
-void Remove(const std::wstring& path) {
+void RemoveFile(const std::wstring& path) {
     if (const as_user::Scope user; user) DeleteFileW(path.c_str());
 }
 
@@ -123,7 +123,7 @@ struct Store::Writer {
         if (!WriteAll(temp, text) || (ReadAll(path, &there) && there != written && !PutAside()) || !Replace(temp, path)) {
             const DWORD error = GetLastError();
             Log(L"could not write %ls (%u)", path.c_str(), error);
-            Remove(temp);
+            RemoveFile(temp);
             SetLastError(error);
             return false;
         }
@@ -215,6 +215,10 @@ json::Value& Store::Section(std::wstring_view name) {
 
 void Store::Set(std::wstring_view name, json::Value value) {
     root_.Set(name, std::move(value));
+}
+
+void Store::Remove(std::wstring_view name) {
+    root_.Remove(name);
 }
 
 bool Store::Save() {

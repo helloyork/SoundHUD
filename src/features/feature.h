@@ -147,13 +147,20 @@ public:
 class Actions {
 public:
     void Add(std::wstring id, std::unique_ptr<SectorAction> action) { actions_[std::move(id)] = std::move(action); }
+    // For ids that come and go while Mixbar runs, such as one for each scene. Asked each time for an id that nobody has
+    // added: null for one that there is not at the moment. What it gives has to stay for as long as the finder does.
+    using Finder = std::function<SectorAction*(const std::wstring& id)>;
+    void AddFinder(Finder finder) { finders_.push_back(std::move(finder)); }
     SectorAction* Find(const std::wstring& id) const {
-        const auto it = actions_.find(id);
-        return it == actions_.end() ? nullptr : it->second.get();
+        if (const auto it = actions_.find(id); it != actions_.end()) return it->second.get();
+        for (const Finder& finder : finders_)
+            if (SectorAction* action = finder(id)) return action;
+        return nullptr;
     }
 
 private:
     std::map<std::wstring, std::unique_ptr<SectorAction>> actions_;
+    std::vector<Finder> finders_;
 };
 
 }  // namespace mixbar

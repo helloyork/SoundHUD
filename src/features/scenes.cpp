@@ -1,6 +1,7 @@
 #include "features/scenes.h"
 
 #include <algorithm>
+#include <map>
 #include <set>
 
 #include "core/as_user.h"
@@ -904,7 +905,6 @@ public:
     OneScene(std::shared_ptr<Shared> shared, std::wstring id) : shared_(std::move(shared)), id_(std::move(id)) {}
 
     wheel::Item Describe(HWND) override {
-        // It can have been removed since Mixbar started.
         const std::optional<SoundScene> scene = shared_->scenes->Find(id_);
         if (!scene) return {std::wstring(kSector) + L"." + id_, kUnknown};
         return {.label = scene->Label(), .glyph = scene->Glyph(), .on = id_ == shared_->scenes->On()};
@@ -916,13 +916,32 @@ private:
     const std::wstring id_;
 };
 
+// The sector of each scene there is when somebody asks for it, also of one that was made a moment ago.
+class EachScene {
+public:
+    explicit EachScene(std::shared_ptr<Shared> shared) : shared_(std::move(shared)) {}
+
+    SectorAction* Find(const std::wstring& sector) {
+        constexpr std::wstring_view kBefore = L"scene.";
+        if (!sector.starts_with(kBefore)) return nullptr;
+        const std::wstring id = sector.substr(kBefore.size());
+        if (!shared_->scenes->Find(id)) return nullptr;
+        std::unique_ptr<OneScene>& one = sectors_[id];
+        if (!one) one = std::make_unique<OneScene>(shared_, id);
+        return one.get();
+    }
+
+private:
+    const std::shared_ptr<Shared> shared_;
+    std::map<std::wstring, std::unique_ptr<OneScene>> sectors_;
+};
+
 }  // namespace
 
 std::shared_ptr<Scenes> RegisterScenes(Services& services, Actions& actions, Scenes::Parts parts) {
     const auto shared = std::make_shared<Shared>(std::make_shared<Scenes>(services, std::move(parts)));
     actions.Add(kSector, std::make_unique<ChooseScene>(services, shared));
-    for (const SoundScene& s : shared->scenes->All())
-        actions.Add(std::wstring(kSector) + L"." + s.id, std::make_unique<OneScene>(shared, s.id));
+    actions.AddFinder([each = std::make_shared<EachScene>(shared)](const std::wstring& id) { return each->Find(id); });
     return shared->scenes;
 }
 

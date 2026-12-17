@@ -14,7 +14,6 @@
 #include <string>
 #include <vector>
 
-#include "app/actions.h"
 #include "audio/ring.h"
 #include "core/language.h"
 #include "core/log.h"
@@ -37,6 +36,7 @@
 #include "features/panels/timers_panel.h"
 #include "features/panels/volume_panel.h"
 #include "features/panels/who_panel.h"
+#include "features/sectors.h"
 #include "microphone_at.h"
 #include "panel_stage.h"
 #include "scenes_at.h"
@@ -715,7 +715,7 @@ bool DrawWheel(Sheet& sheet, Point center, float diameter, uint32_t accent) {
     constexpr float kRing = 300;  // DIPs across the wheel's ring, which is what `diameter` is about
     wheel::Wheel w;
     if (!w.Create(GetModuleHandleW(nullptr))) return false;
-    w.SetItems(DescribeSectors(SectorIds(Store()), Actions(), nullptr));
+    w.SetItems(DescribeSectors(DefaultSectors(), {}, Actions(), nullptr));
     w.SetCenter({L"72%", L"Speakers"});
     w.SetAccent(accent);
     wchar_t folder[MAX_PATH] = L"", file[MAX_PATH] = L"";

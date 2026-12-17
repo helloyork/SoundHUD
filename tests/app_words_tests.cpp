@@ -7,11 +7,11 @@
 #include <string>
 #include <vector>
 
-#include "app/actions.h"
 #include "app/words.h"
 #include "check.h"
 #include "core/language.h"
 #include "core/tr.h"
+#include "features/sectors.h"
 #include "features/solo.h"
 
 using namespace mixbar;
@@ -84,10 +84,8 @@ TEST(AppSpeaksInTheHouseStyle) {
 }
 
 TEST(AppWheelHasEightSectorsWithShortNames) {
-    const Store settings;
-    const std::vector<std::wstring> ids = SectorIds(settings);
     const Actions none;
-    const std::vector<wheel::Item> items = DescribeSectors(ids, none, nullptr);
+    const std::vector<wheel::Item> items = DescribeSectors(DefaultSectors(), {}, none, nullptr);
     const std::vector<std::wstring> names{L"输出设备", L"播放/暂停", L"Solo", L"静音应用", L"隐藏挂件", L"保存回放", L"静音麦克风", L"发声记录"};
     CHECK(items.size() == names.size());
     for (size_t i = 0; i < items.size(); ++i)
@@ -95,7 +93,7 @@ TEST(AppWheelHasEightSectorsWithShortNames) {
     // Solo is written S, as on mixing desks, before the feature is asked as well.
     CHECK(items[2].iconText == kSoloIcon && !items[2].glyph);
     // One that there is not keeps its place, under the name that the user gave it.
-    const std::vector<wheel::Item> other = DescribeSectors({L"media.next", L"nonsense", L"who"}, none, nullptr);
+    const std::vector<wheel::Item> other = DescribeSectors({L"media.next", L"nonsense", L"who"}, {}, none, nullptr);
     CHECK(other.size() == 3 && other[0].label == L"下一首" && other[1].label == L"nonsense" && other[1].glyph && other[2].label == L"发声记录");
 }
 
@@ -125,7 +123,7 @@ TEST(AppSaysItInEnglish) {
     for (const ui::Notice& n : words::All()) CHECK(!n.title.empty() && !n.text.empty() && n.text.back() != L'.');
     CHECK(words::CannotStart(L"D:\\x\\mixbar.log").find(L"D:\\x\\mixbar.log") != std::wstring::npos);
 
-    const std::vector<wheel::Item> items = DescribeSectors(SectorIds(Store()), Actions(), nullptr);
+    const std::vector<wheel::Item> items = DescribeSectors(DefaultSectors(), {}, Actions(), nullptr);
     const std::vector<std::wstring> names{L"Output", L"Play/pause", L"Solo", L"Mute app", L"Hide widgets", L"Save replay", L"Mute mic", L"Sound history"};
     CHECK(items.size() == names.size());
     for (size_t i = 0; i < items.size() && i < names.size(); ++i) CHECK(items[i].label == names[i]);

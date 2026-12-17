@@ -208,7 +208,7 @@ std::wstring WordsFor(const SoundScene& scene, ScenePart part);
 // Everything that is in it.
 std::wstring WordsFor(const SoundScene& scene);
 
-// The sector `scene`, one `scene.<id>` for each there is, and the scenes they work with.
+// The sector `scene`, one `scene.<id>` for each there is at the time, and the scenes they work with.
 std::shared_ptr<Scenes> RegisterScenes(Services& services, Actions& actions, Scenes::Parts parts);
 
 }  // namespace mixbar

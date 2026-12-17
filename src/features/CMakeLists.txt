@@ -9,8 +9,8 @@ target_sources(mixbar_features PRIVATE panels/listening.cpp panels/noise_panel.c
     panels/time_words.cpp panels/who_panel.cpp)
 # Who plays where.
 target_sources(mixbar_features PRIVATE panels/path_lines.cpp panels/paths_panel.cpp)
-# How Mixbar itself is set up.
-target_sources(mixbar_features PRIVATE panels/settings_panel.cpp)
+# How Mixbar itself is set up, and what its wheel can have.
+target_sources(mixbar_features PRIVATE panels/settings_panel.cpp sectors.cpp)
 # All of it at once.
 target_sources(mixbar_features PRIVATE panels/scenes_panel.cpp scene_rules.cpp scenes.cpp)
 # What has an end.
