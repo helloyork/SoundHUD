@@ -22,7 +22,7 @@ defaults:
 jobs:
   x64:
     runs-on: windows-latest
-    timeout-minutes: 20
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v7
 
@@ -46,7 +46,7 @@ jobs:
   # Cross-built on an x64 runner, so its tests are built but not run.
   arm64:
     runs-on: windows-latest
-    timeout-minutes: 20
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v7
 
