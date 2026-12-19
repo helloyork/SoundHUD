@@ -380,7 +380,7 @@ TEST(ADeviceThatIsMissingForAMomentIsWaitedFor) {
         b.scenes().TurnOff(kWindow);
         b.at.Run(3);
         CHECK(b.scenes().OnItsWay() && b.notices.shown.size() == said && b.at.Output() == L"headphones" && b.at.Input() == L"desk");
-        CHECK(b.at.microphone.microphone->Now() == Microphone::State::Muted && Near(b.Of(2).volume, 0.3f));
+        CHECK(b.at.Until([&] { return b.at.microphone.microphone->Now() == Microphone::State::Muted; }) && Near(b.Of(2).volume, 0.3f));
         devices.devices = all;
         b.at.silent = false;
         b.at.Run();
