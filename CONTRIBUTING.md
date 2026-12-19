@@ -7,18 +7,18 @@ Needs the C++ build tools of Visual Studio 2022 or later (with the Windows SDK) 
 ```
 cmake --preset x64
 cmake --build build\x64 --config Release
-build\x64\bin\Release\mixbar_tests.exe
+build\x64\bin\Release\soundhud_tests.exe
 ```
 
-- While Mixbar runs, its exe is locked: exit it with `mixbar.exe --quit` before building.
+- While SoundHUD runs, its exe is locked: exit it with `soundhud.exe --quit` before building.
 - For ARM64, `cmake --preset arm64`. CI (`.github/workflows/build.yml`) builds x64 and ARM64 and runs the x64 tests; the tests for ARM64 run when a release is made.
 - The unit tests are in `tests/`; a new `tests/<name>_tests.cpp` is picked up by itself. Tests need no sound card, no desktop and no network, and don't wait.
-- One of them, in `tests/together_tests.cpp`, turns everything that changes the sound on and off in any order and looks at what is left. Let it run longer after changing how any of these put things back: set `MIXBAR_TOGETHER=1-5000` and run `mixbar_tests.exe Together`.
-- `mixbar.exe --render-wheel out.png --dpi 144 --select 2` paints the wheel into a PNG without showing a window; `--render-ui <folder>` and `--render-overlay <folder>` paint the controls, the notices and the overlay. All of them are in English unless given `--lang zh-CN`. Look at these after changing how anything looks, in both languages.
+- One of them, in `tests/together_tests.cpp`, turns everything that changes the sound on and off in any order and looks at what is left. Let it run longer after changing how any of these put things back: set `SOUNDHUD_TOGETHER=1-5000` and run `soundhud_tests.exe Together`.
+- `soundhud.exe --render-wheel out.png --dpi 144 --select 2` paints the wheel into a PNG without showing a window; `--render-ui <folder>` and `--render-overlay <folder>` paint the controls, the notices and the overlay. All of them are in English unless given `--lang zh-CN`. Look at these after changing how anything looks, in both languages.
 - `docs/banner.png`, the picture at the top of the README, is drawn by the real panels, wheel, notices and widgets with made-up data: `build\x64\bin\Release\banner.exe docs\banner.png --cover <photo>`. Draw it again after changing how they look; the cover photo is not in the repository, and without `--cover` the media panels show a drawn one.
-- `tools/` holds small programs and scripts for checks on the real sound stack. They don't ship with Mixbar; each says how to use it at the top. Checks with a window run on a hidden desktop through `tools\run-hidden.ps1`, kept apart from the Mixbar in use with `--data <temporary folder>`; the `check-*.ps1` scripts run Mixbar in English, or in Chinese with `-Language zh-CN`.
-- Checks don't change what anyone is listening to: a Mixbar started with any argument doesn't switch the output device or change the master volume, and controls only the test player; mute and Solo are used only on test programs of its own (`--sessions-under <folder>`), and test tones stay at or below -50 dBFS.
-- The log is `%LOCALAPPDATA%\Mixbar\mixbar.log`, in English.
+- `tools/` holds small programs and scripts for checks on the real sound stack. They don't ship with SoundHUD; each says how to use it at the top. Checks with a window run on a hidden desktop through `tools\run-hidden.ps1`, kept apart from the SoundHUD in use with `--data <temporary folder>`; the `check-*.ps1` scripts run SoundHUD in English, or in Chinese with `-Language zh-CN`.
+- Checks don't change what anyone is listening to: a SoundHUD started with any argument doesn't switch the output device or change the master volume, and controls only the test player; mute and Solo are used only on test programs of its own (`--sessions-under <folder>`), and test tones stay at or below -50 dBFS.
+- The log is `%LOCALAPPDATA%\SoundHUD\soundhud.log`, in English.
 
 ## Conventions
 
@@ -65,7 +65,7 @@ Text takes room: English is often longer than the Chinese. A new string is looke
 ## Commits
 
 - The subject is a plain English sentence saying what now happens, such as `Open the overlay with Win+Shift+X, the wheel or the tray icon`. No attribution lines.
-- Small commits, each of which builds. Before committing, the build has no warnings and `mixbar_tests.exe` passes.
+- Small commits, each of which builds. Before committing, the build has no warnings and `soundhud_tests.exe` passes.
 
 ## Releases
 

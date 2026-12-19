@@ -13,7 +13,7 @@
 #include "features/feature.h"
 #include "media/players.h"
 
-namespace mixbar {
+namespace soundhud {
 
 // Where the players are. An interface over media::Players, so that what is shown and sent can be tested on
 // players made up for the purpose. UI thread only.
@@ -33,11 +33,11 @@ public:
     // Where its icon is to be had, for ui::program_icons. The same.
     virtual void FindProgram(const std::wstring& id, std::function<void(const std::wstring& path)> found) = 0;
 };
-// `visible` as for media::Players. A Mixbar that runs for a check sees no players but those of checks in any case
+// `visible` as for media::Players. A SoundHUD that runs for a check sees no players but those of checks in any case
 // (core/reach.h).
 std::shared_ptr<PlayerSystem> WindowsPlayers(std::function<bool(const std::wstring& id)> visible = {});
 
-// The one choice of player Mixbar has, and the one way it tells players something: whatever does not work, a
+// The one choice of player SoundHUD has, and the one way it tells players something: whatever does not work, a
 // card says so on the monitor of `window`. Shared by the sectors and the panel. UI thread only.
 class PlayerControl {
 public:
@@ -85,4 +85,4 @@ wheel::Item PlayPauseItem(const media::Player* player);
 // The card for a command that did not work. None when it did: that can be heard.
 std::optional<ui::Notice> MediaNotice(media::Command command, const media::Outcome& outcome);
 
-}  // namespace mixbar
+}  // namespace soundhud

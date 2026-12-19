@@ -7,7 +7,7 @@
 #include "features/output.h"
 #include "posted.h"
 
-using namespace mixbar;
+using namespace soundhud;
 using audio::DeviceForm;
 using audio::OutputDevice;
 using audio::OutputLabel;
@@ -312,7 +312,7 @@ TEST(OutputNoticesSayWhatHappened) {
 
 namespace {
 
-// A settings.json of its own, and a Mixbar that reads it again when it is told to start again.
+// A settings.json of its own, and a SoundHUD that reads it again when it is told to start again.
 struct Switching {
     Switching() {
         wchar_t dir[MAX_PATH], file[MAX_PATH];

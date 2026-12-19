@@ -6,7 +6,7 @@
 
 #include "features/panels/panel_parts.h"
 
-namespace mixbar {
+namespace soundhud {
 
 using namespace ui;
 
@@ -165,4 +165,4 @@ void RegisterNoise(Services& services, Panels& panels, std::shared_ptr<Listening
     panels.Add(MakeNoisePanel(services, std::move(listening)));
 }
 
-}  // namespace mixbar
+}  // namespace soundhud

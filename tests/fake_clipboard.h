@@ -9,7 +9,7 @@
 
 #include "core/clipboard.h"
 
-class FakeClipboard : public mixbar::Clipboard {
+class FakeClipboard : public soundhud::Clipboard {
 public:
     std::optional<std::wstring> text;
     bool refuses = false;  // somebody else has it, and keeps it

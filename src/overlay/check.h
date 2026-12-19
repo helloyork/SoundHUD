@@ -8,13 +8,13 @@
 #include "overlay/layouts.h"
 #include "overlay/overlay.h"
 
-namespace mixbar::overlay {
+namespace soundhud::overlay {
 
 // "2560x1440@144", or none if it is anything else.
 std::optional<Screen> ParseScreen(const std::wstring& text);
 
 // --render-overlay <folder>: overlay-<screen>.png has three panels, one of them folded up and one in the hand,
-// held by two guides; overlay-empty-<screen>.png has none, and the pointer on the rail. With the names of Mixbar's own
+// held by two guides; overlay-empty-<screen>.png has none, and the pointer on the rail. With the names of SoundHUD's own
 // panels: overlay-rail-<screen>.png has the rail as it is at first, overlay-list-<screen>.png the list of all panels,
 // overlay-rail-full- and overlay-list-full- both with every panel chosen, overlay-rail-drag- a button in the hand. Painted by
 // the code that paints the window, without one. The folder is created. False when something could not be written; the log
@@ -27,4 +27,4 @@ bool RenderOverlay(const std::wstring& folder, const std::vector<Screen>& screen
 // Runs the message loop itself, for about a minute. On a hidden desktop.
 void TimeOverlay(Overlay& overlay, const Panels& panels, int count);
 
-}  // namespace mixbar::overlay
+}  // namespace soundhud::overlay

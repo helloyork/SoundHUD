@@ -9,7 +9,7 @@
 #include "core/log.h"
 #include "features/replay.h"
 
-namespace mixbar {
+namespace soundhud {
 
 using Kind = audio::CaptureState::Kind;
 using Tone = ui::Notice::Tone;
@@ -146,4 +146,4 @@ void Recording::Finish() {
     owner_.ended(n, done->Path().empty() ? nullptr : done.get());
 }
 
-}  // namespace mixbar
+}  // namespace soundhud

@@ -6,7 +6,7 @@
 
 #include <string>
 
-namespace mixbar {
+namespace soundhud {
 
 // How long something took: "0.3 s", "12 s", "1 min 20 s", "12 min", "3 h 5 min", "2 d 3 h"; in Chinese 「0.3 秒」
 // 「1 分 20 秒」「12 分钟」「3 小时 5 分」.
@@ -34,4 +34,4 @@ ClockTimes ClockAgo(double ms);
 // The local time at a moment given in seconds since 1970.
 SYSTEMTIME ClockAt(double seconds);
 
-}  // namespace mixbar
+}  // namespace soundhud

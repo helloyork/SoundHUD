@@ -15,7 +15,7 @@
 #include "features/ab_groups.h"
 #include "features/feature.h"
 
-namespace mixbar {
+namespace soundhud {
 
 class Silencer;
 
@@ -74,4 +74,4 @@ private:
 std::shared_ptr<AbStatus> RegisterAb(Services& services, Actions& actions, std::shared_ptr<audio::Sessions> sessions,
                                      std::shared_ptr<Silencer> silencer);
 
-}  // namespace mixbar
+}  // namespace soundhud

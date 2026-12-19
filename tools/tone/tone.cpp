@@ -10,7 +10,7 @@
 //   --streams    this many tones at once, each in a session of its own (as a program with several
 //                kinds of sound has in the volume mixer)
 //   --window     a top-level window that is never shown, to stand for the program
-//   --visible-window  the same but shown, which makes it a program with a window in Mixbar's eyes.
+//   --visible-window  the same but shown, which makes it a program with a window in SoundHUD's eyes.
 //                Refused on the desktop people look at: use tools\run-hidden.ps1.
 //   --helper     plays nothing itself and starts this program (a copy of tone, say) with the same level
 //                and length, without a window: the way a browser plays through a helper

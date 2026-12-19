@@ -10,8 +10,8 @@
 #include "panel_bench.h"
 #include "widgets/presets.h"
 
-using namespace mixbar;
-using namespace mixbar::widgets;
+using namespace soundhud;
+using namespace soundhud::widgets;
 
 namespace {
 
@@ -43,7 +43,7 @@ TEST(StyleOfEveryTypeComesBackFromItsText) {
         for (const WidgetLook& look : {WidgetLook{}, kLook}) {
             const WidgetStyle style = StyleOf(*type, look, json::Value::Object());
             const std::wstring text = StyleText(style);
-            CHECK(text.starts_with(L"mixbar-widget:{\"format\":1,\"type\":\"" + type->Info().id + L"\""));
+            CHECK(text.starts_with(L"soundhud-widget:{\"format\":1,\"type\":\"" + type->Info().id + L"\""));
             CHECK(text.find_first_of(L"\r\n") == text.npos && text.size() < 1024);
             const auto back = s.Read(text);
             CHECK(back && *back == style);
@@ -70,7 +70,7 @@ TEST(StyleNeverSaysOrChangesWhatIsShown) {
         for (const std::wstring& key : type->NotStyle()) CHECK(own.Find(key));  // there is no such thing to forget
         own.Set(L"program", L"C:\\Secret\\game.exe");
         own.Set(L"programName", L"Secret");
-        own.Set(L"comment", L"Secret");  // that this Mixbar does not know
+        own.Set(L"comment", L"Secret");  // that this SoundHUD does not know
         own = type->Complete(own);
         const std::wstring text = StyleText(StyleOf(*type, {}, own));
         CHECK(text.find(L"Secret") == text.npos && text.find(L"program") == text.npos);
@@ -129,13 +129,13 @@ TEST(StyleTextsThatAreNone) {
     std::wstring many;
     for (int i = 0; i < 200; ++i) many += L"\"m" + std::to_wstring(i) + L"\":0,";
     const std::vector<std::wstring> none{
-        L"", L" \r\n\t ", L"hello", L"https://example.com/", body, L"mixbar-widget:", L"mixbar-widget:null", L"mixbar-widget:[]", L"mixbar-widget:1e999",
-        L"mixbar-widget:{}", L"Mixbar-widget:" + body, L"mixbar-widget : " + body, L"look: " + good, good + L" nice", good + good, L"\"" + good + L"\"",
-        Styles::With(good, L"\"format\":1", L"\"format\":2"),  // from a later Mixbar
+        L"", L" \r\n\t ", L"hello", L"https://example.com/", body, L"soundhud-widget:", L"soundhud-widget:null", L"soundhud-widget:[]", L"soundhud-widget:1e999",
+        L"soundhud-widget:{}", L"SoundHUD-widget:" + body, L"soundhud-widget : " + body, L"look: " + good, good + L" nice", good + good, L"\"" + good + L"\"",
+        Styles::With(good, L"\"format\":1", L"\"format\":2"),  // from a later SoundHUD
         Styles::With(good, L"\"format\":1", L"\"format\":1.4"), Styles::With(good, L"\"format\":1", L"\"format\":\"1\""), Styles::With(good, L"\"format\":1,", L""),
         Styles::With(good, L"\"waveform\"", L"\"comet\""),  // as well, or somebody's own
         Styles::With(good, L"\"waveform\"", L"null"), Styles::With(good, L"\"waveform\"", L"[\"waveform\"]"),
-        L"mixbar-widget:{\"format\":1,\"type\":\"waveform\",\"look\":[],\"settings\":{}}", L"mixbar-widget:{\"format\":1,\"type\":\"waveform\",\"look\":{},\"settings\":7}",
+        L"soundhud-widget:{\"format\":1,\"type\":\"waveform\",\"look\":[],\"settings\":{}}", L"soundhud-widget:{\"format\":1,\"type\":\"waveform\",\"look\":{},\"settings\":7}",
         Styles::With(good, L"\"settings\":{", L"\"settings\":{\"x\":" + deep + std::wstring(200, L']') + L","), Styles::With(good, L"\"settings\":{", L"\"settings\":{\"x\":" + deep),
         Styles::With(good, L"\"settings\":{", L"\"settings\":{" + many), Styles::With(good, L"\"settings\":{", L"\"settings\":{\"x\":\"" + std::wstring(kMostStyleText, L'x') + L"\","),
         Styles::With(good, L"\"settings\":{", L"\"settings\":{\"x\":\"" + std::wstring(kMostStyleText / 2, L'二') + L"\","),  // more bytes than characters
@@ -154,7 +154,7 @@ TEST(StyleValuesOfStrangersAreBroughtIntoTheirLimits) {
     for (const auto& type : s.types.All()) {
         const WidgetStyle plain = StyleOf(*type, {}, json::Value::Object());
         for (const wchar_t* odd : kOdd) {
-            std::wstring text = L"mixbar-widget:{\"format\":1,\"type\":\"" + type->Info().id + L"\",\"look\":{";
+            std::wstring text = L"soundhud-widget:{\"format\":1,\"type\":\"" + type->Info().id + L"\",\"look\":{";
             for (const wchar_t* key : {L"opacity", L"background", L"corners", L"hideOverFullScreen", L"hideFromCapture", L"unknown"}) text += std::wstring(L"\"") + key + L"\":" + odd + L",";
             text.back() = L'}';
             text += L",\"settings\":{\"unknown\":" + std::wstring(odd);

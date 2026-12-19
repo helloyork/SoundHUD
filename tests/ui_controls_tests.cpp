@@ -5,7 +5,7 @@
 #include "ui/picture.h"
 #include "ui_stage.h"
 
-using namespace mixbar::ui;
+using namespace soundhud::ui;
 
 // ---- sliders
 

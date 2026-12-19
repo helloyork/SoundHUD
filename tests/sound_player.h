@@ -11,7 +11,7 @@
 #include "audio/ring.h"
 #include "widgets/playhead.h"
 
-namespace mixbar {
+namespace soundhud {
 
 inline constexpr audio::Ticks kPlayedFrom = 987'654'321'098;
 
@@ -52,4 +52,4 @@ inline float NoiseAt(int64_t frame, uint32_t which = 0) {
     return static_cast<float>(static_cast<double>(x >> 11) / (1ull << 52) - 1);
 }
 
-}  // namespace mixbar
+}  // namespace soundhud

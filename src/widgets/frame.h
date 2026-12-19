@@ -8,7 +8,7 @@
 #include "ui/view.h"
 #include "widgets/kept.h"
 
-namespace mixbar::widgets {
+namespace soundhud::widgets {
 
 // The view, and behind it the body of a card if the user wants one. This is all there is in a window of its own.
 class WidgetBody : public ui::View {
@@ -68,4 +68,4 @@ private:
     unsigned sides_ = 0;
 };
 
-}  // namespace mixbar::widgets
+}  // namespace soundhud::widgets

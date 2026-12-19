@@ -9,7 +9,7 @@
 
 #include "ui/geometry.h"
 
-namespace mixbar::ui {
+namespace soundhud::ui {
 
 class DirtyRegion {
 public:
@@ -53,4 +53,4 @@ private:
     std::vector<Rect> rects_;
 };
 
-}  // namespace mixbar::ui
+}  // namespace soundhud::ui

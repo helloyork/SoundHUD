@@ -16,7 +16,7 @@
 #include "core/ui_thread.h"
 #include "features/panels/panel_parts.h"
 
-namespace mixbar {
+namespace soundhud {
 
 using namespace ui;
 using audio::CaptureState;
@@ -662,4 +662,4 @@ void RegisterReplayPanel(Services& services, Panels& panels, std::shared_ptr<Rep
     panels.Add(MakeReplayPanel(services, std::move(replay), std::move(sessions)));
 }
 
-}  // namespace mixbar
+}  // namespace soundhud

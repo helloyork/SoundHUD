@@ -29,7 +29,7 @@ constexpr struct { int first, last; } kNotOnWindows10[] = {
 }  // namespace
 
 TEST(EverySignIsOnWindows10Too) {
-    const std::filesystem::path source = MIXBAR_SOURCE;
+    const std::filesystem::path source = SOUNDHUD_SOURCE;
     if (!std::filesystem::exists(source)) return;
     const std::regex sign("0x([EF][0-9A-F]{3})\\b", std::regex::icase);
     int found = 0;

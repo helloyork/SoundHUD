@@ -14,7 +14,7 @@
 
 #include "audio/ring.h"
 
-namespace mixbar::widgets {
+namespace soundhud::widgets {
 
 class Scope {
 public:
@@ -61,4 +61,4 @@ private:
     float level_ = 0, gain_ = 0;
 };
 
-}  // namespace mixbar::widgets
+}  // namespace soundhud::widgets

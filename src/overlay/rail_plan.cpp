@@ -5,7 +5,7 @@
 
 #include "ui/geometry.h"
 
-namespace mixbar::overlay {
+namespace soundhud::overlay {
 
 namespace {
 
@@ -69,4 +69,4 @@ PanelIds Without(PanelIds ids, const std::wstring& id) {
     return ids;
 }
 
-}  // namespace mixbar::overlay
+}  // namespace soundhud::overlay

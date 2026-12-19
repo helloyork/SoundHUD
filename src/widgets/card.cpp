@@ -10,7 +10,7 @@
 #include "ui/scroll.h"
 #include "widgets/setting_lines.h"
 
-namespace mixbar::widgets {
+namespace soundhud::widgets {
 
 namespace {
 
@@ -148,4 +148,4 @@ void SettingsCard::SetStatus(const Widget::Status& status) {
     status_->SetTip(status.detail);
 }
 
-}  // namespace mixbar::widgets
+}  // namespace soundhud::widgets

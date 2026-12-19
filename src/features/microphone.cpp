@@ -7,7 +7,7 @@
 #include "core/tr.h"
 #include "core/ui_thread.h"
 
-namespace mixbar {
+namespace soundhud {
 
 using audio::MicHold;
 using audio::MicOutcome;
@@ -18,7 +18,7 @@ namespace {
 constexpr wchar_t kSection[] = L"microphone";  // in state.json
 constexpr wchar_t kMuted[] = L"muted", kBroken[] = L"broken";
 
-// "stage" is missing while nothing is muted; "devices" are those Mixbar has muted for now and not opened again, "byHand"
+// "stage" is missing while nothing is muted; "devices" are those SoundHUD has muted for now and not opened again, "byHand"
 // those it has muted for good, "muteAgain" those the key has opened though somebody else had muted them, and "openForScene"
 // those a scene has.
 constexpr std::pair<const wchar_t*, std::vector<std::wstring> MicHold::*> kLists[] = {
@@ -102,7 +102,7 @@ Microphone::Microphone(Services& services, Parts parts)
         byHand_ = hold.stage == MicHold::Stage::Muted && !byKey;
         Begin();
     } else if (byKey) {
-        // It was muted for a key that is gone, and that Mixbar did not come to its end. Now it is as it was before push to
+        // It was muted for a key that is gone, and that SoundHUD did not come to its end. Now it is as it was before push to
         // talk, and if that changes whether others hear it, whoever sits there hears of that.
         mute_->GiveBack([this](MicOutcome outcome) {
             if (outcome == MicOutcome::NoMicrophone) return;
@@ -187,7 +187,7 @@ void Microphone::WhenKnown(std::function<void()> then) {
     Settle();
 }
 
-// Listens for as long as there is a reason to. While Mixbar's mute is on there is one: somebody may open the microphone.
+// Listens for as long as there is a reason to. While SoundHUD's mute is on there is one: somebody may open the microphone.
 void Microphone::Settle() {
     if (closed_) return;
     std::erase_if(watchers_, [](const auto& w) { return w.expired(); });
@@ -484,4 +484,4 @@ MicrophoneParts MicrophoneOf(const Actions& actions) {
     return sector ? sector->Parts() : MicrophoneParts{};
 }
 
-}  // namespace mixbar
+}  // namespace soundhud

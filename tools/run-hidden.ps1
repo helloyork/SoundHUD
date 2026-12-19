@@ -1,12 +1,12 @@
 # Runs a program on a desktop of its own, where nobody sees its windows and it can neither take the
 # focus nor receive the user's keys and mouse. Its low-level hooks see only that desktop.
 #
-#   tools\run-hidden.ps1 -Exe build\x64\bin\Release\mixbar.exe -Arguments '--data D:\tmp\run1' -Seconds 5
+#   tools\run-hidden.ps1 -Exe build\x64\bin\Release\soundhud.exe -Arguments '--data D:\tmp\run1' -Seconds 5
 #   tools\run-hidden.ps1 -Exe powershell.exe -Arguments '-NoProfile -File driver.ps1' -Seconds 60
 #
 # Waits up to -Seconds for the program to end and then ends it, with everything it started. Prints
 # "exit N" or "ended after N s". Window messages only travel within one desktop, so a script that
-# drives Mixbar's windows has to run here too (the second form) and start Mixbar itself.
+# drives SoundHUD's windows has to run here too (the second form) and start SoundHUD itself.
 #
 # DWM does not compose a desktop that is not on screen: look at drawing through the PNG modes.
 param(
@@ -50,7 +50,7 @@ public static class HiddenDesktop {
     [DllImport("kernel32")] static extern bool CloseHandle(IntPtr h);
 
     public static string Run(string commandLine, string dir, int seconds) {
-        string name = "mixbar-hidden-" + Guid.NewGuid().ToString("N");
+        string name = "soundhud-hidden-" + Guid.NewGuid().ToString("N");
         IntPtr desktop = CreateDesktopW(name, IntPtr.Zero, IntPtr.Zero, 0, 0x10000000, IntPtr.Zero);
         if (desktop == IntPtr.Zero) throw new Win32Exception();
         // Everything the program starts is in the job, and closing the job ends all of it.

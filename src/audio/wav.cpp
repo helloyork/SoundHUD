@@ -10,7 +10,7 @@
 #include "core/as_user.h"
 #include "core/log.h"
 
-namespace mixbar::audio {
+namespace soundhud::audio {
 
 namespace {
 
@@ -127,4 +127,4 @@ WavFile WriteWav(const std::wstring& folder, const std::wstring& what, const SYS
     return {path, error};
 }
 
-}  // namespace mixbar::audio
+}  // namespace soundhud::audio

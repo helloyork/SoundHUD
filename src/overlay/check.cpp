@@ -14,7 +14,7 @@
 #include "overlay/samples.h"
 #include "ui/offscreen.h"
 
-namespace mixbar::overlay {
+namespace soundhud::overlay {
 
 namespace {
 
@@ -117,7 +117,7 @@ bool RenderEmpty(const Screen& screen, const std::wstring& path) {
     return Save(m, screen, path);
 }
 
-// The panels of Mixbar itself, which are not in this directory: nothing but their names and icons is of any use here.
+// The panels of SoundHUD itself, which are not in this directory: nothing but their names and icons is of any use here.
 void RegisterNames(Services& services, Panels& panels) {
     class Named : public Panel {
     public:
@@ -352,4 +352,4 @@ void TimeOverlay(Overlay& overlay, const Panels& panels, int count) {
     Log(L"check: done");
 }
 
-}  // namespace mixbar::overlay
+}  // namespace soundhud::overlay

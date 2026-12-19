@@ -22,7 +22,7 @@
 #include "features/push_to_talk.h"
 #include "features/recording.h"
 
-namespace mixbar {
+namespace soundhud {
 
 inline constexpr wchar_t kAppRecorderGlyph = 0xE93E;  // Streaming
 
@@ -66,7 +66,7 @@ public:
     // What the sector does: begins with the app in front, or ends what goes on.
     void Toggle(HWND foreground);
 
-    // The file saved last, also one from before Mixbar was started.
+    // The file saved last, also one from before SoundHUD was started.
     struct File {
         std::wstring path;
         std::wstring what;   // whose sound it is; empty for everything that plays
@@ -82,7 +82,7 @@ public:
     // Somebody sees to it that what comes of a recording is seen, for as long as this is kept: no notice then.
     [[nodiscard]] std::shared_ptr<void> Tell();
 
-    // Mixbar exits: ends what is going on, and waits until it is in the file.
+    // SoundHUD exits: ends what is going on, and waits until it is in the file.
     void Close() { recording_.Close(); }
 
 private:
@@ -108,7 +108,7 @@ private:
     std::optional<ui::Notice> said_;
     std::vector<std::weak_ptr<std::function<void()>>> watchers_;
     std::weak_ptr<int> told_;
-    mixbar::Recording recording_;
+    soundhud::Recording recording_;
 };
 
 // The app as it is recorded, from a list of the sessions. Nobody, without processes, if it has none.
@@ -121,4 +121,4 @@ std::shared_ptr<AppRecording> RegisterAppRecording(Services& services, Actions& 
 std::shared_ptr<AppRecording> RegisterAppRecording(Services& services, Actions& actions, std::shared_ptr<audio::Sessions> sessions,
                                                    AppRecording::Parts parts);
 
-}  // namespace mixbar
+}  // namespace soundhud

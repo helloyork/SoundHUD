@@ -6,7 +6,7 @@
 #include "core/ui_thread.h"
 #include "media/app_name.h"
 
-namespace mixbar {
+namespace soundhud {
 
 using media::Command;
 using media::Outcome;
@@ -196,4 +196,4 @@ std::shared_ptr<PlayerControl> PlayersOf(const Actions& actions) {
     return sector ? sector->Players() : nullptr;
 }
 
-}  // namespace mixbar
+}  // namespace soundhud

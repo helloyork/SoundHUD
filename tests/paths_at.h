@@ -11,9 +11,9 @@
 #include "features/panels/paths_panel.h"
 #include "panel_stage.h"
 
-class FakeHeadsets : public mixbar::audio::Headsets {
+class FakeHeadsets : public soundhud::audio::Headsets {
 public:
-    mixbar::audio::HeadsetList list;
+    soundhud::audio::HeadsetList list;
     int looks = 0;
 
     void Tell() {
@@ -25,15 +25,15 @@ public:
     size_t Watchers() const {
         return static_cast<size_t>(std::count_if(watchers_.begin(), watchers_.end(), [](const auto& w) { return !w.expired(); }));
     }
-    std::shared_ptr<void> Watch(std::function<void(const mixbar::audio::HeadsetList&)> changed) override {
-        auto watcher = std::make_shared<std::function<void(const mixbar::audio::HeadsetList&)>>(std::move(changed));
+    std::shared_ptr<void> Watch(std::function<void(const soundhud::audio::HeadsetList&)> changed) override {
+        auto watcher = std::make_shared<std::function<void(const soundhud::audio::HeadsetList&)>>(std::move(changed));
         watchers_.push_back(watcher);
         return watcher;
     }
     void LookAgain() override { ++looks; }
 
 private:
-    std::vector<std::weak_ptr<std::function<void(const mixbar::audio::HeadsetList&)>>> watchers_;
+    std::vector<std::weak_ptr<std::function<void(const soundhud::audio::HeadsetList&)>>> watchers_;
 };
 
 struct PathsAt {
@@ -47,12 +47,12 @@ struct PathsAt {
     }
     void Record(const std::wstring& path, const std::wstring& name, DWORD pid, const std::wstring& device) { Add(*recording, path, name, pid, device, true); }
 
-    std::unique_ptr<mixbar::Panel> Make(mixbar::Services& services) const {
+    std::unique_ptr<soundhud::Panel> Make(soundhud::Services& services) const {
         for (const FakeSessions::Session& s : playing->world)
             if (!s.system) routes->programs[s.pid] = s.path;
         if (routes->devices.empty()) routes->devices = outputs->devices;
-        return mixbar::MakePathsPanel(services, {playing, std::make_shared<mixbar::audio::Recorders>(recording),
-                                                 std::make_shared<mixbar::Outputs>(services, outputs), std::make_shared<mixbar::Inputs>(services, inputs),
+        return soundhud::MakePathsPanel(services, {playing, std::make_shared<soundhud::audio::Recorders>(recording),
+                                                 std::make_shared<soundhud::Outputs>(services, outputs), std::make_shared<soundhud::Inputs>(services, inputs),
                                                  routes, headsets});
     }
     // Everything that watches hears how it is.

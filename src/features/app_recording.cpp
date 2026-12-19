@@ -10,7 +10,7 @@
 #include "core/tr.h"
 #include "ui/notice_card.h"
 
-namespace mixbar {
+namespace soundhud {
 
 using Kind = audio::CaptureState::Kind;
 using Tone = ui::Notice::Tone;
@@ -221,7 +221,7 @@ namespace {
 class RecordApp : public SectorAction {
 public:
     explicit RecordApp(std::shared_ptr<AppRecording> recording) : recording_(std::move(recording)) {}
-    ~RecordApp() override { recording_->Close(); }  // Mixbar exits
+    ~RecordApp() override { recording_->Close(); }  // SoundHUD exits
 
     wheel::Item Describe(HWND) override {
         if (!recording_->Going()) return {.label = Tr(Str::AppRecorder), .glyph = kAppRecorderGlyph};
@@ -246,4 +246,4 @@ std::shared_ptr<AppRecording> RegisterAppRecording(Services& services, Actions& 
     return RegisterAppRecording(services, actions, std::move(sessions), AppRecording::Parts::Real());
 }
 
-}  // namespace mixbar
+}  // namespace soundhud

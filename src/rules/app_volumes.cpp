@@ -7,7 +7,7 @@
 #include "core/log.h"
 #include "rules/program_id.h"
 
-namespace mixbar::rules {
+namespace soundhud::rules {
 
 namespace {
 
@@ -239,4 +239,4 @@ std::optional<float> AppVolumes::AtStart(const audio::Session& s) {
     return std::nullopt;
 }
 
-}  // namespace mixbar::rules
+}  // namespace soundhud::rules

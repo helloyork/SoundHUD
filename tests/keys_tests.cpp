@@ -12,7 +12,7 @@
 #include "check.h"
 #include "fake_keyboard.h"
 
-using mixbar::Keys;
+using soundhud::Keys;
 using wheel::Event;
 
 namespace {
@@ -237,7 +237,7 @@ TEST(WhatIsGivenBackMayOutliveTheKeyboard) {
     }
     hold = take = pick = nullptr;
     // Where there is no keyboard at all.
-    CHECK(!mixbar::NoKeys().Hold('V', [](bool) {}) && !mixbar::NoKeys().Pick([](uint32_t) {}));
+    CHECK(!soundhud::NoKeys().Hold('V', [](bool) {}) && !soundhud::NoKeys().Pick([](uint32_t) {}));
 }
 
 // ---- held, and something else as well
@@ -686,9 +686,9 @@ TEST(NoOrderOfThingsLeavesAKeyStuck) {
     }
 }
 
-// ---- Mixbar hangs
+// ---- SoundHUD hangs
 
-TEST(TakenKeysAreTheSystemsAgainWhileMixbarHangs) {
+TEST(TakenKeysAreTheSystemsAgainWhileSoundHUDHangs) {
     FakeKeyboard k;
     Taken t(k, kVolumeKeys);
     CHECK(!k.Tap(VK_VOLUME_UP) && t.presses.size() == 1);
@@ -699,7 +699,7 @@ TEST(TakenKeysAreTheSystemsAgainWhileMixbarHangs) {
         CHECK(!k.Press(VK_VOLUME_UP));
     }
     k.time += 30;
-    CHECK(k.Press(VK_VOLUME_UP) && k.Press(VK_VOLUME_UP));  // held on, it works as without Mixbar
+    CHECK(k.Press(VK_VOLUME_UP) && k.Press(VK_VOLUME_UP));  // held on, it works as without SoundHUD
     CHECK(k.Release(VK_VOLUME_UP) && k.Down().empty());
     CHECK(k.Tap(VK_VOLUME_MUTE) && k.Tap(VK_VOLUME_DOWN) && k.Tap('A'));
     const size_t before = t.presses.size();
@@ -710,7 +710,7 @@ TEST(TakenKeysAreTheSystemsAgainWhileMixbarHangs) {
     CHECK(!k.Tap(VK_VOLUME_UP) && t.presses.back() == std::pair(uint32_t(VK_VOLUME_UP), false) && AtRest(k));
 }
 
-TEST(AKeyThatPassedWhileMixbarHungIsTheSystemsUpToItsRelease) {
+TEST(AKeyThatPassedWhileSoundHUDHungIsTheSystemsUpToItsRelease) {
     FakeKeyboard k;
     Taken t(k, kVolumeKeys);
     k.later = true;
@@ -724,7 +724,7 @@ TEST(AKeyThatPassedWhileMixbarHungIsTheSystemsUpToItsRelease) {
     CHECK(!k.Tap(VK_VOLUME_UP) && t.presses.size() == before + 1);
 }
 
-TEST(AMixbarThatIsOnlyBusyKeepsItsKeys) {
+TEST(ASoundHUDThatIsOnlyBusyKeepsItsKeys) {
     FakeKeyboard k;
     Taken t(k, kVolumeKeys);
     k.later = true;

@@ -7,7 +7,7 @@
 #include <cwctype>
 #include <vector>
 
-namespace mixbar::start {
+namespace soundhud::start {
 
 namespace {
 
@@ -87,4 +87,4 @@ HBITMAP PictureOf(const std::wstring& id, int size) {
     return bitmap;
 }
 
-}  // namespace mixbar::start
+}  // namespace soundhud::start

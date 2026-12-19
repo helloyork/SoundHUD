@@ -7,7 +7,7 @@
 
 #include "widgets/level.h"
 
-namespace mixbar::widgets {
+namespace soundhud::widgets {
 
 // ---------------------------------------------------------------- the transform
 
@@ -164,4 +164,4 @@ void Spectrum::Follow(const audio::Ring& ring, int64_t end, double passed, bool 
     }
 }
 
-}  // namespace mixbar::widgets
+}  // namespace soundhud::widgets

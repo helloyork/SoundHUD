@@ -7,7 +7,7 @@
 #include "core/log.h"
 #include "wheel/keys.h"
 
-namespace mixbar {
+namespace soundhud {
 
 KeyCheck::KeyCheck(Keys& keys) : keys_(keys) {
     for (const uint32_t key : std::initializer_list<uint32_t>{VK_RCONTROL, VK_LSHIFT, 'V', VK_CAPITAL})
@@ -34,4 +34,4 @@ void KeyCheck::TakeVolume() {
     });
 }
 
-}  // namespace mixbar
+}  // namespace soundhud

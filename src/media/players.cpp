@@ -21,7 +21,7 @@
 #include "core/ui_thread.h"
 #include "media/app_name.h"
 
-namespace mixbar::media {
+namespace soundhud::media {
 
 namespace {
 
@@ -574,4 +574,4 @@ void Players::SendTo(const PlayerRef& player, Command command, Done done, Millis
     hub_->Put([&](Mail& mail) { mail.requests.push_back(std::move(request)); });
 }
 
-}  // namespace mixbar::media
+}  // namespace soundhud::media

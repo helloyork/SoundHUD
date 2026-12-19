@@ -10,7 +10,7 @@
 #include <string>
 #include <vector>
 
-namespace mixbar::overlay {
+namespace soundhud::overlay {
 
 using PanelIds = std::vector<std::wstring>;
 
@@ -37,7 +37,7 @@ RailPlan PlanRail(int chosen, int fixed, float room, float scale);
 // two does not have them change to and fro.
 int PlaceInHand(float at, int now, int count);
 
-// The list in state.json, changed. It may have ids of panels that this Mixbar does not know: they keep their places in it
+// The list in state.json, changed. It may have ids of panels that this SoundHUD does not know: they keep their places in it
 // and count for nothing. `known` says which are on the rail.
 using Known = std::function<bool(const std::wstring& id)>;
 
@@ -48,4 +48,4 @@ PanelIds Reordered(PanelIds ids, const Known& known, int from, int to);
 PanelIds With(PanelIds ids, const std::wstring& id, const PanelIds& before);
 PanelIds Without(PanelIds ids, const std::wstring& id);
 
-}  // namespace mixbar::overlay
+}  // namespace soundhud::overlay

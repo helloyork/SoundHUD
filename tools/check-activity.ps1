@@ -1,14 +1,14 @@
-# Checks on the real sound stack that Mixbar knows who was heard when.
+# Checks on the real sound stack that SoundHUD knows who was heard when.
 #
-#   tools\check-activity.ps1 -Work D:\tmp\mixbar-activity [-Rounds 10] [-Busy 400]
+#   tools\check-activity.ps1 -Work D:\tmp\soundhud-activity [-Rounds 10] [-Busy 400]
 #
 # The programs are copies of tone.exe under different names, at -55 dBFS and below. Each says afterwards when it
-# came out of the device (--say-when); activity.exe, limited to these programs, says what Mixbar saw. Begin
+# came out of the device (--say-when); activity.exe, limited to these programs, says what SoundHUD saw. Begin
 # and end of every sound must agree within 50 ms, and nothing else may be reported. Only the test programs
 # are muted or turned down. About 25 seconds, and 2 more for each round.
 #
 #   -Rounds  how many times the programs play that make one short sound and exit
-#   -Busy    Mixbar's UI thread is busy for this many ms at a time meanwhile, which must not matter
+#   -Busy    SoundHUD's UI thread is busy for this many ms at a time meanwhile, which must not matter
 #
 # Ends with the number of things that went wrong.
 param(

@@ -8,7 +8,7 @@
 #include "posted.h"
 #include "recording_at.h"
 
-using namespace mixbar;
+using namespace soundhud;
 using Kind = audio::CaptureState::Kind;
 
 namespace {

@@ -4,7 +4,7 @@
 
 #include <algorithm>
 
-namespace mixbar::rules {
+namespace soundhud::rules {
 
 namespace {
 
@@ -69,4 +69,4 @@ uint32_t HashOf(const std::wstring& text) {
     return hash;
 }
 
-}  // namespace mixbar::rules
+}  // namespace soundhud::rules

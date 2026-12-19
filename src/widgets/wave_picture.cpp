@@ -4,7 +4,7 @@
 #include <cmath>
 #include <numbers>
 
-namespace mixbar::widgets {
+namespace soundhud::widgets {
 
 namespace {
 
@@ -108,4 +108,4 @@ void WavePicture::Paint(const Wave& wave, const WaveLook& look, float scale, ui:
     strips_.Fill(paint, out);
 }
 
-}  // namespace mixbar::widgets
+}  // namespace soundhud::widgets

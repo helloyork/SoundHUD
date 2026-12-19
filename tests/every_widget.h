@@ -1,4 +1,4 @@
-// One of every type of widget that Mixbar has, for what has to hold for all of them. None of them hears or finds anything.
+// One of every type of widget that SoundHUD has, for what has to hold for all of them. None of them hears or finds anything.
 #pragma once
 
 #include <functional>
@@ -22,9 +22,9 @@
 
 // `services` and its stores outlive it.
 struct EveryWidget {
-    explicit EveryWidget(mixbar::Services& services) : timers(services, services.state) {
-        using namespace mixbar;
-        using namespace mixbar::widgets;
+    explicit EveryWidget(soundhud::Services& services) : timers(services, services.state) {
+        using namespace soundhud;
+        using namespace soundhud::widgets;
         const auto sessions = std::make_shared<FakeSessions>();
         types.Add(MakeWaveform(sessions, {}));
         types.Add(MakeSpectrum(sessions, {}));
@@ -36,5 +36,5 @@ struct EveryWidget {
         types.Add(MakeOutput([](const std::function<void(const OutputNow&)>&) { return std::shared_ptr<void>(); }));
     }
     TimersAt timers;
-    mixbar::widgets::WidgetTypes types;
+    soundhud::widgets::WidgetTypes types;
 };

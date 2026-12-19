@@ -1,10 +1,10 @@
-// Things that Mixbar does by itself when something happens, as the Rules panel (features/panels/rules_panel.h) has them:
+// Things that SoundHUD does by itself when something happens, as the Rules panel (features/panels/rules_panel.h) has them:
 //
 //   Volume limit                           volume_limit.h     an output device gets no louder than this
 //   Keep app volumes, New app volume       app_volumes.h      what a program is set to when it starts
 //   Pause when headphones are unplugged    unplugged.h
 //   App notification sounds                app_sounds.h       a switch of Windows', which keeps it
-//   Volume key notice                      volume_keys.h      the volume keys, with a notice of Mixbar's own
+//   Volume key notice                      volume_keys.h      the volume keys, with a notice of SoundHUD's own
 //
 // Those files decide, and know neither Windows nor a clock. This one listens to what they need to know and does what they
 // say. A rule that is off listens to nothing. One that is on is told of events and never looks by itself, but for a moment
@@ -13,11 +13,11 @@
 // When several want the same thing:
 // - The limit is above everything: people, programs, the volume keys, a timer that gives a volume back. Whoever takes a
 //   volume down wins over whoever turned it up before.
-// - What is set in Mixbar is what somebody wants, also in the first seconds of a program (ByHand).
+// - What is set in SoundHUD is what somebody wants, also in the first seconds of a program (ByHand).
 // - What is set for now, until it is given back, comes before what a program is set to when it starts, and is not learnt
 //   (ForNow).
 // - Mute belongs to the others: no rule mutes or unmutes, but for the key with that name.
-// - Nothing is owed to anybody when Mixbar ends, however it ends: what a rule has done stays, and is what Windows has.
+// - Nothing is owed to anybody when SoundHUD ends, however it ends: what a rule has done stays, and is what Windows has.
 //
 // settings.json, below `rules`: volumeLimits, an object with { percent, name } for each device id, or with the percentage
 // alone, as it used to be; keepAppVolumes; newAppVolume, a percentage; pauseOnUnplug; volumeKeys. state.json, below `rules`: the volumes that are kept, those that
@@ -43,7 +43,7 @@
 #include "rules/unplugged.h"
 #include "rules/volume_limit.h"
 
-namespace mixbar::rules {
+namespace soundhud::rules {
 
 // UI thread only.
 class Rules {
@@ -102,13 +102,13 @@ public:
 
     // ---- for whoever sets volumes
 
-    // The sessions, for a part of Mixbar in which somebody sets the volume of a program: what is set through this counts as
+    // The sessions, for a part of SoundHUD in which somebody sets the volume of a program: what is set through this counts as
     // wanted at once.
     std::shared_ptr<audio::Sessions> ByHand();
 
-    // The sessions, for a part of Mixbar that sets the volumes of programs for now and gives back later what they were
+    // The sessions, for a part of SoundHUD that sets the volumes of programs for now and gives back later what they were
     // before: both through this. Such a volume is not learnt, so what is kept for the program stays what it was; and it is
-    // not undone, also not in the first seconds of the program. What somebody changes afterwards, in Mixbar or in Windows,
+    // not undone, also not in the first seconds of the program. What somebody changes afterwards, in SoundHUD or in Windows,
     // is learnt as ever, and then it is not for now any more. It is given back when the program is set to what it was
     // before the first volume that was for now.
     //
@@ -184,4 +184,4 @@ private:
     Keys::Listening keys_;  // while the rule is on
 };
 
-}  // namespace mixbar::rules
+}  // namespace soundhud::rules

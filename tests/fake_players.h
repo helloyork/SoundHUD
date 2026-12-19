@@ -11,14 +11,14 @@
 
 #include "features/media.h"
 
-class FakePlayers : public mixbar::PlayerSystem {
+class FakePlayers : public soundhud::PlayerSystem {
 public:
-    using State = mixbar::media::State;
+    using State = soundhud::media::State;
 
     struct Sent {
-        std::optional<mixbar::media::PlayerRef> player;  // none: the chosen one
-        mixbar::media::Command command;
-        mixbar::media::Milliseconds position;
+        std::optional<soundhud::media::PlayerRef> player;  // none: the chosen one
+        soundhud::media::Command command;
+        soundhud::media::Milliseconds position;
         Done done;
     };
     std::vector<Sent> sent;
@@ -43,11 +43,11 @@ public:
     }
     bool CoversWanted() const {
         return std::any_of(subscribers_.begin(), subscribers_.end(), [](const auto& s) {
-            return s.first == mixbar::media::Detail::Covers && !s.second.expired();
+            return s.first == soundhud::media::Detail::Covers && !s.second.expired();
         });
     }
 
-    std::shared_ptr<void> Subscribe(mixbar::media::Detail detail, std::function<void(const State&)> changed) override {
+    std::shared_ptr<void> Subscribe(soundhud::media::Detail detail, std::function<void(const State&)> changed) override {
         auto subscriber = std::make_shared<std::function<void(const State&)>>(std::move(changed));
         subscribers_.emplace_back(detail, subscriber);
         return subscriber;  // the first state comes with the next Set or Tell, as it comes later in the real one
@@ -58,7 +58,7 @@ public:
     }
     void Choose(const std::wstring& id) override { chosen_ = id; }
     const std::wstring& Chosen() const override { return chosen_; }
-    void Send(const mixbar::media::PlayerRef* player, mixbar::media::Command command, mixbar::media::Milliseconds position,
+    void Send(const soundhud::media::PlayerRef* player, soundhud::media::Command command, soundhud::media::Milliseconds position,
               Done done) override {
         sent.push_back({player ? std::optional(*player) : std::nullopt, command, position, std::move(done)});
     }
@@ -77,5 +77,5 @@ public:
 private:
     State state_;
     std::wstring chosen_;
-    std::vector<std::pair<mixbar::media::Detail, std::weak_ptr<std::function<void(const State&)>>>> subscribers_;
+    std::vector<std::pair<soundhud::media::Detail, std::weak_ptr<std::function<void(const State&)>>>> subscribers_;
 };

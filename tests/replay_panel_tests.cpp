@@ -9,7 +9,7 @@
 #include "microphone_at.h"
 #include "panel_bench.h"
 
-using namespace mixbar;
+using namespace soundhud;
 using Kind = audio::CaptureState::Kind;
 using Outcome = SavedReplay::Outcome;
 
@@ -36,7 +36,7 @@ SavedReplay Saved(const std::wstring& path, double seconds = 30) {
     return {Outcome::Done, path, L"D:\\", seconds};
 }
 SavedReplay Failed(DWORD error) {
-    return {Outcome::Failed, {}, L"D:\\Music\\Mixbar", 0, false, error};
+    return {Outcome::Failed, {}, L"D:\\Music\\SoundHUD", 0, false, error};
 }
 
 float Tone(double ago) { return 0.1f * static_cast<float>(std::sin(ago * 2000)); }
@@ -51,7 +51,7 @@ struct Bench : PanelWorld {
     std::unique_ptr<PanelBench> stage;
 
     Bench() { Make(); }
-    // Mixbar starts, with what it remembers.
+    // SoundHUD starts, with what it remembers.
     void Make() {
         stage.reset();
         ReplayOutside outside;
@@ -315,7 +315,7 @@ TEST(TheLineShowsTheFileSavedLastAlsoFromTheWheel) {
         b.replay->Save({});
         b.replay->EndSave(Saved(L"D:\\" + std::to_wstring(i) + L".wav", 10 + i));
     }
-    // Also after Mixbar was started anew. Saved while nobody looked, it is not lit.
+    // Also after SoundHUD was started anew. Saved while nobody looked, it is not lit.
     b.Make();
     b.Open();
     b.Look();
@@ -390,7 +390,7 @@ TEST(AFailureToSaveStaysUntilItWasSeenOrIsOver) {
     b.replay->Save({});  // from the wheel, with the overlay put away
     b.replay->EndSave(Failed(ERROR_DISK_FULL));
     b.Look();
-    CHECK(b.stage->Texts() == (std::vector<std::wstring>{L"保存失败", L"磁盘空间不足"}) && b.stage->HasTip(L"D:\\Music\\Mixbar"));
+    CHECK(b.stage->Texts() == (std::vector<std::wstring>{L"保存失败", L"磁盘空间不足"}) && b.stage->HasTip(L"D:\\Music\\SoundHUD"));
     b.stage->Run(10);
     CHECK(b.stage->Says(L"磁盘空间不足") && b.Lit());
     const ui::Rect button = b.stage->Get<ui::Button>()->WindowBounds();

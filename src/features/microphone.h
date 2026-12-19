@@ -1,14 +1,14 @@
 // The microphone: whether others can hear it, and which one it is. One object for everything that shows or changes that:
 // the sectors, the panel (panels/mic_panel.h), the widget (widgets/microphone.h) and the voice memo (memo.h).
 //
-// Muting mutes every recording device, for every program; see audio/mic_mute.h. What Mixbar has muted is in state.json
-// before it is muted. A mute that was asked for stays when Mixbar exits: whoever asked knows of it, and Windows shows it.
+// Muting mutes every recording device, for every program; see audio/mic_mute.h. What SoundHUD has muted is in state.json
+// before it is muted. A mute that was asked for stays when SoundHUD exits: whoever asked knows of it, and Windows shows it.
 //
 // With a key for push to talk (push_to_talk.h), the microphone is muted except while that is held. Muting by hand goes on
-// top of that: then the key does nothing. When there is no key any more, when Mixbar exits or Windows signs off, the
+// top of that: then the key does nothing. When there is no key any more, when SoundHUD exits or Windows signs off, the
 // microphone is as it was before.
 //
-// When Mixbar is killed, or crashes, the microphone stays as it is at that moment, and nothing of Mixbar is there to change
+// When SoundHUD is killed, or crashes, the microphone stays as it is at that moment, and nothing of SoundHUD is there to change
 // it or to say so: muted if the key was not held, and open if it was. state.json has had what is owed since before it was
 // opened. The next start, normally at the next sign-in, mutes it at once until the key is held; or, if push to talk has been
 // switched off meanwhile, makes it what it was before push to talk, and says so if that is a change.
@@ -30,7 +30,7 @@
 #include "features/output.h"
 #include "features/push_to_talk.h"
 
-namespace mixbar {
+namespace soundhud {
 
 inline constexpr wchar_t kMicGlyph = 0xE720, kMicOffGlyph = 0xEC54;  // Microphone, MicOff
 
@@ -44,7 +44,7 @@ public:
         : Outputs(services, std::move(system), kInputWords) {}
 };
 
-// UI thread only. Where mmdeviceapi.h is included, outside of this namespace, write mixbar::Microphone: that has a
+// UI thread only. Where mmdeviceapi.h is included, outside of this namespace, write soundhud::Microphone: that has a
 // Microphone for everybody.
 class Microphone {
 public:
@@ -52,7 +52,7 @@ public:
         Unknown,  // not looked up yet, or nobody wants to know: see Watch
         None,     // there is no microphone
         Open,     // whoever records hears it
-        Muted,    // until somebody opens it. Not only by Mixbar
+        Muted,    // until somebody opens it. Not only by SoundHUD
         Waiting,  // muted until the key of push to talk is held
         Talking,  // it is held
     };
@@ -100,7 +100,7 @@ public:
     // Writes it to settings.json, and begins or ends push to talk. Nothing happens for a key that PushToTalk::CanBe refuses.
     void SetTalkKey(uint32_t key);
 
-    // Mixbar exits: what push to talk has muted is open again, and nothing happens from then on. The services may go
+    // SoundHUD exits: what push to talk has muted is open again, and nothing happens from then on. The services may go
     // afterwards.
     void Close();
 
@@ -115,7 +115,7 @@ private:
     void Settle();
     std::vector<std::wstring> Defaults() const;
     void Say(const std::wstring& text, wchar_t glyph, ui::Notice::Tone tone, HWND window);
-    // What Mixbar itself does to the microphones is no news to it.
+    // What SoundHUD itself does to the microphones is no news to it.
     template <typename F>
     void Act(F f);
 
@@ -136,7 +136,7 @@ private:
     bool closed_ = false;
 };
 
-// The sectors `mic.mute` and `input`, and what they work with, for everybody else. When the last sector of it goes, Mixbar
+// The sectors `mic.mute` and `input`, and what they work with, for everybody else. When the last sector of it goes, SoundHUD
 // exits, and Close is called.
 struct MicrophoneParts {
     std::shared_ptr<Microphone> microphone;
@@ -148,4 +148,4 @@ MicrophoneParts RegisterMicrophone(Services& services, Actions& actions, Microph
 // Those that RegisterMicrophone has put there.
 MicrophoneParts MicrophoneOf(const Actions& actions);
 
-}  // namespace mixbar
+}  // namespace soundhud

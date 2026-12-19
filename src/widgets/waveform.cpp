@@ -10,7 +10,7 @@
 #include "widgets/wave_settings.h"
 #include "widgets/wave_view.h"
 
-namespace mixbar::widgets {
+namespace soundhud::widgets {
 
 namespace {
 
@@ -82,4 +82,4 @@ std::unique_ptr<WidgetType> MakeWaveform(std::shared_ptr<audio::Sessions> sessio
     return std::make_unique<WaveformType>(SoundParts{std::move(sessions), std::move(hearing)});
 }
 
-}  // namespace mixbar::widgets
+}  // namespace soundhud::widgets

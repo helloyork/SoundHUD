@@ -14,7 +14,7 @@
 #include "ui/controls.h"
 #include "ui/layout.h"
 
-namespace mixbar {
+namespace soundhud {
 
 // "44.1 kHz, 16-bit"
 std::wstring FormatWords(const audio::SampleFormat& format);
@@ -64,4 +64,4 @@ private:
     std::shared_ptr<int> alive_;              // anew for each device
 };
 
-}  // namespace mixbar
+}  // namespace soundhud

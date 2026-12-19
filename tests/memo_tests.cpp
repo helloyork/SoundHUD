@@ -10,7 +10,7 @@
 #include "posted.h"
 #include "ui/notice_card.h"
 
-using namespace mixbar;
+using namespace soundhud;
 using Kind = audio::CaptureState::Kind;
 using Tone = ui::Notice::Tone;
 
@@ -202,7 +202,7 @@ TEST(MemoEndsAfterTwoHours) {
     CHECK(b.Said().title == L"已保存备忘" && b.Said().text == L"2 小时");
 }
 
-TEST(MemoEndsWithMixbar) {
+TEST(MemoEndsWithSoundHUD) {
     Bench b;
     b.Choose();
     b.Last().Is(Kind::Recording);

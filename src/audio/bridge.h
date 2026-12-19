@@ -19,7 +19,7 @@
 
 #include "audio/ring.h"
 
-namespace mixbar::audio {
+namespace soundhud::audio {
 
 // The most of something in the last five to ten minutes, or `least`: what a device has to be expected to do again. After one
 // bad moment that does not come back it goes down again, slowly, so that nobody hears it. But never below `least`, which is
@@ -116,4 +116,4 @@ private:
     int gaps_ = 0, jumps_ = 0;
 };
 
-}  // namespace mixbar::audio
+}  // namespace soundhud::audio

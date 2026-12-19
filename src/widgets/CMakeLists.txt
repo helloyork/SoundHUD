@@ -1,5 +1,5 @@
 # What floats on top of everything and only shows something. widget.h is what a type of widget has to know.
-add_library(mixbar_widgets STATIC
+add_library(soundhud_widgets STATIC
     # Which there are and where; no window needed.
     places.cpp kept.cpp
     # How they look, apart from what they show: kept as presets, and passed on as text.
@@ -20,4 +20,4 @@ add_library(mixbar_widgets STATIC
     media_widget.cpp output_widget.cpp
     # All of them on the screen: in windows of their own, and on the overlay to be moved and set up.
     outside.cpp frame.cpp card.cpp host.cpp panel.cpp)
-target_link_libraries(mixbar_widgets PUBLIC mixbar_core mixbar_audio mixbar_ui mixbar_overlay mixbar_features)
+target_link_libraries(soundhud_widgets PUBLIC soundhud_core soundhud_audio soundhud_ui soundhud_overlay soundhud_features)

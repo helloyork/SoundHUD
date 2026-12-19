@@ -14,7 +14,7 @@
 
 #include "audio/devices.h"
 
-namespace mixbar::audio {
+namespace soundhud::audio {
 
 // A device as its volume is concerned. No volume: there is no device.
 struct VolumeEndpoint {
@@ -30,7 +30,7 @@ VolumeEndpoint DefaultVolumeEndpoint();
 // The recording device with this id, or the default one when it is empty. Likewise.
 VolumeEndpoint InputVolumeEndpoint(const std::wstring& id);
 
-// What the volumes of playback and of recording devices have in common. UI thread only. A Mixbar that runs for a check
+// What the volumes of playback and of recording devices have in common. UI thread only. A SoundHUD that runs for a check
 // cannot change them (core/reach.h), except those of microphones it was told to use.
 class DeviceVolume {
 public:
@@ -101,4 +101,4 @@ public:
     explicit InputVolume(std::function<VolumeEndpoint()> find) : DeviceVolume(eCapture, std::move(find)) {}
 };
 
-}  // namespace mixbar::audio
+}  // namespace soundhud::audio

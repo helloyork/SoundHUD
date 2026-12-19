@@ -17,7 +17,7 @@
 #include "core/reach.h"
 #include "core/ui_thread.h"
 
-namespace mixbar::audio {
+namespace soundhud::audio {
 
 using Microsoft::WRL::ComPtr;
 
@@ -388,7 +388,7 @@ void MicListen::Engine::Run() {
 MicListen::MicListen(std::function<void()> changed, const std::wstring& microphone, const std::wstring& output)
     : engine_(std::make_shared<Engine>(microphone, output)) {
     engine_->changed = std::move(changed);
-    if (StartSoundThread(L"Mixbar listening", true, [engine = engine_] { engine->Run(); })) return;
+    if (StartSoundThread(L"SoundHUD listening", true, [engine = engine_] { engine->Run(); })) return;
     engine_->state.kind = ListenState::Kind::Failed;
     engine_->state.error = HRESULT_FROM_WIN32(GetLastError());
 }
@@ -404,4 +404,4 @@ void MicListen::SetVolume(float volume) { engine_->volume = std::clamp(volume, 0
 double MicListen::Delay() const { return engine_->delay; }
 int MicListen::Breaks() const { return engine_->breaks; }
 
-}  // namespace mixbar::audio
+}  // namespace soundhud::audio

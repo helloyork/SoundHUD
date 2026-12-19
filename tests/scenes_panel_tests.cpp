@@ -3,7 +3,7 @@
 #include "panel_stage.h"
 #include "scenes_bench.h"
 
-using namespace mixbar;
+using namespace soundhud;
 
 namespace {
 

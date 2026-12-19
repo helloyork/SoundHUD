@@ -16,7 +16,7 @@
 
 #include "audio/ring.h"
 
-namespace mixbar::widgets {
+namespace soundhud::widgets {
 
 enum class FrequencyAxis { Logarithmic, Linear };
 
@@ -81,4 +81,4 @@ private:
     bool flat_ = true;
 };
 
-}  // namespace mixbar::widgets
+}  // namespace soundhud::widgets

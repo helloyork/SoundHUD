@@ -1,20 +1,20 @@
-// sessions: what plays on this computer, and how fast Mixbar is with it.
+// sessions: what plays on this computer, and how fast SoundHUD is with it.
 //
 // Only reads:
-//   sessions                     every session with its volume and mute, read without any of Mixbar's code
-//   sessions --programs          the same, as Mixbar groups it
+//   sessions                     every session with its volume and mute, read without any of SoundHUD's code
+//   sessions --programs          the same, as SoundHUD groups it
 //   sessions --watch <seconds>   the same again each time something changes
 //   sessions --compare <seconds> whether what is told about each change comes to the same as reading everything anew,
 //                                which it does twice a second; let programs start and stop meanwhile
 //   sessions [--under <folder>] --mutes <seconds>  when each session is muted and unmuted, as Windows announces it, without
-//                                any of Mixbar's code: "<ms> pid <n> MUTED|heard", with the milliseconds of
+//                                any of SoundHUD's code: "<ms> pid <n> MUTED|heard", with the milliseconds of
 //                                QueryPerformanceCounter, which is the same clock for every process. First how all are
 //                                now, then "ready", then every change, and a session that comes with how it begins
 //   sessions --cycles <n>        subscribes and unsubscribes n times; what that costs in handles and memory
 //   sessions --describe <n>      how long the sectors take to answer, n times
 //   sessions --routes            the output device each program has of its own, if any, as Windows keeps it
-//   sessions --recording <seconds>  takes the sound of the default output, as Mixbar does when it records, and throws
-//                                it away. Windows then has a session of this very process; Mixbar must not.
+//   sessions --recording <seconds>  takes the sound of the default output, as SoundHUD does when it records, and throws
+//                                it away. Windows then has a session of this very process; SoundHUD must not.
 //
 // Changes the sound, and only that of programs inside the folder given with --under:
 //   sessions --under <folder> --set <pid> mute|unmute|<volume>     as if by hand in the volume mixer
@@ -53,7 +53,7 @@
 #include "features/solo.h"
 
 using Microsoft::WRL::ComPtr;
-using namespace mixbar;
+using namespace soundhud;
 
 namespace {
 
@@ -416,7 +416,7 @@ struct Features {
 std::wstring StateFile() {
     wchar_t dir[MAX_PATH];
     GetTempPathW(MAX_PATH, dir);
-    return std::wstring(dir) + L"mixbar-sessions-" + std::to_wstring(GetCurrentProcessId()) + L".json";
+    return std::wstring(dir) + L"soundhud-sessions-" + std::to_wstring(GetCurrentProcessId()) + L".json";
 }
 
 // The window of the foreground is only read: whether its program is muted, and what Solo shows.
@@ -550,7 +550,7 @@ int Recording(int seconds) {
     client->Stop();
     if (own < 0) wprintf(L"Windows has no session of this process (%u): nothing to check\n", GetCurrentProcessId());
     else wprintf(L"Windows has a session of this process (%u), peak %.6f\n", GetCurrentProcessId(), own);
-    wprintf(L"Mixbar lists it: %ls\nMixbar hears it: %ls\nMixbar hears:\n", listed ? L"YES, WRONG" : L"no", followed ? L"YES, WRONG" : L"no");
+    wprintf(L"SoundHUD lists it: %ls\nSoundHUD hears it: %ls\nSoundHUD hears:\n", listed ? L"YES, WRONG" : L"no", followed ? L"YES, WRONG" : L"no");
     for (const auto& [who, loudest] : heard) wprintf(L"  %.6f  %ls\n", loudest, who.c_str());
     return own >= 0 && !listed && !followed ? 0 : 1;
 }

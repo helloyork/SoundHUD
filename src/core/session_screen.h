@@ -1,4 +1,4 @@
-// Whether the user can be looking at what Mixbar shows: not while the screen is locked, and not while their session has no
+// Whether the user can be looking at what SoundHUD shows: not while the screen is locked, and not while their session has no
 // screen, because another user or a remote connection has taken its place. What is only there to be looked at stops then,
 // and above all nothing goes on recording the microphone for a picture that nobody sees.
 #pragma once
@@ -7,7 +7,7 @@
 
 #include <optional>
 
-namespace mixbar {
+namespace soundhud {
 
 // What Windows has said about it. Pure.
 class SessionScreen {
@@ -33,4 +33,4 @@ SessionScreen::Found AskForSessionScreen();
 // has made for itself (tools\run-hidden.ps1) that is meant so: nobody ever sees what is there, and it runs all the same.
 bool FollowSessionScreen(HWND window);
 
-}  // namespace mixbar
+}  // namespace soundhud

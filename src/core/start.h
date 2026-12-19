@@ -11,7 +11,7 @@
 
 #include <string>
 
-namespace mixbar::start {
+namespace soundhud::start {
 
 // Before an id, this is the path the shell has for the program: where a picture is wanted of one whose file is not known.
 inline constexpr wchar_t kApps[] = L"shell:AppsFolder\\";
@@ -30,4 +30,4 @@ std::wstring NameOf(const std::wstring& id);
 // caller's to delete. Null when there is none.
 HBITMAP PictureOf(const std::wstring& id, int size);
 
-}  // namespace mixbar::start
+}  // namespace soundhud::start

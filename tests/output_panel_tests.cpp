@@ -7,7 +7,7 @@
 #include "panel_stage.h"
 #include "posted.h"
 
-using namespace mixbar;
+using namespace soundhud;
 using audio::DeviceForm;
 using audio::OutputDevice;
 

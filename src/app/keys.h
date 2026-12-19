@@ -13,7 +13,7 @@
 #include "features/feature.h"
 #include "wheel/hook.h"
 
-namespace mixbar {
+namespace soundhud {
 
 class HookKeys : public Keys {
 public:
@@ -35,4 +35,4 @@ private:
     std::shared_ptr<Book> book_;
 };
 
-}  // namespace mixbar
+}  // namespace soundhud

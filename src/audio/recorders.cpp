@@ -4,7 +4,7 @@
 #include <optional>
 #include <tuple>
 
-namespace mixbar::audio {
+namespace soundhud::audio {
 
 RecorderList RecordersIn(const Listing& list) {
     RecorderList recorders;
@@ -29,4 +29,4 @@ std::shared_ptr<void> Recorders::Watch(std::function<void(const RecorderList&)> 
     });
 }
 
-}  // namespace mixbar::audio
+}  // namespace soundhud::audio

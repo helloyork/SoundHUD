@@ -3,7 +3,7 @@
 #include <algorithm>
 #include <cwchar>
 
-namespace mixbar::media {
+namespace soundhud::media {
 
 bool Player::operator==(const Player& o) const {
     const bool sameCover = cover == o.cover || (cover && o.cover && *cover == *o.cover);
@@ -77,4 +77,4 @@ std::wstring FormatTime(Milliseconds time) {
     return buf;
 }
 
-}  // namespace mixbar::media
+}  // namespace soundhud::media

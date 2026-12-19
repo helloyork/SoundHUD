@@ -9,8 +9,8 @@
 #include "audio/sessions.h"
 #include "features/feature.h"
 
-namespace mixbar {
+namespace soundhud {
 
 void RegisterMute(Services& services, Actions& actions, std::shared_ptr<audio::Sessions> sessions);
 
-}  // namespace mixbar
+}  // namespace soundhud

@@ -3,7 +3,7 @@
 #include "ui/canvas.h"
 #include "ui/controls.h"
 
-namespace mixbar::ui {
+namespace soundhud::ui {
 
 void Stack::SetGap(float gap) {
     if (gap == gap_) return;
@@ -157,4 +157,4 @@ void Card::Paint(Canvas& canvas) {
     canvas.Body(LocalBounds(), radius_, fill_, shadow_);
 }
 
-}  // namespace mixbar::ui
+}  // namespace soundhud::ui

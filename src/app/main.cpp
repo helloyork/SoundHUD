@@ -1,4 +1,4 @@
-// Mixbar: a hotkey-summoned sound wheel for Windows.
+// SoundHUD: a hotkey-summoned sound wheel for Windows.
 //
 // This file ties the pieces together: the keyboard hook reports the hotkeys, the host window turns
 // them into calls of the wheel, the overlay and the mute on the UI thread, and the wheel's choices become actions.
@@ -38,7 +38,7 @@
 #include "features/features.h"
 #include "features/replay.h"
 #include "features/sectors.h"
-#include "mixbar/version.h"
+#include "soundhud/version.h"
 #include "overlay/check.h"
 #include "overlay/overlay.h"
 #include "overlay/samples.h"
@@ -59,16 +59,16 @@
 #include "widgets/spectrum_widget.h"
 #include "widgets/waveform.h"
 
-namespace mixbar {
+namespace soundhud {
 
 namespace {
 
-constexpr wchar_t kHostClass[] = L"Mixbar.Host";
+constexpr wchar_t kHostClass[] = L"SoundHUD.Host";
 constexpr wchar_t kDefaultChord[] = L"win+shift+z";
 // What the hotkeys run, as the wheel's sectors do.
 constexpr wchar_t kMuteAction[] = L"mute.foreground", kAbAction[] = L"ab";
 constexpr UINT kMsgHook = WM_APP + 10;  // from the keyboard hook, see hook.h
-constexpr wchar_t kSingleton[] = L"Local\\Mixbar.Singleton";
+constexpr wchar_t kSingleton[] = L"Local\\SoundHUD.Singleton";
 
 class AppShell : public Shell {
 public:
@@ -285,7 +285,7 @@ void OnHookEvent(App& app, wheel::Event event, int hotkey, LPARAM lp) {
     }
 }
 
-// The tray's Start at sign-in: there when the installer's task is there for this user. Only an elevated Mixbar may change the
+// The tray's Start at sign-in: there when the installer's task is there for this user. Only an elevated SoundHUD may change the
 // task, and never one that runs for a check.
 Tray::AtLogon AtLogonNow(App& app) {
     if (!app.tasks) app.tasks = logon_task::OpenScheduler();
@@ -299,7 +299,7 @@ Tray::AtLogon AtLogonNow(App& app) {
 
 void SetAtLogon(App& app, bool on) {
     const HRESULT hr = logon_task::SetAtLogon(*app.tasks, on);
-    Log(L"tray: signing in %ls Mixbar from now on: 0x%08X", on ? L"starts" : L"no longer starts", static_cast<unsigned>(hr));
+    Log(L"tray: signing in %ls SoundHUD from now on: 0x%08X", on ? L"starts" : L"no longer starts", static_cast<unsigned>(hr));
     if (FAILED(hr)) app.notices.Show(words::AtLogonNotChanged());
 }
 
@@ -342,7 +342,7 @@ LRESULT CALLBACK HostProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         return 0;
     case WM_SETTINGCHANGE:
         // The system's light or dark mode, which the tray icon follows. Windows passes this message on to an elevated
-        // Mixbar from Settings, which is not elevated, without the message filter below.
+        // SoundHUD from Settings, which is not elevated, without the message filter below.
         if (app) app->tray.SettingChanged(lp);
         break;
     case WM_WTSSESSION_CHANGE:
@@ -384,7 +384,7 @@ bool Flag(const std::vector<std::wstring>& args, const wchar_t* name) {
     return false;
 }
 
-// --quit: asks a running Mixbar to exit and waits for it, so a fresh build can replace the exe. An elevated Mixbar takes
+// --quit: asks a running SoundHUD to exit and waits for it, so a fresh build can replace the exe. An elevated SoundHUD takes
 // the message from here too (see Run); waiting for it goes by its window when its process cannot be opened from here.
 int QuitRunning() {
     const HWND h = FindWindowW(kHostClass, nullptr);
@@ -405,9 +405,9 @@ int QuitRunning() {
     return 0;
 }
 
-// Another Mixbar of this user in this session, elevated or not. The mutex of an elevated one cannot be opened from a
+// Another SoundHUD of this user in this session, elevated or not. The mutex of an elevated one cannot be opened from a
 // process that is not, which says just as well that it is there.
-bool OtherMixbarRunning() {
+bool OtherSoundHUDRunning() {
     if (FindWindowW(kHostClass, nullptr)) return true;
     if (const HANDLE m = OpenMutexW(SYNCHRONIZE, FALSE, kSingleton)) {
         CloseHandle(m);
@@ -417,12 +417,12 @@ bool OtherMixbarRunning() {
 }
 
 // Started by hand without arguments (from Start, after installing) and not elevated, while the installer's task is
-// there for this user and this very file: the task starts Mixbar with the user's full rights and without a prompt,
-// and this one ends. Otherwise, or when the task does not bring Mixbar up, this one goes on as it is.
+// there for this user and this very file: the task starts SoundHUD with the user's full rights and without a prompt,
+// and this one ends. Otherwise, or when the task does not bring SoundHUD up, this one goes on as it is.
 bool HandOverToTask() {
     logon_task::Situation s;
     s.token = logon_task::OwnToken();
-    s.othersRunning = OtherMixbarRunning();
+    s.othersRunning = OtherSoundHUDRunning();
     std::unique_ptr<logon_task::Scheduler> tasks;
     // Task Scheduler is only asked when its answer can make a difference.
     if (s.token == logon_task::Token::Limited && !s.othersRunning) {
@@ -437,16 +437,16 @@ bool HandOverToTask() {
         return false;
     }
     if (const HRESULT hr = tasks->Run(); FAILED(hr)) {
-        Log(L"the task %ls did not start (0x%08X); Mixbar runs here, without full rights", logon_task::kName,
+        Log(L"the task %ls did not start (0x%08X); SoundHUD runs here, without full rights", logon_task::kName,
             static_cast<unsigned>(hr));
         return false;
     }
     for (const ULONGLONG end = GetTickCount64() + 10000; GetTickCount64() < end; Sleep(50))
-        if (OtherMixbarRunning()) {
-            Log(L"started by hand; the task %ls started Mixbar with full rights, and this one ends", logon_task::kName);
+        if (OtherSoundHUDRunning()) {
+            Log(L"started by hand; the task %ls started SoundHUD with full rights, and this one ends", logon_task::kName);
             return true;
         }
-    Log(L"the task %ls did not bring Mixbar up within 10 s; it runs here, without full rights", logon_task::kName);
+    Log(L"the task %ls did not bring SoundHUD up within 10 s; it runs here, without full rights", logon_task::kName);
     return false;
 }
 
@@ -565,9 +565,9 @@ int RenderOverlay(const std::vector<std::wstring>& args, const std::optional<ove
     return overlay::RenderOverlay(*Arg(args, L"--render-overlay"), screens) ? 0 : 3;
 }
 
-// How Mixbar runs when it is not the user's.
+// How SoundHUD runs when it is not the user's.
 struct Checks {
-    bool separate = false;      // with a data directory of its own (--data), so apart from the user's Mixbar
+    bool separate = false;      // with a data directory of its own (--data), so apart from the user's SoundHUD
     int openings = 0;           // of the wheel, to measure (--time-wheel)
     int notices = 0;            // to show and measure (--show-notices)
     int overlayOpenings = 0;    // to measure (--time-overlay)
@@ -576,7 +576,7 @@ struct Checks {
     std::optional<overlay::Screen> screen;  // --screen WxH@DPI: the overlay takes every monitor for this one
 };
 
-// Somebody has pressed a key and is waiting, often while a game or a build takes every processor. Mixbar has only
+// Somebody has pressed a key and is waiting, often while a game or a build takes every processor. SoundHUD has only
 // milliseconds of work to do then, but at the usual priority it queues for them with everybody else, and twice: what
 // is drawn in software is finished by threads of the renderer, and the UI thread waits for those when it hands a
 // picture to DWM. With all processors taken, a notice took 90 ms instead of 2 and the overlay up to 0.5 s instead of
@@ -588,12 +588,12 @@ void GoAheadOfOthers() {
 }
 
 int Run(HINSTANCE instance, wheel::Renderer renderer, const Checks& checks) {
-    // One Mixbar at a time; a second one ends without a word, so that starting it from Start while it runs shows
-    // nothing new. The mutex of an elevated Mixbar cannot be taken by one that is not: that is "running" as well.
+    // One SoundHUD at a time; a second one ends without a word, so that starting it from Start while it runs shows
+    // nothing new. The mutex of an elevated SoundHUD cannot be taken by one that is not: that is "running" as well.
     HANDLE singleton = checks.separate ? nullptr : CreateMutexW(nullptr, TRUE, kSingleton);
     if (const DWORD made = GetLastError();
         !checks.separate && (made == ERROR_ALREADY_EXISTS || (!singleton && made == ERROR_ACCESS_DENIED))) {
-        Log(L"another Mixbar is running; this one ends");
+        Log(L"another SoundHUD is running; this one ends");
         if (singleton) CloseHandle(singleton);
         return 0;
     }
@@ -623,9 +623,9 @@ int Run(HINSTANCE instance, wheel::Renderer renderer, const Checks& checks) {
     RegisterClassExW(&wc);
     // A real (hidden) window rather than a message-only one: only top-level windows receive the
     // TaskbarCreated broadcast that tells us to put the tray icon back after Explorer restarts.
-    app.host = CreateWindowExW(WS_EX_TOOLWINDOW, kHostClass, L"Mixbar", WS_POPUP, 0, 0, 0, 0, nullptr, nullptr,
+    app.host = CreateWindowExW(WS_EX_TOOLWINDOW, kHostClass, L"SoundHUD", WS_POPUP, 0, 0, 0, 0, nullptr, nullptr,
                                instance, nullptr);
-    // An elevated Mixbar still hears the three messages that come to it from other processes: Explorer's about the tray
+    // An elevated SoundHUD still hears the three messages that come to it from other processes: Explorer's about the tray
     // icon, and its TaskbarCreated after a restart, and the WM_CLOSE of a --quit from a shell that is not elevated. On
     // this window and for these alone; Windows blocks the rest from processes with lower rights, as it should.
     for (const UINT crossing : {static_cast<UINT>(Tray::kCallback), Tray::TaskbarCreatedMessage(), static_cast<UINT>(WM_CLOSE)})
@@ -665,7 +665,7 @@ int Run(HINSTANCE instance, wheel::Renderer renderer, const Checks& checks) {
     app.wheel.SetItems(DescribeSectors(app.sectors, app.settings.Root(), Actions(), nullptr));
     if (!app.host || !app.wheel.Create(instance, renderer)) {
         Log(L"startup failed: could not create the wheel window or its graphics device");
-        MessageBoxW(nullptr, words::CannotStart(DataDir() + L"\\mixbar.log").c_str(), L"Mixbar", MB_OK | MB_ICONERROR);
+        MessageBoxW(nullptr, words::CannotStart(DataDir() + L"\\soundhud.log").c_str(), L"SoundHUD", MB_OK | MB_ICONERROR);
         return 1;
     }
     app.wheel.onCommit = [&app](int sector) {
@@ -688,7 +688,7 @@ int Run(HINSTANCE instance, wheel::Renderer renderer, const Checks& checks) {
                        abText = keysOf(Hotkey::Ab);
     if (!app.hook.Start(app.chord, app.host, kMsgHook, {}, app.hotkeys.chords)) {
         Log(L"keyboard hook failed (%u)", GetLastError());
-        MessageBoxW(nullptr, words::NoHotkeys().c_str(), L"Mixbar", MB_OK | MB_ICONWARNING);
+        MessageBoxW(nullptr, words::NoHotkeys().c_str(), L"SoundHUD", MB_OK | MB_ICONWARNING);
     }
     app.tray.Add(app.host, words::TrayTip(chordText, overlayText, muteText, abText));
     // Another language from the settings panel: what is on the screen now says it again at once. The wheel, the notices
@@ -698,7 +698,7 @@ int Run(HINSTANCE instance, wheel::Renderer renderer, const Checks& checks) {
         app.tray.SetTip(words::TrayTip(chordText, overlayText, muteText, abText));
         app.overlay->GetDesk().Retell();
     };
-    Log(L"Mixbar %hs started %ls; wheel on %ls, overlay on %ls, mute on %ls, A/B on %ls; command line %ls", MIXBAR_VERSION,
+    Log(L"SoundHUD %hs started %ls; wheel on %ls, overlay on %ls, mute on %ls, A/B on %ls; command line %ls", SOUNDHUD_VERSION,
         logon_task::OwnToken() == logon_task::Token::Elevated ? L"with full rights" : L"without full rights", chordText.c_str(),
         overlayText.empty() ? L"no hotkey" : overlayText.c_str(), muteText.empty() ? L"no hotkey" : muteText.c_str(),
         abText.empty() ? L"no hotkey" : abText.c_str(), GetCommandLineW());
@@ -732,20 +732,20 @@ int Run(HINSTANCE instance, wheel::Renderer renderer, const Checks& checks) {
     app.overlay->StopPanels();
     ui_thread::Shutdown();
     g_app = nullptr;
-    Log(L"Mixbar exited");
+    Log(L"SoundHUD exited");
     if (singleton) CloseHandle(singleton);
     return 0;
 }
 
 }  // namespace
 
-}  // namespace mixbar
+}  // namespace soundhud
 
 int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
-    using namespace mixbar;
+    using namespace soundhud;
 
     // DLLs come from System32. By default Windows goes on to look in the folders of PATH, which the user's programs can add
-    // to, also for the elevated Mixbar that the task starts: a DLL found there would run with full rights.
+    // to, also for the elevated SoundHUD that the task starts: a DLL found there would run with full rights.
     SetDefaultDllDirectories(LOAD_LIBRARY_SEARCH_SYSTEM32);
 
     int argc = 0;
@@ -755,7 +755,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     LocalFree(argv);
 
     if (Flag(args, L"--quit")) return QuitRunning();
-    // Before anything else: whatever goes wrong from here on, a Mixbar that runs for a check changes nothing that
+    // Before anything else: whatever goes wrong from here on, a SoundHUD that runs for a check changes nothing that
     // somebody is listening to.
     SetReach(ReachFor(args));
 
@@ -765,7 +765,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
         wchar_t full[MAX_PATH];
         if (GetFullPathNameW(data->c_str(), MAX_PATH, full, nullptr)) SetDataDir(full);
     }
-    LogInit(DataDir() + L"\\mixbar.log");
+    LogInit(DataDir() + L"\\soundhud.log");
     if (args.empty() && HandOverToTask()) {
         CoUninitialize();
         return 0;
@@ -777,12 +777,12 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     // --sessions-under <folder>: for checks on a computer somebody is listening to. Only the sound of
     // programs inside this folder is seen or changed.
     if (const std::wstring* folder = Arg(args, L"--sessions-under")) audio::LimitSessionsTo(*folder);
-    // --microphone <id>: the only recording device a Mixbar that runs for a check knows. Without it there is none.
+    // --microphone <id>: the only recording device a SoundHUD that runs for a check knows. Without it there is none.
     if (!args.empty()) LimitMicrophonesTo(MicrophonesIn(args));
     // --replay <pid>: for checks. The replay buffer runs from the start, on this program; 0 is everything that plays.
     if (const std::wstring* text = Arg(args, L"--replay")) {
         const DWORD pid = wcstoul(text->c_str(), nullptr, 10);
-        StartReplayWithMixbar({pid ? audio::CaptureSource::Kind::Program : audio::CaptureSource::Kind::DefaultOutput, {}, pid});
+        StartReplayWithSoundHUD({pid ? audio::CaptureSource::Kind::Program : audio::CaptureSource::Kind::DefaultOutput, {}, pid});
     }
     // --hardware draws the wheel on the GPU instead of WARP, for comparing the two.
     const wheel::Renderer renderer = Flag(args, L"--hardware") ? wheel::Renderer::Hardware : wheel::Renderer::Software;

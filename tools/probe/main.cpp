@@ -1,5 +1,5 @@
-// Runs Mixbar's device and media engines from the command line, so that they can be checked against a
-// real Windows without Mixbar itself. Prints UTF-8.
+// Runs SoundHUD's device and media engines from the command line, so that they can be checked against a
+// real Windows without SoundHUD itself. Prints UTF-8.
 //
 //   probe outputs                        the playback devices, in the order the wheel goes through them
 //   probe outputs watch <seconds>        the list, and again each time it changes
@@ -16,7 +16,7 @@
 //                                        Reads only, and opens none
 //   probe inputs watch <seconds>         the same, and again each time something changes
 //   probe inputs set <id> <level>|mute|unmute        CHANGES that device
-//   probe inputs mute <seconds> --microphone <id>    mutes the microphone as Mixbar does, says what happens for so long,
+//   probe inputs mute <seconds> --microphone <id>    mutes the microphone as SoundHUD does, says what happens for so long,
 //                                        and opens it again. --microphone may be there several times: no other recording
 //                                        device is seen or changed. With --open it is opened twice a second meanwhile, as
 //                                        with push to talk, and how long the calls take is printed. With --after <seconds> it
@@ -58,7 +58,7 @@
 #include "media/players.h"
 #include "../virtual_machine.h"
 
-using namespace mixbar;
+using namespace soundhud;
 
 namespace {
 

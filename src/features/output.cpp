@@ -6,7 +6,7 @@
 #include "core/log.h"
 #include "core/ui_thread.h"
 
-namespace mixbar {
+namespace soundhud {
 
 using audio::OutputDevice;
 using audio::OutputList;
@@ -292,4 +292,4 @@ void RegisterOutput(Services& services, Actions& actions, std::shared_ptr<Output
     actions.Add(L"output", MakeSwitchSector(services, std::move(outputs)));
 }
 
-}  // namespace mixbar
+}  // namespace soundhud

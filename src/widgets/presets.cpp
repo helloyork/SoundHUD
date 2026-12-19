@@ -4,7 +4,7 @@
 #include <optional>
 #include <utility>
 
-namespace mixbar::widgets {
+namespace soundhud::widgets {
 
 std::vector<WidgetStyle> Presets::Of(const WidgetType& type) const {
     std::vector<WidgetStyle> all;
@@ -47,4 +47,4 @@ void Presets::Remove(const WidgetStyle& style) {
     settings_.SaveSoon();
 }
 
-}  // namespace mixbar::widgets
+}  // namespace soundhud::widgets

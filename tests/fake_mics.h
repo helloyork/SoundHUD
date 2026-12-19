@@ -19,7 +19,7 @@
 inline constexpr GUID kSomebodyElse = {1, 2, 3, {4}};
 
 // Recording devices that can be plugged in and out. Each remembers its mute while it is away, as Windows does.
-class FakeMics : public mixbar::audio::MicSystem {
+class FakeMics : public soundhud::audio::MicSystem {
 public:
     struct One {
         Microsoft::WRL::ComPtr<FakeVolume> volume = Microsoft::WRL::Make<FakeVolume>();
@@ -72,10 +72,10 @@ public:
         return n;
     }
 
-    std::vector<mixbar::audio::MicEndpoint> Find() override {
+    std::vector<soundhud::audio::MicEndpoint> Find() override {
         ++finds;
         std::lock_guard<std::mutex> hold(lock_);
-        std::vector<mixbar::audio::MicEndpoint> found;
+        std::vector<soundhud::audio::MicEndpoint> found;
         for (const auto& [id, one] : all)
             if (one.there) found.push_back({id, one.main, one.volume, one.name});
         return found;

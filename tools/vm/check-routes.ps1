@@ -1,6 +1,6 @@
 # An output device of its own for an app, chosen in the panel App volume with the real mouse. For a virtual machine with
 # two outputs or more (see desk.ps1), and with admin.ps1 running there. Where the sound of a program comes out is read
-# from Core Audio by sessions.exe, which uses none of Mixbar's code for that, and what Windows remembers from the registry.
+# from Core Audio by sessions.exe, which uses none of SoundHUD's code for that, and what Windows remembers from the registry.
 #
 #   check-routes.ps1 -Bin <programs> -Out <folder>                   results in <folder>\result.txt
 #   check-routes.ps1 -Bin <programs> -Out <folder> -Step restart     chooses a device for music, and restarts the machine
@@ -16,10 +16,10 @@ try {
     Note "$([Environment]::OSVersion.Version), $env:USERNAME"
     foreach ($o in [Sound]::Outputs()) { Note "output $o" }
     if ($devices.Count -lt 2) { throw "$($devices.Count) outputs, and two are needed" }
-    $null = Stop-Mixbar
+    $null = Stop-SoundHUD
     $default = $devices[0]; $other = $devices[1]
     # The same programs before and after the restart: Windows knows them by their files.
-    if ($Step -ne 'all') { $Tones = 'C:\Users\Public\mixbar-routes' }
+    if ($Step -ne 'all') { $Tones = 'C:\Users\Public\soundhud-routes' }
     [Sound]::SetDefault($default)
     function Start-Of([string]$id) { $id.Substring($id.LastIndexOf('{') + 1, 8) }
     $here = Start-Of $default; $there = Start-Of $other
@@ -39,8 +39,8 @@ try {
     # Windows writes it down some 50 ms after it has been told.
     function Check-Kept([string]$wanted, [string]$what) { $null = Wait-For { "$(Get-Kept)" -eq $wanted } 3000; $now = "$(Get-Kept)"; Check $what ($now -eq $wanted) $now }
     Set-Panels @('volume') @{ volume = 100, 60, 575, 430 }
-    Remove-Item "$MixbarData\settings.json", "$MixbarData\mixbar.log" -ErrorAction SilentlyContinue
-    Start-Mixbar
+    Remove-Item "$SoundHUDData\settings.json", "$SoundHUDData\soundhud.log" -ErrorAction SilentlyContinue
+    Start-SoundHUD
     $music = Start-Tone 'music' '--seconds 900 --hz 500 --follow'
     $chat = Start-Tone 'chat' '--seconds 900 --hz 900 --follow'
     Start-Sleep -Milliseconds 1000
@@ -61,7 +61,7 @@ try {
 
     # ---- the panel at 100,60. The strips, 78 apart, are chat and music, by their names; the button is the lowest thing on them, on the left
     function Open-Devices([int]$strip) { Click-At (100 + 101 + 78 * ($strip - 1) + 20) (60 + 399); Start-Sleep -Milliseconds 300 }
-    # Default is entry 0, then the devices in Mixbar's order. The list opens below the button.
+    # Default is entry 0, then the devices in SoundHUD's order. The list opens below the button.
     function Click-Entry([int]$strip, [int]$entry) { Click-At (100 + 101 + 78 * ($strip - 1) + 60) (60 + 413 + 27 + 34 * $entry); Start-Sleep -Milliseconds 300 }
     $part = @(100, 60, 760, 800)
  if ($Step -ne 'restarted') {
@@ -88,10 +88,10 @@ try {
     $null = Wait-For { (Get-Where $second.Id) -eq $there } 5000
     if ($StartsThere) { Check 'a new process of music goes there too' ((Get-Where $second.Id) -eq $there) (Get-Where $second.Id) }
     else { Note "a new process of music, on Windows 10: $(Get-Where $second.Id)" }
-    Check 'Mixbar ends' (Stop-Mixbar) ''
+    Check 'SoundHUD ends' (Stop-SoundHUD) ''
     Start-Sleep -Milliseconds 500
     Wait-Both "music $there, chat $here" 'and music stays there'
-    Start-Mixbar
+    Start-SoundHUD
 
     # ---- the device goes away and comes back. Where the sound goes meanwhile is for Windows to say
     Note "off: $(Ask-Admin "off $other")"
@@ -118,12 +118,12 @@ try {
     $null = Hide-Overlay
     $log = Get-NewLog
     Check 'nothing in the log is a failure' ($log -notmatch 'fail|could not|cannot|0x8') (($log -split "`n" | Where-Object { $_ -match 'fail|could not|cannot|0x8' }) -join ' / ')
-    Check 'Mixbar is still the same process' ((Get-Process mixbar).Id -eq $mixbar.Id) ''
+    Check 'SoundHUD is still the same process' ((Get-Process soundhud).Id -eq $soundhud.Id) ''
 } catch {
     Check "the script came to its end: $_ at line $($_.InvocationInfo.ScriptLineNumber)" $false ''
 } finally {
     if ($editor) { Stop-Process -Id $editor.Id -Force -ErrorAction SilentlyContinue }
     Stop-Tones
-    [IO.File]::WriteAllText("$Out\log.txt", (Read-Shared "$MixbarData\mixbar.log"))
+    [IO.File]::WriteAllText("$Out\log.txt", (Read-Shared "$SoundHUDData\soundhud.log"))
     Say "$script:wrong wrong"
 }

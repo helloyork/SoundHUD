@@ -21,7 +21,7 @@
 #include "audio/ring.h"
 #include "features/recording.h"
 
-namespace mixbar {
+namespace soundhud {
 
 // Several recordings as one, in step with the clock. Position 0 is where the first one begins. Any thread.
 class Voices {
@@ -121,4 +121,4 @@ using MakeAppRecorder =
 
 MakeAppRecorder AppToFile();
 
-}  // namespace mixbar
+}  // namespace soundhud

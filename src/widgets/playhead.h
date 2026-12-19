@@ -8,7 +8,7 @@
 
 #include "audio/ring.h"
 
-namespace mixbar::widgets {
+namespace soundhud::widgets {
 
 // Moments are in cells of 10 ms since the ring's beginning.
 inline constexpr int kCellFrames = audio::kRate / 100;
@@ -36,4 +36,4 @@ private:
     double at_ = 0;
 };
 
-}  // namespace mixbar::widgets
+}  // namespace soundhud::widgets

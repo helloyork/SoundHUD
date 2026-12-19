@@ -8,7 +8,7 @@
 #include "ui/layout.h"
 #include "ui/scroll.h"
 
-namespace mixbar {
+namespace soundhud {
 
 namespace {
 
@@ -212,4 +212,4 @@ std::unique_ptr<Panel> MakeOutputPanel(Services& services, std::shared_ptr<Outpu
     return std::make_unique<OutputPanel>(services, std::move(outputs), std::move(formats));
 }
 
-}  // namespace mixbar
+}  // namespace soundhud

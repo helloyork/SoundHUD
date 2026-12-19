@@ -7,7 +7,7 @@
 #include "core/tr.h"
 #include "core/ui_thread.h"
 
-namespace mixbar {
+namespace soundhud {
 
 using audio::DeviceSettings;
 using audio::SampleFormat;
@@ -216,4 +216,4 @@ void DeviceLine::OnLayout() {
     else exclusiveRow_->Arrange({0, kLineHeight, w, kLineHeight});
 }
 
-}  // namespace mixbar
+}  // namespace soundhud

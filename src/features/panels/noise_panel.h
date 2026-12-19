@@ -11,7 +11,7 @@
 #include "features/panels/listening.h"
 #include "overlay/panel.h"
 
-namespace mixbar {
+namespace soundhud {
 
 void RegisterNoise(Services& services, Panels& panels, std::shared_ptr<Listening> listening);
 
@@ -22,4 +22,4 @@ std::unique_ptr<Panel> MakeNoisePanel(Services& services, std::shared_ptr<Listen
 // recording began. `clock` says what time on the clock a moment was. Pure.
 std::wstring SoundingSince(double since, double recordingSince, const std::function<std::wstring(double at)>& clock);
 
-}  // namespace mixbar
+}  // namespace soundhud

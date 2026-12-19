@@ -14,7 +14,7 @@
 #include "core/reach.h"
 #include "core/ui_thread.h"
 
-namespace mixbar::audio {
+namespace soundhud::audio {
 
 using Microsoft::WRL::ComPtr;
 
@@ -105,7 +105,7 @@ MicHold AfterOpening(const std::vector<Mic>& mics, MicHold hold) {
 }
 
 MicHold Recognise(const std::map<std::wstring, std::wstring>& there, MicHold hold) {
-    // Whether Mixbar may open what is in there.
+    // Whether SoundHUD may open what is in there.
     const std::pair<Ids*, bool> lists[] = {{&hold.muted, true}, {&hold.byHand, true}, {&hold.lent, false}, {&hold.borrowed, false}};
     struct Kind {
         Ids gone, come;
@@ -116,7 +116,7 @@ MicHold Recognise(const std::map<std::wstring, std::wstring>& there, MicHold hol
     for (const auto& [id, name] : there)
         if (!name.empty() && !hold.known.contains(id) && std::ranges::none_of(lists, [&](const auto& l) { return In(*l.first, id); }))
             kinds[name].come.push_back(id);
-    // Where Mixbar did not look out, others may have come and been muted while it ran.
+    // Where SoundHUD did not look out, others may have come and been muted while it ran.
     const bool lookedOut = hold.LooksOut();
     for (const auto& [name, kind] : kinds) {
         const auto& [gone, come] = kind;
@@ -274,7 +274,7 @@ struct MicMute::State : std::enable_shared_from_this<State> {
     std::vector<Mic> mics;      // as they were when last looked at
     std::vector<Mic> asFound;   // and when looked at for the first time
     std::vector<Order> orders;  // that wait for the devices to be found
-    bool recognised = false;    // the devices have been looked at since Mixbar has started
+    bool recognised = false;    // the devices have been looked at since SoundHUD has started
     bool gone = false;          // the MicMute has been destroyed, perhaps by one of the calls below
     bool talking = false;
 
@@ -362,7 +362,7 @@ struct MicMute::State : std::enable_shared_from_this<State> {
             Read();
             Log(L"microphones: %zu muted, %zu opened; %ls", plan.mute.size(), plan.open.size(), AllMuted(mics) ? L"all of them are muted" : L"not all are muted");
         }
-        // What is as it was is struck off only now: should Mixbar end in between, the next one sees to the rest.
+        // What is as it was is struck off only now: should SoundHUD end in between, the next one sees to the rest.
         Forget(plan.hold.stage == MicHold::Stage::Muted ? plan.hold : AfterOpening(mics, plan.hold));
         return true;
     }
@@ -383,7 +383,7 @@ struct MicMute::State : std::enable_shared_from_this<State> {
             for (const MicEndpoint& e : endpoints) there.emplace(e.id, e.name);
             Remember(Recognise(there, hold));
         }
-        // Whether what is open was opened while Mixbar was not looking, or has been plugged in meanwhile, nobody can tell.
+        // Whether what is open was opened while SoundHUD was not looking, or has been plugged in meanwhile, nobody can tell.
         // Nothing is muted that nobody asked for just now. If somebody did, that decides about all of them, and what was kept
         // is not forgotten first: the one before may have been killed while the key of push to talk was held.
         if (first) {
@@ -404,7 +404,7 @@ struct MicMute::State : std::enable_shared_from_this<State> {
         const MicHold held = hold;
         Read();
         // One that somebody opens by itself is not borrowed any more; and one that somebody mutes while the key has it open is
-        // not Mixbar's to open again.
+        // not SoundHUD's to open again.
         MicHold now = hold;
         for (const Mic& m : mics) {
             const auto was = std::find_if(last.begin(), last.end(), [&](const Mic& l) { return l.id == m.id; });
@@ -587,4 +587,4 @@ void MicMute::Own(bool byHand) { state_->Own(byHand); }
 void MicMute::Return() { state_->Return(); }
 void MicMute::Talk(bool open) { state_->Talk(open); }
 
-}  // namespace mixbar::audio
+}  // namespace soundhud::audio

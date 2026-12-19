@@ -8,7 +8,7 @@
 #include "overlay/rail.h"
 #include "ui/controls.h"
 
-namespace mixbar::overlay {
+namespace soundhud::overlay {
 
 namespace {
 
@@ -543,4 +543,4 @@ void Desk::BreakOff() {
     (*held)->frame->GlideTo(dragger_.BreakOff().to, theme::Seconds(theme::kMove));
 }
 
-}  // namespace mixbar::overlay
+}  // namespace soundhud::overlay

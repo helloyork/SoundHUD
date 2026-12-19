@@ -15,7 +15,7 @@
 #include "posted.h"
 #include "rules_at.h"
 
-using namespace mixbar;
+using namespace soundhud;
 
 namespace {
 
@@ -25,7 +25,7 @@ constexpr wchar_t kMusic[] = L"C:\\music.exe", kPlayer[] = L"C:\\player.exe", kC
 enum : DWORD { Music = 1, Player, Chat, Call, Game, Mail };
 const HWND kWindow = reinterpret_cast<HWND>(0x1234);
 
-// A Mixbar with Solo, A/B and Mute app in it, and files of its own. Kill and Restart are a crash and the next start;
+// A SoundHUD with Solo, A/B and Mute app in it, and files of its own. Kill and Restart are a crash and the next start;
 // leaving the scope is an orderly exit.
 struct AbBench {
     explicit AbBench(bool groups = true) {
@@ -331,7 +331,7 @@ TEST(AbLeavesAloneWhatSomebodyMutesUntilTheNextSwitch) {
         b.ByHand(Music, true);
         b.ByHand(Player, true);
         CHECK(b.Heard() == (Who{Game, Mail}));
-        CHECK(!b.solo->Silenced(b.Of(Music)));  // that is not Mixbar's doing
+        CHECK(!b.solo->Silenced(b.Of(Music)));  // that is not SoundHUD's doing
         // It starts again, and stays muted: Windows gives it what they chose.
         b.Quit(Music);
         b.Play(kMusic, 21);
@@ -352,7 +352,7 @@ TEST(AbLeavesAloneWhatSomebodyMutesUntilTheNextSwitch) {
     }
 }
 
-// Muted by hand, and then Mixbar is killed: it is still their mute.
+// Muted by hand, and then SoundHUD is killed: it is still their mute.
 TEST(AbAfterACrashLeavesWhatSomebodyHasMutedMuted) {
     AbBench b;
     b.Everybody();
@@ -498,7 +498,7 @@ TEST(AbMutesWhoStartsInTheSilentGroup) {
     CHECK(b.Heard() == (Who{Music, Player, 13, Game}) && b.Idle());
 }
 
-// Who is not running when A/B ends gets back how it was when it plays again, in both directions, also from the next Mixbar.
+// Who is not running when A/B ends gets back how it was when it plays again, in both directions, also from the next SoundHUD.
 TEST(AbPutsBackWhoIsNotRunningWhenTheyPlayAgain) {
     for (const bool killed : {false, true}) {
         AbBench b;
@@ -694,7 +694,7 @@ TEST(AbIsPutBackAfterACrashAtAnyMoment) {
     }
 }
 
-TEST(ExitingMixbarEndsAb) {
+TEST(ExitingSoundHUDEndsAb) {
     const auto level = [] {
         DWORD now = 0, flags = 0;
         return GetProcessShutdownParameters(&now, &flags) ? now : 0;
@@ -704,7 +704,7 @@ TEST(ExitingMixbarEndsAb) {
     for (const DWORD pid : {Player, Call}) b.sessions->MuteByHand(pid, true);
     const DWORD others = level();
     b.Switch(AbGroup::B);
-    CHECK(level() > others);  // when Windows logs off, Mixbar comes before whom it has changed
+    CHECK(level() > others);  // when Windows logs off, SoundHUD comes before whom it has changed
     b.Solo(Chat);
     b.Solo(Chat);
     CHECK(level() > others);
@@ -725,7 +725,7 @@ TEST(ExitingUnderAbWhileTheAudioServiceHangsLeavesTheRecord) {
     CHECK(b.Heard() == (Who{Music, Player, Chat, Game, Mail}) && b.OwesNothing());
 }
 
-// What Mixbar has written before there was A/B, word for word.
+// What SoundHUD has written before there was A/B, word for word.
 TEST(AbReadsTheRecordsOfAnOlderVersion) {
     AbBench b;
     b.Everybody();
@@ -804,7 +804,7 @@ TEST(AbKeepsNoRecordsOfThoseWhoAreGone) {
     CHECK(b.Heard() == (Who{Music, 2039, 1039, Game, Mail}) && b.Idle());
 }
 
-// Anything in any order. Beside it is a world without Mixbar, in which the same programs come and go: whenever both Solo
+// Anything in any order. Beside it is a world without SoundHUD, in which the same programs come and go: whenever both Solo
 // and A/B are over, the two are the same, and nothing is owed any more but to those who are not running.
 TEST(AbLeavesNoTraceWhateverHappens) {
     for (unsigned seed = 1; seed <= 60; ++seed) {

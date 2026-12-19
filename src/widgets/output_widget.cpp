@@ -17,7 +17,7 @@
 #include "widgets/outlines.h"
 #include "widgets/setting_lines.h"
 
-namespace mixbar::widgets {
+namespace soundhud::widgets {
 
 using namespace ui;
 
@@ -397,4 +397,4 @@ private:
 
 std::unique_ptr<WidgetType> MakeOutput(WatchOutput watch) { return std::make_unique<OutputType>(std::move(watch)); }
 
-}  // namespace mixbar::widgets
+}  // namespace soundhud::widgets

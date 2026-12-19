@@ -3,7 +3,7 @@
 
 #include "scenes_bench.h"
 
-using namespace mixbar;
+using namespace soundhud;
 using Moment = ScenesAt::Moment;
 
 namespace {
@@ -77,7 +77,7 @@ TEST(AProgramThatMovesLateIsNotHeardBeforeItsVolumeIsSet) {
     CHECK(Near((*b.at.system)[L"headphones"].volume, 0.4f) && b.scenes().On() == L"night");
 }
 
-// Whenever Mixbar is killed on the way, the next one finds in state.json what it needs to bring back exactly what there
+// Whenever SoundHUD is killed on the way, the next one finds in state.json what it needs to bring back exactly what there
 // was before the first scene. And nothing is loud in between.
 TEST(KilledAtAnyMomentASceneCanStillBeUndone) {
     size_t kills = 0;
@@ -187,13 +187,13 @@ TEST(WhatSomebodyHasChangedSinceStays) {
             const bool stays = c.stays(b);
             if (c.otherwise) c.otherwise(before);
             const bool same = Same(before, b.at.Now());
-            if (!stays || !same) std::printf("    %s%s\n", c.what, restarted ? ", and Mixbar has been started again" : "");
+            if (!stays || !same) std::printf("    %s%s\n", c.what, restarted ? ", and SoundHUD has been started again" : "");
             CHECK(stays && same);
             CHECK(b.OwesNothing());
         }
 }
 
-TEST(WhatSomebodyChangedWhileMixbarWasNotThereStays) {
+TEST(WhatSomebodyChangedWhileSoundHUDWasNotThereStays) {
     Bench b;
     Moment before = b.at.Now();
     b.Go(L"night");

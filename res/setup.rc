@@ -1,16 +1,16 @@
 #pragma code_page(65001)
 
 #include <winver.h>
-#include "mixbar/version.h"
+#include "soundhud/version.h"
 
-1 ICON "mixbar.ico"
+1 ICON "soundhud.ico"
 
-// mixbar.exe of the same build, which the installer puts down (src/setup/CMakeLists.txt writes the path).
+// soundhud.exe of the same build, which the installer puts down (src/setup/CMakeLists.txt writes the path).
 #include "carried.rc"
 
 VS_VERSION_INFO VERSIONINFO
- FILEVERSION    MIXBAR_VERSION_MAJOR, MIXBAR_VERSION_MINOR, MIXBAR_VERSION_PATCH, MIXBAR_BUILD
- PRODUCTVERSION MIXBAR_VERSION_MAJOR, MIXBAR_VERSION_MINOR, MIXBAR_VERSION_PATCH, 0
+ FILEVERSION    SOUNDHUD_VERSION_MAJOR, SOUNDHUD_VERSION_MINOR, SOUNDHUD_VERSION_PATCH, SOUNDHUD_BUILD
+ PRODUCTVERSION SOUNDHUD_VERSION_MAJOR, SOUNDHUD_VERSION_MINOR, SOUNDHUD_VERSION_PATCH, 0
  FILEFLAGSMASK  VS_FFI_FILEFLAGSMASK
  FILEFLAGS      0
  FILEOS         VOS_NT_WINDOWS32
@@ -21,14 +21,14 @@ BEGIN
     BEGIN
         BLOCK "040904B0"
         BEGIN
-            VALUE "CompanyName",      MIXBAR_COMPANY
-            VALUE "FileDescription",  "Mixbar setup"
-            VALUE "FileVersion",      MIXBAR_FILE_VERSION
-            VALUE "InternalName",     "MixbarSetup.exe"
-            VALUE "LegalCopyright",   MIXBAR_COPYRIGHT
-            VALUE "OriginalFilename", "MixbarSetup.exe"
-            VALUE "ProductName",      MIXBAR_DISPLAY_NAME
-            VALUE "ProductVersion",   MIXBAR_VERSION
+            VALUE "CompanyName",      SOUNDHUD_COMPANY
+            VALUE "FileDescription",  "SoundHUD setup"
+            VALUE "FileVersion",      SOUNDHUD_FILE_VERSION
+            VALUE "InternalName",     "SoundHUDSetup.exe"
+            VALUE "LegalCopyright",   SOUNDHUD_COPYRIGHT
+            VALUE "OriginalFilename", "SoundHUDSetup.exe"
+            VALUE "ProductName",      SOUNDHUD_DISPLAY_NAME
+            VALUE "ProductVersion",   SOUNDHUD_VERSION
         END
     END
     BLOCK "VarFileInfo"

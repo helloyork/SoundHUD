@@ -18,7 +18,7 @@
 #include "ui/scroll.h"
 #include "wheel/keys.h"
 
-namespace mixbar {
+namespace soundhud {
 
 namespace {
 
@@ -244,4 +244,4 @@ void RegisterSamplePanels(Services& services, Panels& panels) {
     panels.Add(std::make_unique<RecorderSample>(services));
 }
 
-}  // namespace mixbar
+}  // namespace soundhud

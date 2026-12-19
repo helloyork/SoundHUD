@@ -13,9 +13,9 @@ param([Parameter(Mandatory)][string]$Bin, [Parameter(Mandatory)][string]$Out, [V
 # nothing but the widget.
 $at = [ordered]@{ media = 80, 60, 300, 72; output = 80, 160, 240, 56; spectrum = 80, 250, 320, 120; scope = 80, 400, 320, 120; meter = 80, 550, 320, 56 }
 $sectors = 'media.play_pause', 'none', 'none', 'none', 'widgets', 'none', 'none', 'none'  # Steer knows a wheel of eight
-$titles = @('Mixbar widget', ('Mixbar ' + [char]0x6302 + [char]0x4EF6))
+$titles = @('SoundHUD widget', ('SoundHUD ' + [char]0x6302 + [char]0x4EF6))
 function Test-Shown([string]$kind) {
-    $there = @([Desk]::Windows($script:mixbar.Id, 'Mixbar.Ui') | Where-Object { $titles -contains [Desk]::TitleOf($_) -and [Desk]::IsWindowVisible($_) -and ([Desk]::RectOf($_) -join ' ') -eq ($at[$kind] -join ' ') })
+    $there = @([Desk]::Windows($script:soundhud.Id, 'SoundHUD.Ui') | Where-Object { $titles -contains [Desk]::TitleOf($_) -and [Desk]::IsWindowVisible($_) -and ([Desk]::RectOf($_) -join ' ') -eq ($at[$kind] -join ' ') })
     $there.Count -eq 1
 }
 function Get-Print([string]$kind) { $r = $at[$kind]; [Desk]::Print($r[0], $r[1], $r[2], $r[3]) }
@@ -29,8 +29,8 @@ function Look-At([string]$name, [string]$kind, [string]$shows) { Look $name $sho
 # The player and its id have the same name: Windows 11 lists a player by the id it gives itself, Windows 10 by its file.
 function Start-Player([string]$name, [string]$arguments) {
     $null = New-Item -ItemType Directory -Force $Tones
-    Copy-Item "$Bin\player.exe" "$Tones\Mixbar.Test.$name.exe" -Force
-    Start-Process "$Tones\Mixbar.Test.$name.exe" "--id Mixbar.Test.$name.exe --log `"$Out\$name.log`" --seconds 90 $arguments" -PassThru -WindowStyle Hidden
+    Copy-Item "$Bin\player.exe" "$Tones\SoundHUD.Test.$name.exe" -Force
+    Start-Process "$Tones\SoundHUD.Test.$name.exe" "--id SoundHUD.Test.$name.exe --log `"$Out\$name.log`" --seconds 90 $arguments" -PassThru -WindowStyle Hidden
 }
 
 $devices = @([Sound]::Outputs() | ForEach-Object { ($_ -split '\|')[0] })
@@ -44,10 +44,10 @@ try {
     $volume = [Sound]::Volume($first); $muted = [Sound]::Muted($first)
     [Sound]::SetMuted($first, $false); [Sound]::SetVolume($first, 0.5)
 
-    if (-not (Stop-Mixbar)) { throw 'a Mixbar is still running' }
-    $null = New-Item -ItemType Directory -Force $MixbarData
-    Remove-Item "$MixbarData\mixbar.log" -ErrorAction SilentlyContinue
-    [IO.File]::WriteAllText("$MixbarData\settings.json", (@{ language = 'en'; wheel = @{ sectors = $sectors } } | ConvertTo-Json -Depth 4))
+    if (-not (Stop-SoundHUD)) { throw 'a SoundHUD is still running' }
+    $null = New-Item -ItemType Directory -Force $SoundHUDData
+    Remove-Item "$SoundHUDData\soundhud.log" -ErrorAction SilentlyContinue
+    [IO.File]::WriteAllText("$SoundHUDData\settings.json", (@{ language = 'en'; wheel = @{ sectors = $sectors } } | ConvertTo-Json -Depth 4))
     $one = @{ colour = 'white'; program = "$Tones\music.exe".ToLower(); programName = 'music' }
     $own = @{ media = @{}; output = @{}; spectrum = $one + @{ bars = 32 }; scope = $one; meter = $one }
     $id = 0; $all = @(); $places = @()
@@ -58,12 +58,12 @@ try {
     }
     $state = @{ overlay = @{ open = @() }; widgets = @{ hidden = $false; all = $all
         arrangements = @(@{ monitors = @(@{ x = 0; y = 0; width = 1920; height = 1080; dpi = 96 }); places = $places }) } }
-    [IO.File]::WriteAllText("$MixbarData\state.json", ($state | ConvertTo-Json -Depth 8))
+    [IO.File]::WriteAllText("$SoundHUDData\state.json", ($state | ConvertTo-Json -Depth 8))
 
     $form = "Add-Type -AssemblyName System.Windows.Forms, System.Drawing; `$f = New-Object Windows.Forms.Form; `$f.FormBorderStyle = 'None'; `$f.StartPosition = 'Manual'; `$f.ShowInTaskbar = `$false; `$f.BackColor = 'Black'; `$f.Location = '60,40'; `$f.Size = '380,600'; `$null = `$f.ShowDialog()"
     $black = Start-Process powershell.exe "-NoProfile -WindowStyle Hidden -Command `"$form`"" -PassThru -WindowStyle Hidden
     Start-Sleep -Milliseconds 2500
-    Start-Mixbar
+    Start-SoundHUD
     Start-Sleep -Milliseconds 1500
 
     # ---- what is playing
@@ -151,13 +151,13 @@ try {
     Check 'in silence they fade away' (Wait-For { -not (@('spectrum', 'scope', 'meter') | Where-Object { Test-Shown $_ }) } 12000)
     Check 'and the output device stays' (Test-Shown 'output')
     Check 'nothing in the log is a failure' ((Get-NewLog) -notmatch 'could not|failed|0x8') ''
-    Check 'Mixbar ends' (Stop-Mixbar)
+    Check 'SoundHUD ends' (Stop-SoundHUD)
 } catch {
     Check "the script came to its end: $_ at line $($_.InvocationInfo.ScriptLineNumber)" $false ''
 } finally {
     Stop-Tones
     if ($black) { $black | Stop-Process -Force -ErrorAction SilentlyContinue }
     if ($null -ne $volume) { [Sound]::SetDefault($first); [Sound]::SetVolume($first, $volume); [Sound]::SetMuted($first, $muted) }
-    [IO.File]::WriteAllText("$Out\log.txt", (Read-Shared "$MixbarData\mixbar.log"))
+    [IO.File]::WriteAllText("$Out\log.txt", (Read-Shared "$SoundHUDData\soundhud.log"))
     Say "$script:wrong wrong"
 }

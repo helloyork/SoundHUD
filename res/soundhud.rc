@@ -1,0 +1,40 @@
+#pragma code_page(65001)
+
+#include <winver.h>
+#include "soundhud/version.h"
+
+// SoundHUD's mark, drawn by tools/icon. Icon 1 is the program icon, in colour: Explorer, Start and Settings > Apps take
+// the first icon in the file, which is the one with the lowest number, so it keeps number 1.
+1 ICON "soundhud.ico"
+// The mark in one colour for the notification area: white for a dark taskbar, black for a light one.
+2 ICON "tray-white.ico"
+3 ICON "tray-black.ico"
+
+VS_VERSION_INFO VERSIONINFO
+ FILEVERSION    SOUNDHUD_VERSION_MAJOR, SOUNDHUD_VERSION_MINOR, SOUNDHUD_VERSION_PATCH, SOUNDHUD_BUILD
+ PRODUCTVERSION SOUNDHUD_VERSION_MAJOR, SOUNDHUD_VERSION_MINOR, SOUNDHUD_VERSION_PATCH, 0
+ FILEFLAGSMASK  VS_FFI_FILEFLAGSMASK
+ FILEFLAGS      0
+ FILEOS         VOS_NT_WINDOWS32
+ FILETYPE       VFT_APP
+ FILESUBTYPE    VFT2_UNKNOWN
+BEGIN
+    BLOCK "StringFileInfo"
+    BEGIN
+        BLOCK "040904B0"
+        BEGIN
+            VALUE "CompanyName",      SOUNDHUD_COMPANY
+            VALUE "FileDescription",  "SoundHUD sound wheel"
+            VALUE "FileVersion",      SOUNDHUD_FILE_VERSION
+            VALUE "InternalName",     "soundhud.exe"
+            VALUE "LegalCopyright",   SOUNDHUD_COPYRIGHT
+            VALUE "OriginalFilename", "soundhud.exe"
+            VALUE "ProductName",      SOUNDHUD_DISPLAY_NAME
+            VALUE "ProductVersion",   SOUNDHUD_VERSION
+        END
+    END
+    BLOCK "VarFileInfo"
+    BEGIN
+        VALUE "Translation", 0x409, 1200
+    END
+END

@@ -12,8 +12,8 @@
 #include "widgets/setting_lines.h"
 #include "widgets/spectrum_widget.h"
 
-using namespace mixbar;
-using namespace mixbar::widgets;
+using namespace soundhud;
+using namespace soundhud::widgets;
 using audio::CaptureSource;
 
 namespace {

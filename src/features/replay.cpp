@@ -16,7 +16,7 @@
 #include "core/ui_thread.h"
 #include "features/panels/time_words.h"
 
-namespace mixbar {
+namespace soundhud {
 
 using audio::Frame;
 using audio::kRate;
@@ -32,7 +32,7 @@ constexpr int64_t kTooLittle = kRate / 10;  // frames not worth a file
 
 constexpr DWORD kExitWaitMs = 5000;
 
-std::optional<audio::CaptureSource> g_startWith;  // see StartReplayWithMixbar
+std::optional<audio::CaptureSource> g_startWith;  // see StartReplayWithSoundHUD
 
 }  // namespace
 
@@ -67,7 +67,7 @@ double ReplaySeconds(const Store& settings) {
 
 std::wstring ReplayFolder(const std::wstring& chosen, const std::wstring& music) {
     wchar_t path[1024];
-    const DWORD n = ExpandEnvironmentStringsW(chosen.empty() ? L"Mixbar" : chosen.c_str(), path, ARRAYSIZE(path));
+    const DWORD n = ExpandEnvironmentStringsW(chosen.empty() ? L"SoundHUD" : chosen.c_str(), path, ARRAYSIZE(path));
     if (!n || n > ARRAYSIZE(path)) return {};
     const bool absolute = (path[0] && path[1] == L':' && path[2] == L'\\') || (path[0] == L'\\' && path[1] == L'\\');
     if (absolute) return path;
@@ -363,7 +363,7 @@ private:
 
 }  // namespace
 
-void StartReplayWithMixbar(const audio::CaptureSource& source) {
+void StartReplayWithSoundHUD(const audio::CaptureSource& source) {
     g_startWith = source;
 }
 
@@ -372,4 +372,4 @@ void RegisterReplay(Services& services, Actions& actions, std::shared_ptr<Replay
     actions.Add(L"replay.save", std::make_unique<SaveSector>(services, std::move(replay)));
 }
 
-}  // namespace mixbar
+}  // namespace soundhud

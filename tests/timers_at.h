@@ -17,7 +17,7 @@
 class TimersAt {
 public:
     // `state` is that of the services. Nothing is taken from a device that cannot be written down, so it gets a file.
-    TimersAt(mixbar::Services& services, mixbar::Store& state) {
+    TimersAt(soundhud::Services& services, soundhud::Store& state) {
         wchar_t folder[MAX_PATH] = L"", file[MAX_PATH] = L"";
         GetTempPathW(MAX_PATH, folder);
         GetTempFileNameW(folder, L"mxp", 0, file);
@@ -25,7 +25,7 @@ public:
         DeleteFileW(file);
         state.Load(file_);
         system->Plug(L"speakers", 0.5f);
-        timers = mixbar::RegisterTimers(services, actions, {system, std::make_shared<FakePlayers>(), sessions});
+        timers = soundhud::RegisterTimers(services, actions, {system, std::make_shared<FakePlayers>(), sessions});
     }
     ~TimersAt() {
         actions = {};
@@ -34,7 +34,7 @@ public:
     TimersAt(const TimersAt&) = delete;
     TimersAt& operator=(const TimersAt&) = delete;
 
-    void Start(mixbar::TimerKind kind, int minutes) {
+    void Start(soundhud::TimerKind kind, int minutes) {
         timers->Start(kind, minutes, nullptr);
         Pass(0);
     }
@@ -49,8 +49,8 @@ public:
 
     std::shared_ptr<FakeTimersSystem> system = std::make_shared<FakeTimersSystem>();
     std::shared_ptr<FakeSessions> sessions = std::make_shared<FakeSessions>();
-    mixbar::Actions actions;
-    std::shared_ptr<mixbar::Timers> timers;
+    soundhud::Actions actions;
+    std::shared_ptr<soundhud::Timers> timers;
 
 private:
     std::wstring file_;

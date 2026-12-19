@@ -10,7 +10,7 @@
 #include "core/language.h"
 #include "core/tr.h"
 
-using namespace mixbar;
+using namespace soundhud;
 
 namespace {
 
@@ -48,7 +48,7 @@ bool ChineseInTheHouseStyle(const std::wstring& text) {
 
 // Words that keep their capital letter in the middle of a sentence: names, keys, and what Windows writes so.
 bool Proper(const std::wstring& word) {
-    static const std::set<std::wstring> names{L"Windows", L"Mixbar", L"Solo", L"GPU", L"English", L"Win", L"Shift", L"Ctrl", L"Alt",
+    static const std::set<std::wstring> names{L"Windows", L"SoundHUD", L"Solo", L"GPU", L"English", L"Win", L"Shift", L"Ctrl", L"Alt",
                                               L"Jan", L"Feb", L"Mar", L"Apr", L"May", L"Jun", L"Jul", L"Aug", L"Sep", L"Oct",
                                               L"Nov", L"Dec", L"Log", L"Start",
                                               L"A"};  // of A/B
@@ -190,7 +190,7 @@ TEST(StringsInEnglishFollowTheHouseStyle) {
     CHECK(!EnglishProblem(Str::Settings, L"Replay Saved").empty());
     CHECK(!EnglishProblem(Str::Settings, L"Failed to save").empty());
     CHECK(!EnglishProblem(Str::Settings, L"Closed the program").empty());
-    CHECK(EnglishProblem(Str::Settings, L"Start Mixbar with Windows").empty());
+    CHECK(EnglishProblem(Str::Settings, L"Start SoundHUD with Windows").empty());
 }
 
 // The words of the interface rules where they give one.

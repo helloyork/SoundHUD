@@ -16,7 +16,7 @@
 // that goes to its dock and back finds both as they were left. In an arrangement that is new, a widget is where it
 // was in the one changed last, carried over; that is only written down when the user moves something there.
 //
-// Whatever in the file makes no sense is passed over, and widgets of a type this Mixbar does not have are kept as
+// Whatever in the file makes no sense is passed over, and widgets of a type this SoundHUD does not have are kept as
 // they are. UI thread only.
 #pragma once
 
@@ -27,7 +27,7 @@
 #include "core/store.h"
 #include "widgets/places.h"
 
-namespace mixbar::widgets {
+namespace soundhud::widgets {
 
 // What every widget has, whatever its type.
 struct WidgetLook {
@@ -91,4 +91,4 @@ private:
     std::vector<Arrangement> arrangements_;  // the one changed last comes first
 };
 
-}  // namespace mixbar::widgets
+}  // namespace soundhud::widgets

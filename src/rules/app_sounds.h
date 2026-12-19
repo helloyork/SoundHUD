@@ -15,7 +15,7 @@
 #include <string>
 #include <vector>
 
-namespace mixbar::rules {
+namespace soundhud::rules {
 
 struct AppSound {
     std::vector<std::wstring> ids;  // under which Windows knows it; some apps have several
@@ -48,4 +48,4 @@ std::vector<AppSound> ReadAppSounds();
 // Switches all that belong to one app. False if one of them could not be.
 bool SwitchAppSound(const std::vector<std::wstring>& ids, bool on);
 
-}  // namespace mixbar::rules
+}  // namespace soundhud::rules

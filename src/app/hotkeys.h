@@ -10,7 +10,7 @@
 #include "ui/notice.h"
 #include "wheel/chord.h"
 
-namespace mixbar {
+namespace soundhud {
 
 // What holds a combination of keys.
 enum class Hotkey { Wheel, Overlay, Mute, Ab };
@@ -31,4 +31,4 @@ struct Hotkeys {
 // read before it (in this order), is not used. Each of these is logged and has a notice.
 Hotkeys ReadHotkeys(const Store& settings, const wheel::Chord& wheel);
 
-}  // namespace mixbar
+}  // namespace soundhud

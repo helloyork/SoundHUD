@@ -10,7 +10,7 @@
 #include "ui/theme.h"
 #include "widgets/setting_lines.h"
 
-namespace mixbar::widgets {
+namespace soundhud::widgets {
 
 // ---------------------------------------------------------------- one that runs
 
@@ -195,4 +195,4 @@ void SoundType::AddControls(const CardParts& to, const json::Value& settings, Ch
     now->Follow([&fade](const json::Value& all) { fade.SetEnabled(!LoadSound(all).microphone); });
 }
 
-}  // namespace mixbar::widgets
+}  // namespace soundhud::widgets

@@ -12,8 +12,8 @@
 #include "fake_mics.h"
 #include "posted.h"
 
-using namespace mixbar;
-using namespace mixbar::audio;
+using namespace soundhud;
+using namespace soundhud::audio;
 using Stage = MicHold::Stage;
 using Ids = std::vector<std::wstring>;
 
@@ -76,15 +76,15 @@ TEST(MicrophoneIsMutedOnlyWhenEveryOneIs) {
 
 TEST(MicMutePlans) {
     const std::vector<Mic> open = {Is(L"a", false, true), Is(L"b", false), Is(L"c", true), Is(L"d", true, true)};
-    // All that are open are muted, and only they are Mixbar's to open.
+    // All that are open are muted, and only they are SoundHUD's to open.
     MicPlan plan = PlanMute(open, {});
     CHECK((plan.mute == Ids{L"a", L"b"} && plan.open.empty() && plan.hold == MicHold{Stage::Muted, {L"a", L"b"}}));
     const std::vector<Mic> muted = {Is(L"a", true, true), Is(L"b", true), Is(L"c", true), Is(L"d", true, true)};
     CHECK((PlanMute(muted, plan.hold).mute.empty() && PlanMute(muted, plan.hold).hold == plan.hold));
-    // Opening: the default ones, for calls as well, whoever muted them, and what Mixbar muted. Never c.
+    // Opening: the default ones, for calls as well, whoever muted them, and what SoundHUD muted. Never c.
     CHECK((PlanOpen(muted, plan.hold, true).open == Ids{L"a", L"b", L"d"}));
     CHECK((PlanOpen(muted, {}, true).open == Ids{L"a", L"d"}));
-    // Giving back: only what Mixbar muted.
+    // Giving back: only what SoundHUD muted.
     CHECK((PlanOpen(muted, plan.hold, false).open == Ids{L"a", L"b"}));
     CHECK((PlanOpen(muted, {}, false).open.empty()));
     // What has been opened is struck off; what was not there stays.
@@ -97,7 +97,7 @@ TEST(MicMutePlansForWhatOthersDo) {
     // A new one is muted too.
     MicPlan plan = PlanChange(before, {Is(L"a", true, true), Is(L"c", true), Is(L"n", false)}, held);
     CHECK((plan.mute == Ids{L"n"} && plan.hold == MicHold{Stage::Muted, {L"a", L"n"}}));
-    // Unless it comes muted: then it is not Mixbar's.
+    // Unless it comes muted: then it is not SoundHUD's.
     plan = PlanChange(before, {Is(L"a", true, true), Is(L"c", true), Is(L"n", true)}, held);
     CHECK(plan.mute.empty() && plan.hold == held);
     // Away: still to be undone.
@@ -196,7 +196,7 @@ TEST(MicMuteCatchesWhatIsPluggedIn) {
     b.mics->Add(L"usb");
     CHECK(b.Until([&] { return b.mics->Muted(L"usb"); }));
     CHECK(b.Until([&] { return (b.kept == MicHold{Stage::Muted, {L"headset", L"usb"}}); }));
-    // It goes, and Mixbar opens the microphone meanwhile. When it comes back it is opened, and then nobody listens any more.
+    // It goes, and SoundHUD opens the microphone meanwhile. When it comes back it is opened, and then nobody listens any more.
     b.mics->Plug(L"usb", false);
     CHECK(b.Until([&] { return b.mute->Mics().size() == 1; }));
     CHECK(b.Set(false) == MicOutcome::Done);
@@ -220,7 +220,7 @@ TEST(MicMuteGoesAndComesBackDuringTheMute) {
     CHECK(b.Set(true) == MicOutcome::Done);
     b.mics->Plug(L"webcam", false);
     CHECK(b.Until([&] { return b.mute->Mics().size() == 1; }));
-    // A driver that forgets: it is muted again, and is still Mixbar's to open.
+    // A driver that forgets: it is muted again, and is still SoundHUD's to open.
     b.mics->all[L"webcam"].volume->muted = false;
     b.mics->Plug(L"webcam", true);
     CHECK(b.Until([&] { return b.mics->Muted(L"webcam"); }));
@@ -382,7 +382,7 @@ TEST(MicMuteKeepsWhatTheKeyOpensBeforeItIsOpen) {
     CHECK(b.Until([&] { return b.kept.Nothing(); }) && !b.mics->Muted(L"calls") && !b.mics->Muted(L"headset"));
 }
 
-TEST(MicMuteAfterMixbarWasKilledWhileTheKeyWasHeld) {
+TEST(MicMuteAfterSoundHUDWasKilledWhileTheKeyWasHeld) {
     enum class Next { MutesAgain, MutesAgainAndCannotWrite, GivesBack, GivesBackAndCannotWrite, GivesBackLater };
     for (const Next next : {Next::MutesAgain, Next::MutesAgainAndCannotWrite, Next::GivesBack, Next::GivesBackAndCannotWrite, Next::GivesBackLater}) {
         Bench b;
@@ -429,7 +429,7 @@ TEST(MicMuteGoesOnAfterARestart) {
     b.mics->Add(L"webcam");
     b.Start();
     CHECK(b.Set(true) == MicOutcome::Done);
-    // Mixbar ends, or crashes: they stay muted. The next one goes on with the mute.
+    // SoundHUD ends, or crashes: they stay muted. The next one goes on with the mute.
     b.mute.reset();
     CHECK(HandleUntil([&] { return b.Quiet(); }));
     CHECK(b.mics->Muted(L"headset") && b.mics->Muted(L"webcam"));
@@ -460,7 +460,7 @@ constexpr wchar_t kX[] = L"WH-1000XM5", kDesk[] = L"Realtek(R) Audio";
 
 MicHold Found(const Names& there, const MicHold& hold) { return Recognise(there, hold); }
 
-// Mixbar ends, or is killed: what is kept is the same. `meanwhile` happens, and the next one has had its first look, perhaps
+// SoundHUD ends, or is killed: what is kept is the same. `meanwhile` happens, and the next one has had its first look, perhaps
 // with the order to give everything back.
 template <typename F>
 void StartAgain(Bench& b, F meanwhile, bool giveBack = false) {
@@ -494,7 +494,7 @@ TEST(MicMuteRecognises) {
     // Two that are called the same are there, and one of them is a stranger.
     const MicHold one{.stage = Stage::Muted, .muted = {L"1"}, .known = {{L"1", kX}}};
     CHECK(Found({{L"1'", kX}, {L"2'", kX}}, one) == one);
-    // Two of a kind that Mixbar has muted both, so it does not matter which is which, nor whether both are there.
+    // Two of a kind that SoundHUD has muted both, so it does not matter which is which, nor whether both are there.
     const MicHold twins{.stage = Stage::Muted, .muted = {L"1", L"2"}, .known = {{L"1", kX}, {L"2", kX}}};
     CHECK(Found({{L"1'", kX}, {L"2'", kX}}, twins).muted.size() == 4 && Found({{L"1'", kX}}, twins).muted.size() == 3);
 
@@ -510,13 +510,13 @@ TEST(MicMuteRecognises) {
         CHECK(then.muted == Ids{L"1"} && (then.*list == Ids{L"2", L"1'", L"2'"}));
     }
 
-    // With the mute over, Mixbar did not look out for devices that come: this may be one that was muted since.
+    // With the mute over, SoundHUD did not look out for devices that come: this may be one that was muted since.
     MicHold over = one;
     over.stage = Stage::Broken;
     CHECK(Found({{L"1'", kX}}, over) == over);
     over.stage = Stage::Open;
     CHECK(Found({{L"1'", kX}}, over).muted.size() == 2);  // it did wait for this one
-    // Kept by a Mixbar that knew no names.
+    // Kept by a SoundHUD that knew no names.
     const MicHold old{.stage = Stage::Muted, .muted = {L"1"}};
     CHECK(Found({{L"1'", kX}}, old) == old && Found({{L"1'", L""}}, one) == one);
 }
@@ -560,14 +560,14 @@ TEST(MicMuteOpensWhatHasAnotherIdAfterARestart) {
     }
 }
 
-// The one thing that must not happen: that Mixbar opens a microphone which somebody else has muted.
+// The one thing that must not happen: that SoundHUD opens a microphone which somebody else has muted.
 TEST(MicMuteNeverTakesOneForItsOwnThatSomebodyElseHasMuted) {
-    enum class Case { TheOtherIsThereAlone, AndHasAnotherIdToo, CameWhileMixbarRan, CannotBeKept };
-    for (const Case which : {Case::TheOtherIsThereAlone, Case::AndHasAnotherIdToo, Case::CameWhileMixbarRan, Case::CannotBeKept}) {
+    enum class Case { TheOtherIsThereAlone, AndHasAnotherIdToo, CameWhileSoundHUDRan, CannotBeKept };
+    for (const Case which : {Case::TheOtherIsThereAlone, Case::AndHasAnotherIdToo, Case::CameWhileSoundHUDRan, Case::CannotBeKept}) {
         Bench b;
         b.mics->Add(L"desk", true, false, kDesk);
         b.mics->Add(L"headset", false, false, kX);
-        const bool later = which == Case::CameWhileMixbarRan;
+        const bool later = which == Case::CameWhileSoundHUDRan;
         if (!later && which != Case::CannotBeKept) b.mics->Add(L"other", false, true, kX);
         b.Start();
         CHECK(b.Set(true) == MicOutcome::Done);

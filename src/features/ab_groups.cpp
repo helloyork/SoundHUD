@@ -2,7 +2,7 @@
 
 #include "rules/program_id.h"
 
-namespace mixbar {
+namespace soundhud {
 
 namespace {
 
@@ -67,4 +67,4 @@ AbApp AppOf(const audio::Program& p) { return {p.name, p.system ? L"" : p.path, 
 
 bool CanBeInAGroup(const AbApp& app) { return !KeyOf(app).empty(); }
 
-}  // namespace mixbar
+}  // namespace soundhud

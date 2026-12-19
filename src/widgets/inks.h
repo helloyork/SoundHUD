@@ -9,7 +9,7 @@
 #include "core/tr.h"
 #include "ui/theme.h"
 
-namespace mixbar::widgets {
+namespace soundhud::widgets {
 
 // One colour, or two that go over into each other.
 struct Shade {
@@ -40,4 +40,4 @@ Inks LoadInks(const json::Value& settings);
 // Writes them into `settings`. What else is in there stays.
 void SaveInks(const Inks& inks, json::Value* settings);
 
-}  // namespace mixbar::widgets
+}  // namespace soundhud::widgets

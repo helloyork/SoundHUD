@@ -5,7 +5,7 @@
 // running it says so and leads to the panel.
 //
 // settings.json: replay.seconds is how much is kept (5 to 300, 30 without it), replay.folder where the files
-// go (Mixbar in the user's music folder without it; a relative path is taken from the music folder).
+// go (SoundHUD in the user's music folder without it; a relative path is taken from the music folder).
 #pragma once
 
 #include <chrono>
@@ -19,7 +19,7 @@
 #include "audio/sessions.h"
 #include "features/feature.h"
 
-namespace mixbar {
+namespace soundhud {
 
 inline constexpr wchar_t kReplayGlyph = 0xEC57;  // an arrow that goes round, with a play sign in it
 
@@ -44,7 +44,7 @@ struct SavedReplay {
 class Replay {
 public:
     explicit Replay(Store& settings);
-    virtual ~Replay();  // waits for files that are being written, so that none is cut short when Mixbar exits
+    virtual ~Replay();  // waits for files that are being written, so that none is cut short when SoundHUD exits
     Replay(const Replay&) = delete;
     Replay& operator=(const Replay&) = delete;
 
@@ -123,7 +123,7 @@ private:
 void RegisterReplay(Services& services, Actions& actions, std::shared_ptr<Replay> replay);
 
 // For checks: RegisterReplay starts the buffer on this source, with no panel open. Call before it.
-void StartReplayWithMixbar(const audio::CaptureSource& source);
+void StartReplayWithSoundHUD(const audio::CaptureSource& source);
 
 // ---- The parts that need no sound card, for the tests.
 
@@ -144,4 +144,4 @@ std::wstring ReplayLength(double seconds);
 wheel::Item ReplaySector(const Replay::State& state);
 ui::Notice ReplayNotice(const SavedReplay& saved);
 
-}  // namespace mixbar
+}  // namespace soundhud

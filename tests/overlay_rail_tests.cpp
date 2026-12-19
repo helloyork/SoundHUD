@@ -8,15 +8,15 @@
 #include "overlay/rail_plan.h"
 #include "ui/geometry.h"
 
-using namespace mixbar;
-using namespace mixbar::overlay;
+using namespace soundhud;
+using namespace soundhud::overlay;
 
 namespace {
 
 RailPlan On(const Screen& screen, int chosen) { return PlanRail(chosen, 2, screen.InDips().h - 2 * kMargin, screen.Scale()); }
 bool Close(float a, float b, float by = 0.02f) { return std::fabs(a - b) <= by; }
 
-// The panels that this Mixbar has.
+// The panels that this SoundHUD has.
 bool IsKnown(const std::wstring& id) { return id.size() == 1; }
 
 }  // namespace

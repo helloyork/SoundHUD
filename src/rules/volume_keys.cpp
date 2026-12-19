@@ -4,7 +4,7 @@
 
 #include <algorithm>
 
-namespace mixbar::rules {
+namespace soundhud::rules {
 
 KeyChange ChangeFor(const KeyPress& press, int percent, bool muted, int limit) {
     KeyChange change;
@@ -19,4 +19,4 @@ KeyChange ChangeFor(const KeyPress& press, int percent, bool muted, int limit) {
     return change;
 }
 
-}  // namespace mixbar::rules
+}  // namespace soundhud::rules

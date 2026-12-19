@@ -2,7 +2,7 @@
 
 #include <windows.h>
 
-namespace mixbar {
+namespace soundhud {
 
 std::optional<std::wstring> FromUtf8(std::string_view s) {
     if (s.empty()) return std::wstring();
@@ -21,4 +21,4 @@ std::string ToUtf8(std::wstring_view w) {
     return s;
 }
 
-}  // namespace mixbar
+}  // namespace soundhud

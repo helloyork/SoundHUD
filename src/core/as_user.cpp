@@ -4,7 +4,7 @@
 #include <utility>
 #include <vector>
 
-namespace mixbar::as_user {
+namespace soundhud::as_user {
 
 namespace {
 
@@ -144,7 +144,7 @@ Rights FindRights() {
         if (!rights.enough) rights.token = MakeToken(process.h);
     }
     // To the debugger only: the log is one of the files that cannot be touched now.
-    if (!rights.enough && !rights.token) OutputDebugStringW(L"Mixbar: there is no token for the user's files; they are left alone\r\n");
+    if (!rights.enough && !rights.token) OutputDebugStringW(L"SoundHUD: there is no token for the user's files; they are left alone\r\n");
     return rights;
 }
 
@@ -271,4 +271,4 @@ Pretend::~Pretend() {
     delete g_pretended.exchange(nullptr);
 }
 
-}  // namespace mixbar::as_user
+}  // namespace soundhud::as_user

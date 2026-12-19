@@ -10,7 +10,7 @@
 #include "ui/layout.h"
 #include "ui/ring.h"
 
-namespace mixbar {
+namespace soundhud {
 
 namespace {
 
@@ -192,4 +192,4 @@ std::unique_ptr<Panel> MakeTimersPanel(Services& services, std::shared_ptr<Timer
     return std::make_unique<TimersPanel>(services, std::move(timers));
 }
 
-}  // namespace mixbar
+}  // namespace soundhud

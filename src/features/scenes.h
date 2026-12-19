@@ -15,11 +15,11 @@
 //   6. The devices that become louder do.
 //   7. The microphone is opened, if it is to be.
 //
-// If Mixbar is killed on the way, what has been done is on record and what has not been done is not done any more. The scene
+// If SoundHUD is killed on the way, what has been done is on record and what has not been done is not done any more. The scene
 // counts as on and can be taken off. Only if the device that plays was at no volume, between 3 and 6, the next start does 5
 // and 6: nobody would know why nothing is heard. It never opens a microphone.
 //
-// A scene stays on when Mixbar exits: it is meant for hours, and the next Mixbar can take it off. Solo, a timed mute, the
+// A scene stays on when SoundHUD exits: it is meant for hours, and the next SoundHUD can take it off. Solo, a timed mute, the
 // sleep timer and push to talk lie on top of a scene: they come and go while it is on, and a scene comes and goes
 // under them.
 //
@@ -45,7 +45,7 @@
 #include "features/timers.h"
 #include "features/timers_system.h"
 
-namespace mixbar {
+namespace soundhud {
 
 // UI thread only.
 class Scenes {
@@ -59,7 +59,7 @@ public:
         std::shared_ptr<SoloStatus> solo;
         std::shared_ptr<Timers> timers;
         // The most that an output device may be set to, 0 to 1; and what a program is set to as it starts. Both are rules of
-        // Mixbar's, and may be missing.
+        // SoundHUD's, and may be missing.
         std::function<float(const std::wstring& device)> limit;
         std::function<std::optional<float>(const audio::Session&)> startsAt;
         std::function<bool(const std::wstring& path)> exists;  // see as_user::MayExist
@@ -107,7 +107,7 @@ public:
     // Calls `changed` when there are others, one has changed, or another is on, for as long as the result is kept.
     [[nodiscard]] std::shared_ptr<void> Watch(std::function<void()> changed);
 
-    // Mixbar exits. The scene stays on; a change that is going on ends where nothing is at no volume. The services may go
+    // SoundHUD exits. The scene stays on; a change that is going on ends where nothing is at no volume. The services may go
     // afterwards.
     void Close();
 
@@ -179,7 +179,7 @@ private:
     std::wstring last_;
     SceneDevices devices_;
     SceneApps apps_;
-    // Mixbar was killed while this scene came on. Who knows how loud the device is that the apps would have played on: they
+    // SoundHUD was killed while this scene came on. Who knows how loud the device is that the apps would have played on: they
     // are left alone until the scene goes.
     bool unfinished_ = false;
 
@@ -211,4 +211,4 @@ std::wstring WordsFor(const SoundScene& scene);
 // The sector `scene`, one `scene.<id>` for each there is at the time, and the scenes they work with.
 std::shared_ptr<Scenes> RegisterScenes(Services& services, Actions& actions, Scenes::Parts parts);
 
-}  // namespace mixbar
+}  // namespace soundhud

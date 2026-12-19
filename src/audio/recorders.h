@@ -1,7 +1,7 @@
 // Who is recording: the programs that have a stream open on a recording device at this moment, whether or not
 // anybody says something. They are found, named and grouped as in sessions.h: a helper counts as the program it works for.
 //
-// Never Mixbar itself. Not in the list either: programs that record what is played (they listen to an output), and what a
+// Never SoundHUD itself. Not in the list either: programs that record what is played (they listen to an output), and what a
 // driver or a virtual device does below Windows.
 #pragma once
 
@@ -14,7 +14,7 @@
 
 #include "audio/sessions.h"
 
-namespace mixbar::audio {
+namespace soundhud::audio {
 
 struct Recorder {
     std::wstring key;   // Program::key
@@ -43,4 +43,4 @@ private:
     std::shared_ptr<Sessions> sessions_;
 };
 
-}  // namespace mixbar::audio
+}  // namespace soundhud::audio

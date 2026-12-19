@@ -4,7 +4,7 @@
 
 #include "core/log.h"
 
-namespace mixbar::setup {
+namespace soundhud::setup {
 
 namespace {
 
@@ -21,7 +21,7 @@ bool LooksLikeSid(const std::wstring& s) {
 const wchar_t* StepName(Outcome::Step step) {
     switch (step) {
     case Outcome::Step::None: return L"nothing";
-    case Outcome::Step::EndMixbar: return L"ending the running Mixbar";
+    case Outcome::Step::EndSoundHUD: return L"ending the running SoundHUD";
     case Outcome::Step::Folder: return L"the install folder";
     case Outcome::Step::Files: return L"the files";
     case Outcome::Step::Task: return L"the task";
@@ -111,22 +111,22 @@ Outcome Install(Machine& m, logon_task::Scheduler& tasks, const Places& p, const
         return failed;
     };
 
-    if (!m.EndMixbar(p.Exe(), &o.wasRunning)) return Failed(o, Outcome::Step::EndMixbar, E_FAIL);
+    if (!m.EndSoundHUD(p.Exe(), &o.wasRunning)) return Failed(o, Outcome::Step::EndSoundHUD, E_FAIL);
     if (HRESULT hr = m.MakeFolder(p.folder); FAILED(hr)) return undo(Failed(o, Outcome::Step::Folder, hr));
-    for (const auto& [path, what] : {std::pair{p.Exe(), Payload::Mixbar}, std::pair{p.Setup(), Payload::Setup}})
+    for (const auto& [path, what] : {std::pair{p.Exe(), Payload::SoundHUD}, std::pair{p.Setup(), Payload::Setup}})
         if (HRESULT hr = m.PutFile(path, what); FAILED(hr)) return undo(Failed(o, Outcome::Step::Files, hr));
     if (HRESULT hr = tasks.Register({r.user, p.Exe(), p.folder, r.atLogon}); FAILED(hr))
         return undo(Failed(o, Outcome::Step::Task, hr));
     if (HRESULT hr = m.MakeShortcut(p.shortcut, p.Exe()); FAILED(hr)) return undo(Failed(o, Outcome::Step::Shortcut, hr));
     AppsEntry entry;
-    entry.name = L"Mixbar";
+    entry.name = L"SoundHUD";
     entry.version = version;
     entry.icon = p.Exe() + L",0";
     entry.uninstall = L"\"" + p.Setup() + L"\" --uninstall";
     entry.folder = p.folder;
     entry.sizeKb = static_cast<uint32_t>((m.SizeOf(p.Exe()) + m.SizeOf(p.Setup()) + 1023) / 1024);
     if (HRESULT hr = m.WriteEntry(entry); FAILED(hr)) return undo(Failed(o, Outcome::Step::Entry, hr));
-    Log(L"setup: installed%ls", o.wasRunning ? L"; Mixbar was running and is to be started again" : L"");
+    Log(L"setup: installed%ls", o.wasRunning ? L"; SoundHUD was running and is to be started again" : L"");
     return o;
 }
 
@@ -134,7 +134,7 @@ Outcome Uninstall(Machine& m, logon_task::Scheduler& tasks, const Places& p) {
     Outcome o, first;
     Log(L"setup: uninstalling");
     if (p.folder.empty()) return Failed(o, Outcome::Step::Remove, kNoPlace);
-    if (!m.EndMixbar(p.Exe(), &o.wasRunning)) return Failed(o, Outcome::Step::EndMixbar, E_FAIL);
+    if (!m.EndSoundHUD(p.Exe(), &o.wasRunning)) return Failed(o, Outcome::Step::EndSoundHUD, E_FAIL);
     o.wasRunning = false;  // never started again
     const auto attempt = [&](Outcome::Step step, HRESULT hr) {
         if (FAILED(hr) && first.Ok()) first = Failed(o, step, hr);
@@ -149,7 +149,7 @@ Outcome Uninstall(Machine& m, logon_task::Scheduler& tasks, const Places& p) {
 
 HRESULT RemoveUserData(Machine& m, const std::wstring& localAppData) {
     if (localAppData.empty()) return E_INVALIDARG;
-    return m.RemoveFolder(localAppData + L"\\Mixbar");
+    return m.RemoveFolder(localAppData + L"\\SoundHUD");
 }
 
 Present Look(Machine& m, logon_task::Scheduler& tasks, const std::wstring& user) {
@@ -159,4 +159,4 @@ Present Look(Machine& m, logon_task::Scheduler& tasks, const std::wstring& user)
     return present;
 }
 
-}  // namespace mixbar::setup
+}  // namespace soundhud::setup

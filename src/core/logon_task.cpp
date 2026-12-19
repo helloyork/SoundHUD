@@ -8,7 +8,7 @@
 
 #include "core/log.h"
 
-namespace mixbar::logon_task {
+namespace soundhud::logon_task {
 
 using Microsoft::WRL::ComPtr;
 
@@ -182,8 +182,8 @@ std::wstring Xml(const Definition& d) {
     return L"<?xml version=\"1.0\" encoding=\"UTF-16\"?>\r\n"
            L"<Task version=\"1.3\" xmlns=\"http://schemas.microsoft.com/windows/2004/02/mit/task\">\r\n"
            L"  <RegistrationInfo>\r\n"
-           L"    <Description>Mixbar</Description>\r\n"
-           L"    <URI>\\Mixbar</URI>\r\n"
+           L"    <Description>SoundHUD</Description>\r\n"
+           L"    <URI>\\SoundHUD</URI>\r\n"
            L"  </RegistrationInfo>\r\n"
            L"  <Principals>\r\n"
            L"    <Principal id=\"Author\">\r\n"
@@ -257,10 +257,10 @@ Start Decide(const Situation& s, std::wstring* why) {
     if (s.arguments) return answer(L"it was started with arguments, for a check", Start::Here);
     if (s.token == Token::Elevated) return answer(L"it is elevated already", Start::Here);
     if (s.token == Token::Plain) return answer(L"this user has no higher rights for the task to give", Start::Here);
-    if (s.othersRunning) return answer(L"another Mixbar is running", Start::Here);
+    if (s.othersRunning) return answer(L"another SoundHUD is running", Start::Here);
     if (!s.task) return answer(L"there is no task", Start::Here);
     if (!SameSid(s.task->user, s.user)) return answer(L"the task is another user's", Start::Here);
-    if (!SamePath(s.task->command, s.self)) return answer(L"the task runs another mixbar.exe", Start::Here);
+    if (!SamePath(s.task->command, s.self)) return answer(L"the task runs another soundhud.exe", Start::Here);
     return answer(L"the task starts it with full rights", Start::ThroughTask);
 }
 
@@ -323,4 +323,4 @@ bool SamePath(const std::wstring& a, const std::wstring& b) {
     return same(longForm(a), longForm(b));
 }
 
-}  // namespace mixbar::logon_task
+}  // namespace soundhud::logon_task

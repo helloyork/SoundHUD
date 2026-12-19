@@ -3,8 +3,8 @@
 # also Windows' own "restore minimized windows": with mute.hotkey "none" Windows gets it back. For a virtual machine (see
 # desk.ps1). Mutes are read by sessions.exe; the sound is the test program's own, 60 dB below full scale.
 #
-# Then the keys that features listen to, with the Mixbar of --check-keys (src/app/key_check.h): some that are held and still
-# type, the volume keys taken from Windows and given back, "press a key", and Mixbar killed while it has the volume keys.
+# Then the keys that features listen to, with the SoundHUD of --check-keys (src/app/key_check.h): some that are held and still
+# type, the volume keys taken from Windows and given back, "press a key", and SoundHUD killed while it has the volume keys.
 #
 #   check-keys.ps1 -Bin <programs> -Out <folder> [-Secure]
 #
@@ -14,10 +14,10 @@ param([Parameter(Mandatory)][string]$Bin, [Parameter(Mandatory)][string]$Out, [s
 $VK.M = 0x4D; $VK.RCtrl = 0xA3; $VK.V = 0x56; $VK.Caps = 0x14; $VK.Up = 0xAF; $VK.Mute = 0xAD; $VK.F8 = 0x77; $VK.F9 = 0x78; $VK.G = 0x47
 Add-Type -Namespace Keys -Name Win -MemberDefinition '[DllImport("user32")] public static extern bool IsIconic(IntPtr h);'
 try {
-    $null = Stop-Mixbar
+    $null = Stop-SoundHUD
     Set-Panels @('volume', 'output') @{ volume = 100, 360, 560, 430; output = 520, 60, 344, 290 }
-    Remove-Item "$MixbarData\settings.json", "$MixbarData\mixbar.log" -ErrorAction SilentlyContinue
-    Start-Mixbar
+    Remove-Item "$SoundHUDData\settings.json", "$SoundHUDData\soundhud.log" -ErrorAction SilentlyContinue
+    Start-SoundHUD
     $editor = Start-Program 'editor' '--at 1100,300 --title Editor'
     $front = { [Desk]::GetForegroundWindow() -eq $editor.MainWindowHandle }
     foreach ($k in 0x41, 0x42) { [Desk]::Tap($k) }
@@ -66,7 +66,7 @@ try {
     foreach ($k in 0x58, 0x59, 0x5A) { [Desk]::Tap($k) }
     Check 'what is typed next arrives there: x, y and z too' ((Get-Typed 'editor') -eq 'abcxyz') (Get-Typed 'editor')
     Start-Sleep -Milliseconds 1500
-    $moved = (Read-Shared "$MixbarData\state.json" | ConvertFrom-Json).overlay.places[0].panels | Where-Object { $_.id -eq 'output' }
+    $moved = (Read-Shared "$SoundHUDData\state.json" | ConvertFrom-Json).overlay.places[0].panels | Where-Object { $_.id -eq 'output' }
     Check 'the new place is remembered' ($moved.x -gt 700 -and $moved.y -gt 300) "$($moved.x), $($moved.y)"
     $null = Show-Overlay
     Press-Overlay
@@ -121,7 +121,7 @@ try {
     Check 'and Esc puts it away' (Hide-Overlay) ''
     Check 'the session is as it was' ((Get-Session $loud.Id) -eq '1.000') (Get-Session $loud.Id)
 
-    # ---- Win+M minimizes every window; Mixbar's Win+Shift+M must not bring them back
+    # ---- Win+M minimizes every window; SoundHUD's Win+Shift+M must not bring them back
     $windows = @($loud.MainWindowHandle, $editor.MainWindowHandle)
     function Get-Minimized { @($windows | Where-Object { [Keys.Win]::IsIconic($_) }).Count }
     [Desk]::Down($VK.Win); Start-Sleep -Milliseconds 25; [Desk]::Tap($VK.M); [Desk]::Up($VK.Win)
@@ -140,9 +140,9 @@ try {
     Check 'and the program''s session is as it was' ((Get-Session $loud.Id) -eq '1.000') (Get-Session $loud.Id)
 
     # ---- mute.hotkey "none": Win+Shift+M is Windows' again
-    $null = Stop-Mixbar
-    [IO.File]::WriteAllText("$MixbarData\settings.json", '{ "mute": { "hotkey": "none" } }')
-    Start-Mixbar
+    $null = Stop-SoundHUD
+    [IO.File]::WriteAllText("$SoundHUDData\settings.json", '{ "mute": { "hotkey": "none" } }')
+    Start-SoundHUD
     $started = (Get-NewLog) -split "`n" | Where-Object { $_ -match ' started ' } | Select-Object -Last 1
     Check 'started again with mute.hotkey none' ($started -match 'mute on no hotkey') $started
     Press-Mute
@@ -159,9 +159,9 @@ try {
     Check 'and closes' (-not (Test-Wheel)) ''
     Check 'with none Win+Shift+X opens the overlay' (Show-Overlay) ''
     Check 'and Esc puts it away' (Hide-Overlay) ''
-    $null = Stop-Mixbar
-    Remove-Item "$MixbarData\settings.json"
-    Start-Mixbar
+    $null = Stop-SoundHUD
+    Remove-Item "$SoundHUDData\settings.json"
+    Start-SoundHUD
     $started = (Get-NewLog) -split "`n" | Where-Object { $_ -match ' started ' } | Select-Object -Last 1
     Check 'without the entry it is Win+Shift+M again' ($started -match 'mute on Win\+Shift\+M') $started
     Stop-Process -Id $loud.Id -ErrorAction SilentlyContinue
@@ -172,8 +172,8 @@ try {
     function Get-Heard([int]$ms = 200) { Start-Sleep -Milliseconds $ms; @((Get-NewLog) -split "`n" | Where-Object { $_ -match ' keys: ' } | ForEach-Object { ($_ -split ' keys: ', 2)[1].Trim() }) -join ', ' }
     function Check-Heard([string]$what, [string]$wanted, [int]$ms = 200) { $heard = Get-Heard $ms; Check $what ($heard -eq $wanted) $heard }
     function Test-Same([float]$a, [float]$b) { [Math]::Abs($a - $b) -lt 0.004 }
-    $null = Stop-Mixbar
-    Start-Mixbar '--check-keys'
+    $null = Stop-SoundHUD
+    Start-SoundHUD '--check-keys'
     Check-Heard 'it takes the volume keys' 'take'
     Set-Front $editor.MainWindowHandle
     $typed = Get-Typed 'editor'
@@ -201,14 +201,14 @@ try {
     [Sound]::SetMuted($id, $false); [Sound]::SetVolume($id, 0.5)
     foreach ($i in 1..3) { [Desk]::Down($VK.Up); Start-Sleep -Milliseconds 30 }
     [Desk]::Up($VK.Up); [Desk]::Tap($VK.Mute)
-    Check-Heard 'the volume keys are Mixbar''s, with each repeat' 'took volumeup, took volumeup again, took volumeup again, took volumemute'
+    Check-Heard 'the volume keys are SoundHUD''s, with each repeat' 'took volumeup, took volumeup again, took volumeup again, took volumemute'
     Check 'Windows did not change the volume' ((Test-Same ([Sound]::Volume($id)) 0.5) -and -not [Sound]::Muted($id)) "$([Sound]::Volume($id)), muted $([Sound]::Muted($id))"
     Look 'keys-taken' 'no volume display of Windows anywhere'
     [Desk]::Tap($VK.F9)
     Check-Heard 'they are given back' 'gave back'
     [Desk]::Tap($VK.Up)
     Check 'and Windows has them again' (Wait-For { [Sound]::Volume($id) -gt 0.51 } 2000) "$([Sound]::Volume($id))"
-    Check-Heard 'without Mixbar hearing of it' ''
+    Check-Heard 'without SoundHUD hearing of it' ''
     [Sound]::SetVolume($id, 0.5)
     # Taken while one is down: Windows gets the release of what it has seen go down.
     [Desk]::Down($VK.Up); [Desk]::Tap($VK.F9); [Desk]::Up($VK.Up)
@@ -245,17 +245,17 @@ try {
     [Desk]::Tap($VK.Esc); Release-Wheel
     Check-Heard 'up again' 'lshift up'
 
-    # Mixbar does not come to its end but is killed, with the volume keys taken and one of them down.
+    # SoundHUD does not come to its end but is killed, with the volume keys taken and one of them down.
     [Desk]::Down($VK.Up)
-    Stop-Process -Id $script:mixbar.Id -Force
-    $null = Wait-For { -not (Get-Process mixbar -ErrorAction SilentlyContinue) } 5000
+    Stop-Process -Id $script:soundhud.Id -Force
+    $null = Wait-For { -not (Get-Process soundhud -ErrorAction SilentlyContinue) } 5000
     [Desk]::Up($VK.Up)
     [Sound]::SetVolume($id, 0.5)
     [Desk]::Tap($VK.Up)
-    Check 'the volume keys are Windows'' when Mixbar was killed' (Wait-For { [Sound]::Volume($id) -gt 0.51 } 2000) "$([Sound]::Volume($id))"
+    Check 'the volume keys are Windows'' when SoundHUD was killed' (Wait-For { [Sound]::Volume($id) -gt 0.51 } 2000) "$([Sound]::Volume($id))"
     [Sound]::SetVolume($id, 0.5)
     Check 'and no key is held' (-not (Get-KeysDown)) (Get-KeysDown)
-    Start-Mixbar $(if ($Secure) { '--check-keys' } else { '' })
+    Start-SoundHUD $(if ($Secure) { '--check-keys' } else { '' })
 
     if ($Secure) {
         function Check-After([string]$what) {
@@ -275,7 +275,7 @@ try {
             [Desk]::Tap($VK.RCtrl)
             Check-Heard "after $what right Ctrl goes down and up once" 'rctrl down, rctrl up'
         }
-        # Right Ctrl is held for a feature while the wheel is open, and let go of where Mixbar cannot see it.
+        # Right Ctrl is held for a feature while the wheel is open, and let go of where SoundHUD cannot see it.
         function Hold-Both {
             Set-Front $editor.MainWindowHandle
             $null = Get-NewLog
@@ -309,6 +309,6 @@ try {
 } finally {
     try { foreach ($k in $VK.Values) { if ([Desk]::Held($k)) { [Desk]::Up($k) } } } catch { }
     Stop-Tones
-    [IO.File]::WriteAllText("$Out\log.txt", (Read-Shared "$MixbarData\mixbar.log"))
+    [IO.File]::WriteAllText("$Out\log.txt", (Read-Shared "$SoundHUDData\soundhud.log"))
     Say "$script:wrong wrong"
 }

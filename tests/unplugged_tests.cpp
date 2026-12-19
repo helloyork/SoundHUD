@@ -5,7 +5,7 @@
 #include "check.h"
 #include "rules/unplugged.h"
 
-using namespace mixbar;
+using namespace soundhud;
 using audio::DeviceForm;
 using audio::OutputDevice;
 using audio::OutputList;

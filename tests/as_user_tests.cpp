@@ -1,7 +1,7 @@
 // The user's files with the user's own rights: what the token is, that scopes leave threads as they were, and that no
 // file is touched when there is no token.
 //
-// The tests make their token from that of the test program, elevated or not. What an elevated Mixbar does with files that
+// The tests make their token from that of the test program, elevated or not. What an elevated SoundHUD does with files that
 // only administrators may touch is checked in a virtual machine, by tools\vm\check-user-rights.ps1.
 #include <windows.h>
 #include <aclapi.h>
@@ -21,11 +21,11 @@
 #include "core/ui_thread.h"
 #include "posted.h"
 
-using namespace mixbar;
+using namespace soundhud;
 
 namespace {
 
-// A token like the one an elevated Mixbar uses.
+// A token like the one an elevated SoundHUD uses.
 struct Made {
     HANDLE token = nullptr;
     Made() {
@@ -303,9 +303,9 @@ TEST(FilesMadeInAScopeBelongToTheUser) {
     CHECK(store.Save() && Read(folder / L"settings.json.bak") == "{\"a\": " && OwnerOf(folder / L"settings.json.bak") == Me());
     const audio::WavFile wav = audio::WriteWav(folder / L"new\\below", L"x", kTime, std::vector<uint8_t>(6));
     CHECK(!wav.path.empty() && OwnerOf(wav.path) == Me() && OwnerOf(folder / L"new") == Me());
-    LogInit(folder / L"mixbar.log");
+    LogInit(folder / L"soundhud.log");
     Log(L"one");
-    CHECK(OwnerOf(folder / L"mixbar.log") == Me());
+    CHECK(OwnerOf(folder / L"soundhud.log") == Me());
     LogInit(L"");
     CHECK(OnThread() == 0);
 }
@@ -384,11 +384,11 @@ TEST(StoreTouchesNothingWithoutAToken) {
 
 TEST(LogTouchesNothingWithoutAToken) {
     const Folder folder;
-    const std::wstring path = folder / L"mixbar.log";
+    const std::wstring path = folder / L"soundhud.log";
     Write(path, "longer than ten bytes");
     {
         const as_user::Pretend none(nullptr);
-        LogInit(path, 10);  // it would become mixbar.log.old
+        LogInit(path, 10);  // it would become soundhud.log.old
         Log(L"nowhere");
     }
     CHECK(Folder::In(folder.path).size() == 1 && Read(path) == "longer than ten bytes");

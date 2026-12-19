@@ -1,6 +1,6 @@
 // A JSON file that is read once and written back whole.
 //
-// Mixbar has two (see Services in features/feature.h): settings.json holds what the user chose,
+// SoundHUD has two (see Services in features/feature.h): settings.json holds what the user chose,
 // state.json what the program has to remember (which panels are open and where, what a Solo muted).
 // UI thread only.
 #pragma once
@@ -11,7 +11,7 @@
 
 #include "core/json.h"
 
-namespace mixbar {
+namespace soundhud {
 
 class Store {
 public:
@@ -70,4 +70,4 @@ private:
     int brokenLine_ = 0;
 };
 
-}  // namespace mixbar
+}  // namespace soundhud

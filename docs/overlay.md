@@ -34,7 +34,7 @@ What is on the rail, and in which order, is the same on every screen and kept ac
 | Replay buffer | Keeps the last stretch of sound, and writes a WAV file only when you select Save; while it records, the line through the waveform has the accent color. The source (System audio or one app) is chosen on the title bar, the length in the Settings panel. The line under the button has the latest outcome: why saving failed, the sound from before the source changed (which can still be saved for a minute) or the file saved last (a click selects it in File Explorer). It records only while the panel is open, and closing the panel clears it |
 | App recorder | Records one app and nothing else into a WAV file, from Record until Stop; see [App recorder](#app-recorder) |
 | Widgets | Select + to add a waveform, a spectrum, an oscilloscope, a level meter, a countdown, the microphone, what is playing or the output device, or one of their presets, and a tile to open its settings; the switch on the title bar shows or hides all widgets |
-| Rules | What Mixbar does by itself, such as keeping an output device below a volume; see [Rules](#rules) |
+| Rules | What SoundHUD does by itself, such as keeping an output device below a volume; see [Rules](#rules) |
 | Wheel | The wheel itself, to be arranged: select a sector to give it another function, drag it onto another one to swap them; see [Arranging the wheel](wheel.md#arranging-the-wheel) |
 | Settings | The gear at the bottom of the rail. Wheel: Edit opens the Wheel panel. Overlay background: Dim or Blur; blur keeps the GPU busy while the overlay is shown, and without a discrete GPU you are asked first. Replay buffer length: 15 seconds to 2 minutes, at once while it records. Push to talk: the key that opens the microphone, or None. Language / 语言: Auto (the Windows display language), English or 中文, at once |
 
@@ -46,11 +46,11 @@ Sound history, Live sources and Replay buffer listen only while their panel is o
 
 Choose the app on the title bar, where those that play come first and System audio is last, and select Record. If only one app plays, it is chosen already; otherwise it is the one that was in front, if it plays, or the one heard last. Select Stop to save the recording. The file is in the folder of the replays, in 24 bits and 48 kHz, with the name of the app, the date and the time in its name. The line under the button has the last file, and a click selects it in File Explorer.
 
-- The app is recorded as it plays, with the volume and the mute it has in the volume mixer, whatever the volume of the output device is. All its processes are recorded, and the programs it has started: a recording of a game launcher has the game in it as well. Other apps, notifications and Mixbar are not in it.
+- The app is recorded as it plays, with the volume and the mute it has in the volume mixer, whatever the volume of the output device is. All its processes are recorded, and the programs it has started: a recording of a game launcher has the game in it as well. Other apps, notifications and SoundHUD are not in it.
 - While it records, a line with a red dot, the app and the time stays at the bottom of the screen. Putting the overlay away doesn't end the recording; closing the panel saves it. While a voice memo is recorded too, each has its line.
 - When the app exits, the file ends there, unless the app plays again within 10 seconds; then the recording goes on in the same file, with silence in between.
 - If nothing was heard from the beginning to the end, no file is left, and the panel or a notice says Nothing recorded.
-- When the disk is full, when Mixbar exits and when you sign out of Windows, what there is by then is saved. If Mixbar is ended by force, at most the last second is missing. A WAV file holds a little more than 4 hours; a longer recording goes on in another file with (2) at the end of its name.
+- When the disk is full, when SoundHUD exits and when you sign out of Windows, what there is by then is saved. If SoundHUD is ended by force, at most the last second is missing. A WAV file holds a little more than 4 hours; a longer recording goes on in another file with (2) at the end of its name.
 - Recording one app needs Windows 10 version 2004 or later. System audio can be recorded on every version.
 
 ## A Bluetooth headset at call quality
@@ -63,7 +63,7 @@ Call quality is shown only when Windows really mixes the sound for the headset i
 
 A scene is the sound as it was at one moment: the output device, the master volume, the input device, the microphone if it is muted, and how loud each app is. Set everything the way you want it for a meeting, a game or the night, open the Scenes panel and select +, then the icon with the name of it. Resting the pointer on a tile shows what the scene has.
 
-Select a tile to turn the scene on. Select it again, and everything is as it was before, except for what you have changed in the meantime: that stays as you left it. When you go from one scene to another, what comes back in the end is still the sound from before the first one. A scene stays on when Mixbar exits, and can be turned off after the next start.
+Select a tile to turn the scene on. Select it again, and everything is as it was before, except for what you have changed in the meantime: that stays as you left it. When you go from one scene to another, what comes back in the end is still the sound from before the first one. A scene stays on when SoundHUD exits, and can be turned off after the next start.
 
 - An app that isn't running gets its volume when it starts while the scene is on, and what it had before when it starts after that.
 - A device that isn't connected is left out, and the notice says so. One that has only just gone, or that is still missing right after the computer has started, has 8 seconds to come back first.
@@ -77,11 +77,11 @@ The pencil on the title bar shows what the scene that is on has, or the one that
 The rules are off at first, and can be switched on and off at any time; what one has done by then stays as it is.
 
 - **Volume limit**: the output device gets no louder than this, whoever turns it up: the volume keys, Windows or an app. The limit is for the current device, whose icon is beside the name, and each device has its own. It stays with the device when Windows takes that for a new one, as at another USB socket or after a driver update, unless two devices have the same name. At 100% there is none. While the panel is open, raising the limit gives back what it took.
-- **Volume key notice**: the volume keys show a notice of Mixbar's, with the device, a bar and the percentage, in place of the one Windows has. A press changes the volume by 2%, and by 1% while Shift is held. Holding a key goes on.
-- **Keep app volumes**: an app starts at the volume it was last set to, in Mixbar or in the volume mixer of Windows. What an app does to its volume in its first 5 seconds is undone, at most three times. Set an app's volume in Mixbar if you want to change it in these seconds.
+- **Volume key notice**: the volume keys show a notice of SoundHUD's, with the device, a bar and the percentage, in place of the one Windows has. A press changes the volume by 2%, and by 1% while Shift is held. Holding a key goes on.
+- **Keep app volumes**: an app starts at the volume it was last set to, in SoundHUD or in the volume mixer of Windows. What an app does to its volume in its first 5 seconds is undone, at most three times. Set an app's volume in SoundHUD if you want to change it in these seconds.
 - **New app volume**: an app heard for the first time starts at this volume. At 100% the rule is off.
 - **Pause when headphones are unplugged**: pauses every player when the headphones in use are unplugged or disconnect. So does any other device connected by USB or Bluetooth, such as USB speakers; displays don't count. Headphones at a jack that Windows shows as one device with the speakers can't be told apart.
-- **App notification sounds**: opens the list of the apps that send notifications; switch off those whose notifications should be silent. Windows keeps these switches, and they hold without Mixbar too.
+- **App notification sounds**: opens the list of the apps that send notifications; switch off those whose notifications should be silent. Windows keeps these switches, and they hold without SoundHUD too.
 
 ## Widgets
 
@@ -92,7 +92,7 @@ Four widgets show a sound. What they show is never kept, and they fade out in si
 - **Oscilloscope**: the last 10 to 50 milliseconds as one curve, which stands still while the sound is steady. Duration sets how much.
 - **Level meter**: how loud the left channel (above) and the right one are, in dB below full scale; the mark is the peak of the last moments. Make it higher than it is wide and it stands, with the left channel at the left. The scale appears when there is room for it.
 
-The Source of each is System audio, one app, or the default microphone. With the microphone as the source, Windows shows that Mixbar is using it for as long as the widget is on the screen, and the widget doesn't fade out; hidden, it doesn't listen, and neither does it while the screen is locked: no widget runs then, and they come back when you sign in again. While the microphone is muted the widget shows silence. Color is the accent color or one of four others, and Gradient adds a second one: it goes up with the height, along a level meter, and round a ring.
+The Source of each is System audio, one app, or the default microphone. With the microphone as the source, Windows shows that SoundHUD is using it for as long as the widget is on the screen, and the widget doesn't fade out; hidden, it doesn't listen, and neither does it while the screen is locked: no widget runs then, and they come back when you sign in again. While the microphone is muted the widget shows silence. Color is the accent color or one of four others, and Gradient adds a second one: it goes up with the height, along a level meter, and round a ring.
 
 **Countdown** shows how long the device stays muted, and how long it is to the end of the sleep timer. It is there while a timer runs; while the overlay is open it shows an example, so it can be moved. Make it larger to read it from further away.
 
@@ -108,7 +108,7 @@ Every widget can have a background; the slider beside the switch makes its corne
 
 **Presets** keep the style of a widget: everything on its settings card but the Source, Hide in full screen and Hide from screen capture. Select + in the line of the presets to keep the present style, and a preset to use it; the one the widget looks like is outlined, and the bin beside Presets removes it. There can be 12 for each type of widget. In the list for adding a widget they are beside the name of their type.
 
-Copy style puts the style on the clipboard as one line of text that begins with `mixbar-widget:`, to be pasted on another widget of that type or sent to somebody else, and Paste style uses the one on the clipboard. The line doesn't say what the widget shows, and pasting one changes neither that nor when the widget hides; a line from somebody else can't make a widget listen to another app or to the microphone, or show up in a screen recording.
+Copy style puts the style on the clipboard as one line of text that begins with `soundhud-widget:`, to be pasted on another widget of that type or sent to somebody else, and Paste style uses the one on the clipboard. The line doesn't say what the widget shows, and pasting one changes neither that nor when the widget hides; a line from somebody else can't make a widget listen to another app or to the microphone, or show up in a screen recording.
 
 Widgets are above other windows, out of the way of the mouse, and never take the focus. While the overlay is open they can be dragged, and their edges resize them; where they are is kept for each arrangement of displays. Each widget can be set to Hide in full screen or Hide from screen capture (screenshots don't show it either). Hide widgets on the wheel hides them all, and hidden widgets stop completely.
 

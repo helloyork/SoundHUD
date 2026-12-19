@@ -4,7 +4,7 @@
 
 #include "ui/canvas.h"
 
-namespace mixbar::widgets {
+namespace soundhud::widgets {
 
 namespace {
 
@@ -70,4 +70,4 @@ std::unique_ptr<WidgetType> MakeMeter(std::shared_ptr<audio::Sessions> sessions,
     return std::make_unique<MeterType>(SoundParts{std::move(sessions), std::move(hearing)});
 }
 
-}  // namespace mixbar::widgets
+}  // namespace soundhud::widgets

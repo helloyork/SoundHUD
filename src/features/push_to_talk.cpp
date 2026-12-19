@@ -5,7 +5,7 @@
 #include "features/timers_system.h"
 #include "wheel/keys.h"
 
-namespace mixbar {
+namespace soundhud {
 
 namespace {
 
@@ -56,4 +56,4 @@ void WriteTalkKey(Store& settings, uint32_t key) {
     settings.SaveSoon();
 }
 
-}  // namespace mixbar
+}  // namespace soundhud

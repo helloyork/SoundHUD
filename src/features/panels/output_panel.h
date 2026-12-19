@@ -11,9 +11,9 @@
 #include "features/output.h"
 #include "overlay/panel.h"
 
-namespace mixbar {
+namespace soundhud {
 
 std::unique_ptr<Panel> MakeOutputPanel(Services& services, std::shared_ptr<Outputs> outputs,
                                        std::shared_ptr<audio::DeviceFormats> formats);
 
-}  // namespace mixbar
+}  // namespace soundhud

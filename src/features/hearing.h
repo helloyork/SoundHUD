@@ -6,7 +6,7 @@
 
 #include "audio/capture.h"
 
-namespace mixbar {
+namespace soundhud {
 
 // Somebody who listens: audio::Capture, except in tests.
 class Ear {
@@ -25,4 +25,4 @@ struct Hearing {
     static Hearing Real(double seconds);
 };
 
-}  // namespace mixbar
+}  // namespace soundhud

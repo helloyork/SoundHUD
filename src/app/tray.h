@@ -1,4 +1,4 @@
-// The notification-area icon: Mixbar's one permanent presence, and the way to quit it.
+// The notification-area icon: SoundHUD's one permanent presence, and the way to quit it.
 #pragma once
 
 #include <windows.h>
@@ -7,7 +7,7 @@
 #include <optional>
 #include <string>
 
-namespace mixbar {
+namespace soundhud {
 
 // Which of the two one-colour marks suits the taskbar. The taskbar follows the system's mode, not the apps' (Settings >
 // Personalization > Colours, "Choose your mode"): it is dark unless SystemUsesLightTheme is set. Before Windows 10 1903
@@ -35,8 +35,8 @@ public:
     void SettingChanged(LPARAM lp);
     // Another tip, for example in another language.
     void SetTip(const std::wstring& tip);
-    // The item Start at sign-in: whether there is a task that starts Mixbar at sign-in (src/core/logon_task.h), whether signing in
-    // starts it now, and whether this Mixbar may change that (only an elevated one may).
+    // The item Start at sign-in: whether there is a task that starts SoundHUD at sign-in (src/core/logon_task.h), whether signing in
+    // starts it now, and whether this SoundHUD may change that (only an elevated one may).
     struct AtLogon {
         bool shown = false, on = false, changeable = false;
     };
@@ -59,4 +59,4 @@ private:
     std::wstring tip_;
 };
 
-}  // namespace mixbar
+}  // namespace soundhud

@@ -8,7 +8,7 @@
 #include "check.h"
 #include "core/reach.h"
 
-using namespace mixbar;
+using namespace soundhud;
 using audio::DeviceSettings;
 using audio::SampleFormat;
 

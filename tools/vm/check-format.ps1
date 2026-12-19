@@ -1,13 +1,13 @@
 # The format of the current output device, and whether a program may take it for itself, changed at the bottom of the panel
 # Output devices with the real mouse, while something plays and something records what plays. For a virtual machine (see
 # desk.ps1) with two outputs or more: the sound of the machine stops for a moment each time. What the device has afterwards is
-# read by desk.cs, without Mixbar's code.
+# read by desk.cs, without SoundHUD's code.
 #
 #   check-format.ps1 -Bin <programs> -Out <folder> [-Device <part of its name>]       results in <folder>\result.txt
 param([Parameter(Mandatory)][string]$Bin, [Parameter(Mandatory)][string]$Out, [string]$Device = '')
 . "$PSScriptRoot\desk.ps1" -Bin $Bin -Out $Out
 try {
-    $null = Stop-Mixbar
+    $null = Stop-SoundHUD
     foreach ($o in [Sound]::Outputs()) { $d, $name = $o -split '\|'; Note "$name $d, $([Sound]::Format($d)), $([Sound]::RateAndBits($d)), exclusive mode: $([Sound]::ExclusiveBoxes($d)), taking it: $([Sound]::TakeAlone($d))" }
     foreach ($line in @(& "$Bin\probe.exe" outputs format)) { Note $line }
     if ($Device) { [Sound]::SetDefault((@([Sound]::Outputs() | Where-Object { $_ -like "*|*$Device*" })[0] -split '\|')[0]) }
@@ -22,8 +22,8 @@ try {
     Check 'the device says which formats it takes' ($offered.Count -gt 0) "$offered"
 
     Set-Panels @('output', 'replay') @{ output = 100, 60, 344, 290; replay = 900, 60, 380, 340 }
-    Remove-Item "$MixbarData\settings.json", "$MixbarData\mixbar.log" -ErrorAction SilentlyContinue
-    Start-Mixbar
+    Remove-Item "$SoundHUDData\settings.json", "$SoundHUDData\soundhud.log" -ErrorAction SilentlyContinue
+    Start-SoundHUD
     $tone = Start-Tone 'music' '--seconds 900 --hz 500 --db -55 --follow'
     $part = @(100, 60, 500, 700)
     $null = Show-Overlay
@@ -32,7 +32,7 @@ try {
     # ---- the format: the drop-down at the left of the line. Its list opens below it, and shows eight entries at once
     $y = 60 + 290 - 12 - 16
     function Open-Formats { Click-At 150 $y; Start-Sleep -Milliseconds 500 }
-    $music = "$([Environment]::GetFolderPath('MyMusic'))\Mixbar"
+    $music = "$([Environment]::GetFolderPath('MyMusic'))\SoundHUD"
     function Get-Saved { Get-ChildItem "$music\*.wav" -ErrorAction SilentlyContinue | Sort-Object LastWriteTime | Select-Object -Last 1 }
     $script:hz = 1500
     function Check-Sound([string]$when) {
@@ -142,12 +142,12 @@ try {
     # as on Windows 11 whenever its format changes. That it goes on recording has been checked after each change.
     $bad = @((Get-NewLog) -split "`n" | Where-Object { $_ -match 'fail|could not|cannot|0x8' -and $_ -notmatch 'not recording \(0x888900(0A|04)\)' })
     Check 'nothing in the log is a failure' (-not $bad) ($bad -join ' / ')
-    Check 'Mixbar is still the same process' ((Get-Process mixbar).Id -eq $mixbar.Id) ''
+    Check 'SoundHUD is still the same process' ((Get-Process soundhud).Id -eq $soundhud.Id) ''
 } catch {
     Check "the script came to its end: $_ at line $($_.InvocationInfo.ScriptLineNumber)" $false ''
 } finally {
     Stop-Tones
     if ($first -match '^\d+/\d+$' -and [Sound]::RateAndBits($id) -ne $first) { $r, $b = $first -split '/'; Note "put back: $([Sound]::SetFormat($id, [int]$r, [int]$b))" }
-    [IO.File]::WriteAllText("$Out\log.txt", (Read-Shared "$MixbarData\mixbar.log"))
+    [IO.File]::WriteAllText("$Out\log.txt", (Read-Shared "$SoundHUDData\soundhud.log"))
     Say "$script:wrong wrong"
 }

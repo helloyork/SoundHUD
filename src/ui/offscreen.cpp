@@ -4,7 +4,7 @@
 
 #include "core/log.h"
 
-namespace mixbar::ui {
+namespace soundhud::ui {
 
 namespace {
 
@@ -98,4 +98,4 @@ bool Offscreen::Save(const std::wstring& path) {
     return true;
 }
 
-}  // namespace mixbar::ui
+}  // namespace soundhud::ui

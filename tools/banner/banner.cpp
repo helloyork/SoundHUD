@@ -1,5 +1,5 @@
-// banner: draws the picture at the top of the README (docs/banner.png): a wall of Mixbar's panels, its wheel, notices
-// and widgets, drawn by Mixbar's own code, with the mark, the name and what Mixbar is on the left.
+// banner: draws the picture at the top of the README (docs/banner.png): a wall of SoundHUD's panels, its wheel, notices
+// and widgets, drawn by SoundHUD's own code, with the mark, the name and what SoundHUD is on the left.
 //
 //   banner <png> [--cover <image file>]
 //
@@ -27,8 +27,8 @@
 #include "sheet.h"
 #include "ui/theme.h"
 
-using mixbar::ui::ComPtr;
-using mixbar::ui::Point;
+using soundhud::ui::ComPtr;
+using soundhud::ui::Point;
 
 namespace {
 
@@ -75,15 +75,15 @@ const std::vector<Tile> kWall[kColumns] = {
 };
 
 // Notices come up as they do over the desktop: in a gap between panels, where they hide nothing.
-std::vector<mixbar::ui::Notice> Notices() {
-    using Tone = mixbar::ui::Notice::Tone;
-    return {{L"Windows Media Player", mixbar::Tr(mixbar::Str::Muted), MediaPlayerPath(), 0xE74F, Tone::Off},
-            {L"Microsoft Edge", mixbar::Tr(mixbar::Str::Unmuted), EdgePath(), 0xE767, Tone::Plain}};
+std::vector<soundhud::ui::Notice> Notices() {
+    using Tone = soundhud::ui::Notice::Tone;
+    return {{L"Windows Media Player", soundhud::Tr(soundhud::Str::Muted), MediaPlayerPath(), 0xE74F, Tone::Off},
+            {L"Microsoft Edge", soundhud::Tr(soundhud::Str::Unmuted), EdgePath(), 0xE767, Tone::Plain}};
 }
 constexpr float kNoticeScale = kPieceScale * 1.1f;  // a little larger than the panels, as it is in front of them
 
 void Wall(Sheet& sheet) {
-    const std::vector<mixbar::ui::Notice> notices = Notices();
+    const std::vector<soundhud::ui::Notice> notices = Notices();
     std::vector<std::pair<int, Point>> floating;  // drawn last, over the shadows of what is round them
     for (int c = 0; c < kColumns; ++c) {
         const float x = std::round((kLeft + c * (kColumn + kGap)) * kScale), width = kColumn * kScale;
@@ -94,7 +94,7 @@ void Wall(Sheet& sheet) {
             if (tile.wheel) {
                 DrawWheel(sheet, {x + width / 2, y + width / 2}, width, kAccent);
             } else if (tile.notice >= 0) {
-                const mixbar::ui::Size size = MeasureNotice(notices[tile.notice], kNoticeScale);
+                const soundhud::ui::Size size = MeasureNotice(notices[tile.notice], kNoticeScale);
                 floating.push_back({tile.notice, {std::round(x + (width - size.w) / 2), y}});
                 height = size.h;
             } else {
@@ -134,7 +134,7 @@ void Veil(Sheet& sheet) {
     const float w = kWide * kScale, h = kHigh * kScale;
     const auto ground = [](float a) { return Rgba(kGround, a); };
     ComPtr<ID2D1LinearGradientBrush> across, down;
-    const auto acrossStops = Stops(dc, {{0, ground(0.98f)}, {0.27f, ground(0.95f)}, {0.40f, ground(0.72f)}, {0.56f, ground(0.18f)}, {0.66f, ground(0)}});
+    const auto acrossStops = Stops(dc, {{0, ground(0.98f)}, {0.30f, ground(0.95f)}, {0.40f, ground(0.84f)}, {0.56f, ground(0.18f)}, {0.66f, ground(0)}});
     const auto downStops = Stops(dc, {{0, ground(0.85f)}, {0.16f, ground(0)}, {0.82f, ground(0)}, {1, ground(0.9f)}});
     if (acrossStops && SUCCEEDED(dc->CreateLinearGradientBrush({{0, 0}, {w, 0}}, acrossStops.Get(), &across)))
         dc->FillRectangle({0, 0, w, h}, across.Get());
@@ -233,11 +233,11 @@ void Words(Sheet& sheet) {
     dc->SetTextAntialiasMode(D2D1_TEXT_ANTIALIAS_MODE_GRAYSCALE);
     const Type type;
     const std::wstring display = type.Family(L"Segoe UI Variable Display"), text = type.Family(L"Segoe UI Variable Text");
-    constexpr float kLeftEdge = 76, kNameSize = 84, kNameBaseline = 285;
+    constexpr float kLeftEdge = 76, kNameSize = 68, kNameBaseline = 285;
 
     // The mark beside the name, as high as a little more than its capitals, with its middle row on theirs.
     const float cap = type.CapHeight(display, DWRITE_FONT_WEIGHT_SEMI_BOLD) * kNameSize;
-    const float right = Mark(dc, kLeftEdge, kNameBaseline - cap / 2, static_cast<int>(std::lround(76 * kScale)));
+    const float right = Mark(dc, kLeftEdge, kNameBaseline - cap / 2, static_cast<int>(std::lround(62 * kScale)));
 
     dc->SetTransform(D2D1::Matrix3x2F::Scale(kScale, kScale));
     ComPtr<ID2D1SolidColorBrush> white, grey, faint, accent;
@@ -245,7 +245,7 @@ void Words(Sheet& sheet) {
     dc->CreateSolidColorBrush(Rgba(0xD7D7DC), &grey);
     dc->CreateSolidColorBrush(Rgba(0x8D8E96), &faint);
     dc->CreateSolidColorBrush(Rgba(kAccent), &accent);
-    Put(dc, type.Line(L"Mixbar", display, kNameSize, DWRITE_FONT_WEIGHT_SEMI_BOLD, -1.5f).Get(), right + 22, kNameBaseline, white.Get());
+    Put(dc, type.Line(L"SoundHUD", display, kNameSize, DWRITE_FONT_WEIGHT_SEMI_BOLD, -1.5f).Get(), right + 18, kNameBaseline, white.Get());
     Put(dc, type.Line(L"Every sound on Windows,", display, 30, DWRITE_FONT_WEIGHT_NORMAL).Get(), kLeftEdge, 345, grey.Get());
     Put(dc, type.Line(L"one hotkey away", display, 30, DWRITE_FONT_WEIGHT_NORMAL).Get(), kLeftEdge, 382.5f, grey.Get());
 
@@ -274,12 +274,12 @@ int wmain(int argc, wchar_t** argv) {
         return 2;
     }
     if (FAILED(CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED))) return 1;
-    mixbar::ui_thread::Init();
+    soundhud::ui_thread::Init();
     SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
     // Whatever this computer is set to.
-    mixbar::SetLanguage(mixbar::Language::English);
-    mixbar::ui::theme::SetAccent(mixbar::ui::Rgb(kAccent));
-    mixbar::ui::theme::SetAnimations(true);
+    soundhud::SetLanguage(soundhud::Language::English);
+    soundhud::ui::theme::SetAccent(soundhud::ui::Rgb(kAccent));
+    soundhud::ui::theme::SetAnimations(true);
     int result = 1;
     {
         Sheet sheet(static_cast<int>(kWide * kScale), static_cast<int>(kHigh * kScale));
@@ -292,7 +292,7 @@ int wmain(int argc, wchar_t** argv) {
         }
     }
     std::printf(result ? "could not draw %ls\n" : "drew %ls\n", plain[0].c_str());
-    mixbar::ui_thread::Shutdown();
+    soundhud::ui_thread::Shutdown();
     CoUninitialize();
     return result;
 }

@@ -12,7 +12,7 @@
 #include "features/hearing.h"
 #include "features/push_to_talk.h"
 
-namespace mixbar {
+namespace soundhud {
 
 inline constexpr wchar_t kListenGlyph = 0xF270;  // an ear: headphones are the sign of a device
 
@@ -71,4 +71,4 @@ private:
 };
 MicMonitor::Parts RealMicMonitor();
 
-}  // namespace mixbar
+}  // namespace soundhud

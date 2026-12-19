@@ -8,7 +8,7 @@
 #include "overlay/layouts.h"
 #include "ui/scene.h"
 
-namespace mixbar::overlay {
+namespace soundhud::overlay {
 
 class Guests {
 public:
@@ -27,4 +27,4 @@ public:
     virtual bool Dismiss() = 0;
 };
 
-}  // namespace mixbar::overlay
+}  // namespace soundhud::overlay

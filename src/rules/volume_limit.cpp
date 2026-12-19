@@ -7,7 +7,7 @@
 
 #include "core/log.h"
 
-namespace mixbar::rules {
+namespace soundhud::rules {
 
 namespace {
 
@@ -192,4 +192,4 @@ int FirstLimit(int percent) {
     return std::clamp(percent, 50, 80);
 }
 
-}  // namespace mixbar::rules
+}  // namespace soundhud::rules

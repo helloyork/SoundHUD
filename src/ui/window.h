@@ -26,16 +26,16 @@
 #include "ui/device.h"
 #include "ui/scene.h"
 
-namespace mixbar::ui {
+namespace soundhud::ui {
 
 struct WindowOptions {
     Renderer renderer = Renderer::Software;
     bool mouseThrough = false;  // the mouse goes to the windows below, as if this one were not there
     bool activates = false;     // takes the focus when shown or clicked
     // A program's own window rather than something over everything: in the taskbar and Alt+Tab, among the other
-    // windows instead of above them, and taking the focus. Dragged by what `captionAt` says (MixbarSetup.exe).
+    // windows instead of above them, and taking the focus. Dragged by what `captionAt` says (SoundHUDSetup.exe).
     bool standalone = false;
-    const wchar_t* title = L"Mixbar";
+    const wchar_t* title = L"SoundHUD";
 };
 
 class Window {
@@ -90,4 +90,4 @@ private:
 // Pixels per DIP on a monitor.
 float MonitorScale(HMONITOR monitor);
 
-}  // namespace mixbar::ui
+}  // namespace soundhud::ui

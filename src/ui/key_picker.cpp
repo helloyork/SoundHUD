@@ -9,7 +9,7 @@
 #include "ui/canvas.h"
 #include "wheel/keys.h"
 
-namespace mixbar::ui {
+namespace soundhud::ui {
 
 namespace {
 
@@ -146,4 +146,4 @@ void KeyPicker::Paint(Canvas& canvas) {
                 refused_ || (!key_ && !Asking()) ? theme::kTextDim : theme::kText);
 }
 
-}  // namespace mixbar::ui
+}  // namespace soundhud::ui

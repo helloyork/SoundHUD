@@ -10,7 +10,7 @@
 #include "widgets/pixel_miniature.h"
 #include "widgets/setting_lines.h"
 
-namespace mixbar::widgets {
+namespace soundhud::widgets {
 
 namespace {
 
@@ -176,4 +176,4 @@ std::unique_ptr<WidgetType> MakeSpectrum(std::shared_ptr<audio::Sessions> sessio
     return std::make_unique<SpectrumType>(SoundParts{std::move(sessions), std::move(hearing)});
 }
 
-}  // namespace mixbar::widgets
+}  // namespace soundhud::widgets

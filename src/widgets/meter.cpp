@@ -5,7 +5,7 @@
 
 #include "widgets/level.h"
 
-namespace mixbar::widgets {
+namespace soundhud::widgets {
 
 namespace {
 
@@ -54,4 +54,4 @@ void Meter::Hold(float leftLevel, float rightLevel, float leftPeak, float rightP
 float Meter::Level(int channel) const { return Decibels(channels_[channel].square); }
 float Meter::Peak(int channel) const { return Decibels(static_cast<double>(channels_[channel].peak) * channels_[channel].peak); }
 
-}  // namespace mixbar::widgets
+}  // namespace soundhud::widgets

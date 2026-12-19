@@ -21,7 +21,7 @@
 #include "ui/theme.h"
 #include "ui/view.h"
 
-namespace mixbar::ui {
+namespace soundhud::ui {
 
 class Layer {
 public:
@@ -247,4 +247,4 @@ private:
 // Where a popup of this size goes (see OpenPopup).
 Rect PlacePopup(Size popup, const Rect& anchor, Size window, Scene::Opens where = Scene::Opens::Below);
 
-}  // namespace mixbar::ui
+}  // namespace soundhud::ui

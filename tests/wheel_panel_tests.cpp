@@ -10,7 +10,7 @@
 #include "scenes_bench.h"
 #include "wheel/paint.h"
 
-using namespace mixbar;
+using namespace soundhud;
 
 namespace {
 

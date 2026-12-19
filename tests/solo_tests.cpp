@@ -7,14 +7,14 @@
 #include "fake_sessions.h"
 #include "features/solo.h"
 
-using namespace mixbar;
+using namespace soundhud;
 
 namespace {
 
 constexpr wchar_t kGame[] = L"C:\\game.exe", kMusic[] = L"C:\\music.exe", kChat[] = L"C:\\chat.exe";
 const HWND kWindow = reinterpret_cast<HWND>(0x1234);
 
-// A Mixbar with nothing in it but Solo, and a state.json of its own. Kill and Restart are a crash and
+// A SoundHUD with nothing in it but Solo, and a state.json of its own. Kill and Restart are a crash and
 // the next start; leaving the scope is an orderly exit.
 struct Bench {
     Bench() {
@@ -396,7 +396,7 @@ TEST(AProgramThatIsNotRunningIsRestoredWhenItPlaysAgain) {
     b.Press(1, kGame);
     CHECK(!b.On());
     CHECK(!b.OwesNothing());
-    // Mixbar starts again in between, twice, once after a crash.
+    // SoundHUD starts again in between, twice, once after a crash.
     b.Restart();
     b.Kill();
     b.Restart();
@@ -473,7 +473,7 @@ TEST(AnUninstalledProgramIsOwedNothing) {
     CHECK(b.OwesNothing() && b.sessions->Subscribers() == 0);
 }
 
-TEST(ExitingMixbarEndsSolo) {
+TEST(ExitingSoundHUDEndsSolo) {
     Bench b;
     b.sessions->Play(kGame, 1);
     b.sessions->Play(kMusic, 2);
@@ -483,7 +483,7 @@ TEST(ExitingMixbarEndsSolo) {
     CHECK(b.OwesNothing());
 }
 
-TEST(WhenWindowsLogsOffMixbarComesBeforeWhomItHasMuted) {
+TEST(WhenWindowsLogsOffSoundHUDComesBeforeWhomItHasMuted) {
     const auto level = [] {
         DWORD now = 0, flags = 0;
         return GetProcessShutdownParameters(&now, &flags) ? now : 0;

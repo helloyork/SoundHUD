@@ -7,7 +7,7 @@
 
 #include "core/utf8.h"
 
-namespace mixbar::json {
+namespace soundhud::json {
 
 namespace {
 
@@ -335,4 +335,4 @@ std::string DumpLine(const Value& v) {
     return out;
 }
 
-}  // namespace mixbar::json
+}  // namespace soundhud::json

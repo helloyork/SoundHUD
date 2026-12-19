@@ -16,7 +16,7 @@
 #include "widgets/outlines.h"
 #include "widgets/setting_lines.h"
 
-namespace mixbar::widgets {
+namespace soundhud::widgets {
 
 using namespace ui;
 
@@ -510,4 +510,4 @@ std::unique_ptr<WidgetType> MakeMedia(std::shared_ptr<PlayerControl> players, st
     return std::make_unique<MediaType>(std::move(players), std::move(clock));
 }
 
-}  // namespace mixbar::widgets
+}  // namespace soundhud::widgets

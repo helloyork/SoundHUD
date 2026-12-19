@@ -5,7 +5,7 @@
 #include "core/log.h"
 #include "core/tr.h"
 
-namespace mixbar {
+namespace soundhud {
 
 namespace {
 
@@ -104,4 +104,4 @@ void RegisterMute(Services& services, Actions& actions, std::shared_ptr<audio::S
     actions.Add(L"mute.foreground", std::make_unique<MuteForeground>(services, std::move(sessions)));
 }
 
-}  // namespace mixbar
+}  // namespace soundhud

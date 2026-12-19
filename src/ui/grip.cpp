@@ -1,6 +1,6 @@
 #include "ui/grip.h"
 
-namespace mixbar::ui {
+namespace soundhud::ui {
 
 namespace {
 
@@ -36,4 +36,4 @@ Cursor CursorFor(unsigned sides, Cursor otherwise) {
     }
 }
 
-}  // namespace mixbar::ui
+}  // namespace soundhud::ui

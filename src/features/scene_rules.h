@@ -28,7 +28,7 @@
 #include "core/tr.h"
 #include "features/timers_system.h"
 
-namespace mixbar {
+namespace soundhud {
 
 // ---------------------------------------------------------------- what a scene is
 
@@ -109,7 +109,7 @@ Defaults DefaultsIn(const audio::DeviceList& devices);
 // one (audio::Meant), it has that from now on.
 void Follow(const audio::OutputList& outputs, const audio::InputList& inputs, SoundScene* scene);
 
-// Whether Mixbar has muted a session for a while, and nobody else has: SoloStatus::Silenced. That is nobody's wish for this
+// Whether SoundHUD has muted a session for a while, and nobody else has: SoloStatus::Silenced. That is nobody's wish for this
 // program, and whoever does it takes it back.
 using Silenced = std::function<bool(const audio::Session&)>;
 
@@ -297,7 +297,7 @@ public:
     struct Around {
         std::wstring output;  // the default output device
         double now = 0;       // a clock in seconds
-        // What a rule of Mixbar's sets a program to that has just started, if one does: that is what it would be without
+        // What a rule of SoundHUD's sets a program to that has just started, if one does: that is what it would be without
         // the scene.
         std::function<std::optional<float>(const audio::Session&)> startsAt;
         const std::set<DWORD>* moving = nullptr;  // processes that go along to another device just now: they do not start
@@ -310,11 +310,11 @@ public:
     // when it returns: store them, then carry the changes out.
     //
     // As long as Solo is on, nobody is unmuted here: it may be one of those that are to be silent, and they may all be muted
-    // anyway. And one that Mixbar keeps silent for a while cannot be muted by a scene as well, so that waits for the end of
+    // anyway. And one that SoundHUD keeps silent for a while cannot be muted by a scene as well, so that waits for the end of
     // it too.
     std::vector<audio::Change> Look(const std::vector<audio::Session>& sessions, const Silenced& silenced, const Around& around);
     // Those among the changes of the last Look that give back what somebody has wanted before he wanted something else. The
-    // rules of Mixbar that keep the volumes of programs have to be told that it counts again.
+    // rules of SoundHUD that keep the volumes of programs have to be told that it counts again.
     bool ForGood(const audio::Change& change) const { return change.volume && forGood_.count(change.instance); }
     // The scene that is on has been made anew out of these sessions: that is what it has set them to.
     void Renew(const std::vector<SoundScene::App>& apps, const std::vector<audio::Session>& sessions, const Silenced& silenced);
@@ -361,7 +361,7 @@ private:
     bool on_ = false;
     bool first_ = true;    // no list has been looked at since Want
     bool loaded_ = false;  // nor since Load: what is not as it was set has been changed while nobody was looking
-    std::optional<std::set<std::wstring>> seen_;  // the sessions of the last list; none at the start of Mixbar
+    std::optional<std::set<std::wstring>> seen_;  // the sessions of the last list; none at the start of SoundHUD
     std::set<std::wstring> forGood_;
     // For TakeBack: the sessions that the last Look wanted to change, and what there was before it.
     std::set<std::wstring> changing_;
@@ -369,4 +369,4 @@ private:
     std::map<std::wstring, There> thereBefore_;
 };
 
-}  // namespace mixbar
+}  // namespace soundhud

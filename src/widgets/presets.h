@@ -12,7 +12,7 @@
 #include "widgets/style.h"
 #include "widgets/widget.h"
 
-namespace mixbar::widgets {
+namespace soundhud::widgets {
 
 class Presets {
 public:
@@ -31,4 +31,4 @@ private:
     const WidgetTypes& types_;
 };
 
-}  // namespace mixbar::widgets
+}  // namespace soundhud::widgets

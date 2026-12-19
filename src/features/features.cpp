@@ -38,7 +38,7 @@
 #include "features/timers_system.h"
 #include "rules/rules.h"
 
-namespace mixbar {
+namespace soundhud {
 
 namespace {
 
@@ -129,4 +129,4 @@ void RegisterFeatures(Services& services, Actions& actions, Panels& panels, cons
     panels.Add(MakeSettingsPanel(services, panels.ChosenBackground(), replay, microphone.microphone));
 }
 
-}  // namespace mixbar
+}  // namespace soundhud

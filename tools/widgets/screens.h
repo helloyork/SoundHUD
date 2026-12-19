@@ -8,9 +8,9 @@
 #include "audio/ring.h"
 
 // Whole screens: the panel, two waveforms that show this sound, which is complete, as it is `now`, and the settings of one.
-bool DrawScreens(const std::wstring& folder, const std::shared_ptr<const mixbar::audio::Ring>& sound, mixbar::audio::Ticks now);
+bool DrawScreens(const std::wstring& folder, const std::shared_ptr<const soundhud::audio::Ring>& sound, soundhud::audio::Ticks now);
 // The panel in all its states on one sheet, and the settings card on another.
-bool DrawPanels(const std::wstring& folder, const std::shared_ptr<const mixbar::audio::Ring>& sound, mixbar::audio::Ticks now);
+bool DrawPanels(const std::wstring& folder, const std::shared_ptr<const soundhud::audio::Ring>& sound, soundhud::audio::Ticks now);
 bool DrawCards(const std::wstring& folder);
 // The presets wherever they are to be seen, and how round a background can be, on a third.
 bool DrawPresets(const std::wstring& folder);

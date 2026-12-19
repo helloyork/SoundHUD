@@ -9,7 +9,7 @@
 #include "widgets/pixel_miniature.h"
 #include "widgets/setting_lines.h"
 
-namespace mixbar::widgets {
+namespace soundhud::widgets {
 
 ScopeSettings LoadScope(const json::Value& settings) {
     ScopeSettings s;
@@ -113,4 +113,4 @@ std::unique_ptr<WidgetType> MakeScope(std::shared_ptr<audio::Sessions> sessions,
     return std::make_unique<ScopeType>(SoundParts{std::move(sessions), std::move(hearing)});
 }
 
-}  // namespace mixbar::widgets
+}  // namespace soundhud::widgets

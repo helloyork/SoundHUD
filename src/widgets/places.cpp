@@ -3,7 +3,7 @@
 #include <algorithm>
 #include <cmath>
 
-namespace mixbar::widgets {
+namespace soundhud::widgets {
 
 namespace {
 
@@ -69,4 +69,4 @@ ui::Rect PlaceBeside(ui::Size card, const ui::Rect& widget, const ui::Rect& room
     return best;
 }
 
-}  // namespace mixbar::widgets
+}  // namespace soundhud::widgets

@@ -10,7 +10,7 @@
 # player instead of the one they usually reach.
 param(
     [string]$Bin = "$PSScriptRoot\..\..\build\x64\bin\Release",
-    [string]$Work = "$env:TEMP\mixbar-media-check"
+    [string]$Work = "$env:TEMP\soundhud-media-check"
 )
 $ErrorActionPreference = 'Stop'
 $OutputEncoding = [Console]::OutputEncoding = [Text.Encoding]::UTF8
@@ -28,9 +28,9 @@ function Start-Player([string]$name, [string]$options) {
     $log = Join-Path $Work "$name.log"
     Remove-Item -LiteralPath $log -ErrorAction SilentlyContinue
     # Windows 11 lists a player under the id it gives itself, Windows 10 under the name of its file. So both are the same.
-    $exe = Join-Path $Work "Mixbar.Test.$name.exe"
+    $exe = Join-Path $Work "SoundHUD.Test.$name.exe"
     Copy-Item -LiteralPath "$Bin\player.exe" $exe -Force
-    $p = Start-Process $exe "--id Mixbar.Test.$name.exe --log `"$log`" --seconds 90 $options" -PassThru -WindowStyle Hidden
+    $p = Start-Process $exe "--id SoundHUD.Test.$name.exe --log `"$log`" --seconds 90 $options" -PassThru -WindowStyle Hidden
     $script:players += $p
     Wait-Until { (Read-Log $name) -match 'ready' } | Out-Null
     $p
@@ -46,9 +46,9 @@ function Wait-Until([scriptblock]$condition) {
     for ($i = 0; $i -lt 60; $i++) { if (& $condition) { return $true }; Start-Sleep -Milliseconds 50 }
     $false
 }
-function Get-Media([string[]]$options) { (& "$Bin\probe.exe" media --only Mixbar.Test. @options) -join "`n" }
-function Send-Media([string[]]$options) { (& "$Bin\probe.exe" media send @options --only Mixbar.Test.) -join "`n" }
-function Get-Line([string]$text, [string]$name) { ($text -split "`n" | Where-Object { $_ -match "Mixbar\.Test\.$name\.exe#" }) -join "`n" }
+function Get-Media([string[]]$options) { (& "$Bin\probe.exe" media --only SoundHUD.Test. @options) -join "`n" }
+function Send-Media([string[]]$options) { (& "$Bin\probe.exe" media send @options --only SoundHUD.Test.) -join "`n" }
+function Get-Line([string]$text, [string]$name) { ($text -split "`n" | Where-Object { $_ -match "SoundHUD\.Test\.$name\.exe#" }) -join "`n" }
 function Wait-Media([string]$name, [string]$pattern, [string[]]$options) {
     $script:saw = ''
     Wait-Until { $script:saw = Get-Line (Get-Media $options) $name; $script:saw -match $pattern }
@@ -89,30 +89,30 @@ try {
     # Two players, one chosen.
     $b = Start-Player 'B' '--title "Second" --paused --without next,seek,cover'
     $null = Wait-Media 'B' 'title: Second' @()
-    $both = Get-Media @('--choose', 'Mixbar.Test.B.exe')
-    Test-Step 'both are listed, and the chosen one is meant' ($both -match '2 players' -and $both -match '\* Mixbar\.Test\.B\.exe#0' -and $both -notmatch '\* Mixbar\.Test\.A') $both
+    $both = Get-Media @('--choose', 'SoundHUD.Test.B.exe')
+    Test-Step 'both are listed, and the chosen one is meant' ($both -match '2 players' -and $both -match '\* SoundHUD\.Test\.B\.exe#0' -and $both -notmatch '\* SoundHUD\.Test\.A') $both
     Test-Step 'B says what it cannot do' ((Get-Line $both 'B') -notmatch 'can: [^|]*(next|seek)') $both
     $before = @(Get-Commands 'A').Count
-    $out = Send-Media @('play_pause', '--choose', 'Mixbar.Test.B.exe')
+    $out = Send-Media @('play_pause', '--choose', 'SoundHUD.Test.B.exe')
     $null = Wait-Media 'B' 'playing' @()
     Test-Step 'play/pause reaches the chosen one only' ($out -match ': done' -and @(Get-Commands 'B')[-1] -eq 'command play' -and @(Get-Commands 'A').Count -eq $before) $out
-    $out = Send-Media @('next', '--choose', 'Mixbar.Test.B.exe')
+    $out = Send-Media @('next', '--choose', 'SoundHUD.Test.B.exe')
     Test-Step 'next is not possible there' ($out -match 'not possible' -and @(Get-Commands 'A').Count -eq $before) $out
-    $out = Send-Media @('pause', '--player', 'Mixbar.Test.A.exe')
+    $out = Send-Media @('pause', '--player', 'SoundHUD.Test.A.exe')
     Test-Step 'a command to a named player' ($out -match ': done' -and @(Get-Commands 'A')[-1] -eq 'command pause') $out
-    $out = Send-Media @('play_pause', '--choose', 'Mixbar.Test.Nobody.exe')
+    $out = Send-Media @('play_pause', '--choose', 'SoundHUD.Test.Nobody.exe')
     Test-Step 'a chosen player that is not running: nobody else is told' ($out -match 'no player' -and @(Get-Commands 'A').Count -eq $before + 1) $out
 
     # One exits in the middle of a subscription.
     $watchLog = Join-Path $Work 'watch.txt'
-    $watch = Start-Process "$Bin\probe.exe" 'media watch 5 --only Mixbar.Test.' -RedirectStandardOutput $watchLog -NoNewWindow -PassThru
+    $watch = Start-Process "$Bin\probe.exe" 'media watch 5 --only SoundHUD.Test.' -RedirectStandardOutput $watchLog -NoNewWindow -PassThru
     Start-Sleep -Milliseconds 1500
     Stop-Process -Id $b.Id -Force
     $watch.WaitForExit(15000) | Out-Null
     $text = Get-Content -LiteralPath $watchLog -Raw -Encoding utf8
     $blocks = $text -split '(?m)^\[' | Where-Object { $_.Trim() }
     Test-Step 'a player killed under a subscription disappears from it' ($blocks[0] -match 'Test\.B' -and $blocks[-1] -notmatch 'Test\.B' -and $blocks[-1] -match 'Test\.A') $text
-    $out = Send-Media @('play', '--player', 'Mixbar.Test.B.exe')
+    $out = Send-Media @('play', '--player', 'SoundHUD.Test.B.exe')
     Test-Step 'a command to it finds no player' ($out -match 'no player') $out
 
     # One that stops answering.
@@ -121,7 +121,7 @@ try {
     $text = Get-Media @()
     Test-Step 'the others are still read' ((Get-Line $text 'A') -match 'title: 夜曲') $text
     Write-Report "      with a hung player in the list: $(($text -split "`n")[0])"
-    $out = Send-Media @('pause', '--player', 'Mixbar.Test.C.exe')
+    $out = Send-Media @('pause', '--player', 'SoundHUD.Test.C.exe')
     Write-Report "      a command to the hung player: $out"
     Test-Step 'a command to it comes to an end' ($out -match 'done|refused' -and $out -notmatch 'no answer in') $out
 

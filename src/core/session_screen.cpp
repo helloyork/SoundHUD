@@ -6,7 +6,7 @@
 
 #include "core/log.h"
 
-namespace mixbar {
+namespace soundhud {
 
 void SessionScreen::Is(const Found& found) {
     locked_ = found.locked.value_or(locked_);
@@ -53,4 +53,4 @@ bool FollowSessionScreen(HWND window) {
     return false;
 }
 
-}  // namespace mixbar
+}  // namespace soundhud

@@ -10,7 +10,7 @@
 #include "core/json.h"
 #include "widgets/inks.h"
 
-namespace mixbar::widgets {
+namespace soundhud::widgets {
 
 struct SoundSettings {
     // audio::Program::key, or empty for everything that plays. The name is for while it is not running.
@@ -37,4 +37,4 @@ std::vector<std::wstring> SourceMembers();
 float Between(const json::Value& v, float fallback, float least, float most);
 double Rounded(float v);  // 0.4 and not 0.4000000059604645
 
-}  // namespace mixbar::widgets
+}  // namespace soundhud::widgets

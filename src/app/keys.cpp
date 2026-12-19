@@ -3,7 +3,7 @@
 #include <algorithm>
 #include <utility>
 
-namespace mixbar {
+namespace soundhud {
 
 // `since` is how many requests there had been when each of them began (wheel::KeyRequests): what the hook reports from
 // before that is not for them. Without it, a key that is let go of by one feature and held by the next in the middle of a
@@ -137,4 +137,4 @@ void HookKeys::OnEvent(wheel::Event event, const wheel::KeyNews& news) {
     }
 }
 
-}  // namespace mixbar
+}  // namespace soundhud

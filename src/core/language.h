@@ -1,4 +1,4 @@
-// Which of its two languages Mixbar speaks: English, which is the reference, or Simplified Chinese.
+// Which of its two languages SoundHUD speaks: English, which is the reference, or Simplified Chinese.
 //
 // settings.json chooses with "language": "auto" (the default), "en" or "zh-CN". Auto follows the Windows display
 // language: Chinese when that is Chinese of any kind, English otherwise. What the user reads comes from the table in
@@ -11,7 +11,7 @@
 
 #include "core/json.h"
 
-namespace mixbar {
+namespace soundhud {
 
 enum class Language { English, Chinese };
 
@@ -50,7 +50,7 @@ private:
 };
 
 // Made-up data for the check modes and their pictures (track titles, names of apps), in the language of the moment. What
-// Mixbar itself says is in the table of core/tr.h, never here.
+// SoundHUD itself says is in the table of core/tr.h, never here.
 inline const wchar_t* Sample(const wchar_t* english, const wchar_t* chinese) {
     return CurrentLanguage() == Language::Chinese ? chinese : english;
 }
@@ -58,4 +58,4 @@ inline const wchar_t* Sample(const wchar_t* english, const wchar_t* chinese) {
 // --lang en|zh-CN of the check modes, among the arguments; English when it is not there or makes no sense.
 Language LanguageArgument(const std::vector<std::wstring>& args);
 
-}  // namespace mixbar
+}  // namespace soundhud

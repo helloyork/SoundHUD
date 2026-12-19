@@ -8,7 +8,7 @@
 
 #include "ui/geometry.h"
 
-namespace mixbar::overlay {
+namespace soundhud::overlay {
 
 using ui::Point;
 using ui::Rect;
@@ -125,4 +125,4 @@ private:
     bool passed_ = false;
 };
 
-}  // namespace mixbar::overlay
+}  // namespace soundhud::overlay

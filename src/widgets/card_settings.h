@@ -12,7 +12,7 @@
 #include "ui/layout.h"
 #include "widgets/widget.h"
 
-namespace mixbar::widgets {
+namespace soundhud::widgets {
 
 // The settings a card is about, for all the controls on it.
 class CardSettings {
@@ -44,4 +44,4 @@ void AddStyles(ui::Column& to, const WidgetType& type, const std::shared_ptr<Car
 // The colours in inks.h.
 void AddInkLines(ui::Column& to, const std::shared_ptr<CardSettings>& now);
 
-}  // namespace mixbar::widgets
+}  // namespace soundhud::widgets

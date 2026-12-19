@@ -7,7 +7,7 @@
 #include "ui/scene.h"
 #include "ui/scroll.h"
 
-namespace mixbar::ui {
+namespace soundhud::ui {
 
 namespace {
 
@@ -915,4 +915,4 @@ void MenuButton::Paint(Canvas& canvas) {
     IconButton::Paint(canvas);
 }
 
-}  // namespace mixbar::ui
+}  // namespace soundhud::ui

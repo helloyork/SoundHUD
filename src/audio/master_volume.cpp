@@ -13,7 +13,7 @@
 #include "core/reach.h"
 #include "core/ui_thread.h"
 
-namespace mixbar::audio {
+namespace soundhud::audio {
 
 using Microsoft::WRL::ComPtr;
 
@@ -236,4 +236,4 @@ bool DeviceVolume::Adjustable() const {
     return endpoint_.volume && SUCCEEDED(endpoint_.volume->GetVolumeRange(&least, &most, &step)) && most > least;
 }
 
-}  // namespace mixbar::audio
+}  // namespace soundhud::audio

@@ -5,14 +5,14 @@
 #include "check.h"
 #include "core/log.h"
 
-using namespace mixbar;
+using namespace soundhud;
 
 namespace {
 
 std::wstring TempLog() {
     wchar_t dir[MAX_PATH];
     GetTempPathW(MAX_PATH, dir);
-    const std::wstring path = std::wstring(dir) + L"mixbar-log-test.log";
+    const std::wstring path = std::wstring(dir) + L"soundhud-log-test.log";
     DeleteFileW(path.c_str());
     return path;
 }

@@ -7,7 +7,7 @@
 
 #include <functional>
 
-namespace mixbar::ui_thread {
+namespace soundhud::ui_thread {
 
 // Call once on the thread that runs the message loop, before anything can post to it.
 bool Init();
@@ -20,4 +20,4 @@ void Post(std::function<void()> fn);
 
 bool IsCurrent();
 
-}  // namespace mixbar::ui_thread
+}  // namespace soundhud::ui_thread

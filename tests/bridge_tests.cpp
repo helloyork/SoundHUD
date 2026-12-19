@@ -9,7 +9,7 @@
 
 #include "check.h"
 
-using namespace mixbar::audio;
+using namespace soundhud::audio;
 
 namespace {
 

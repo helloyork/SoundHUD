@@ -13,7 +13,7 @@
 #include "audio/master_volume.h"
 #include "widgets/widget.h"
 
-namespace mixbar::widgets {
+namespace soundhud::widgets {
 
 // Where things go in a room of this size: the name at the right of the sign, or below it in a room that is not much wider than
 // it is high; in a small one the sign is alone. As a ring the volume is round the sign, and as a bar it is under the name, or
@@ -41,4 +41,4 @@ WatchOutput DefaultOutput(std::function<audio::VolumeEndpoint()> find = audio::D
 
 std::unique_ptr<WidgetType> MakeOutput(WatchOutput watch = DefaultOutput());
 
-}  // namespace mixbar::widgets
+}  // namespace soundhud::widgets

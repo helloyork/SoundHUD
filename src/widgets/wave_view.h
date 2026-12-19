@@ -9,7 +9,7 @@
 #include "widgets/wave.h"
 #include "widgets/wave_picture.h"
 
-namespace mixbar::widgets {
+namespace soundhud::widgets {
 
 class WaveSound : public SoundFollower {
 public:
@@ -52,4 +52,4 @@ private:
     WavePicture picture_;
 };
 
-}  // namespace mixbar::widgets
+}  // namespace soundhud::widgets

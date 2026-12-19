@@ -6,7 +6,7 @@
 
 #include "ui/theme.h"
 
-namespace mixbar::overlay {
+namespace soundhud::overlay {
 
 namespace {
 
@@ -79,4 +79,4 @@ void Dragger::ShowGuides(const std::vector<Guide>& guides) {
     }
 }
 
-}  // namespace mixbar::overlay
+}  // namespace soundhud::overlay

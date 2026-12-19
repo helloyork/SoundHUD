@@ -9,8 +9,8 @@
 #include "ui_stage.h"
 #include "widgets/frame.h"
 
-using namespace mixbar;
-using namespace mixbar::widgets;
+using namespace soundhud;
+using namespace soundhud::widgets;
 using State = MicrophoneAt::State;
 
 namespace {

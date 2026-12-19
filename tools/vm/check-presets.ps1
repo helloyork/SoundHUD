@@ -46,29 +46,29 @@ function Click-Card($w, [string]$what) {
     Click-At ($w[0] + 372 + $on[$what][0]) ($top + $on[$what][1])
 }
 # When the changes of the last action are in the file.
-function Get-Widget([int]$i) { Start-Sleep -Milliseconds 900; @((Read-Shared "$MixbarData\state.json" | ConvertFrom-Json).widgets.all)[$i] }
+function Get-Widget([int]$i) { Start-Sleep -Milliseconds 900; @((Read-Shared "$SoundHUDData\state.json" | ConvertFrom-Json).widgets.all)[$i] }
 function Get-Text { [Windows.Forms.Clipboard]::GetText() }
 # Not $what: in what Wait-For calls, that is the argument of Wait-For.
 function Wait-Log([string]$said) { $script:seen = ''; Wait-For { $script:seen += Get-NewLog; $script:seen -match $said } 5000 }
 
 try {
-    if (-not (Stop-Mixbar)) { throw 'a Mixbar is still running' }
-    $null = New-Item -ItemType Directory -Force $MixbarData
-    Remove-Item "$MixbarData\settings.json", "$MixbarData\mixbar.log" -ErrorAction SilentlyContinue
+    if (-not (Stop-SoundHUD)) { throw 'a SoundHUD is still running' }
+    $null = New-Item -ItemType Directory -Force $SoundHUDData
+    Remove-Item "$SoundHUDData\settings.json", "$SoundHUDData\soundhud.log" -ErrorAction SilentlyContinue
     $places = @(@{ id = 1; monitor = 0; x = $one[0]; y = $one[1]; w = 360; h = 96 }, @{ id = 2; monitor = 0; x = $two[0]; y = $two[1]; w = 360; h = 96 })
     $state = @{ overlay = @{ open = @() }; widgets = @{ hidden = $false
         all = @(@{ id = 1; type = 'waveform'; look = @{ background = $true; corners = 30 }; settings = @{ style = 'filled'; colour = 'green' } },
             @{ id = 2; type = 'waveform'; settings = @{ program = 'c:\none\two.exe'; programName = 'two' } })
         arrangements = @(@{ monitors = @(@{ x = 0; y = 0; width = 1920; height = 1080; dpi = 96 }); places = $places }) } }
-    [IO.File]::WriteAllText("$MixbarData\state.json", ($state | ConvertTo-Json -Depth 8))
+    [IO.File]::WriteAllText("$SoundHUDData\state.json", ($state | ConvertTo-Json -Depth 8))
     [Windows.Forms.Clipboard]::SetText('what the user had copied')
-    Start-Mixbar
+    Start-SoundHUD
     $null = Show-Overlay
 
     Select-Widget $one
     Look 'presets-card' 'the settings of the upper waveform, at the bottom Presets with a plus, Copy style and Paste style'
     Click-Card $one 'copy'
-    $copied = Wait-For { (Get-Text).StartsWith('mixbar-widget:{"format":1,"type":"waveform"') } 3000
+    $copied = Wait-For { (Get-Text).StartsWith('soundhud-widget:{"format":1,"type":"waveform"') } 3000
     $text = Get-Text
     Check 'the style is on the clipboard' $copied $text
     Look 'presets-copied' 'the line of the presets says Copied'
@@ -77,9 +77,9 @@ try {
     $w = Get-Widget 1
     Check 'the other one has it, and its own source' ($w.settings.style -eq 'filled' -and $w.settings.colour -eq 'green' -and $w.look.corners -eq 30 -and $w.settings.programName -eq 'two') ($w | ConvertTo-Json -Compress -Depth 5)
     Check 'the clipboard is as it was' ((Get-Text) -ceq $text)
-    Stop-Mixbar | Out-Null
-    Check 'also when Mixbar has ended' ((Get-Text) -ceq $text)
-    Start-Mixbar
+    Stop-SoundHUD | Out-Null
+    Check 'also when SoundHUD has ended' ((Get-Text) -ceq $text)
+    Start-SoundHUD
     $null = Show-Overlay
     Select-Widget $two
 
@@ -124,10 +124,10 @@ try {
     Check 'a program does not hand out its text: the card works on' ((Get-Widget 1).settings.mirrored -ne $mirrored)
     Check 'and in the end that was no style' (Wait-For { (Get-NewLog) -match 'is no style for it' } 8000)
     for ($i = 0; $i -lt 3 -and (Test-Overlay); $i++) { [Desk]::Tap($VK.Esc); Start-Sleep -Milliseconds 700 }
-    Check 'Mixbar ends' (Stop-Mixbar)
+    Check 'SoundHUD ends' (Stop-SoundHUD)
 } catch {
     Check "the script came to its end: $_ at line $($_.InvocationInfo.ScriptLineNumber)" $false ''
 } finally {
-    [IO.File]::WriteAllText("$Out\log.txt", (Read-Shared "$MixbarData\mixbar.log"))
+    [IO.File]::WriteAllText("$Out\log.txt", (Read-Shared "$SoundHUDData\soundhud.log"))
     Say "$script:wrong wrong"
 }

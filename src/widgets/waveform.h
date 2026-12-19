@@ -5,8 +5,8 @@
 
 #include "widgets/sound_widget.h"
 
-namespace mixbar::widgets {
+namespace soundhud::widgets {
 
 std::unique_ptr<WidgetType> MakeWaveform(std::shared_ptr<audio::Sessions> sessions, Hearing hearing = Hearing::Real(2));
 
-}  // namespace mixbar::widgets
+}  // namespace soundhud::widgets

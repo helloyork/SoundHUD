@@ -10,8 +10,8 @@
 #include "rules/app_sounds.h"
 #include "rules/known_programs.h"
 
-using namespace mixbar;
-using namespace mixbar::rules;
+using namespace soundhud;
+using namespace soundhud::rules;
 
 namespace {
 
@@ -133,10 +133,10 @@ TEST(AnAppThatIsThereTwiceIsOneLineAndOneWithoutANameIsNone) {
     CHECK(apps[3].name == L"Zoom");
 }
 
-TEST(AMixbarThatRunsForACheckDoesNotSwitchTheSoundOfNotifications) {
+TEST(ASoundHUDThatRunsForACheckDoesNotSwitchTheSoundOfNotifications) {
     SetReach(Reach::OwnOnly);
     CHECK(!MayChangeNotifications());
-    CHECK(!SwitchAppSound({L"Mixbar.Test.Nobody"}, false));
+    CHECK(!SwitchAppSound({L"SoundHUD.Test.Nobody"}, false));
     SetReach(Reach::Everything);
     CHECK(MayChangeNotifications());
 }

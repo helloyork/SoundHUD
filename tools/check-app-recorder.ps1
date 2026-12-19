@@ -1,10 +1,10 @@
 # Checks App recorder on the real sound stack, beside somebody who is listening to this computer.
 #
-#   tools\check-app-recorder.ps1 -Work D:\tmp\mixbar-recorder [-First <part of an output's name or id>] [-Second ...] [-Language en|zh-CN]
+#   tools\check-app-recorder.ps1 -Work D:\tmp\soundhud-recorder [-First <part of an output's name or id>] [-Second ...] [-Language en|zh-CN]
 #                                [-Minutes 0]
 #
 # Two copies of tone.exe play at -60 dBFS, one at 1000 Hz and one at 3000 Hz, on two output devices, neither of them the default
-# one. Mixbar runs on a hidden desktop with its own data folder, sees no programs but these, and only they are recorded, never
+# one. SoundHUD runs on a hidden desktop with its own data folder, sees no programs but these, and only they are recorded, never
 # what else plays; the files are in <Work>\files. The only microphone it knows is "Steam Streaming Microphone", the virtual one that
 # Steam installs: it carries silence, for a memo beside the recording of the app. Nothing of anybody else's is changed.
 #
@@ -38,7 +38,7 @@ if (-not $Inner) {
     $First, $Second = foreach ($part in $First, $Second) { (@($outputs | Where-Object { $part -and $_.Contains($part) })[0] -split ' \| ')[-1] }
     if (-not $First -or -not $Second -or -not $Microphone) { throw 'a device is missing: name two outputs with -First and -Second' }
     foreach ($d in $outputs) { if ($d -match 'default for: \w' -and ($d -like "*$First*" -or $d -like "*$Second*")) { throw "one of them is a default device: $d" } }
-    foreach ($old in 'result.txt', 'data\state.json', 'data\mixbar.log') { if (Test-Path "$Work\$old") { Remove-Item "$Work\$old" } }
+    foreach ($old in 'result.txt', 'data\state.json', 'data\soundhud.log') { if (Test-Path "$Work\$old") { Remove-Item "$Work\$old" } }
     Get-ChildItem $files -Filter *.wav | Remove-Item
     foreach ($name in 'music', 'game') { Copy-Item "$Bin\tone.exe" "$programs\$name.exe" -Force }
     & "$PSScriptRoot\run-hidden.ps1" -Exe powershell.exe -Seconds (420 + 60 * $Minutes) -WorkingDirectory $Work `
@@ -111,14 +111,14 @@ function Start-Mine([string]$name, [string]$arguments) {
     $p
 }
 function End-Mine([Diagnostics.Process]$p) { if (-not $p.HasExited) { Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue; $null = $p.WaitForExit(3000) } }
-function Start-Mixbar {
-    $script:mixbar = Start-Guarded "$Bin\mixbar.exe" "--data `"$data`" --sessions-under `"$programs`" --microphone $Microphone --screen 1920x1080@96" "$data\mixbar.log"
-    if (-not (Wait-For { $script:main = @([Desk]::Windows($script:mixbar.Id, 'Mixbar.Host'))[0]; $script:main } 8000)) { throw 'Mixbar did not start' }
+function Start-SoundHUD {
+    $script:soundhud = Start-Guarded "$Bin\soundhud.exe" "--data `"$data`" --sessions-under `"$programs`" --microphone $Microphone --screen 1920x1080@96" "$data\soundhud.log"
+    if (-not (Wait-For { $script:main = @([Desk]::Windows($script:soundhud.Id, 'SoundHUD.Host'))[0]; $script:main } 8000)) { throw 'SoundHUD did not start' }
     Start-Sleep -Milliseconds 800
 }
-function Overlay { @([Desk]::Windows($script:mixbar.Id, 'Mixbar.Ui') | Where-Object { [Desk]::Height($_) -ge 1080 })[0] }
+function Overlay { @([Desk]::Windows($script:soundhud.Id, 'SoundHUD.Ui') | Where-Object { [Desk]::Height($_) -ge 1080 })[0] }
 function Seen { $h = Overlay; $h -and [Desk]::IsWindowVisible($h) }
-function Line { @([Desk]::Windows($script:mixbar.Id, 'Mixbar.Ui') | Where-Object { [Desk]::TitleOf($_) -eq 'Mixbar recording' -and [Desk]::IsWindowVisible($_) })[0] }
+function Line { @([Desk]::Windows($script:soundhud.Id, 'SoundHUD.Ui') | Where-Object { [Desk]::TitleOf($_) -eq 'SoundHUD recording' -and [Desk]::IsWindowVisible($_) })[0] }
 function Hook([int]$event, [IntPtr]$param = [IntPtr]::Zero, [int]$wait = 400) {
     $null = [Recorder]::SendMessageW($script:main, 0x8000 + 10, [IntPtr]$event, $param)
     if ($wait) { Start-Sleep -Milliseconds $wait }
@@ -148,13 +148,13 @@ function Analyse([IO.FileInfo]$file, [string[]]$about) {
     $said -join '; '
 }
 function Log-Has([string]$what) {
-    $f = [IO.File]::Open("$data\mixbar.log", 'Open', 'Read', 'ReadWrite, Delete')
+    $f = [IO.File]::Open("$data\soundhud.log", 'Open', 'Read', 'ReadWrite, Delete')
     $r = New-Object IO.StreamReader($f, [Text.Encoding]::UTF8)
     try { $r.ReadToEnd() -match $what } finally { $r.Close() }
 }
 $perMs = & { $c = Get-Process -Id $PID; $a = [Recorder]::Cycles($c.Handle); $s = [Diagnostics.Stopwatch]::StartNew(); while ($s.ElapsedMilliseconds -lt 200) { }; ([Recorder]::Cycles($c.Handle) - $a) / 200 }
 function Cost([string]$when, [int]$for = 10) {
-    $p = Get-Process -Id $script:mixbar.Id
+    $p = Get-Process -Id $script:soundhud.Id
     $null = $p.Handle
     $cycles = [Recorder]::Cycles($p.Handle); $handles = $p.HandleCount; $memory = $p.PrivateMemorySize64
     Start-Sleep -Seconds $for
@@ -169,7 +169,7 @@ try {
     Set-Content -LiteralPath "$data\settings.json" -Encoding ascii -Value ("{ `"language`": `"$Language`", `"wheel`": { `"sectors`": [`"$($sectors -join '", "')`"] }, `"replay`": { `"folder`": `"$($files.Replace('\', '\\'))`" } }")
     Set-Content -LiteralPath "$data\state.json" -Encoding ascii -Value ('{ "overlay": { "open": ["record"], "places": [ { "width": 1920, "height": 1080, "dpi": 96, "panels": [' +
         " { `"id`": `"record`", `"x`": $px, `"y`": $py, `"w`": $pw, `"h`": $ph, `"collapsed`": false } ] } ] } }")
-    Start-Mixbar
+    Start-SoundHUD
     $before = Cost 'the panel open and not seen, nothing recorded yet'
     Check 'nothing runs while nothing is recorded' ($before -lt 1) ('{0:0.0} ms' -f $before)
 
@@ -274,7 +274,7 @@ try {
         $had = (Recordings).Count
         Choose 'record' ([Recorder]::WindowOf($music.Id)); $clock = [Diagnostics.Stopwatch]::StartNew()
         Start-Sleep -Seconds 40  # all that it keeps in memory has been used once by then
-        $p = Get-Process -Id $script:mixbar.Id; $memory = $p.PrivateMemorySize64; $handles = $p.HandleCount
+        $p = Get-Process -Id $script:soundhud.Id; $memory = $p.PrivateMemorySize64; $handles = $p.HandleCount
         $null = Cost 'recording' ([int](60 * $Minutes - $clock.Elapsed.TotalSeconds))
         $p.Refresh()
         Check 'the memory does not grow' ($p.PrivateMemorySize64 - $memory -lt 1MB) ('{0:+0.00;-0.00} MB, {1:+0;-0;0} handles' -f (($p.PrivateMemorySize64 - $memory) / 1MB), ($p.HandleCount - $handles))
@@ -287,26 +287,26 @@ try {
         $all | Remove-Item
     }
 
-    Say "`n-- Mixbar ends"
+    Say "`n-- SoundHUD ends"
     Choose 'record' ([Recorder]::WindowOf($music.Id)); Start-Sleep -Milliseconds 5000
     $null = [Desk]::PostMessageW($script:main, 0x10, [IntPtr]::Zero, [IntPtr]::Zero)
     $clock = [Diagnostics.Stopwatch]::StartNew()
-    Check 'it exits at once' ($script:mixbar.WaitForExit(8000) -and $clock.ElapsedMilliseconds -lt 1500) "$($clock.ElapsedMilliseconds) ms"
+    Check 'it exits at once' ($script:soundhud.WaitForExit(8000) -and $clock.ElapsedMilliseconds -lt 1500) "$($clock.ElapsedMilliseconds) ms"
     $said = Analyse (Recordings)[-1] @('--hz', '1000')
     Check 'and the file is whole' ((Recordings).Count -eq 5 -and $fine -and $seconds -gt 4.9) $said
     Check 'which the panel knows at the next start' ((Get-Content "$data\state.json" -Raw -Encoding utf8 | ConvertFrom-Json).recorder.last.path -eq (Recordings)[-1].FullName)
-    Start-Mixbar
+    Start-SoundHUD
     Choose 'record' ([Recorder]::WindowOf($music.Id)); Start-Sleep -Milliseconds 6000
-    Stop-Process -Id $script:mixbar.Id -Force; $null = $script:mixbar.WaitForExit(3000)
+    Stop-Process -Id $script:soundhud.Id -Force; $null = $script:soundhud.WaitForExit(3000)
     $said = Analyse (Recordings)[-1] @('--hz', '1000')
     Check 'ended by force, what there was half a second before is in order' ((Recordings).Count -eq 6 -and $fine -and $seconds -gt 4.9) $said
 } catch {
     Say "WRONG it stopped here: $_ (line $($_.InvocationInfo.ScriptLineNumber))"
     $script:wrong++
 } finally {
-    if ($script:mixbar -and -not $script:mixbar.HasExited) {
+    if ($script:soundhud -and -not $script:soundhud.HasExited) {
         $null = [Desk]::PostMessageW($script:main, 0x10, [IntPtr]::Zero, [IntPtr]::Zero)
-        if (-not $script:mixbar.WaitForExit(8000)) { Stop-Process -Id $script:mixbar.Id -Force -ErrorAction SilentlyContinue }
+        if (-not $script:soundhud.WaitForExit(8000)) { Stop-Process -Id $script:soundhud.Id -Force -ErrorAction SilentlyContinue }
     }
     foreach ($p in $script:mine) { End-Mine $p }
     Say "`n$script:wrong wrong"

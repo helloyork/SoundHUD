@@ -4,7 +4,7 @@
 #include "features/panels/panel_parts.h"
 #include "panel_bench.h"
 
-using namespace mixbar;
+using namespace soundhud;
 
 namespace {
 

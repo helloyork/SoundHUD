@@ -57,8 +57,8 @@
 #include "widgets/wave_picture.h"
 #include "widgets/wave_view.h"
 
-using namespace mixbar;
-using namespace mixbar::widgets;
+using namespace soundhud;
+using namespace soundhud::widgets;
 using audio::Frame;
 using audio::kRate;
 using audio::kSecond;

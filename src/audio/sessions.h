@@ -23,7 +23,7 @@
 
 struct ISimpleAudioVolume;
 
-namespace mixbar::audio {
+namespace soundhud::audio {
 
 struct Session {
     // Names this session among the ones there are now.
@@ -66,7 +66,7 @@ struct Program {
 };
 
 struct Listing {
-    std::vector<Session> sessions;  // on every active output device; never our own (Mixbar's recording)
+    std::vector<Session> sessions;  // on every active output device; never our own (SoundHUD's recording)
     std::vector<Program> programs;  // the system sounds last
     Target front;                   // with Read: the program behind the window that was asked about
     // The ticket of the last Apply that is already in this list. A list can be on its way while
@@ -77,7 +77,7 @@ struct Listing {
 // Groups sessions by their `program`. Pure.
 std::vector<Program> GroupByProgram(const std::vector<Session>& sessions);
 
-// The names Mixbar gives itself, to the system sounds and to a process whose file it cannot see, told again in the
+// The names SoundHUD gives itself, to the system sounds and to a process whose file it cannot see, told again in the
 // language spoken now: a session keeps the name it got when it was found, and the language may have changed since.
 void RetellNames(std::vector<Session>& sessions);
 
@@ -145,7 +145,7 @@ std::shared_ptr<Sessions> OpenRecordingSessions();
 DWORD ProcessOf(const Listing& list, const std::wstring& program, DWORD exited);
 
 // How every change gets to a session of Core Audio; here for tests. `limited`: LimitSessionsTo is in force. Without
-// it, a Mixbar that runs for a check is refused (core/reach.h).
+// it, a SoundHUD that runs for a check is refused (core/reach.h).
 HRESULT ChangeSession(ISimpleAudioVolume& session, const Change& change, const std::wstring& name, bool limited);
 
 // For checks on a computer somebody is using: from now on only programs inside this folder exist for
@@ -155,4 +155,4 @@ void LimitSessionsTo(const std::wstring& folder);
 // `limited` gets whether it is in force at all.
 bool InSight(const std::wstring& path, bool* limited);
 
-}  // namespace mixbar::audio
+}  // namespace soundhud::audio

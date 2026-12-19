@@ -8,7 +8,7 @@
 #include "core/tr.h"
 #include "ui/theme.h"
 
-namespace mixbar::widgets {
+namespace soundhud::widgets {
 
 namespace {
 
@@ -482,4 +482,4 @@ void Host::BringHere(int id) {
     Select(id);
 }
 
-}  // namespace mixbar::widgets
+}  // namespace soundhud::widgets

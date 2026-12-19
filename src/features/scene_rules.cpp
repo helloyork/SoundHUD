@@ -9,7 +9,7 @@
 #include "core/log.h"
 #include "rules/program_id.h"
 
-namespace mixbar {
+namespace soundhud {
 
 using audio::Change;
 using audio::DeviceList;
@@ -56,7 +56,7 @@ void AddOnce(std::vector<std::wstring>* names, const std::wstring& name) {
 // ---------------------------------------------------------------- what a scene is
 
 const std::vector<SceneIcon>& SceneIcons() {
-    // Glyphs of Segoe MDL2 Assets as well. None of them stands for something else in Mixbar: the moon is the sleep timer's.
+    // Glyphs of Segoe MDL2 Assets as well. None of them stands for something else in SoundHUD: the moon is the sleep timer's.
     static const std::vector<SceneIcon> icons{
         {L"meeting", Str::SceneMeeting, 0xE716},      // People
         {L"game", Str::SceneGame, 0xE7FC},            // Game
@@ -871,7 +871,7 @@ void SceneApps::ExpectNobody() {
 }
 
 // Makes a record of what `s` has on one device the record of the same program on another, where it has the same. The volume
-// and the mute, whatever of it is the scene's: that is what the program is recognised by. But whether a mute that Mixbar
+// and the mute, whatever of it is the scene's: that is what the program is recognised by. But whether a mute that SoundHUD
 // has made for a while comes along as one, or as somebody's, is not told here.
 void SceneApps::TakeAlong(const Session& s, const Silenced& silenced, Record* r) {
     const auto before = [](const auto& held, auto is) { return held && !held->theirs && Same(is, held->set) ? held->before : is; };
@@ -910,10 +910,10 @@ struct Thing {
     T is;
     std::optional<T> wanted;  // by the scene
     T start;                  // what it was without the scene, if there is no record of it
-    std::optional<T> own;     // and what a rule of Mixbar's holds it to as it starts
+    std::optional<T> own;     // and what a rule of SoundHUD's holds it to as it starts
     bool& theirs;             // somebody has changed it for this program
     bool returned = false;    // a program that has started again, whose record this is
-    bool unseen = false;      // nobody has been looking for a while: Mixbar has started
+    bool unseen = false;      // nobody has been looking for a while: SoundHUD has started
     bool mayUndo = false;     // it has only just started
     bool tell = false;        // set it also where it is so already: whoever sets programs as they start is to know
     int &undone, &tries;
@@ -958,7 +958,7 @@ std::optional<T> Decide(Thing<T> t) {
     }
     if (!t.held) return std::nullopt;
     if (!ours || Same(t.is, t.held->before)) return t.held.reset(), std::nullopt;
-    if (t.tries >= SceneApps::kTimes) return std::nullopt;  // the record stays, and the next start of Mixbar tries again
+    if (t.tries >= SceneApps::kTimes) return std::nullopt;  // the record stays, and the next start of SoundHUD tries again
     return ++t.tries, t.held->before;
 }
 
@@ -1174,4 +1174,4 @@ void SceneApps::Load(const json::Value& from, const std::function<bool(const std
     loaded_ = true;
 }
 
-}  // namespace mixbar
+}  // namespace soundhud

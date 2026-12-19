@@ -16,7 +16,7 @@
 #include "ui/layout.h"
 #include "ui/picture.h"
 
-namespace mixbar {
+namespace soundhud {
 
 namespace {
 
@@ -504,4 +504,4 @@ std::unique_ptr<Panel> MakeMicPanel(Services& services, MicrophoneParts micropho
     return std::make_unique<MicPanel>(services, std::move(microphone), std::move(test), std::move(outside));
 }
 
-}  // namespace mixbar
+}  // namespace soundhud

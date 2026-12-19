@@ -6,7 +6,7 @@
 #include "widgets/sound_widget.h"
 #include "widgets/spectrum_picture.h"
 
-namespace mixbar::widgets {
+namespace soundhud::widgets {
 
 // As it stands in state.json, with what is in sound_settings.h:
 //
@@ -61,4 +61,4 @@ private:
 
 std::unique_ptr<WidgetType> MakeSpectrum(std::shared_ptr<audio::Sessions> sessions, Hearing hearing = Hearing::Real(2));
 
-}  // namespace mixbar::widgets
+}  // namespace soundhud::widgets

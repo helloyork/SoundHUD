@@ -3,7 +3,7 @@
 // A widget only shows something: it floats on top of everything, takes no mouse and no focus, and has no switches.
 // The user adds as many as they like of each type on the overlay, puts them somewhere and sets them up there.
 //
-// A type (WidgetType) is there from Mixbar's start to its end and does nothing by itself. A Widget is one of them
+// A type (WidgetType) is there from SoundHUD's start to its end and does nothing by itself. A Widget is one of them
 // while it can be seen: Start makes it, and from then on it runs. Out of sight means stopped: when the user hides
 // the widgets, it is destroyed, and everything it has opened (a recording, a subscription) goes with it. It gets
 // its settings anew the next time.
@@ -32,7 +32,7 @@
 #include "ui/layout.h"
 #include "ui/view.h"
 
-namespace mixbar::widgets {
+namespace soundhud::widgets {
 
 struct WidgetInfo {
     std::wstring id;         // names the type in state.json; never changes once released
@@ -88,7 +88,7 @@ public:
     const WidgetInfo& Info() const { return info_; }
 
     // The settings with everything in them: the default for what is missing or makes no sense. Of an empty object,
-    // the settings of a new widget. Members that this Mixbar does not know stay.
+    // the settings of a new widget. Members that this SoundHUD does not know stay.
     virtual json::Value Complete(const json::Value& settings) const = 0;
 
     // The members of its settings that say what it shows rather than how: whose sound it is, which device. They are nobody
@@ -132,4 +132,4 @@ private:
     std::vector<std::unique_ptr<WidgetType>> all_;
 };
 
-}  // namespace mixbar::widgets
+}  // namespace soundhud::widgets

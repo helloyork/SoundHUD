@@ -7,7 +7,7 @@
 # It looks for these files one level below <folder>, does what they say, and deletes them:
 #   uac.txt        lets go of all keys and answers the prompt with No
 #   locked.txt     lets go of all keys and signs in again: for a user without a password, as it presses Enter and types nothing
-#   outside.txt    "uac yes", "uac no", "look <name>" (a picture of the screen), "start mixbar" (from the Start menu)
+#   outside.txt    "uac yes", "uac no", "look <name>" (a picture of the screen), "start soundhud" (from the Start menu)
 # What it did is in <folder>\outside.log.
 #
 # The keys go to the desktop that has the input at that moment, from a process of SYSTEM in the session at the console. That one
@@ -143,7 +143,7 @@ for (;;) {
                 }
             }
             '^look (\S+)$' { Say "picture: $([Input]::Shot("$($file.DirectoryName)\$($Matches[1]).png"))" }
-            '^start mixbar$' { Say "Start: $([Input]::Press('5B'))"; Start-Sleep -Milliseconds 2500; Say "$([Input]::Press('4D 49 58 42 41 52'))"; Start-Sleep -Milliseconds 4000; Say "$([Input]::Press('0D'))" }
+            '^start soundhud$' { Say "Start: $([Input]::Press('5B'))"; Start-Sleep -Milliseconds 2500; Say "$([Input]::Press('4D 49 58 42 41 52'))"; Start-Sleep -Milliseconds 4000; Say "$([Input]::Press('0D'))" }
             default { Say "I do not know '$wish'" }
         }
         Remove-Item -LiteralPath $file.FullName -Force -ErrorAction SilentlyContinue

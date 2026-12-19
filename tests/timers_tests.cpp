@@ -12,7 +12,7 @@
 #include "fake_timers.h"
 #include "features/timers.h"
 
-using namespace mixbar;
+using namespace soundhud;
 
 namespace {
 
@@ -21,7 +21,7 @@ const std::wstring kSpeakers = L"speakers", kHeadset = L"headset";
 
 bool Near(double a, double b, double by = 0.002) { return std::fabs(a - b) < by; }
 
-// A Mixbar with nothing in it but the timers, and a state.json of its own. Kill and Restart are a crash and the next
+// A SoundHUD with nothing in it but the timers, and a state.json of its own. Kill and Restart are a crash and the next
 // start; leaving the scope is an orderly exit.
 struct Bench {
     explicit Bench(bool start = true) {
@@ -305,7 +305,7 @@ TEST(TimedMuteIsTakenBackFromADeviceThatWasUnplugged) {
     b.Pass(0);
     CHECK(!b.Muted(kSpeakers) && b.OwesNothing() && b.Idle());
 }
-// The same when Mixbar has been started again in between.
+// The same when SoundHUD has been started again in between.
 TEST(TimersWaitForAnUnpluggedDeviceAcrossARestart) {
     Bench b;
     b.system->Plug(kHeadset, 0.7f);
@@ -340,7 +340,7 @@ TEST(TimedMuteWithoutAnyDevice) {
     CHECK(!b.Muted(kSpeakers) && b.OwesNothing());
 }
 
-// As a Mixbar that runs for a check is refused.
+// As a SoundHUD that runs for a check is refused.
 TEST(TimedMuteSaysThatItCouldNotMute) {
     Bench b;
     b.system->refuses = true;
@@ -566,7 +566,7 @@ TEST(SleepTimerDoesNotWaitForAPlayerThatHangs) {
     CHECK(b.Muted() && b.players->sent.size() == 1);
 }
 
-// Refused, as a Mixbar that runs for a check is: the rest is done all the same, and nothing is tried over and over.
+// Refused, as a SoundHUD that runs for a check is: the rest is done all the same, and nothing is tried over and over.
 TEST(SleepTimerWithoutAVolumeToTakeDown) {
     Bench b;
     b.Play(L"music");
@@ -717,11 +717,11 @@ TEST(TimersGiveEverythingBackOnExit) {
         Bench b;
         PlayThrough(b);
         b.Pass(at);
-        // The default device changes as Mixbar exits, half of the time.
+        // The default device changes as SoundHUD exits, half of the time.
         if (static_cast<int>(at) % 20) b.system->MakeDefault(kHeadset), b.Pass(0);
         b.Exit();
         CHECK(!b.Muted() && Near(b.Volume(), 0.4) && !b.Muted(kHeadset) && Near(b.Volume(kHeadset), 0.8) && b.OwesNothing());
-        // Only a sleep timer that has time left outlives Mixbar.
+        // Only a sleep timer that has time left outlives SoundHUD.
         b.Restart();
         CHECK(!b.On(kMute) && b.On(kSleep) == (at < 300) && !b.Muted() && Near(b.Volume(), 0.4));
     }
@@ -756,7 +756,7 @@ TEST(TimersGiveBackNothingThatWasChangedSince) {
     CHECK(b.OwesNothing() && b.Idle() && b.system->applies == applies);
 }
 
-TEST(SleepTimerGoesOnWhenMixbarIsBack) {
+TEST(SleepTimerGoesOnWhenSoundHUDIsBack) {
     Bench b;
     b.Play(L"music");
     b.Start(kSleep, 30);
@@ -768,7 +768,7 @@ TEST(SleepTimerGoesOnWhenMixbarIsBack) {
     b.Restart();
     b.Minutes(16);
     CHECK(!b.On(kSleep) && b.pauses.size() == 1 && Near(b.Volume(), 0.4));
-    // Run out while Mixbar was not there: over.
+    // Run out while SoundHUD was not there: over.
     b.Start(kSleep, 5);
     b.Exit();
     b.system->Sleep(600);
@@ -789,7 +789,7 @@ TEST(TimersLeaveItToTheNextStartWhenTheAudioServiceHangs) {
 }
 
 // The panel and the widget may outlive the sectors.
-TEST(TimersDoNothingOnceMixbarExits) {
+TEST(TimersDoNothingOnceSoundHUDExits) {
     Bench b;
     const std::shared_ptr<Timers> timers = b.timers;
     int told = 0;

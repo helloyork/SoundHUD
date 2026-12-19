@@ -10,7 +10,7 @@
 #include "check.h"
 #include "features/replay.h"
 
-using namespace mixbar;
+using namespace soundhud;
 using audio::Frame;
 using audio::kRate;
 using audio::kSecond;
@@ -81,15 +81,15 @@ TEST(ReplayLengthComesFromTheSettingsWithinLimits) {
 
 TEST(ReplayFolderIsInTheMusicFolderUnlessChosen) {
     const std::wstring music = L"C:\\Users\\me\\Music";
-    CHECK(ReplayFolder(L"", music) == L"C:\\Users\\me\\Music\\Mixbar");
+    CHECK(ReplayFolder(L"", music) == L"C:\\Users\\me\\Music\\SoundHUD");
     CHECK(ReplayFolder(L"", L"").empty());
     CHECK(ReplayFolder(L"D:\\录音", music) == L"D:\\录音");
     CHECK(ReplayFolder(L"\\\\nas\\audio", L"") == L"\\\\nas\\audio");
-    // Never relative to wherever Mixbar happens to have been started.
+    // Never relative to wherever SoundHUD happens to have been started.
     CHECK(ReplayFolder(L"clips", music) == L"C:\\Users\\me\\Music\\clips");
-    SetEnvironmentVariableW(L"MIXBAR_TEST_FOLDER", L"E:\\x");
-    CHECK(ReplayFolder(L"%MIXBAR_TEST_FOLDER%\\y", music) == L"E:\\x\\y");
-    SetEnvironmentVariableW(L"MIXBAR_TEST_FOLDER", nullptr);
+    SetEnvironmentVariableW(L"SOUNDHUD_TEST_FOLDER", L"E:\\x");
+    CHECK(ReplayFolder(L"%SOUNDHUD_TEST_FOLDER%\\y", music) == L"E:\\x\\y");
+    SetEnvironmentVariableW(L"SOUNDHUD_TEST_FOLDER", nullptr);
 }
 
 TEST(ReplaySavesTheLastSecondsUpToNow) {

@@ -19,7 +19,7 @@
 #include "posted.h"
 #include "rules_at.h"
 
-using namespace mixbar;
+using namespace soundhud;
 using audio::DeviceForm;
 using rules::AppVolumes;
 using rules::VolumeLimit;
@@ -341,7 +341,7 @@ TEST(TheTimedMuteAndTheLimitDoNotTouchEachOther) {
 
 // ---------------------------------------------------------------- what programs are set to
 
-TEST(KeptVolumesOutliveMixbarHoweverItEnds) {
+TEST(KeptVolumesOutliveSoundHUDHoweverItEnds) {
     Computer c(R"({"rules":{"keepAppVolumes":true}})");
     c.Play(kPlayer, 10);
     c.Settle(10);
@@ -363,7 +363,7 @@ TEST(KeptVolumesOutliveMixbarHoweverItEnds) {
     CHECK(!c.state.Root()[L"rules"].Find(L"volumes"));
 }
 
-TEST(AVolumeSetInMixbarIsKeptAtOnce) {
+TEST(AVolumeSetInSoundHUDIsKeptAtOnce) {
     Computer c(R"({"rules":{"keepAppVolumes":true}})");
     c.Play(kPlayer, 10);
     const std::shared_ptr<audio::Sessions> hand = c.at.rules->ByHand();
@@ -610,7 +610,7 @@ TEST(WhatSomebodyChangesWhileAVolumeIsForNowIsLearnt) {
     c.Quit(10);
     c.Play(kPlayer, 11);
     CHECK(c.AppPercent(11) == 70);
-    // In Mixbar.
+    // In SoundHUD.
     lend(c, 0.8f);
     c.at.rules->ByHand()->Apply({{.instance = c.at.sessions->world[0].instance, .volume = 0.2f}});
     c.Settle();
@@ -638,7 +638,7 @@ TEST(KeepAppVolumesIsSwitchedOnWhileAVolumeIsForNow) {
     c.at.rules->KeepAppVolumes(true);
     c.Settle(60);
     CHECK(Kept(c) == 70 && ForNow(c) == 1);
-    // Mixbar starts again, with the rule on.
+    // SoundHUD starts again, with the rule on.
     c.at.rules.reset();
     c.Quit(20);
     c.at.Start();
@@ -718,7 +718,7 @@ TEST(WindowsIsAskedForTheProgramsItKnowsBeforeAnyCanBeNew) {
     CHECK(c.at.readings == 1);
     c.Play(L"C:\\new.exe", 30);
     CHECK(c.AppPercent(30) == 50 && c.AppPercent(10) == 30);
-    // What is heard while the rule is off is not new later, and what it knows outlives Mixbar.
+    // What is heard while the rule is off is not new later, and what it knows outlives SoundHUD.
     c.at.rules->SetNewAppVolume(AppVolumes::kAsIs);
     c.at.heard.push_back(L"\\meanwhile.exe");
     c.at.rules->SetNewAppVolume(30);
@@ -782,7 +782,7 @@ TEST(NobodyIsToldAnythingWhenNothingPlays) {
 TEST(SwitchingTheDeviceOrSleepingPausesNothing) {
     Computer c(R"({"rules":{"pauseOnUnplug":true}})");
     c.at.outputs->Set({Phones(), Boxes()}, L"h");
-    c.at.outputs->MakeDefault(L"s");  // by Mixbar or in Windows
+    c.at.outputs->MakeDefault(L"s");  // by SoundHUD or in Windows
     c.at.outputs->Tell();
     c.at.system->Pass(5);
     c.at.outputs->Set({Boxes()}, L"s");
@@ -837,7 +837,7 @@ TEST(TheSoundsOfNotificationsAreReadAndSwitchedWhereWindowsKeepsThem) {
     c.at.rules->SwitchSound(got[0], false, [&](bool done) { worked = done; });
     c.Settle();
     CHECK(worked == 0);
-    CHECK(c.settings.Root().Members().empty());  // none of it is Mixbar's
+    CHECK(c.settings.Root().Members().empty());  // none of it is SoundHUD's
 }
 
 // ---------------------------------------------------------------- the volume keys

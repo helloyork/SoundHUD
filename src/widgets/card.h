@@ -15,7 +15,7 @@
 #include "widgets/style.h"
 #include "widgets/widget.h"
 
-namespace mixbar::widgets {
+namespace soundhud::widgets {
 
 class SettingsCard : public ui::Card {
 public:
@@ -55,4 +55,4 @@ private:
     PresetLine* presets_;
 };
 
-}  // namespace mixbar::widgets
+}  // namespace soundhud::widgets

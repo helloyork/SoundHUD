@@ -10,7 +10,7 @@
 #include "core/language.h"
 #include "scenes_bench.h"
 
-using namespace mixbar;
+using namespace soundhud;
 
 namespace {
 
@@ -124,7 +124,7 @@ TEST(SectorsTheFileHasThemWhileTheyAreNotTheDefault) {
     CHECK(!sectors.AreDefault());
     CHECK(f.Text() == R"({"language":"en","wheel":{"sectors":["solo","media.play_pause","output","mute.foreground","widgets","replay.save","mic.mute","who"]}})");
     CHECK(ReadSectors(f.settings.Root()) == sectors.Ids());
-    // By hand back to what Mixbar comes with: that is not worth a word in the file.
+    // By hand back to what SoundHUD comes with: that is not worth a word in the file.
     sectors.Set(Swapped(sectors.Ids(), 0, 2));
     CHECK(sectors.AreDefault() && f.Text() == R"({"language":"en"})");
 }

@@ -1,10 +1,10 @@
 // Three panels that do nothing for the user, to check the overlay with and to start from when writing a real
-// one. They exist only when Mixbar is started with --sample-panels.
+// one. They exist only when SoundHUD is started with --sample-panels.
 #pragma once
 
 #include "overlay/panel.h"
 
-namespace mixbar {
+namespace soundhud {
 
 // The ids of all of them begin with this, and no other panel's does.
 inline constexpr wchar_t kSamplePrefix[] = L"sample.";
@@ -14,4 +14,4 @@ inline constexpr wchar_t kSamplePrefix[] = L"sample.";
 // "sample.recorder": something that runs on a thread of its own from Start to Stop, seen or not.
 void RegisterSamplePanels(Services& services, Panels& panels);
 
-}  // namespace mixbar
+}  // namespace soundhud

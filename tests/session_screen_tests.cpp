@@ -5,7 +5,7 @@
 
 #include "check.h"
 
-using namespace mixbar;
+using namespace soundhud;
 
 TEST(SessionScreenIsNotSeenWhileItIsLocked) {
     SessionScreen s;

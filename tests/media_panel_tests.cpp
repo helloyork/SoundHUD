@@ -8,7 +8,7 @@
 #include "posted.h"
 #include "ui/picture.h"
 
-using namespace mixbar;
+using namespace soundhud;
 using namespace std::chrono_literals;
 using media::Command;
 using media::Playback;

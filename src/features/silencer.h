@@ -1,10 +1,10 @@
 // Carries out what solo_rules.h decides about who is silent, for Solo and for A/B.
 //
 // It keeps what has to be restored in state.json (written before anything is changed), listens to the sessions while there
-// is somebody to keep silent, and ends Solo and A/B when whoever is heard exits, or Mixbar does.
+// is somebody to keep silent, and ends Solo and A/B when whoever is heard exits, or SoundHUD does.
 //
 // Windows remembers a mute by program, so a program that was muted and is not running when Solo ends would come back silent
-// some day. This goes on listening for just those, also across restarts of Mixbar, until the last of them has been heard
+// some day. This goes on listening for just those, also across restarts of SoundHUD, until the last of them has been heard
 // again.
 #pragma once
 
@@ -25,7 +25,7 @@
 #include "features/solo.h"
 #include "features/solo_rules.h"
 
-namespace mixbar {
+namespace soundhud {
 
 // UI thread only. Whoever needs it shares it, and when the last of them goes, everything is given back.
 class Silencer : private SoloStatus::Control, private AbStatus::Control {
@@ -111,4 +111,4 @@ private:
 // end.
 std::shared_ptr<audio::Sessions> Underneath(const std::shared_ptr<Silencer>& silencer, std::shared_ptr<audio::Sessions> sessions);
 
-}  // namespace mixbar
+}  // namespace soundhud

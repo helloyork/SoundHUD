@@ -28,7 +28,7 @@
 #include "ui/geometry.h"
 #include "ui/motion.h"
 
-namespace mixbar::ui {
+namespace soundhud::ui {
 
 class Canvas;
 class Layer;
@@ -252,4 +252,4 @@ public:
     static void Dispose(std::shared_ptr<void> object);
 };
 
-}  // namespace mixbar::ui
+}  // namespace soundhud::ui

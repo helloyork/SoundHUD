@@ -8,7 +8,7 @@
 
 #include "core/tr.h"
 
-namespace mixbar {
+namespace soundhud {
 
 namespace {
 
@@ -197,4 +197,4 @@ int Crossings(const PathSide& side) {
     return crossings;
 }
 
-}  // namespace mixbar
+}  // namespace soundhud

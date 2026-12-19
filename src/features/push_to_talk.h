@@ -14,7 +14,7 @@
 
 #include "features/feature.h"
 
-namespace mixbar {
+namespace soundhud {
 
 // Calls `then` on the UI thread after so many seconds, for as long as the result is kept. Tests have a clock of their own.
 using After = std::function<std::shared_ptr<void>(double seconds, std::function<void()> then)>;
@@ -33,7 +33,7 @@ public:
     uint32_t Key() const { return key_; }
     bool Open() const { return open_; }
 
-    // The volume keys cannot be held for this: Mixbar may take them for itself, and then nobody hears them.
+    // The volume keys cannot be held for this: SoundHUD may take them for itself, and then nobody hears them.
     static bool CanBe(uint32_t key);
 
 private:
@@ -53,4 +53,4 @@ private:
 uint32_t ReadTalkKey(const Store& settings, std::wstring* wrong = nullptr);
 void WriteTalkKey(Store& settings, uint32_t key);
 
-}  // namespace mixbar
+}  // namespace soundhud

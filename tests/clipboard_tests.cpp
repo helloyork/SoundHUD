@@ -10,7 +10,7 @@
 #include "core/utf8.h"
 #include "posted.h"
 
-using namespace mixbar;
+using namespace soundhud;
 
 namespace {
 
@@ -19,7 +19,7 @@ struct ClipboardFile {
     ClipboardFile() {
         wchar_t folder[MAX_PATH] = L"";
         GetTempPathW(MAX_PATH, folder);
-        path = std::wstring(folder) + L"mixbar-clipboard-" + std::to_wstring(GetCurrentProcessId()) + L".txt";
+        path = std::wstring(folder) + L"soundhud-clipboard-" + std::to_wstring(GetCurrentProcessId()) + L".txt";
         DeleteFileW(path.c_str());
         clipboard = FileClipboard(path);
     }

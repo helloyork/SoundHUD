@@ -9,7 +9,7 @@
 #include "ui/scene.h"
 #include "ui/theme.h"
 
-namespace mixbar::ui {
+namespace soundhud::ui {
 
 struct Stage {
     Scene scene;
@@ -102,4 +102,4 @@ inline bool Near(float a, float b, float by = 0.001f) { return std::fabs(a - b) 
 // On the edge of a pixel at this scale.
 inline bool OnPixel(float dips, float scale) { return Near(dips * scale, std::round(dips * scale), 0.01f); }
 
-}  // namespace mixbar::ui
+}  // namespace soundhud::ui

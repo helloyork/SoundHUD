@@ -6,13 +6,13 @@
 #   check-ab.ps1 -Bin <programs> -Out <other> -After      in the next session of the same user
 #
 # Windows remembers a mute for each program by the path of its file, so both parts use the same copies of tone.exe. The
-# second one listens to them before Mixbar runs again: what is muted then was left so at the log-off. Mutes are read by
+# second one listens to them before SoundHUD runs again: what is muted then was left so at the log-off. Mutes are read by
 # sessions.exe.
 # ASCII only: Windows PowerShell reads a file without a byte order mark in the code page of the machine.
 param([Parameter(Mandatory)][string]$Bin, [Parameter(Mandatory)][string]$Out, [switch]$After, [switch]$Restart)
 . "$PSScriptRoot\desk.ps1" -Bin $Bin -Out $Out
 $VK.B = 0x42
-$Tones = 'C:\Users\Public\mixbar-ab'
+$Tones = 'C:\Users\Public\soundhud-ab'
 function Get-Both { "music $(Get-Session $music.Id), chat $(Get-Session $chat.Id)" }
 function Wait-Both([string]$wanted, [string]$what) { $null = Wait-For { (Get-Both) -eq $wanted } 5000; $now = Get-Both; Check $what ($now -eq $wanted) $now }
 function Start-Both {
@@ -26,15 +26,15 @@ function Test-Start { (Get-Front) -match '^(StartMenuExperienceHost|SearchHost|S
 $none = 'music 1.000, chat 1.000'; $a = 'music 1.000, chat 1.000 MUTED'; $b = 'music 1.000 MUTED, chat 1.000'
 try {
     if (-not $After) {
-        $null = Stop-Mixbar
+        $null = Stop-SoundHUD
         Set-Panels @('volume') @{ volume = 100, 60, 575, 430 }
         # The hotkey is not there unless somebody asks for it, nor is the sector: here it is the one to the right.
-        [IO.File]::WriteAllText("$MixbarData\settings.json", '{ "ab": { "hotkey": "win+shift+b" }, "wheel": { "sectors": ["none", "none", "ab", "none", "none", "none", "none", "none"] } }')
-        Remove-Item "$MixbarData\mixbar.log" -ErrorAction SilentlyContinue
+        [IO.File]::WriteAllText("$SoundHUDData\settings.json", '{ "ab": { "hotkey": "win+shift+b" }, "wheel": { "sectors": ["none", "none", "ab", "none", "none", "none", "none", "none"] } }')
+        Remove-Item "$SoundHUDData\soundhud.log" -ErrorAction SilentlyContinue
         Start-Both
         Start-Sleep -Milliseconds 700
         foreach ($tone in $music, $chat) { Set-Tone $tone unmute }
-        Start-Mixbar
+        Start-SoundHUD
         $started = (Get-NewLog) -split "`n" | Where-Object { $_ -match ' started ' } | Select-Object -Last 1
         Check 'the hotkey is there' ($started -match 'A/B on Win\+Shift\+B') $started
         $game = Start-Program 'game' '--hz 700 --at 1100,200 --title Game'
@@ -103,24 +103,24 @@ try {
         Leave-Session -Restart:$Restart
         return
     }
-    Check 'Mixbar does not run yet' (-not (Get-Process mixbar -ErrorAction SilentlyContinue)) ''
+    Check 'SoundHUD does not run yet' (-not (Get-Process soundhud -ErrorAction SilentlyContinue)) ''
     Start-Both
     Wait-Both $a 'after the log-off music is heard, and chat is muted as it was by hand'
     foreach ($line in @((Get-NewLog) -split "`n" | Select-Object -Last 14)) { Note "log: $line" }
-    $state = Read-Shared "$MixbarData\state.json" | ConvertFrom-Json
+    $state = Read-Shared "$SoundHUDData\state.json" | ConvertFrom-Json
     $owed = @(@($state.solo.muted) + @($state.solo.unmuted) | Where-Object { $_ })
     Check 'state.json owes nobody anything' (-not $owed.Count) ($state.solo | ConvertTo-Json -Compress -Depth 5)
-    Start-Mixbar
-    Wait-Both $a 'Mixbar starts and changes nothing'
+    Start-SoundHUD
+    Wait-Both $a 'SoundHUD starts and changes nothing'
     $game = Start-Program 'game' '--hz 700 --at 1100,200 --title Game'
     Press-Ab
     Wait-Both $b 'the groups are still there: B'
-    $null = Stop-Mixbar
-    Wait-Both $a 'Mixbar exits: as before'
+    $null = Stop-SoundHUD
+    Wait-Both $a 'SoundHUD exits: as before'
 } catch {
     Check "the script came to its end: $_ at line $($_.InvocationInfo.ScriptLineNumber)" $false ''
 }
 foreach ($tone in $music, $chat) { if ($tone) { Set-Tone $tone unmute } }
 Stop-Tones
-$null = Stop-Mixbar
+$null = Stop-SoundHUD
 Say "$wrong wrong"

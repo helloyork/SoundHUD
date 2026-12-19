@@ -22,7 +22,7 @@
 #include "ui/panel_frame.h"
 #include "ui/scene.h"
 
-namespace mixbar::overlay {
+namespace soundhud::overlay {
 
 class Rail;
 
@@ -140,7 +140,7 @@ private:
     const Panels& panels_;
     std::vector<std::unique_ptr<Item>> items_;  // every panel there is
     std::vector<Item*> order_;                  // the open ones, from back to front
-    std::vector<std::wstring> strangers_;       // open the last time, but not in this Mixbar
+    std::vector<std::wstring> strangers_;       // open the last time, but not in this SoundHUD
 
     bool shown_ = false;
     Screen screen_;
@@ -156,4 +156,4 @@ private:
     Guests* guests_ = nullptr;
 };
 
-}  // namespace mixbar::overlay
+}  // namespace soundhud::overlay

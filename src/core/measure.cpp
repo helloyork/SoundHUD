@@ -9,7 +9,7 @@
 
 #include "core/log.h"
 
-namespace mixbar::measure {
+namespace soundhud::measure {
 
 double Milliseconds() {
     LARGE_INTEGER f, c;
@@ -76,4 +76,4 @@ void LogTimes(const std::wstring& what, std::vector<double> ms) {
         ms[ms.size() * 95 / 100], ms.back());
 }
 
-}  // namespace mixbar::measure
+}  // namespace soundhud::measure

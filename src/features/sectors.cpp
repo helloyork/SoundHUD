@@ -13,7 +13,7 @@
 #include "features/solo.h"
 #include "features/timers.h"
 
-namespace mixbar {
+namespace soundhud {
 
 namespace {
 
@@ -21,7 +21,7 @@ constexpr wchar_t kWheel[] = L"wheel", kSectors[] = L"sectors", kScenes[] = L"sc
 constexpr std::wstring_view kOneScene = L"scene.";
 constexpr wchar_t kUnknown = 0xE9CE;
 
-enum class Group { Sound, Media, Microphone, Capture, Mixbar };
+enum class Group { Sound, Media, Microphone, Capture, SoundHUD };
 
 struct Function {
     Group group;
@@ -51,8 +51,8 @@ const Function kFunctions[] = {
     {Group::Capture, L"replay.save", Str::SaveReplay, kReplayGlyph},
     {Group::Capture, L"record", Str::AppRecorder, kAppRecorderGlyph},
     {Group::Capture, L"who", Str::SoundHistory, 0xE81C},  // History
-    {Group::Mixbar, L"overlay", Str::Overlay, 0xE8A9},    // ViewAll
-    {Group::Mixbar, L"widgets", Str::HideWidgets, 0xE77A},  // Unpin
+    {Group::SoundHUD, L"overlay", Str::Overlay, 0xE8A9},    // ViewAll
+    {Group::SoundHUD, L"widgets", Str::HideWidgets, 0xE77A},  // Unpin
 };
 
 }  // namespace
@@ -163,4 +163,4 @@ std::wstring ListOf(const WheelIds& ids) {
     return list;
 }
 
-}  // namespace mixbar
+}  // namespace soundhud

@@ -7,11 +7,11 @@
 
 #include "core/log.h"
 
-namespace mixbar {
+namespace soundhud {
 
 namespace {
 
-constexpr wchar_t kTestPlayers[] = L"Mixbar.Test.";
+constexpr wchar_t kTestPlayers[] = L"SoundHUD.Test.";
 
 std::atomic<Reach> g_reach = Reach::Everything;
 
@@ -19,7 +19,7 @@ std::mutex g_lock;
 std::optional<std::vector<std::wstring>> g_microphones;  // under the lock; nothing: no limit but what Reach says
 
 bool Refuse(const std::wstring& what) {
-    Log(L"refused to change %ls: this Mixbar runs for a check", what.c_str());
+    Log(L"refused to change %ls: this SoundHUD runs for a check", what.c_str());
     return false;
 }
 
@@ -60,7 +60,7 @@ bool KnowsMicrophone(const std::wstring& id) {
 
 bool MayOpenMicrophone(const std::wstring& id) {
     if (KnowsMicrophone(id)) return true;
-    Log(L"refused to listen to the microphone %ls: this Mixbar runs for a check", id.c_str());
+    Log(L"refused to listen to the microphone %ls: this SoundHUD runs for a check", id.c_str());
     return false;
 }
 
@@ -79,9 +79,9 @@ bool MayCommandPlayer(const std::wstring& id) { return KnowsPlayer(id) || Refuse
 
 bool MayUseClipboard() {
     if (g_reach == Reach::Everything) return true;
-    Log(L"refused to use the clipboard: this Mixbar runs for a check");
+    Log(L"refused to use the clipboard: this SoundHUD runs for a check");
     return false;
 }
 bool MayChangeNotifications() { return g_reach == Reach::Everything || Refuse(L"the sounds of notifications"); }
 
-}  // namespace mixbar
+}  // namespace soundhud

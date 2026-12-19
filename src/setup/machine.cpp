@@ -10,15 +10,15 @@
 #include "core/log.h"
 #include "core/logon_task.h"
 
-namespace mixbar::setup {
+namespace soundhud::setup {
 
 using Microsoft::WRL::ComPtr;
 
 namespace {
 
-constexpr wchar_t kEntryKey[] = L"SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\Mixbar";
-constexpr wchar_t kHostClass[] = L"Mixbar.Host";
-constexpr DWORD kPatience = 10000;  // ms for a Mixbar to end by itself, after it was asked to
+constexpr wchar_t kEntryKey[] = L"SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\SoundHUD";
+constexpr wchar_t kHostClass[] = L"SoundHUD.Host";
+constexpr DWORD kPatience = 10000;  // ms for a SoundHUD to end by itself, after it was asked to
 
 std::wstring KnownFolder(REFKNOWNFOLDERID id) {
     PWSTR path = nullptr;
@@ -47,10 +47,10 @@ bool ReadAll(const std::wstring& path, std::vector<uint8_t>* bytes) {
     return ok;
 }
 
-// The mixbar.exe this program carries.
+// The soundhud.exe this program carries.
 bool Carried(std::vector<uint8_t>* bytes) {
     const HMODULE self = GetModuleHandleW(nullptr);
-    const HRSRC found = FindResourceW(self, MAKEINTRESOURCEW(kMixbarId), MAKEINTRESOURCEW(10) /* RT_RCDATA */);
+    const HRSRC found = FindResourceW(self, MAKEINTRESOURCEW(kSoundHUDId), MAKEINTRESOURCEW(10) /* RT_RCDATA */);
     const HGLOBAL loaded = found ? LoadResource(self, found) : nullptr;
     const void* data = loaded ? LockResource(loaded) : nullptr;
     if (!data) return false;
@@ -67,13 +67,13 @@ std::wstring ImageOf(HANDLE process) {
     return QueryFullProcessImageNameW(process, 0, path, &n) ? std::wstring(path, n) : std::wstring();
 }
 
-// Asks the Mixbar that owns this host window to end, and waits for it; ends it hard when it does not. False when it
+// Asks the SoundHUD that owns this host window to end, and waits for it; ends it hard when it does not. False when it
 // still runs.
 bool EndOne(HWND host) {
     DWORD pid = 0;
     GetWindowThreadProcessId(host, &pid);
     HANDLE process = OpenProcess(SYNCHRONIZE | PROCESS_TERMINATE | PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid);
-    Log(L"setup: ending Mixbar, pid %u %ls", pid, process ? ImageOf(process).c_str() : L"");
+    Log(L"setup: ending SoundHUD, pid %u %ls", pid, process ? ImageOf(process).c_str() : L"");
     PostMessageW(host, WM_CLOSE, 0, 0);
     bool gone;
     if (process) {
@@ -114,7 +114,7 @@ public:
         // The uninstaller running from where it would be put: it is that file already.
         if (what == Payload::Setup && logon_task::SamePath(self, path)) return S_OK;
         std::vector<uint8_t> bytes;
-        if (!(what == Payload::Mixbar ? Carried(&bytes) : ReadAll(self, &bytes))) return LastError();
+        if (!(what == Payload::SoundHUD ? Carried(&bytes) : ReadAll(self, &bytes))) return LastError();
         const std::wstring part = path + L".new";
         HANDLE f = CreateFileW(part.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
         if (f == INVALID_HANDLE_VALUE) return LastError();
@@ -240,7 +240,7 @@ public:
         return s == ERROR_SUCCESS || s == ERROR_FILE_NOT_FOUND ? S_OK : HRESULT_FROM_WIN32(s);
     }
 
-    bool EndMixbar(const std::wstring& exe, bool* ended) override {
+    bool EndSoundHUD(const std::wstring& exe, bool* ended) override {
         *ended = false;
         bool ok = true;
         // In this session, as --quit asks: it puts back what it changed (Solo) and saves.
@@ -290,9 +290,9 @@ Places RealPlaces() {
         const std::wstring folder = KnownFolder(id);
         return folder.empty() ? folder : folder + name;
     };
-    return {in(FOLDERID_ProgramFiles, L"\\Mixbar"), in(FOLDERID_CommonPrograms, L"\\Mixbar.lnk")};
+    return {in(FOLDERID_ProgramFiles, L"\\SoundHUD"), in(FOLDERID_CommonPrograms, L"\\SoundHUD.lnk")};
 }
 
 std::unique_ptr<Machine> RealMachine() { return std::make_unique<Computer>(); }
 
-}  // namespace mixbar::setup
+}  // namespace soundhud::setup

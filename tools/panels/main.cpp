@@ -65,7 +65,7 @@
 #include "ui/picture.h"
 #include "wheel/wheel.h"
 
-using namespace mixbar;
+using namespace soundhud;
 using namespace std::chrono_literals;
 
 namespace {
@@ -774,7 +774,7 @@ std::vector<Shot> ReplayShots() {
         };
     };
     const SavedReplay saved{SavedReplay::Outcome::Done, Sample(L"D:\\Replay.wav", L"D:\\回放.wav"), L"D:\\", 30};
-    const SavedReplay full{SavedReplay::Outcome::Failed, {}, L"C:\\Users\\someone\\Music\\Mixbar", 0, false, ERROR_DISK_FULL};
+    const SavedReplay full{SavedReplay::Outcome::Failed, {}, L"C:\\Users\\someone\\Music\\SoundHUD", 0, false, ERROR_DISK_FULL};
     std::vector<Shot> shots;
     for (const Recorded& r : std::vector<Recorded>{
              {L"recording"},
@@ -1029,7 +1029,7 @@ std::vector<Shot> TimersShots() {
 
 json::Value Written(const char* text) { return json::Parse(text).value_or(json::Value()); }
 
-// As Mixbar writes them, and the last ones as somebody might.
+// As SoundHUD writes them, and the last ones as somebody might.
 json::Value SomeScenes() {
     return Written(R"([
       {"id": "meeting", "icon": "meeting", "output": {"device": "headphones", "name": "WH-1000XM5"}, "input": {"device": "headset", "name": "WH-1000XM5"},

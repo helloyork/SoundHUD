@@ -10,7 +10,7 @@
 
 #include "audio/ring.h"
 
-namespace mixbar::audio {
+namespace soundhud::audio {
 
 // Make it, and destroy it, on the UI thread. Neither waits for anything; destroying it stops the sound within some 50 ms.
 class PlayOnce {
@@ -31,4 +31,4 @@ private:
     std::shared_ptr<Engine> engine_;
 };
 
-}  // namespace mixbar::audio
+}  // namespace soundhud::audio

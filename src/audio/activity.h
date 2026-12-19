@@ -18,7 +18,7 @@
 #include "audio/levels.h"
 #include "audio/sessions.h"
 
-namespace mixbar::audio {
+namespace soundhud::audio {
 
 // All times are MeterClock(), in milliseconds.
 
@@ -115,4 +115,4 @@ private:
     std::shared_ptr<State> state_;
 };
 
-}  // namespace mixbar::audio
+}  // namespace soundhud::audio

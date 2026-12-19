@@ -12,7 +12,7 @@
 #include "widgets/sound_view.h"
 #include "widgets/widget.h"
 
-namespace mixbar::widgets {
+namespace soundhud::widgets {
 
 // What is where. In a room that is higher than it is wide the bars stand.
 struct MeterPlan {
@@ -62,4 +62,4 @@ private:
 // The bars of a plan, whose place is `at`.
 void PaintMeter(ui::Canvas& canvas, const Meter& meter, const MeterPlan& plan, const MeterLook& look);
 
-}  // namespace mixbar::widgets
+}  // namespace soundhud::widgets

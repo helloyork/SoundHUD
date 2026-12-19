@@ -3,7 +3,7 @@
 #include <map>
 #include <utility>
 
-namespace mixbar::ui {
+namespace soundhud::ui {
 
 using Microsoft::WRL::ComPtr;
 
@@ -246,4 +246,4 @@ bool TextBlock::Trimmed() const {
     return layout_ && !wrap_ && layout_->GetMaxWidth() < natural_;
 }
 
-}  // namespace mixbar::ui
+}  // namespace soundhud::ui

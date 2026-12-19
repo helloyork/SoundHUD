@@ -10,7 +10,7 @@
 //     leaves its volume to Windows, and not in that of one that has a volume control in its hardware.
 //
 // A microphone is recorded as its level is set; muted, it is silence. While it is being recorded Windows shows its sign
-// for that, and lists Mixbar among the programs that use the microphone: so only while the user has asked for it. A Mixbar
+// for that, and lists SoundHUD among the programs that use the microphone: so only while the user has asked for it. A SoundHUD
 // that runs for a check records none but those it was told to use (core/reach.h).
 //
 // Recording goes on by itself through everything that happens to devices: another default, unplugging,
@@ -26,7 +26,7 @@
 
 #include "audio/ring.h"
 
-namespace mixbar::audio {
+namespace soundhud::audio {
 
 struct CaptureSource {
     enum class Kind {
@@ -56,7 +56,7 @@ struct CaptureState {
     } kind = Kind::Starting;
     HRESULT error = S_OK;
     std::wstring device;    // the id of the device being recorded; empty for a program
-    bool silenced = false;  // somebody keeps turning Mixbar's recording down in the volume mixer (see capture.cpp)
+    bool silenced = false;  // somebody keeps turning SoundHUD's recording down in the volume mixer (see capture.cpp)
     bool ended = false;     // the program's process has exited. What it started may go on playing, and is recorded
 
     bool operator==(const CaptureState&) const = default;
@@ -115,4 +115,4 @@ DWORD RetryDelay(int failures);
 // waver by up to 4.5 ms; what it really loses are whole pieces of 10 ms.
 bool IsMissing(Ticks at, Ticks expected, bool microphone);
 
-}  // namespace mixbar::audio
+}  // namespace soundhud::audio

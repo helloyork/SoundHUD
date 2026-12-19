@@ -14,7 +14,7 @@
 #include "features/panels/listening.h"
 #include "overlay/panel.h"
 
-namespace mixbar {
+namespace soundhud {
 
 void RegisterWho(Services& services, Actions& actions, Panels& panels, std::shared_ptr<Listening> listening);
 
@@ -57,4 +57,4 @@ struct MinuteStrip {
 // The last of these, or null: the one sound in the accent colour. `heard` is what it is the last of.
 const audio::Sound* LatestSound(const audio::ActivitySnapshot& heard);
 
-}  // namespace mixbar
+}  // namespace soundhud

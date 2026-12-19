@@ -8,7 +8,7 @@
 #include "paths_at.h"
 #include "posted.h"
 
-using namespace mixbar;
+using namespace soundhud;
 using audio::Device;
 using audio::DeviceForm;
 

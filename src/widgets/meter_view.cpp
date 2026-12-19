@@ -10,7 +10,7 @@
 #include "widgets/outlines.h"
 #include "widgets/strips.h"
 
-namespace mixbar::widgets {
+namespace soundhud::widgets {
 
 using namespace ui;
 
@@ -153,4 +153,4 @@ void MeterView::OnLayout() {
     scale_->Arrange(plan.scale);
 }
 
-}  // namespace mixbar::widgets
+}  // namespace soundhud::widgets

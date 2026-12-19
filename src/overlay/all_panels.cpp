@@ -4,7 +4,7 @@
 #include "ui/controls.h"
 #include "ui/scroll.h"
 
-namespace mixbar::overlay {
+namespace soundhud::overlay {
 
 namespace {
 
@@ -109,4 +109,4 @@ std::vector<AllPanels::Place> AllPanels::Places() const {
     return places;
 }
 
-}  // namespace mixbar::overlay
+}  // namespace soundhud::overlay

@@ -2,7 +2,7 @@
 
 #include <utility>
 
-namespace mixbar {
+namespace soundhud {
 
 namespace {
 
@@ -25,4 +25,4 @@ Hearing Hearing::Real(double seconds) {
             audio::Now};
 }
 
-}  // namespace mixbar
+}  // namespace soundhud

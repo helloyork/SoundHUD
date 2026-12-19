@@ -5,10 +5,10 @@
 param([Parameter(Mandatory)][string]$Bin, [Parameter(Mandatory)][string]$Out)
 . "$PSScriptRoot\desk.ps1" -Bin $Bin -Out $Out
 try {
-    $null = Stop-Mixbar
+    $null = Stop-SoundHUD
     Set-Panels @('volume') @{ volume = 100, 60, 575, 430 }
-    Remove-Item "$MixbarData\settings.json", "$MixbarData\mixbar.log" -ErrorAction SilentlyContinue
-    Start-Mixbar
+    Remove-Item "$SoundHUDData\settings.json", "$SoundHUDData\soundhud.log" -ErrorAction SilentlyContinue
+    Start-SoundHUD
     $music = Start-Tone 'music' '--seconds 900 --hz 500'
     $chat = Start-Tone 'chat' '--seconds 900 --hz 900'
     $alarm = Start-Tone 'alarm' '--seconds 900 --hz 1300'
@@ -74,16 +74,16 @@ try {
     $null = Wait-For { (Get-Session $late.Id) -eq '1.000' } 4000
     Check 'the late one can be heard too' ((Get-Session $late.Id) -eq '1.000') (Get-Session $late.Id)
 
-    # ---- Mixbar dies during Solo
+    # ---- SoundHUD dies during Solo
     Use-Sector 2
     Wait-All 'game 1.000, music 1.000 MUTED, chat 1.000 MUTED, alarm 1.000 MUTED' 'Solo again'
     Start-Sleep -Milliseconds 500
-    Stop-Process -Id $mixbar.Id -Force
+    Stop-Process -Id $soundhud.Id -Force
     Start-Sleep -Milliseconds 1500
-    Check 'Mixbar was killed, and the others are still muted' ((Get-All) -match 'music 1.000 MUTED') (Get-All)
-    Start-Mixbar
+    Check 'SoundHUD was killed, and the others are still muted' ((Get-All) -match 'music 1.000 MUTED') (Get-All)
+    Start-SoundHUD
     Wait-All $before 'started again, it gives the sound back'
-    Check 'and says so in the log' ((Read-Shared "$MixbarData\mixbar.log") -match 'still to be put back from an earlier run') ''
+    Check 'and says so in the log' ((Read-Shared "$SoundHUDData\soundhud.log") -match 'still to be put back from an earlier run') ''
 
     # ---- a program in front that has no sound
     $quiet = Start-Program 'quiet' '--at 1100,500 --title Quiet'
@@ -97,6 +97,6 @@ try {
     Check "the script came to its end: $_ at line $($_.InvocationInfo.ScriptLineNumber)" $false ''
 } finally {
     Stop-Tones
-    [IO.File]::WriteAllText("$Out\log.txt", (Read-Shared "$MixbarData\mixbar.log"))
+    [IO.File]::WriteAllText("$Out\log.txt", (Read-Shared "$SoundHUDData\soundhud.log"))
     Say "$script:wrong wrong"
 }

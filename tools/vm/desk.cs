@@ -175,7 +175,7 @@ public static class Desk {
     }
 
     // ---- the screen
-    // Everything that DWM composes is in it, Mixbar's windows as well.
+    // Everything that DWM composes is in it, SoundHUD's windows as well.
     public static void Shot(string path, int x, int y, int w, int h) {
         if (w <= 0) { x = GetSystemMetrics(76); y = GetSystemMetrics(77); w = GetSystemMetrics(78); h = GetSystemMetrics(79); }
         using (var b = new Bitmap(w, h, PixelFormat.Format32bppRgb)) {
@@ -299,7 +299,7 @@ public static class Sound {
     }
     [ComImport, Guid("C02216F6-8C67-4B5B-9D00-D008E73E0064"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
     interface IMeter { void GetPeakValue(out float p); }
-    // What Windows' own sound settings use; in no header. Declared here apart from Mixbar, and with the formats.
+    // What Windows' own sound settings use; in no header. Declared here apart from SoundHUD, and with the formats.
     [ComImport, Guid("870AF99C-171D-4F9E-AF0D-E63DF40C2BC9")] class PolicyClient { }
     [ComImport, Guid("F8679F50-850A-41CF-9C72-430F290290C8"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
     interface IPolicy {
@@ -569,7 +569,7 @@ public static class Apps {
     }
 }
 
-// What is in a file that Mixbar saved: 24 bit, 48 kHz, two channels.
+// What is in a file that SoundHUD saved: 24 bit, 48 kHz, two channels.
 public static class Wav {
     public static double Seconds(string path) { return (new System.IO.FileInfo(path).Length - 44) / 6.0 / 48000; }
     // The level of a sine of this frequency in dBFS, the loudest tenth of a second of the last `seconds`.

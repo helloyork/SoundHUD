@@ -1,5 +1,5 @@
 // Keys as a feature uses them (Keys in features/feature.h), to be tried with real ones: tools/vm/check-keys.ps1. Exists only
-// when Mixbar is started with --check-keys, and does nothing but write down what it hears:
+// when SoundHUD is started with --check-keys, and does nothing but write down what it hears:
 //
 //   keys: rctrl down            right Ctrl, left Shift, V and Caps Lock are held; "up" when they are
 //   keys: took volumeup         the volume keys are taken; "took volumeup again" for a repeat
@@ -12,7 +12,7 @@
 
 #include "features/feature.h"
 
-namespace mixbar {
+namespace soundhud {
 
 class KeyCheck {
 public:
@@ -26,4 +26,4 @@ private:
     Keys::Listening commands_, volume_, pick_;
 };
 
-}  // namespace mixbar
+}  // namespace soundhud

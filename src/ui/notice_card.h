@@ -18,7 +18,7 @@
 #include "ui/picture.h"
 #include "ui/window.h"
 
-namespace mixbar::ui {
+namespace soundhud::ui {
 
 // The card itself, in one line: the icon of a program, or else the glyph; what it is about; what happened to it, or how loud
 // it is.
@@ -141,4 +141,4 @@ private:
     HMONITOR lowMonitor_ = nullptr;
 };
 
-}  // namespace mixbar::ui
+}  // namespace soundhud::ui

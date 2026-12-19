@@ -5,7 +5,7 @@
 #include "app/words.h"
 #include "core/log.h"
 
-namespace mixbar {
+namespace soundhud {
 
 namespace {
 
@@ -18,7 +18,7 @@ struct Entry {
 // In the order they are read: when two have the same keys, the first keeps them.
 constexpr Entry kEntries[] = {
     {Hotkey::Overlay, L"overlay", L"win+shift+x"},
-    // Win+Shift+M is also Windows' own "restore minimized windows": Mixbar takes it, and "none" gives it back.
+    // Win+Shift+M is also Windows' own "restore minimized windows": SoundHUD takes it, and "none" gives it back.
     {Hotkey::Mute, L"mute", L"win+shift+m"},
     {Hotkey::Ab, L"ab", L"none"},
 };
@@ -80,4 +80,4 @@ Hotkeys ReadHotkeys(const Store& settings, const wheel::Chord& wheel) {
     return h;
 }
 
-}  // namespace mixbar
+}  // namespace soundhud

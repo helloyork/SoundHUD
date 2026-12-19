@@ -12,7 +12,7 @@
 #include "core/ui_thread.h"
 #include "ui/canvas.h"
 
-namespace mixbar::ui {
+namespace soundhud::ui {
 
 namespace program_icons {
 
@@ -402,4 +402,4 @@ void Artwork::Paint(Canvas& canvas) {
     canvas.Border(r, radius_, White(0.09f));  // a black cover still has an edge
 }
 
-}  // namespace mixbar::ui
+}  // namespace soundhud::ui

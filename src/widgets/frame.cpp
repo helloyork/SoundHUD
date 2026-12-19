@@ -7,7 +7,7 @@
 #include "ui/scene.h"
 #include "ui/theme.h"
 
-namespace mixbar::widgets {
+namespace soundhud::widgets {
 
 namespace {
 
@@ -125,4 +125,4 @@ void WidgetFrame::PaintOver(Canvas& canvas) {
     }
 }
 
-}  // namespace mixbar::widgets
+}  // namespace soundhud::widgets

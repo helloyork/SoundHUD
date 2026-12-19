@@ -4,7 +4,7 @@
 #include "fake_sessions.h"
 #include "features/panels/listening.h"
 
-using namespace mixbar;
+using namespace soundhud;
 using State = ProgramMutes::State;
 using Who = std::shared_ptr<const audio::Source>;
 

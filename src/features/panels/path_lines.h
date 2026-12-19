@@ -13,7 +13,7 @@
 #include "features/panels/app_devices.h"
 #include "ui/geometry.h"
 
-namespace mixbar {
+namespace soundhud {
 
 struct PathApp {
     std::wstring key;   // audio::Program::key
@@ -85,4 +85,4 @@ PathPlaces PlacePaths(const PathSide& side, float width, const std::vector<float
 // How many pairs of lines cross each other in that order.
 int Crossings(const PathSide& side);
 
-}  // namespace mixbar
+}  // namespace soundhud

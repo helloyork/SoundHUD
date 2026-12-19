@@ -2,7 +2,7 @@
 #include "core/json.h"
 #include "overlay/background.h"
 
-using namespace mixbar;
+using namespace soundhud;
 using overlay::Background;
 
 namespace {
@@ -21,7 +21,7 @@ TEST(BackgroundIsReadFromTheSettings) {
 TEST(BackgroundIsDimUnlessTheSettingsSayBlur) {
     CHECK(overlay::ReadBackground(Read("{}")) == Background::Dim);
     CHECK(overlay::ReadBackground(Read(R"({"overlay": {"hotkey": "none"}})")) == Background::Dim);
-    CHECK(overlay::ReadBackground(Read(R"({"overlay": {"background": "frosted"}})")) == Background::Dim);  // a newer Mixbar's
+    CHECK(overlay::ReadBackground(Read(R"({"overlay": {"background": "frosted"}})")) == Background::Dim);  // a newer SoundHUD's
     CHECK(overlay::ReadBackground(Read(R"({"overlay": {"background": "Blur"}})")) == Background::Dim);
     CHECK(overlay::ReadBackground(Read(R"({"overlay": {"background": 1}})")) == Background::Dim);
     CHECK(overlay::ReadBackground(Read(R"({"overlay": {"background": null}})")) == Background::Dim);

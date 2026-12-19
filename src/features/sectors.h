@@ -1,7 +1,7 @@
 // The wheel's sectors: what one can do, which the wheel has at first, and which it has now.
 //
 // settings.json's "wheel.sectors" lists their ids, clockwise from the top, eight at most. It is only there while the wheel
-// is not the one Mixbar comes with. Ids that Mixbar does not know and ids that are there twice stay as somebody has
+// is not the one SoundHUD comes with. Ids that SoundHUD does not know and ids that are there twice stay as somebody has
 // written them: the wheel shows them where they are, so that the other sectors stay where the hand expects them.
 //
 // UI thread only.
@@ -20,7 +20,7 @@
 #include "core/store.h"
 #include "features/feature.h"
 
-namespace mixbar {
+namespace soundhud {
 
 // The ids of a wheel, clockwise from the top.
 using WheelIds = std::vector<std::wstring>;
@@ -68,7 +68,7 @@ public:
     // From the next time the wheel opens. settings.json has it in a moment.
     void Set(WheelIds ids) { Change(std::move(ids), {}); }
 
-    // Back to the wheel Mixbar comes with, and from there to what there was, as long as nothing else has been changed and
+    // Back to the wheel SoundHUD comes with, and from there to what there was, as long as nothing else has been changed and
     // nobody has forgotten it.
     void Reset() { Change(DefaultSectors(), ids_); }
     bool CanUndo() const { return before_.has_value(); }
@@ -90,4 +90,4 @@ private:
 // The ids one after the other, for the log.
 std::wstring ListOf(const WheelIds& ids);
 
-}  // namespace mixbar
+}  // namespace soundhud

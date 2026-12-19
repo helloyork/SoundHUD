@@ -1,7 +1,7 @@
 #include "check.h"
 #include "app/tray.h"
 
-using namespace mixbar;
+using namespace soundhud;
 
 TEST(TrayMarkIsWhiteOnTheDarkTaskbar) {
     CHECK(MarkForTaskbar(0) == TrayMark::White);

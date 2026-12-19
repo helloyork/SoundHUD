@@ -10,7 +10,7 @@
 #include "core/log.h"
 #include "core/ui_thread.h"
 
-namespace mixbar {
+namespace soundhud {
 
 namespace {
 
@@ -102,7 +102,7 @@ struct Store::Writer {
         for (int i = 1; i <= kMostAside; ++i) {
             const std::wstring aside = path + L".bak" + (i > 1 ? std::to_wstring(i) : L"");
             if (Copy(path, aside)) {
-                Log(L"%ls holds what Mixbar has not written; kept as %ls", path.c_str(), aside.c_str());
+                Log(L"%ls holds what SoundHUD has not written; kept as %ls", path.c_str(), aside.c_str());
                 return true;
             }
             if (const DWORD error = GetLastError(); error != ERROR_ALREADY_EXISTS && error != ERROR_FILE_EXISTS) return false;
@@ -258,4 +258,4 @@ void Store::Finish() {
     w.WriteNext();
 }
 
-}  // namespace mixbar
+}  // namespace soundhud

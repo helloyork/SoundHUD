@@ -6,7 +6,7 @@
 
 #include "ui/panel_frame.h"
 
-namespace mixbar::overlay {
+namespace soundhud::overlay {
 
 namespace {
 
@@ -41,7 +41,7 @@ struct Span {
           acrossHi(horizontal ? r.Bottom() : r.Right()) {}
 };
 
-// So much of a title bar, from its left end, has the name on it: long enough for every panel Mixbar has.
+// So much of a title bar, from its left end, has the name on it: long enough for every panel SoundHUD has.
 constexpr float kName = 120;
 Rect NameOf(const Rect& panel) {
     return {panel.x, panel.y, std::min(panel.w, kName), std::min(panel.h, ui::PanelFrame::kTitleHeight)};
@@ -307,4 +307,4 @@ std::vector<Guide> Drag::Guides() const {
     return guides;
 }
 
-}  // namespace mixbar::overlay
+}  // namespace soundhud::overlay

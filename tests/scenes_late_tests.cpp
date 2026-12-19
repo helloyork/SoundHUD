@@ -3,7 +3,7 @@
 #include "features/scenes.h"
 #include "scenes_bench.h"
 
-using namespace mixbar;
+using namespace soundhud;
 using Moment = ScenesAt::Moment;
 
 namespace {
@@ -197,7 +197,7 @@ TEST(ASceneGoesOnAndOffWhileProgramsAreOnTheirWay) {
     }
 }
 
-// Mixbar is killed while they are on their way, at any moment; and the next one is there before them, or after.
+// SoundHUD is killed while they are on their way, at any moment; and the next one is there before them, or after.
 TEST(KilledWhileProgramsAreOnTheirWay) {
     for (const double takes : {0.0, 0.3, 1.5}) {
         std::vector<Moment> moments;
@@ -222,7 +222,7 @@ TEST(KilledWhileProgramsAreOnTheirWay) {
                 b.at.takes = takes;
                 b.at.CrashedAt(m);
                 if (signedOut) {
-                    // They have arrived without Mixbar, and that is what they start with the next time, whenever that is.
+                    // They have arrived without SoundHUD, and that is what they start with the next time, whenever that is.
                     for (const ScenesAt::Coming& c : b.at.comings) {
                         b.at.sessions->volumes[On(L"speakers", c.was.path.c_str())] = c.was.volume;
                         b.at.sessions->remembered[On(L"speakers", c.was.path.c_str())] = c.was.muted;

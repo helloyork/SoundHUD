@@ -12,7 +12,7 @@
 #include "ui/key_picker.h"
 #include "ui/scroll.h"
 
-using namespace mixbar;
+using namespace soundhud;
 using overlay::Background;
 
 namespace {
@@ -101,7 +101,7 @@ struct Bench {
     Surroundings around;
     overlay::BackgroundChoice background;
     std::shared_ptr<FakeReplay> replay;
-    std::shared_ptr<mixbar::Microphone> microphone;
+    std::shared_ptr<soundhud::Microphone> microphone;
     std::unique_ptr<Panel> panel;
     std::unique_ptr<PanelStage> stage;
     std::wstring path;
@@ -381,7 +381,7 @@ TEST(SettingsPanelAutoFollowsWindowsAndAnUnknownLanguageIsKept) {
     int told = 0;
     b.around.services.languageChanged = [&] { ++told; };
     b.display = L"en-US";
-    SetLanguage(Language::English);  // as Mixbar started on this computer
+    SetLanguage(Language::English);  // as SoundHUD started on this computer
     b.Open();
     CHECK(LanguageLine(b).Selected() == 0);
     ChooseLanguage(b, 0);  // the same: nothing is written

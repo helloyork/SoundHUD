@@ -12,7 +12,7 @@
 #include "core/tr.h"
 #include "ui/canvas.h"
 
-namespace mixbar::widgets {
+namespace soundhud::widgets {
 
 namespace {
 
@@ -163,4 +163,4 @@ void AddInks(Column& to, std::wstring name, const std::vector<Ink>& inks, size_t
     }
 }
 
-}  // namespace mixbar::widgets
+}  // namespace soundhud::widgets

@@ -9,7 +9,7 @@
 #include "widgets/sound_settings.h"
 #include "widgets/widget.h"
 
-namespace mixbar::widgets {
+namespace soundhud::widgets {
 
 class PixelMiniature : public Miniature {
 protected:
@@ -42,4 +42,4 @@ private:
     Shade shade_;                               // that they were made with
 };
 
-}  // namespace mixbar::widgets
+}  // namespace soundhud::widgets

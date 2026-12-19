@@ -7,7 +7,7 @@
 #include "ui/canvas.h"
 #include "widgets/presets.h"
 
-namespace mixbar::widgets {
+namespace soundhud::widgets {
 
 namespace {
 
@@ -215,4 +215,4 @@ void PresetLine::OnReset() {
     if (Scene* scene = GetScene()) scene->Cancel(std::exchange(saying_, 0));
 }
 
-}  // namespace mixbar::widgets
+}  // namespace soundhud::widgets

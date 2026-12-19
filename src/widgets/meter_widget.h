@@ -6,9 +6,9 @@
 #include "widgets/meter_view.h"
 #include "widgets/sound_widget.h"
 
-namespace mixbar::widgets {
+namespace soundhud::widgets {
 
 // It has no settings but those in sound_settings.h.
 std::unique_ptr<WidgetType> MakeMeter(std::shared_ptr<audio::Sessions> sessions, Hearing hearing = Hearing::Real(2));
 
-}  // namespace mixbar::widgets
+}  // namespace soundhud::widgets

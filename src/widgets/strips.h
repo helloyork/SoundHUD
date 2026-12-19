@@ -11,7 +11,7 @@
 #include "ui/pixels.h"
 #include "widgets/sound_settings.h"
 
-namespace mixbar::widgets {
+namespace soundhud::widgets {
 
 inline constexpr float kSeamWidth = 1.25f;  // DIPs
 
@@ -49,4 +49,4 @@ private:
     std::vector<ui::Color> rows_;                   // the colour of each row
 };
 
-}  // namespace mixbar::widgets
+}  // namespace soundhud::widgets

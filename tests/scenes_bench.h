@@ -17,10 +17,10 @@
 
 inline const HWND kWindow = reinterpret_cast<HWND>(0x1234);
 
-inline const mixbar::SceneIcon& Icon(const wchar_t* id) {
-    for (const mixbar::SceneIcon& i : mixbar::SceneIcons())
+inline const soundhud::SceneIcon& Icon(const wchar_t* id) {
+    for (const soundhud::SceneIcon& i : soundhud::SceneIcons())
         if (i.id == std::wstring(id)) return i;
-    return mixbar::SceneIcons().front();
+    return soundhud::SceneIcons().front();
 }
 
 // What Windows has on file for a program on a device.
@@ -34,16 +34,16 @@ struct SeenShell : FakeShell {
 // Three programs play on the speakers. On the headphones they were loud the last time, all but the chat.
 struct Bench {
     using Moment = ScenesAt::Moment;
-    using SoundScene = mixbar::SoundScene;
+    using SoundScene = soundhud::SoundScene;
 
     UiThread ui;
-    mixbar::Store settings, state;
+    soundhud::Store settings, state;
     FakeNotices notices;
     SeenShell shell;
     FakeKeyboard keyboard;
-    mixbar::Services services{.settings = settings, .state = state, .notices = notices, .shell = shell, .keys = keyboard.keys};
+    soundhud::Services services{.settings = settings, .state = state, .notices = notices, .shell = shell, .keys = keyboard.keys};
     ScenesAt at{services, state};
-    const mixbar::SpeakingIn english{mixbar::Language::English};
+    const soundhud::SpeakingIn english{soundhud::Language::English};
 
     Bench() {
         for (const auto& [path, pid, volume] : {std::tuple{kGame, 1, 0.6f}, {kMusic, 2, 0.9f}, {kChat, 3, 0.5f}}) {
@@ -51,8 +51,8 @@ struct Bench {
             at.sessions->volumes[On(L"speakers", path)] = volume;
             at.sessions->Play(path, pid);
         }
-        mixbar::json::Value all = mixbar::json::Value::Array();
-        for (const SoundScene& s : {Night(), Party(), Quiet()}) all = mixbar::AddScene(all, s);
+        soundhud::json::Value all = soundhud::json::Value::Array();
+        for (const SoundScene& s : {Night(), Party(), Quiet()}) all = soundhud::AddScene(all, s);
         settings.Set(L"scenes", all);
         at.Start();
     }
@@ -87,7 +87,7 @@ struct Bench {
         return s;
     }
 
-    mixbar::Scenes& scenes() { return *at.scenes; }
+    soundhud::Scenes& scenes() { return *at.scenes; }
     // One scene, or none for L"".
     void Go(const std::wstring& id) {
         if (id.empty()) scenes().TurnOff(kWindow);
@@ -110,19 +110,19 @@ struct Bench {
     }
     std::wstring Said() const { return notices.shown.empty() ? L"" : notices.shown.back().title + L": " + notices.shown.back().text; }
     // Its session on the device that plays.
-    mixbar::audio::Session& Of(DWORD pid) {
-        mixbar::audio::Session* found = nullptr;
-        for (mixbar::audio::Session& s : at.sessions->world)
+    soundhud::audio::Session& Of(DWORD pid) {
+        soundhud::audio::Session* found = nullptr;
+        for (soundhud::audio::Session& s : at.sessions->world)
             if (s.pid == pid && (!found || s.device == at.system->current)) found = &s;
         return *found;
     }
     void SetVolume(DWORD pid, float volume) {
-        mixbar::audio::Session& s = Of(pid);
+        soundhud::audio::Session& s = Of(pid);
         at.sessions->volumes[s.identifier] = s.volume = volume;
         at.Run();
     }
     void SetMuted(DWORD pid, bool muted) {
-        mixbar::audio::Session& s = Of(pid);
+        soundhud::audio::Session& s = Of(pid);
         at.sessions->remembered[s.identifier] = s.muted = muted;
         at.Run();
     }
@@ -133,9 +133,9 @@ struct Bench {
     }
     // Nothing is on record that would have to be given back by a scene.
     bool OwesNothing() const {
-        const std::optional<mixbar::json::Value> all = mixbar::json::Parse(at.File());
-        const mixbar::json::Value* scenes = all ? all->Find(L"scenes") : nullptr;
-        const std::string file = scenes ? mixbar::json::Dump(*scenes) : "";
+        const std::optional<soundhud::json::Value> all = soundhud::json::Parse(at.File());
+        const soundhud::json::Value* scenes = all ? all->Find(L"scenes") : nullptr;
+        const std::string file = scenes ? soundhud::json::Dump(*scenes) : "";
         for (const char* what : {"\"before\"", "\"on\"", "\"turning\"", "\"low\"", "\"changedByHand\""})
             if (file.find(what) != std::string::npos) return false;
         return true;
@@ -163,8 +163,8 @@ inline std::string Differences(const ScenesAt::Moment& a, const ScenesAt::Moment
     using Moment = ScenesAt::Moment;
     std::string out;
     const auto add = [&](const std::wstring& what) { out += Narrow(what) + "; "; };
-    if (mixbar::DefaultsIn(a.outputs) != mixbar::DefaultsIn(b.outputs)) add(L"output " + mixbar::DefaultsIn(b.outputs).device);
-    if (mixbar::DefaultsIn(a.inputs) != mixbar::DefaultsIn(b.inputs)) add(L"input " + mixbar::DefaultsIn(b.inputs).device);
+    if (soundhud::DefaultsIn(a.outputs) != soundhud::DefaultsIn(b.outputs)) add(L"output " + soundhud::DefaultsIn(b.outputs).device);
+    if (soundhud::DefaultsIn(a.inputs) != soundhud::DefaultsIn(b.inputs)) add(L"input " + soundhud::DefaultsIn(b.inputs).device);
     for (const auto& [id, d] : a.sounds)
         if (!Near(d.volume, b.sounds.at(id).volume) || d.muted != b.sounds.at(id).muted)
             add(id + L" at " + std::to_wstring(b.sounds.at(id).volume) + (b.sounds.at(id).muted ? L", muted" : L""));

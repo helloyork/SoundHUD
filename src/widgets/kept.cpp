@@ -4,7 +4,7 @@
 #include <cmath>
 #include <utility>
 
-namespace mixbar::widgets {
+namespace soundhud::widgets {
 
 namespace {
 
@@ -208,4 +208,4 @@ void KeptWidgets::SetPlace(int id, const Monitors& monitors, const Place& place)
     Save();
 }
 
-}  // namespace mixbar::widgets
+}  // namespace soundhud::widgets

@@ -1,5 +1,5 @@
 # For checks in a virtual machine: real keys and the real mouse, pictures of the composed screen, and the state
-# of devices and volumes read from Core Audio without any of Mixbar's code. Dot-source it:
+# of devices and volumes read from Core Audio without any of SoundHUD's code. Dot-source it:
 #
 #   . "$PSScriptRoot\desk.ps1" -Bin <folder with the programs> -Out <folder for pictures and results>
 #
@@ -10,10 +10,10 @@
 #
 # Everything here belongs to the desktop in use, so run the checks as the signed-in user, in their session.
 #
-# Mixbar elevated, as the installed one runs: run the check elevated (a task with the highest run level, the user an
-# administrator). The Mixbar it starts is elevated with it, and its keys and clicks reach windows of every level. The
+# SoundHUD elevated, as the installed one runs: run the check elevated (a task with the highest run level, the user an
+# administrator). The SoundHUD it starts is elevated with it, and its keys and clicks reach windows of every level. The
 # programs it puts in front are started as the user's own are, not elevated (Start-Program). Not elevated, the check
-# drives a Mixbar that is not elevated either, and cannot reach an elevated window.
+# drives a SoundHUD that is not elevated either, and cannot reach an elevated window.
 # ASCII only: Windows PowerShell reads a file without a byte order mark in the code page of the machine.
 param(
     [Parameter(Mandatory)][string]$Bin,
@@ -48,7 +48,7 @@ function Look([string]$name, [string]$shows, [int[]]$part = @(0, 0, 0, 0)) {
 # The same when a notice with this text is on the screen: the log says when it came.
 function Look-WhenSaid([string]$name, [string]$said, [string]$shows, [int[]]$part = @(0, 0, 0, 0)) {
     $there = Wait-For {
-        $last = @((Read-Shared "$MixbarData\mixbar.log") -split "`r?`n" | Where-Object { $_ -match '  notice: ' })[-1]
+        $last = @((Read-Shared "$SoundHUDData\soundhud.log") -split "`r?`n" | Where-Object { $_ -match '  notice: ' })[-1]
         $last -match $said -and ((Get-Date) - [datetime]$last.Substring(0, 23)).TotalSeconds -lt 3
     } 5000
     if (-not $there) { Note "there was no notice with '$said'" }
@@ -61,9 +61,9 @@ function Wait-For([scriptblock]$what, [int]$ms = 4000) {
     [bool](& $what)
 }
 
-# ---- Mixbar, started as a user starts it: its data in the profile
+# ---- SoundHUD, started as a user starts it: its data in the profile
 
-$MixbarData = "$env:LOCALAPPDATA\Mixbar"
+$SoundHUDData = "$env:LOCALAPPDATA\SoundHUD"
 $script:logRead = 0
 function Read-Shared([string]$path) {
     if (-not (Test-Path -LiteralPath $path)) { return '' }
@@ -73,44 +73,44 @@ function Read-Shared([string]$path) {
 }
 # The lines of the log that are new since the last time.
 function Get-NewLog {
-    $lines = @((Read-Shared "$MixbarData\mixbar.log") -split "`r?`n" | Where-Object { $_ })
+    $lines = @((Read-Shared "$SoundHUDData\soundhud.log") -split "`r?`n" | Where-Object { $_ })
     $new = @($lines | Select-Object -Skip $script:logRead)
     $script:logRead = $lines.Count
     $new -join "`n"
 }
-function Find-Mixbar {
-    $script:mixbar = Get-Process mixbar -ErrorAction SilentlyContinue | Select-Object -First 1
-    $script:hostWindow = if ($script:mixbar) { @([Desk]::Windows($script:mixbar.Id, 'Mixbar.Host'))[0] }
+function Find-SoundHUD {
+    $script:soundhud = Get-Process soundhud -ErrorAction SilentlyContinue | Select-Object -First 1
+    $script:hostWindow = if ($script:soundhud) { @([Desk]::Windows($script:soundhud.Id, 'SoundHUD.Host'))[0] }
     [bool]$script:hostWindow
 }
 # With arguments only for what has to be seen from inside, such as --check-keys.
-function Start-Mixbar([string]$arguments = '') {
+function Start-SoundHUD([string]$arguments = '') {
     $more = if ($arguments) { @{ ArgumentList = $arguments } } else { @{} }
-    Start-Process "$Bin\mixbar.exe" -WorkingDirectory $env:USERPROFILE @more
-    if (-not (Wait-For { Find-Mixbar } 15000)) { throw 'Mixbar did not start' }
+    Start-Process "$Bin\soundhud.exe" -WorkingDirectory $env:USERPROFILE @more
+    if (-not (Wait-For { Find-SoundHUD } 15000)) { throw 'SoundHUD did not start' }
     Start-Sleep -Milliseconds 1000
-    Note "Mixbar runs, $([Desk]::Elevation($script:mixbar.Id))"
+    Note "SoundHUD runs, $([Desk]::Elevation($script:soundhud.Id))"
 }
-function Stop-Mixbar { & "$Bin\mixbar.exe" --quit | Out-Null; Wait-For { -not (Get-Process mixbar -ErrorAction SilentlyContinue) } 8000 }
-# Before Mixbar starts: the panels that are open, and where each is, as x, y, width, height in pixels of this screen. With
+function Stop-SoundHUD { & "$Bin\soundhud.exe" --quit | Out-Null; Wait-For { -not (Get-Process soundhud -ErrorAction SilentlyContinue) } 8000 }
+# Before SoundHUD starts: the panels that are open, and where each is, as x, y, width, height in pixels of this screen. With
 # $waveform, which is the same, there is one waveform too.
 function Set-Panels([string[]]$open, [hashtable]$places, [int]$width = 1920, [int]$height = 1080, [int]$dpi = 96, [int[]]$waveform = @()) {
-    $null = New-Item -ItemType Directory -Force $MixbarData
+    $null = New-Item -ItemType Directory -Force $SoundHUDData
     $panels = @(foreach ($id in $places.Keys) { $p = $places[$id]; @{ id = $id; x = $p[0]; y = $p[1]; w = $p[2]; h = $p[3]; collapsed = $false } })
     $state = @{ overlay = @{ open = @($open); places = @(@{ width = $width; height = $height; dpi = $dpi; panels = $panels }) } }
     if ($waveform) {
         $w = $waveform
         $state.widgets = @{ hidden = $false; all = @(@{ id = 1; type = 'waveform' }); arrangements = @(@{ monitors = @(@{ x = 0; y = 0; width = $width; height = $height; dpi = $dpi }); places = @(@{ id = 1; monitor = 0; x = $w[0]; y = $w[1]; w = $w[2]; h = $w[3] }) }) }
     }
-    [IO.File]::WriteAllText("$MixbarData\state.json", ($state | ConvertTo-Json -Depth 8))
+    [IO.File]::WriteAllText("$SoundHUDData\state.json", ($state | ConvertTo-Json -Depth 8))
 }
 # The overlay has the class of the notices too, but not their size.
 function Get-Overlay {
-    if (-not $script:mixbar) { return }
-    @([Desk]::Windows($script:mixbar.Id, 'Mixbar.Ui') | Where-Object { [Desk]::IsWindowVisible($_) -and [Desk]::Height($_) -ge 700 })[0]
+    if (-not $script:soundhud) { return }
+    @([Desk]::Windows($script:soundhud.Id, 'SoundHUD.Ui') | Where-Object { [Desk]::IsWindowVisible($_) -and [Desk]::Height($_) -ge 700 })[0]
 }
 function Test-Overlay { [bool](Get-Overlay) }
-function Test-Wheel { [bool]@([Desk]::Windows($script:mixbar.Id, '') | Where-Object { [Desk]::ClassOf($_) -match 'Wheel' -and [Desk]::IsWindowVisible($_) }) }
+function Test-Wheel { [bool]@([Desk]::Windows($script:soundhud.Id, '') | Where-Object { [Desk]::ClassOf($_) -match 'Wheel' -and [Desk]::IsWindowVisible($_) }) }
 
 # ---- the hotkeys, as fingers press them
 
@@ -158,7 +158,7 @@ function Start-Program([string]$name, [string]$arguments = '') {
 # From an elevated check, a program as the user starts it, not elevated: through Task Scheduler, with the lowest run
 # level. The task stays; the machine is thrown away afterwards.
 function Start-AsUser([string]$file, [string]$arguments) {
-    $task = 'MixbarCheck-' + [guid]::NewGuid().ToString('N').Substring(0, 8)
+    $task = 'SoundHUDCheck-' + [guid]::NewGuid().ToString('N').Substring(0, 8)
     $action = New-ScheduledTaskAction -Execute $file -Argument $arguments
     $principal = New-ScheduledTaskPrincipal -UserId "$env:USERDOMAIN\$env:USERNAME" -LogonType Interactive -RunLevel Limited
     Register-ScheduledTask -TaskName $task -Action $action -Principal $principal -Force | Out-Null
@@ -180,7 +180,7 @@ function Set-Front([IntPtr]$window) {
 function Get-Typed([string]$name) { Start-Sleep -Milliseconds 200; Read-Shared "$Out\$name.txt" }
 function Get-Front { $w = [Desk]::GetForegroundWindow(); "$((Get-Process -Id ([Desk]::PidOf($w)) -ErrorAction SilentlyContinue).Name) / $([Desk]::ClassOf($w)) / $([Desk]::TitleOf($w))" }
 
-# What Windows says is playing: "Playing | title | artist | app" for each player, read without Mixbar's code.
+# What Windows says is playing: "Playing | title | artist | app" for each player, read without SoundHUD's code.
 $script:asTask = $null
 function Get-Media {
     if (-not $script:asTask) {
@@ -196,7 +196,7 @@ function Get-Media {
     }) -join ' ; '
 }
 
-# "1.000", "0.400 MUTED" or "gone", from sessions.exe, which reads them without Mixbar's code.
+# "1.000", "0.400 MUTED" or "gone", from sessions.exe, which reads them without SoundHUD's code.
 function Get-Session([int[]]$ids) {
     $rows = @(& "$Bin\sessions.exe" | Where-Object { $_ -match 'pid (\d+) ' -and $ids -contains [int]$Matches[1] })
     if (-not $rows) { return 'gone' }
@@ -228,7 +228,7 @@ function Leave-Session([switch]$Restart) {
 
 # ---- what needs an administrator is asked of admin.ps1
 
-$AskFolder = 'C:\Users\Public\mixbar-ask'
+$AskFolder = 'C:\Users\Public\soundhud-ask'
 function Ask-Admin([string]$what, [int]$seconds = 60) {
     $name = "$AskFolder\" + [guid]::NewGuid().ToString('N')
     [IO.File]::WriteAllText("$name.tmp", $what)

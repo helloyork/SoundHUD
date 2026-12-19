@@ -12,7 +12,7 @@
 #include "overlay/rail_plan.h"
 #include "ui/layout.h"
 
-namespace mixbar::overlay {
+namespace soundhud::overlay {
 
 class Rail : public ui::Card {
 public:
@@ -72,4 +72,4 @@ private:
     ui::Rect start_, end_;
 };
 
-}  // namespace mixbar::overlay
+}  // namespace soundhud::overlay

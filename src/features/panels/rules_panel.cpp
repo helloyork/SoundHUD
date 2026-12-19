@@ -15,7 +15,7 @@
 #include "ui/scene.h"
 #include "ui/scroll.h"
 
-namespace mixbar {
+namespace soundhud {
 
 namespace {
 
@@ -343,4 +343,4 @@ std::unique_ptr<Panel> MakeRulesPanel(Services& services, std::shared_ptr<rules:
     return std::make_unique<RulesPanel>(services, std::move(rules), std::move(find));
 }
 
-}  // namespace mixbar
+}  // namespace soundhud

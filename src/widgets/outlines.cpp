@@ -9,7 +9,7 @@
 
 #include "ui/text.h"
 
-namespace mixbar::widgets {
+namespace soundhud::widgets {
 
 using Microsoft::WRL::ComPtr;
 using namespace ui;
@@ -176,4 +176,4 @@ void OutlinedText::Paint(Canvas& canvas) {
     PaintShape(canvas, words.shape.Get(), at, size_, ink_);
 }
 
-}  // namespace mixbar::widgets
+}  // namespace soundhud::widgets

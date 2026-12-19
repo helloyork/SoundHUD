@@ -12,7 +12,7 @@
 #include "ui/pixels.h"
 #include "ui/view.h"
 
-namespace mixbar::ui {
+namespace soundhud::ui {
 
 // The icons of programs. Reading one opens the program's file, which can take long (a sleeping disk, a
 // network share), so it happens on the system's thread pool, once for each program and size.
@@ -99,4 +99,4 @@ private:
     std::shared_ptr<int> alive_ = std::make_shared<int>(0);
 };
 
-}  // namespace mixbar::ui
+}  // namespace soundhud::ui

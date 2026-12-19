@@ -4,7 +4,7 @@
 #include <cmath>
 #include <utility>
 
-namespace mixbar::rules {
+namespace soundhud::rules {
 
 namespace {
 
@@ -91,4 +91,4 @@ void ForNowVolumes::Load(const json::Value& saved) {
     }
 }
 
-}  // namespace mixbar::rules
+}  // namespace soundhud::rules

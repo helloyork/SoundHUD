@@ -22,16 +22,16 @@ struct PanelShell : FakeShell {
 
 // What every panel is given.
 struct PanelWorld {
-    mixbar::Store settings, state;
+    soundhud::Store settings, state;
     FakeNotices notices;
     PanelShell shell;
-    mixbar::Services services{settings, state, notices, shell};
+    soundhud::Services services{settings, state, notices, shell};
     std::shared_ptr<FakeSessions> sessions = std::make_shared<FakeSessions>();
 };
 
 class PanelBench {
 public:
-    explicit PanelBench(mixbar::Panel& panel) : panel_(panel), stage_(1, panel.Info().size) {}
+    explicit PanelBench(soundhud::Panel& panel) : panel_(panel), stage_(1, panel.Info().size) {}
     ~PanelBench() {
         Away();
         Close();
@@ -48,7 +48,7 @@ public:
     // Into sight and out of it, as the overlay does it.
     void Look() {
         layer_ = &stage_.Add({0, 0, panel_.Info().size.w, panel_.Info().size.h});
-        auto& frame = layer_->SetRoot<mixbar::ui::PanelFrame>(mixbar::Tr(panel_.Info().title));
+        auto& frame = layer_->SetRoot<soundhud::ui::PanelFrame>(soundhud::Tr(panel_.Info().title));
         auto view = panel_.CreateView(), bar = panel_.CreateBar();
         view_ = view.get();
         bar_ = bar.get();
@@ -73,7 +73,7 @@ public:
 
     std::vector<std::wstring> Texts() const {
         std::vector<std::wstring> all;
-        All<mixbar::ui::Label>([&](const mixbar::ui::Label& l) { all.push_back(l.Text()); });
+        All<soundhud::ui::Label>([&](const soundhud::ui::Label& l) { all.push_back(l.Text()); });
         return all;
     }
     bool Says(const std::wstring& part) const {
@@ -84,15 +84,15 @@ public:
     // Whether something has this tip.
     bool HasTip(const std::wstring& tip) const {
         bool has = false;
-        All<mixbar::ui::View>([&](const mixbar::ui::View& v) { has = has || v.Tip() == tip; });
+        All<soundhud::ui::View>([&](const soundhud::ui::View& v) { has = has || v.Tip() == tip; });
         return has;
     }
     // The first words of each row, from the top, one after the other.
     std::wstring RowNames() const {
         std::wstring all;
-        for (size_t i = 0; mixbar::ui::ListRow* row = Get<mixbar::ui::ListRow>(i); ++i) {
+        for (size_t i = 0; soundhud::ui::ListRow* row = Get<soundhud::ui::ListRow>(i); ++i) {
             bool first = true;
-            Each<mixbar::ui::Label>(*row, [&](const mixbar::ui::Label& l) {
+            Each<soundhud::ui::Label>(*row, [&](const soundhud::ui::Label& l) {
                 if (first) all += l.Text();
                 first = false;
             });
@@ -108,13 +108,13 @@ public:
         });
         return found;
     }
-    void Click(const mixbar::ui::View& v) {
+    void Click(const soundhud::ui::View& v) {
         stage_.scene.Layout();
         stage_.Click(v.WindowBounds().Center());
         stage_.scene.Layout();
     }
-    void Point(const mixbar::ui::View& v) { stage_.scene.PointerMove(v.WindowBounds().Center()); }
-    mixbar::ui::Stage& Scene() { return stage_; }
+    void Point(const soundhud::ui::View& v) { stage_.scene.PointerMove(v.WindowBounds().Center()); }
+    soundhud::ui::Stage& Scene() { return stage_; }
     // Whether anything has to be drawn since the last call.
     bool Drawn() {
         stage_.scene.Layout();
@@ -130,16 +130,16 @@ private:
         if (bar_) Each<T>(*bar_, f);
     }
     template <class T, class F>
-    static void Each(mixbar::ui::View& v, const F& f) {
+    static void Each(soundhud::ui::View& v, const F& f) {
         if (!v.Visible()) return;
         if (T* t = dynamic_cast<T*>(&v)) f(*t);
         for (const auto& child : v.Children()) Each<T>(*child, f);
     }
 
-    mixbar::Panel& panel_;
-    mixbar::ui::Stage stage_;
-    mixbar::ui::Layer* layer_ = nullptr;
-    mixbar::ui::View* view_ = nullptr;
-    mixbar::ui::View* bar_ = nullptr;
+    soundhud::Panel& panel_;
+    soundhud::ui::Stage stage_;
+    soundhud::ui::Layer* layer_ = nullptr;
+    soundhud::ui::View* view_ = nullptr;
+    soundhud::ui::View* bar_ = nullptr;
     bool open_ = false;
 };

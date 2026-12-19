@@ -9,9 +9,9 @@
 
 #include "features/output.h"
 
-class FakeOutputs : public mixbar::OutputSystem {
+class FakeOutputs : public soundhud::OutputSystem {
 public:
-    using List_ = mixbar::audio::OutputList;
+    using List_ = soundhud::audio::OutputList;
 
     List_ devices;
     std::vector<std::wstring> switchedTo;
@@ -22,7 +22,7 @@ public:
     // The devices in their order, with `current` as the default for everything, or for everything but calls.
     void Set(List_ list, const std::wstring& current, const std::wstring& calls = {}) {
         devices = std::move(list);
-        std::sort(devices.begin(), devices.end(), mixbar::audio::ComesBefore);
+        std::sort(devices.begin(), devices.end(), soundhud::audio::ComesBefore);
         MakeCurrent(current, calls.empty() ? current : calls);
         Tell();
     }
@@ -47,11 +47,11 @@ public:
         return watcher;  // the first list comes with the next Tell, as it comes later in the real one
     }
     List_ List() override { return devices; }
-    mixbar::audio::SwitchResult MakeDefault(const std::wstring& id, unsigned roles = mixbar::audio::kAllRoles) override {
+    soundhud::audio::SwitchResult MakeDefault(const std::wstring& id, unsigned roles = soundhud::audio::kAllRoles) override {
         switchedTo.push_back(id);
         if (refuse) return {0, E_FAIL};
         if (beforeSwitch) beforeSwitch(id, roles);
-        for (mixbar::audio::OutputDevice& d : devices) d.roles = d.id == id ? d.roles | roles : d.roles & ~roles;
+        for (soundhud::audio::OutputDevice& d : devices) d.roles = d.id == id ? d.roles | roles : d.roles & ~roles;
         if (afterSwitch) afterSwitch(id, roles);
         return {roles, S_OK};
     }
@@ -62,7 +62,7 @@ public:
 
 private:
     void MakeCurrent(const std::wstring& id, const std::wstring& calls) {
-        using namespace mixbar::audio;
+        using namespace soundhud::audio;
         for (OutputDevice& d : devices)
             d.roles = (d.id == id ? kConsole | kMultimedia : 0u) | (d.id == calls ? kCommunications : 0u);
     }

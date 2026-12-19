@@ -3,7 +3,7 @@
 #include <algorithm>
 #include <cmath>
 
-namespace mixbar::widgets {
+namespace soundhud::widgets {
 
 namespace {
 
@@ -42,4 +42,4 @@ void ScopePicture::Paint(const Scope& scope, const ScopeLook& look, float scale,
     strips_.Fill({.shade = look.ink, .base = middle, .room = room, .seam = look.seam, .fadeOut = ends, .fadeIn = ends}, out);
 }
 
-}  // namespace mixbar::widgets
+}  // namespace soundhud::widgets

@@ -10,13 +10,13 @@
 
 #include "audio/app_routes.h"
 
-class FakeRoutes : public mixbar::audio::AppRoutes {
+class FakeRoutes : public soundhud::audio::AppRoutes {
 public:
-    using RoutesNow = mixbar::audio::RoutesNow;
+    using RoutesNow = soundhud::audio::RoutesNow;
 
     std::map<DWORD, std::wstring> programs;       // which executable a process is of
     std::map<std::wstring, std::wstring> kept;    // the device of an executable; none: the default
-    mixbar::audio::OutputList devices;            // those Windows has a name for, there or not
+    soundhud::audio::OutputList devices;            // those Windows has a name for, there or not
     bool possible = true;
     bool refuse = false;
     bool wait = false;
@@ -52,7 +52,7 @@ private:
             if (!programs.contains(pid)) continue;
             const std::wstring id = kept[programs[pid]];
             now.routes[pid] = id;
-            for (const mixbar::audio::OutputDevice& d : devices)
+            for (const soundhud::audio::OutputDevice& d : devices)
                 if (d.id == id) now.named.push_back(d);
         }
         return now;

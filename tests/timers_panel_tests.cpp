@@ -5,7 +5,7 @@
 #include "posted.h"
 #include "timers_at.h"
 
-using namespace mixbar;
+using namespace soundhud;
 
 namespace {
 

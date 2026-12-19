@@ -17,7 +17,7 @@
 #include "audio/devices.h"
 #include "audio/recorders.h"
 
-namespace mixbar::audio {
+namespace soundhud::audio {
 
 // What the sound of all apps is mixed in on its way to a device. A rate of 0: Windows does not say.
 struct MixFormat {
@@ -84,4 +84,4 @@ std::shared_ptr<Headsets> WindowsHeadsets();
 // Blocks for some milliseconds; COM must be initialised.
 HeadsetList ListHeadsets();
 
-}  // namespace mixbar::audio
+}  // namespace soundhud::audio

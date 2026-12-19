@@ -2,4 +2,4 @@
 # in the tests.
 add_executable(widgets widgets.cpp screens.cpp visuals.cpp playing.cpp ${PROJECT_SOURCE_DIR}/src/app/keys.cpp)
 target_include_directories(widgets PRIVATE ${PROJECT_SOURCE_DIR}/tests)
-target_link_libraries(widgets PRIVATE mixbar_widgets mixbar_features mixbar_overlay mixbar_ui mixbar_audio mixbar_core ole32 user32)
+target_link_libraries(widgets PRIVATE soundhud_widgets soundhud_features soundhud_overlay soundhud_ui soundhud_audio soundhud_core ole32 user32)

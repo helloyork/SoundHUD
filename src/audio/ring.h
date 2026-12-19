@@ -18,7 +18,7 @@
 #include <atomic>
 #include <memory>
 
-namespace mixbar::audio {
+namespace soundhud::audio {
 
 // Everything recorded is kept in one format, whatever the device plays in, so that a recording can go on
 // when the device or its format changes. Windows converts.
@@ -103,4 +103,4 @@ private:
     Column block_;  // the writer's: the block it is in
 };
 
-}  // namespace mixbar::audio
+}  // namespace soundhud::audio

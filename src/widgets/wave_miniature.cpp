@@ -10,7 +10,7 @@
 #include "widgets/wave.h"
 #include "widgets/wave_picture.h"
 
-namespace mixbar::widgets {
+namespace soundhud::widgets {
 
 namespace {
 
@@ -66,4 +66,4 @@ void WaveMiniature::Paint(ui::Canvas& canvas) {
     canvas.Image(pixels_, {canvas.Snap(all.x + (all.w - w) / 2), all.y, w, all.h});
 }
 
-}  // namespace mixbar::widgets
+}  // namespace soundhud::widgets

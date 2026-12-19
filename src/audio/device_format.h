@@ -12,7 +12,7 @@
 #include <string>
 #include <vector>
 
-namespace mixbar::audio {
+namespace soundhud::audio {
 
 // Whole numbers, as they go to the device.
 struct SampleFormat {
@@ -67,4 +67,4 @@ bool ParseFormat(const void* data, size_t size, DeviceSettings* out);
 WAVEFORMATEXTENSIBLE MakeFormat(const DeviceSettings& settings);
 WAVEFORMATEXTENSIBLE MakeMixFormat(const DeviceSettings& settings);
 
-}  // namespace mixbar::audio
+}  // namespace soundhud::audio

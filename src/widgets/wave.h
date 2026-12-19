@@ -20,7 +20,7 @@
 #include "widgets/level.h"
 #include "widgets/playhead.h"
 
-namespace mixbar::widgets {
+namespace soundhud::widgets {
 
 class Wave {
 public:
@@ -66,4 +66,4 @@ private:
     double heard_ = 0;              // the last cell with something in it
 };
 
-}  // namespace mixbar::widgets
+}  // namespace soundhud::widgets

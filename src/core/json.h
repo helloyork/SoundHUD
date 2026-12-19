@@ -1,4 +1,4 @@
-// JSON, for the files Mixbar keeps: settings, layouts, styles people export.
+// JSON, for the files SoundHUD keeps: settings, layouts, styles people export.
 //
 // Objects keep the order their members were added in, so a file edited by hand comes back in the
 // order its owner left it. Reading is strict, with a limit on nesting, because exported styles
@@ -11,7 +11,7 @@
 #include <utility>
 #include <vector>
 
-namespace mixbar::json {
+namespace soundhud::json {
 
 class Value {
 public:
@@ -88,4 +88,4 @@ std::string Dump(const Value& v);
 // The same in one line, with neither spaces nor a newline.
 std::string DumpLine(const Value& v);
 
-}  // namespace mixbar::json
+}  // namespace soundhud::json

@@ -4,7 +4,7 @@
 
 #include "core/reach.h"
 
-namespace mixbar::audio {
+namespace soundhud::audio {
 
 namespace {
 
@@ -12,7 +12,7 @@ namespace {
 // Neither the class nor the interface is in any SDK header. The layout below is the one that has been
 // passed around since Windows 7; EarTrumpet (IPolicyConfigWin7 in its sources) and SoundSwitch switch
 // devices with it on Windows 10 and 11. Some builds of Windows 10 from 2015 and 2016 are said to have
-// answered to other IIDs; they are older than anything Mixbar runs on, and fail here like any Windows
+// answered to other IIDs; they are older than anything SoundHUD runs on, and fail here like any Windows
 // without the interface.
 constexpr CLSID kPolicyConfigClient = {0x870af99c, 0x171d, 0x4f9e, {0xaf, 0x0d, 0xe6, 0x3d, 0xf4, 0x0c, 0x2b, 0xc9}};
 
@@ -35,7 +35,7 @@ struct __declspec(uuid("f8679f50-850a-41cf-9c72-430f290290c8")) __declspec(novta
 
 // A Windows that kept the IID and changed what is behind it would break COM's own rules, but nobody
 // promised anything about this one. If the call runs into memory that is not there, that is a failure
-// to change something and not the end of Mixbar. Apart from its caller because a function with __try
+// to change something and not the end of SoundHUD. Apart from its caller because a function with __try
 // cannot hold objects that need destroying.
 template <typename F>
 HRESULT Guarded(const F& call) {
@@ -88,4 +88,4 @@ HRESULT SetEndpointProperty(const std::wstring& deviceId, const PROPERTYKEY& key
     return WithPolicy([&](IPolicyConfig* policy) { return policy->SetPropertyValue(deviceId.c_str(), FALSE, key, &number); });
 }
 
-}  // namespace mixbar::audio
+}  // namespace soundhud::audio

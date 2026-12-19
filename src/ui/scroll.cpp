@@ -7,7 +7,7 @@
 #include "ui/canvas.h"
 #include "ui/scene.h"
 
-namespace mixbar::ui {
+namespace soundhud::ui {
 
 namespace {
 
@@ -267,4 +267,4 @@ void ListRow::Paint(Canvas& canvas) {
     canvas.Fill(r, theme::kRadiusControl, light.Alpha(light.a * light_.At(Now())));
 }
 
-}  // namespace mixbar::ui
+}  // namespace soundhud::ui

@@ -7,7 +7,7 @@
 #include "ui/canvas.h"
 #include "ui/scene.h"
 
-namespace mixbar::ui {
+namespace soundhud::ui {
 
 class Offscreen {
 public:
@@ -33,4 +33,4 @@ private:
     std::unique_ptr<Canvas> canvas_;
 };
 
-}  // namespace mixbar::ui
+}  // namespace soundhud::ui

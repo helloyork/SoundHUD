@@ -24,12 +24,12 @@
 
 class FakeKeyboard : public wheel::KeyRequests {
 public:
-    // Win+Shift+Z is the wheel's, as in Mixbar.
+    // Win+Shift+Z is the wheel's, as in SoundHUD.
     explicit FakeKeyboard(std::vector<wheel::Chord> hotkeys = {})
         : tracker({wheel::kModWin | wheel::kModShift, 'Z'}, {}, std::move(hotkeys)) {}
 
     wheel::ChordTracker tracker;
-    mixbar::HookKeys keys{*this};
+    soundhud::HookKeys keys{*this};
 
     bool later = false;                // keep what the hook reports until Deliver
     uint32_t time = 1000;              // the clock, in milliseconds

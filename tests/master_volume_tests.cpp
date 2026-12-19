@@ -5,7 +5,7 @@
 #include "fake_volume.h"
 #include "posted.h"
 
-using namespace mixbar;
+using namespace soundhud;
 using audio::MasterVolume;
 using Microsoft::WRL::ComPtr;
 
@@ -43,7 +43,7 @@ TEST(MasterVolumeIsUnknownUntilFoundAndFollowsOthers) {
     // Turning it up unmutes, down does not.
     CHECK(volume.Set(40) && volume.Percent() == 40 && volume.Muted());
     CHECK(volume.Set(41) && volume.Percent() == 41 && !volume.Muted());
-    // What another part of Mixbar does is news: the wheel and the panel can be open together.
+    // What another part of SoundHUD does is news: the wheel and the panel can be open together.
     MasterVolume other([device] { return audio::VolumeEndpoint{device, L"Fake"}; });
     CHECK(other.Acquire() && other.Set(90));
     CHECK(HandleUntil([&] { return told == 4; }));

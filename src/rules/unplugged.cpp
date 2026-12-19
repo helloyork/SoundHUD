@@ -4,7 +4,7 @@
 #include <cwchar>
 #include <utility>
 
-namespace mixbar::rules {
+namespace soundhud::rules {
 
 namespace {
 
@@ -53,4 +53,4 @@ Unplugged::Step Unplugged::Look(const audio::OutputList& devices, double awake) 
     return step;
 }
 
-}  // namespace mixbar::rules
+}  // namespace soundhud::rules

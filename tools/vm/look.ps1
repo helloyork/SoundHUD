@@ -1,4 +1,4 @@
-# Pictures of everything Mixbar draws, on the real screen: the wheel, a notice, the widgets, the overlay with each panel, at
+# Pictures of everything SoundHUD draws, on the real screen: the wheel, a notice, the widgets, the overlay with each panel, at
 # 100 % and at 150 %, with programs that make a sound and a player. With -Two also what it does with a second monitor to the right of the
 # first. For a virtual machine with a screen of 1920x1080 (see desk.ps1). To be looked at; little is checked here.
 #
@@ -13,17 +13,17 @@ function Drag-Output([int]$x, [int]$y, [int]$toX, [int]$toY) {
 }
 # Where that panel is on the monitor of this width, as it is written down.
 function Get-Place([int]$width) {
-    $at = (ConvertFrom-Json (Read-Shared "$MixbarData\state.json")).overlay.places | Where-Object { $_.width -eq $width } | ForEach-Object { $_.panels } | Where-Object { $_.id -eq 'output' }
+    $at = (ConvertFrom-Json (Read-Shared "$SoundHUDData\state.json")).overlay.places | Where-Object { $_.width -eq $width } | ForEach-Object { $_.panels } | Where-Object { $_.id -eq 'output' }
     if ($at) { "$($at.x),$($at.y)" }
 }
 # With one widget of each kind, $widgets from the upper left corner of the waveform on.
 function Open-With([string[]]$open, [hashtable]$places, [int]$dpi, [int[]]$widgets = @()) {
-    $null = Stop-Mixbar
+    $null = Stop-SoundHUD
     Set-Panels $open $places 1920 1080 $dpi
     if ($widgets) {
         $k = $dpi / 96
         $x, $y = $widgets[0, 1]
-        $state = Read-Shared "$MixbarData\state.json" | ConvertFrom-Json
+        $state = Read-Shared "$SoundHUDData\state.json" | ConvertFrom-Json
         $sizes = [ordered]@{ waveform = 360, 96; countdown = 216, 72; microphone = 136, 48 }
         $all = @(); $at = @(); $n = 0
         foreach ($type in $sizes.Keys) {
@@ -34,20 +34,20 @@ function Open-With([string[]]$open, [hashtable]$places, [int]$dpi, [int[]]$widge
             $x += $w + 24
         }
         $state | Add-Member widgets @{ hidden = $false; all = $all; arrangements = @(@{ monitors = @(@{ x = 0; y = 0; width = 1920; height = 1080; dpi = $dpi }); places = $at }) }
-        [IO.File]::WriteAllText("$MixbarData\state.json", ($state | ConvertTo-Json -Depth 9))
+        [IO.File]::WriteAllText("$SoundHUDData\state.json", ($state | ConvertTo-Json -Depth 9))
     }
     $device = [Sound]::Defaults()[0]
     $scenes = @(foreach ($icon in 'meeting', 'game', 'music', 'movie', 'night', 'work', 'streaming') { @{ id = $icon; icon = $icon; volume = @{ device = $device; name = 'this'; percent = 40 } } })
     $sectors = @($mine) + @('none') * (8 - @($mine).Count)
-    [IO.File]::WriteAllText("$MixbarData\settings.json", (@{ scenes = $scenes; rules = @{ volumeLimits = @{ $device = 70 }; newAppVolume = 40 } } + $(if ($mine) { @{ wheel = @{ sectors = $sectors } } } else { @{} }) | ConvertTo-Json -Depth 8))
-    Start-Mixbar
+    [IO.File]::WriteAllText("$SoundHUDData\settings.json", (@{ scenes = $scenes; rules = @{ volumeLimits = @{ $device = 70 }; newAppVolume = 40 } } + $(if ($mine) { @{ wheel = @{ sectors = $sectors } } } else { @{} }) | ConvertTo-Json -Depth 8))
+    Start-SoundHUD
 }
 $mine = @()  # the sectors of the wheel, where they are not those it has at first
 try {
     Note "scaling $([Desk]::SetScale(0, 0))"
     $ding = Start-Tone 'ding' '--seconds 600 --hz 880 --on 400 --off 3000 --db -55'
     $hum = Start-Tone 'hum' '--seconds 600 --hz 420 --db -55'
-    $player = Start-Process "$Bin\player.exe" "--id Mixbar.Test.Look --log `"$Out\player.log`" --seconds 600" -PassThru -WindowStyle Hidden
+    $player = Start-Process "$Bin\player.exe" "--id SoundHUD.Test.Look --log `"$Out\player.log`" --seconds 600" -PassThru -WindowStyle Hidden
     $game = Start-Program 'game' '--hz 700 --at 1350,700 --title Game'
     if (-not $Two) {
         foreach ($percent in 100, 150) {
@@ -140,6 +140,6 @@ try {
 } finally {
     Stop-Tones
     if ($player) { $player | Stop-Process -Force -ErrorAction SilentlyContinue }
-    [IO.File]::WriteAllText("$Out\log.txt", (Read-Shared "$MixbarData\mixbar.log"))
+    [IO.File]::WriteAllText("$Out\log.txt", (Read-Shared "$SoundHUDData\soundhud.log"))
     Say "$script:wrong wrong"
 }

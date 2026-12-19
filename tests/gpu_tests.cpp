@@ -1,9 +1,9 @@
 #include "check.h"
 #include "core/gpu.h"
 
-using mixbar::gpu::Adapter;
-using mixbar::gpu::HasDiscrete;
-using mixbar::gpu::IsDiscrete;
+using soundhud::gpu::Adapter;
+using soundhud::gpu::HasDiscrete;
+using soundhud::gpu::IsDiscrete;
 
 namespace {
 
@@ -55,7 +55,7 @@ TEST(GpuSoftwareAndVirtualAdaptersAreNot) {
     Adapter odd = kRtx4080;
     odd.software = true;
     CHECK(!IsDiscrete(odd));
-    CHECK(mixbar::gpu::IsVirtual(0x15AD) && mixbar::gpu::IsVirtual(0x1414) && !mixbar::gpu::IsVirtual(0x10DE));
+    CHECK(soundhud::gpu::IsVirtual(0x15AD) && soundhud::gpu::IsVirtual(0x1414) && !soundhud::gpu::IsVirtual(0x10DE));
 }
 
 TEST(GpuAnyDiscreteOneInTheListCounts) {
@@ -68,6 +68,6 @@ TEST(GpuAnyDiscreteOneInTheListCounts) {
 }
 
 TEST(GpuDescribesAnAdapterForTheLog) {
-    CHECK(mixbar::gpu::Describe(kRtx4080) == L"NVIDIA GeForce RTX 4080 (10de:2704, 16303 MB)");
-    CHECK(mixbar::gpu::Describe(kBasicRender) == L"Microsoft Basic Render Driver (1414:008c, 0 MB, software)");
+    CHECK(soundhud::gpu::Describe(kRtx4080) == L"NVIDIA GeForce RTX 4080 (10de:2704, 16303 MB)");
+    CHECK(soundhud::gpu::Describe(kBasicRender) == L"Microsoft Basic Render Driver (1414:008c, 0 MB, software)");
 }

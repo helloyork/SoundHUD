@@ -8,7 +8,7 @@
 #include "widgets/inks.h"
 #include "widgets/setting_lines.h"
 
-namespace mixbar::widgets {
+namespace soundhud::widgets {
 
 void CardSettings::Set(std::vector<std::pair<const wchar_t*, json::Value>> values, bool done) {
     for (auto& [key, value] : values) all_.Set(key, std::move(value));
@@ -76,4 +76,4 @@ void AddInkLines(ui::Column& to, const std::shared_ptr<CardSettings>& now) {
     AddInks(to, Tr(Str::Gradient), inks, into, [now](size_t i) { now->Set(L"gradient", i < std::size(kSpots) ? IdOf(kSpots[i]) : L"none"); });
 }
 
-}  // namespace mixbar::widgets
+}  // namespace soundhud::widgets

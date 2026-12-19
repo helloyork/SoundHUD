@@ -1,7 +1,7 @@
-// The clipboard, as far as Mixbar needs it: a piece of text goes there, or comes from there.
+// The clipboard, as far as SoundHUD needs it: a piece of text goes there, or comes from there.
 //
 // It belongs to the user, like what they listen to: whatever is put there takes the place of what they had copied, and
-// Windows can keep all of it in a history. So a Mixbar that runs for a check never touches it (MayUseClipboard in
+// Windows can keep all of it in a history. So a SoundHUD that runs for a check never touches it (MayUseClipboard in
 // core/reach.h) and has a file in place of it, which the check can write and read as well.
 #pragma once
 
@@ -11,7 +11,7 @@
 #include <optional>
 #include <string>
 
-namespace mixbar {
+namespace soundhud {
 
 // UI thread only. Both answer there, later: another program may have the clipboard at the moment, or takes its time to
 // hand out what it has copied. In the order they were asked for.
@@ -29,4 +29,4 @@ std::shared_ptr<Clipboard> SystemClipboard();
 // A file with the text in UTF-8.
 std::shared_ptr<Clipboard> FileClipboard(std::wstring path);
 
-}  // namespace mixbar
+}  // namespace soundhud

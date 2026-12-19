@@ -12,7 +12,7 @@
 #include "ui/picture.h"
 #include "ui/scene.h"
 
-namespace mixbar {
+namespace soundhud {
 
 namespace {
 
@@ -407,4 +407,4 @@ std::unique_ptr<Panel> MakeMediaPanel(Services& services, std::shared_ptr<Player
     return std::make_unique<MediaPanel>(services, std::move(players), std::move(clock));
 }
 
-}  // namespace mixbar
+}  // namespace soundhud

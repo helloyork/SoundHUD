@@ -6,7 +6,7 @@
 #include "core/language.h"
 #include "core/start.h"
 
-using namespace mixbar::audio;
+using namespace soundhud::audio;
 
 namespace {
 
@@ -129,12 +129,12 @@ TEST(SessionsAreGroupedByProgram) {
     CHECK(GroupByProgram({}).empty());
 }
 
-// A session keeps the name it got when it was found; the names Mixbar makes up follow the language chosen since.
+// A session keeps the name it got when it was found; the names SoundHUD makes up follow the language chosen since.
 TEST(MadeUpNamesFollowTheLanguage) {
     Session unseen = Playing(7, L"");
     unseen.name = L"进程 7";
     std::vector<Session> s = {SystemSounds(L"speakers"), Playing(2, L"chrome"), unseen};
-    mixbar::SpeakingIn english(mixbar::Language::English);
+    soundhud::SpeakingIn english(soundhud::Language::English);
     RetellNames(s);
     CHECK(s[0].name == L"System sounds");
     CHECK(s[1].name == L"chrome");  // the name of its file stays
@@ -173,7 +173,7 @@ TEST(AFileWithoutADescriptionGoesByItsName) {
 }
 
 TEST(AProgramFromAPackageIsKnownByItsFolder) {
-    namespace start = mixbar::start;
+    namespace start = soundhud::start;
     using start::PackageOf;
     CHECK(PackageOf(L"C:\\Program Files\\WindowsApps\\Some.Player_11.2510.7.0_x64__8wekyb3d8bbwe\\Some.Player.exe") == L"Some.Player_11.2510.7.0_x64__8wekyb3d8bbwe");
     CHECK(PackageOf(L"D:\\windowsapps\\Game_1.0.0.0_x86_en_abc\\bin\\game.exe") == L"Game_1.0.0.0_x86_en_abc");
@@ -182,7 +182,7 @@ TEST(AProgramFromAPackageIsKnownByItsFolder) {
     CHECK(PackageOf(L"C:\\Users\\a\\AppData\\Local\\Microsoft\\WindowsApps\\play.exe").empty());
     CHECK(PackageOf(L"C:\\Program Files\\Some Player\\player.exe").empty() && PackageOf(L"").empty());
     // One that is not installed: by its file, as any other.
-    const std::wstring gone = L"C:\\Program Files\\WindowsApps\\Mixbar.Nothing_1.0.0.0_x64__8wekyb3d8bbwe\\Nothing.exe";
+    const std::wstring gone = L"C:\\Program Files\\WindowsApps\\SoundHUD.Nothing_1.0.0.0_x64__8wekyb3d8bbwe\\Nothing.exe";
     CHECK(start::IdOf(gone).empty() && FriendlyName(gone) == L"Nothing");
 }
 

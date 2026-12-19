@@ -1,25 +1,25 @@
 # Checks the sectors "mute this program" and "Solo" on the real sound stack, with programs of its own.
 #
-#   tools\check-solo.ps1 -Work D:\tmp\mixbar-solo [-Language en|zh-CN]
+#   tools\check-solo.ps1 -Work D:\tmp\soundhud-solo [-Language en|zh-CN]
 #
-# The programs are copies of tone.exe under different names, 60 dB below full scale. Mixbar runs on a
+# The programs are copies of tone.exe under different names, 60 dB below full scale. SoundHUD runs on a
 # hidden desktop with its own data folder and with --sessions-under, so that it neither sees nor changes
 # the sound of anything else. After each step the mutes are read back from Core Audio by sessions.exe,
-# which uses none of Mixbar's code for it. The sessions of everybody else are listed before and after.
+# which uses none of SoundHUD's code for it. The sessions of everybody else are listed before and after.
 #
 # The wheel is driven with the messages its keyboard hook would send; no key is pressed. Prints the table
 # and ends with the number of steps that went wrong.
 param(
     [Parameter(Mandatory)][string]$Work,
     [string]$Bin = '',  # build\x64\bin\Release of this checkout
-    [ValidateSet('en', 'zh-CN')][string]$Language = 'en',  # what Mixbar speaks: written into its settings.json
+    [ValidateSet('en', 'zh-CN')][string]$Language = 'en',  # what SoundHUD speaks: written into its settings.json
     [switch]$Inner
 )
 $ErrorActionPreference = 'Stop'
 if (-not $Bin) { $Bin = Join-Path $PSScriptRoot '..\build\x64\bin\Release' }
 $Bin = (Resolve-Path -LiteralPath $Bin).Path
 . "$PSScriptRoot\sound-watch.ps1"
-$heard = Get-Sound  # both here and on the hidden desktop: what Mixbar must leave alone
+$heard = Get-Sound  # both here and on the hidden desktop: what SoundHUD must leave alone
 $tones = Join-Path $Work 'tones'
 $result = Join-Path $Work 'result.txt'
 
@@ -27,7 +27,7 @@ if (-not $Inner) {
     New-Item -ItemType Directory -Force $tones | Out-Null
     $Work = (Resolve-Path -LiteralPath $Work).Path
     foreach ($name in 'game', 'music', 'chat', 'late', 'app', 'apphelper') { Copy-Item "$Bin\tone.exe" "$tones\$name.exe" -Force }
-    foreach ($old in $result, "$Work\data\state.json", "$Work\data\mixbar.log") { if (Test-Path $old) { Remove-Item $old } }
+    foreach ($old in $result, "$Work\data\state.json", "$Work\data\soundhud.log") { if (Test-Path $old) { Remove-Item $old } }
     # Who else has sound: device, process, mute, volume. Not the peak, which is their business.
     function Others { & "$Bin\sessions.exe" | Where-Object { $_ -notlike "*$tones*" } | ForEach-Object { $_ -replace '  (playing|-      )  peak \S+', '' } }
     $before = @(Others)
@@ -93,18 +93,18 @@ function Expect([string]$step, [hashtable]$want) {
     Say ("{0,-5} {1,-62} {2}{3}" -f $(if ($bad) { 'WRONG' } else { 'ok' }), $step, ($cells -join ' | '), $(if ($bad) { "   expected " + (($bad | ForEach-Object { "$_ $($want[$_])" }) -join ', ') }))
 }
 
-# Not by its log: a line that Mixbar writes while somebody reads the file is lost. Messages sent before it
+# Not by its log: a line that SoundHUD writes while somebody reads the file is lost. Messages sent before it
 # gets to its message loop wait there.
-function Start-Mixbar {
+function Start-SoundHUD {
     Assert-Sound $heard
-    $script:mixbar = Start-Guarded "$Bin\mixbar.exe" "--data `"$Work\data`" --sessions-under `"$tones`"" "$Work\data\mixbar.log"
-    [void]$script:mixbar.WaitForInputIdle(10000)
-    for ($i = 0; $i -lt 400 -and -not $script:mixbar.HasExited; ++$i) {
-        $script:hostWindow = [Win.Api]::FindWindowW('Mixbar.Host', 'Mixbar')
+    $script:soundhud = Start-Guarded "$Bin\soundhud.exe" "--data `"$Work\data`" --sessions-under `"$tones`"" "$Work\data\soundhud.log"
+    [void]$script:soundhud.WaitForInputIdle(10000)
+    for ($i = 0; $i -lt 400 -and -not $script:soundhud.HasExited; ++$i) {
+        $script:hostWindow = [Win.Api]::FindWindowW('SoundHUD.Host', 'SoundHUD')
         if ($script:hostWindow -ne [IntPtr]::Zero) { Start-Sleep -Milliseconds 200; return }
         Start-Sleep -Milliseconds 25
     }
-    throw 'Mixbar did not start'
+    throw 'SoundHUD did not start'
 }
 
 # Opens the wheel over a window, steers to a sector and lets go. The wheel has nothing else on it: the other
@@ -146,7 +146,7 @@ try {
     $chat = Start-Tone chat chat '--hz 500 --window'
     $app = Start-Tone apphelper app "--visible-window --helper `"$tones\apphelper.exe`" --hz 350"
     Start-Sleep -Milliseconds 500
-    Start-Mixbar
+    Start-SoundHUD
     Reset-Mutes
     & "$Bin\sessions.exe" --under $tones --set $chat.pid mute | Out-Null
     $start = @{ game = 'heard'; music1 = 'heard'; music2 = 'heard'; chat = 'MUTED'; apphelper = 'heard' }
@@ -179,21 +179,21 @@ try {
     $game = Start-Tone game game '--window --hz 300'
     $start.game = 'heard'; Expect 'game starts again' $start
     Invoke-Sector solo $game; Expect 'Solo: game' $solo
-    Stop-Process -Id $mixbar.Id -Force; $mixbar.WaitForExit()
-    Expect 'Mixbar is killed' $solo
+    Stop-Process -Id $soundhud.Id -Force; $soundhud.WaitForExit()
+    Expect 'SoundHUD is killed' $solo
     Expect-Owed 'app, late, music, music, music'
-    Start-Mixbar; Expect 'Mixbar starts again' $start
+    Start-SoundHUD; Expect 'SoundHUD starts again' $start
     Expect-Owed 'nothing'
 
     Invoke-Sector solo $game; Expect 'Solo: game' $solo
     Stop-Process -Id $late.pid; $solo.late = 'gone'; Expect 'late exits' $solo
     Invoke-Sector solo $game; $start.late = 'gone'; Expect 'Solo again: ends' $start
     Expect-Owed 'late'
-    Stop-Process -Id $mixbar.Id -Force; $mixbar.WaitForExit()
+    Stop-Process -Id $soundhud.Id -Force; $soundhud.WaitForExit()
     $late = Start-Tone late late '--hz 550'
-    $start.late = 'MUTED'; Expect 'without Mixbar, late starts: Windows remembers the mute' $start
+    $start.late = 'MUTED'; Expect 'without SoundHUD, late starts: Windows remembers the mute' $start
     Stop-Process -Id $late.pid; $start.late = 'gone'; Expect 'late exits' $start
-    Start-Mixbar; Expect 'Mixbar starts again' $start
+    Start-SoundHUD; Expect 'SoundHUD starts again' $start
     Expect-Owed 'late'
     $late = Start-Tone late late '--hz 550'
     $start.late = 'heard'; Expect 'late starts: restored' $start
@@ -201,8 +201,8 @@ try {
 
     $solo.late = 'MUTED'
     Invoke-Sector solo $game; Expect 'Solo: game' $solo
-    & "$Bin\mixbar.exe" --quit | Out-Null; [void]$mixbar.WaitForExit(6000)
-    Expect 'Mixbar exits' $start
+    & "$Bin\soundhud.exe" --quit | Out-Null; [void]$soundhud.WaitForExit(6000)
+    Expect 'SoundHUD exits' $start
     Expect-Owed 'nothing'
 } catch {
     $script:wrong++

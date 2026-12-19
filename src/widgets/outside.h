@@ -13,7 +13,7 @@
 #include "ui/scene.h"
 #include "widgets/places.h"
 
-namespace mixbar::widgets {
+namespace soundhud::widgets {
 
 // A window of its own for one widget: on top of everything, never in the focus, and the mouse goes through it.
 class Float {
@@ -55,4 +55,4 @@ struct Outside {
 // it fills the monitor too when the taskbar hides itself. Pure.
 bool IsFullScreen(const RECT& window, const RECT& monitor, LONG_PTR style, bool maximised);
 
-}  // namespace mixbar::widgets
+}  // namespace soundhud::widgets

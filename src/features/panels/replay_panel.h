@@ -17,7 +17,7 @@
 #include "features/replay.h"
 #include "overlay/panel.h"
 
-namespace mixbar {
+namespace soundhud {
 
 void RegisterReplayPanel(Services& services, Panels& panels, std::shared_ptr<Replay> replay,
                          std::shared_ptr<audio::Sessions> sessions);
@@ -69,4 +69,4 @@ SaveOffer WhatCanBeSaved(const Replay::State& state, bool silent);
 // The lengths Settings offers, in seconds: four, and the one in use if somebody has written another into settings.json.
 std::vector<int> ReplayLengths(int now);
 
-}  // namespace mixbar
+}  // namespace soundhud

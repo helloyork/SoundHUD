@@ -6,8 +6,8 @@
 #include "features/timers.h"
 #include "overlay/panel.h"
 
-namespace mixbar {
+namespace soundhud {
 
 std::unique_ptr<Panel> MakeTimersPanel(Services& services, std::shared_ptr<Timers> timers);
 
-}  // namespace mixbar
+}  // namespace soundhud

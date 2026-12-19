@@ -1,6 +1,6 @@
 // Everything at once that takes something from the sound and gives it back: scenes, Solo, A/B, the timed mute, the sleep
 // timer, push to talk and the rules, on one made-up computer, begun and ended in any order, while programs and devices
-// come and go and Mixbar is closed, or killed, and started again, perhaps with the computer: then Windows may have given a
+// come and go and SoundHUD is closed, or killed, and started again, perhaps with the computer: then Windows may have given a
 // microphone another id, under which it is muted as it was. In some of the stories a program takes its volume and its mute
 // along to another device, and perhaps a while for that. In the end all of it is over, and everything is as it was before,
 // but for what somebody has changed by hand.
@@ -8,8 +8,8 @@
 // What happens is a list of steps that a number stands for. When the end is not as it should be, the list is cut down to
 // the steps it needs, and those are printed. A longer run than the one that belongs to the tests:
 //
-//   set MIXBAR_TOGETHER=1000-20000
-//   mixbar_tests.exe Together
+//   set SOUNDHUD_TOGETHER=1000-20000
+//   soundhud_tests.exe Together
 #include <algorithm>
 #include <cstdlib>
 #include <memory>
@@ -21,7 +21,7 @@
 #include "features/ab.h"
 #include "scenes_bench.h"
 
-using namespace mixbar;
+using namespace soundhud;
 using Moment = ScenesAt::Moment;
 
 namespace {
@@ -183,7 +183,7 @@ public:
         Run(6);
         Say("and with everybody there again");
         if (renumbered_) {
-            // Mixbar waits for an id that it has muted for as long as that stays away. So each one is there once more, and the
+            // SoundHUD waits for an id that it has muted for as long as that stays away. So each one is there once more, and the
             // first ones are in the end.
             CompareMicrophones(at.Now());
             for (size_t n = std::max(ids_[0].size(), ids_[1].size()); n-- > 0;) {
@@ -204,7 +204,7 @@ public:
                 if (section != L"rules") file += json::Dump(kept);
         for (const char* owed : {"\"before\"", "\"on\"", "\"turning\"", "\"low\"", "\"session\"", "\"owed\""})
             if (file.find(owed) != std::string::npos) Wrong(std::string("state.json still has ") + owed);
-        // Where they were muted to begin with, and something has opened them for a while, it is Mixbar's mute in the end.
+        // Where they were muted to begin with, and something has opened them for a while, it is SoundHUD's mute in the end.
         const bool muted = std::all_of(before.microphones.begin(), before.microphones.end(), [](const auto& m) { return m.second; });
         const bool itsOwn = muted || Touched(L"microphones");
         if (!itsOwn && (file.find("\"stage\"") != std::string::npos || file.find("\"muteAgain\"") != std::string::npos))
@@ -269,7 +269,7 @@ private:
     }
     // To one of the microphones, the other, both or none: a new one, or the first one again.
     void GiveOtherIds(unsigned how) {
-        // Once somebody else has opened one, Mixbar does not look out for devices that come. So it does not take one for its own
+        // Once somebody else has opened one, SoundHUD does not look out for devices that come. So it does not take one for its own
         // that has another id then, and that one stays muted.
         if (how & 3 && state.Root()[L"microphone"][L"stage"].AsString() == L"broken") Touch(L"microphones", true);
         for (size_t i = 0; i < std::size(ids_); ++i) {
@@ -345,7 +345,7 @@ private:
         case Do::Restart:
             Run();
             at.Exit();
-            if (!kill_) GiveOtherIds(step.how);  // else Mixbar does not get this far, and the ids are others after it was killed
+            if (!kill_) GiveOtherIds(step.how);  // else SoundHUD does not get this far, and the ids are others after it was killed
             at.Start();
             break;
         case Do::AppVolume:
@@ -395,7 +395,7 @@ private:
         }
     }
 
-    // What somebody has set it to himself. It may be that in the end, or what it was before: while something of Mixbar's lies
+    // What somebody has set it to himself. It may be that in the end, or what it was before: while something of SoundHUD's lies
     // on top, the features say themselves which. With nothing on top it is that, whatever comes afterwards.
     void Touch(const std::wstring& what, float value) { touched_[what].insert(value); }
     // Where the program takes that along, it may be so on the other device as well.
@@ -418,7 +418,7 @@ private:
                 Wrong(name + " of the group that is on is silent");
         }
         if (at.timers->Now(TimerKind::Mute).on && !at.system->all[at.system->current].muted) Wrong("the device is heard during a timed mute");
-        if (at.microphone.microphone->TalkKey() && at.microphone.microphone->Now() != mixbar::Microphone::State::Talking)
+        if (at.microphone.microphone->TalkKey() && at.microphone.microphone->Now() != soundhud::Microphone::State::Talking)
             for (const auto& [id, muted] : at.Now().microphones)
                 if (!muted) Wrong("microphone " + Narrow(id) + " is open without the key");
     }
@@ -458,7 +458,7 @@ private:
     const bool byHand_;
     std::mt19937 random_;
     DWORD pid_ = 100;
-    unsigned kill_ = 0;        // the next step is the last one of this Mixbar
+    unsigned kill_ = 0;        // the next step is the last one of this SoundHUD
     unsigned others_ = 0;      // and which microphones have another id at the next start
     unsigned renumbered_ = 0;  // how many ids have been made up
     std::wstring microphones_[std::size(kMicrophones)] = {kMicrophones[0], kMicrophones[1]};
@@ -497,7 +497,7 @@ void TellStories(bool byHand) {
     unsigned first = 1, count = 60;
     char wanted[64] = {};
     size_t length = 0;
-    if (getenv_s(&length, wanted, "MIXBAR_TOGETHER") == 0 && length) sscanf_s(wanted, "%u-%u", &first, &count), count = count - first + 1;
+    if (getenv_s(&length, wanted, "SOUNDHUD_TOGETHER") == 0 && length) sscanf_s(wanted, "%u-%u", &first, &count), count = count - first + 1;
     int wrong = 0;
     for (unsigned seed = first; seed < first + count && wrong < 3; ++seed) {
         const Story story = Invent(seed, byHand);

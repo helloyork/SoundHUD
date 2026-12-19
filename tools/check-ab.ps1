@@ -1,11 +1,11 @@
 # Checks A/B, the two groups of apps that take turns, on the real sound stack with programs of its own.
 #
-#   tools\check-ab.ps1 -Work D:\tmp\mixbar-ab [-Switches 50] [-Kills 20] [-Language en|zh-CN]
+#   tools\check-ab.ps1 -Work D:\tmp\soundhud-ab [-Switches 50] [-Kills 20] [-Language en|zh-CN]
 #
-# The programs are copies of tone.exe under different names, 60 dB below full scale. Mixbar runs on a hidden desktop with
+# The programs are copies of tone.exe under different names, 60 dB below full scale. SoundHUD runs on a hidden desktop with
 # its own data folder and with --sessions-under, so that it neither sees nor changes the sound of anything else. It gets
 # the messages that its keyboard hook would send; no key is pressed. After each step the mutes are read back from Core
-# Audio by sessions.exe, which uses none of Mixbar's code for it. The sessions of everybody else are listed before and after.
+# Audio by sessions.exe, which uses none of SoundHUD's code for it. The sessions of everybody else are listed before and after.
 #
 # A second sessions.exe writes down when Windows announces each mute, on the clock this script reads when it sends the
 # press. From that come the times: from the press to the last mute, and for how long nobody of either group was heard, or
@@ -18,14 +18,14 @@ param(
     [string]$Bin = '',  # build\x64\bin\Release of this checkout
     [int]$Switches = 50,
     [int]$Kills = 20,
-    [ValidateSet('en', 'zh-CN')][string]$Language = 'en',  # what Mixbar speaks: written into its settings.json
+    [ValidateSet('en', 'zh-CN')][string]$Language = 'en',  # what SoundHUD speaks: written into its settings.json
     [switch]$Inner
 )
 $ErrorActionPreference = 'Stop'
 if (-not $Bin) { $Bin = Join-Path $PSScriptRoot '..\build\x64\bin\Release' }
 $Bin = (Resolve-Path -LiteralPath $Bin).Path
 . "$PSScriptRoot\sound-watch.ps1"
-$heard = Get-Sound  # both here and on the hidden desktop: what Mixbar must leave alone
+$heard = Get-Sound  # both here and on the hidden desktop: what SoundHUD must leave alone
 $tones = Join-Path $Work 'tones'
 $result = Join-Path $Work 'result.txt'
 
@@ -34,7 +34,7 @@ if (-not $Inner) {
     $Work = (Resolve-Path -LiteralPath $Work).Path
     $tones = Join-Path $Work 'tones'
     foreach ($name in 'music', 'player', 'chat', 'call', 'late', 'game') { Copy-Item "$Bin\tone.exe" "$tones\$name.exe" -Force }
-    foreach ($old in $result, "$Work\data\state.json", "$Work\data\mixbar.log") { if (Test-Path $old) { Remove-Item $old } }
+    foreach ($old in $result, "$Work\data\state.json", "$Work\data\soundhud.log") { if (Test-Path $old) { Remove-Item $old } }
     # Who else has sound: device, process, mute, volume. Not the peak, which is their business.
     function Others { & "$Bin\sessions.exe" | Where-Object { $_ -notlike "*$tones*" } | ForEach-Object { $_ -replace '  (playing|-      )  peak \S+', '' } }
     $before = @(Others)
@@ -163,21 +163,21 @@ function Get-Events {
     }
 }
 
-# Not by its log: a line that Mixbar writes while somebody reads the file is lost. Messages sent before it gets to its
+# Not by its log: a line that SoundHUD writes while somebody reads the file is lost. Messages sent before it gets to its
 # message loop wait there.
-function Start-Mixbar {
+function Start-SoundHUD {
     Assert-Sound $heard
-    $script:mixbar = Start-Guarded "$Bin\mixbar.exe" "--data `"$Work\data`" --sessions-under `"$tones`"" "$Work\data\mixbar.log"
-    [void]$script:mixbar.WaitForInputIdle(10000)
-    for ($i = 0; $i -lt 400 -and -not $script:mixbar.HasExited; ++$i) {
-        $script:hostWindow = [Win]::FindWindowW('Mixbar.Host', 'Mixbar')
+    $script:soundhud = Start-Guarded "$Bin\soundhud.exe" "--data `"$Work\data`" --sessions-under `"$tones`"" "$Work\data\soundhud.log"
+    [void]$script:soundhud.WaitForInputIdle(10000)
+    for ($i = 0; $i -lt 400 -and -not $script:soundhud.HasExited; ++$i) {
+        $script:hostWindow = [Win]::FindWindowW('SoundHUD.Host', 'SoundHUD')
         if ($script:hostWindow -ne [IntPtr]::Zero) { Start-Sleep -Milliseconds 300; return }
         Start-Sleep -Milliseconds 25
     }
-    throw 'Mixbar did not start'
+    throw 'SoundHUD did not start'
 }
-function Kill-Mixbar { Stop-Process -Id $script:mixbar.Id -Force; $script:mixbar.WaitForExit() }
-function Quit-Mixbar { & "$Bin\mixbar.exe" --quit | Out-Null; [void]$script:mixbar.WaitForExit(6000) }
+function Kill-SoundHUD { Stop-Process -Id $script:soundhud.Id -Force; $script:soundhud.WaitForExit() }
+function Quit-SoundHUD { & "$Bin\soundhud.exe" --quit | Out-Null; [void]$script:soundhud.WaitForExit(6000) }
 $message = 0x8000 + 10  # kMsgHook in src\app\main.cpp; the events are wheel::Event
 function GameWindow { [IntPtr][Convert]::ToInt64($script:tone.game.window, 16) }
 # The hotkey of A/B is the third, after those of the overlay and of the mute. Returns when it was pressed.
@@ -193,12 +193,12 @@ function Use-Sector([int]$place) {
     [void][Win]::PostMessageW($script:hostWindow, $message, [IntPtr]2, [IntPtr]$place)
     [void][Win]::PostMessageW($script:hostWindow, $message, [IntPtr]3, [IntPtr]::Zero)
 }
-# What Mixbar holds, and what it uses the processor for in ten seconds in which nothing happens; or in which the volume of
+# What SoundHUD holds, and what it uses the processor for in ten seconds in which nothing happens; or in which the volume of
 # an app changes twenty times, which is heard by whoever listens to what Windows says about apps, and by nobody else. Not
 # by its handles: Core Audio keeps some seventy in every process that has asked it once.
 function Cost([string]$what, [switch]$Busy) {
     Start-Sleep -Seconds 4  # the last notice goes away
-    $p = $script:mixbar
+    $p = $script:soundhud
     $clock = [Diagnostics.Stopwatch]::StartNew()
     $cycles = [Win]::Cycles($p.Handle)
     if ($Busy) { foreach ($i in 1..10) { Set-Tone game 0.9; Set-Tone game 1 } }
@@ -236,11 +236,11 @@ try {
     for ($i = 0; $i -lt 200 -and (Read-Shared "$Work\mutes.out") -notmatch 'ready'; ++$i) { Start-Sleep -Milliseconds 20 }
 
     Write-Settings $false
-    Start-Mixbar
+    Start-SoundHUD
     $without = Cost 'no groups'
-    Quit-Mixbar
+    Quit-SoundHUD
     Write-Settings $true
-    Start-Mixbar
+    Start-SoundHUD
     # The first look may still see the end of the start.
     foreach ($i in 1..4) { $off = Cost 'two groups, A/B off'; if ($off.Ms -lt 0.05) { break } }
     $offBusy = Cost 'the same, while an app changes' -Busy
@@ -319,15 +319,15 @@ try {
     Use-Sector 2; Expect 'Solo for game' (Only @('game'))
 
     # ---- killed
-    Kill-Mixbar
-    Expect 'Mixbar is killed' (Only @('game'))
-    Start-Mixbar; Expect 'and starts again: everybody as before' (Only ($outside + 'late'))
+    Kill-SoundHUD
+    Expect 'SoundHUD is killed' (Only @('game'))
+    Start-SoundHUD; Expect 'and starts again: everybody as before' (Only ($outside + 'late'))
     Expect-Owed ''
     [void](Press-Ab); Expect 'the hotkey: B' (Only $b)
-    Kill-Mixbar
+    Kill-SoundHUD
     Stop-Tone chat; Start-Tone chat '--hz 500'
-    Expect 'Mixbar is killed, chat exits and starts again' (Only $b)
-    Start-Mixbar; Expect 'Mixbar starts again: chat is silent, as its user wanted it' (Only ($outside + 'late'))
+    Expect 'SoundHUD is killed, chat exits and starts again' (Only $b)
+    Start-SoundHUD; Expect 'SoundHUD starts again: chat is silent, as its user wanted it' (Only ($outside + 'late'))
     Expect-Owed ''
 
     # At any moment of the first switch, which takes some 30 ms: it lists the apps, writes the file and mutes.
@@ -335,9 +335,9 @@ try {
     for ($n = 0; $n -lt $Kills; ++$n) {
         [void](Press-Ab)
         $clock = [Diagnostics.Stopwatch]::StartNew(); while ($clock.Elapsed.TotalMilliseconds -lt 3 * $n) { }
-        Kill-Mixbar
+        Kill-SoundHUD
         $caught += [int]((Get-Owed) -ne 'sound to [], silence to []')
-        Start-Mixbar; Expect "killed $(3 * $n) ms after the press, and started again" (Only ($outside + 'late')) -Quickly
+        Start-SoundHUD; Expect "killed $(3 * $n) ms after the press, and started again" (Only ($outside + 'late')) -Quickly
         Expect-Owed '' -Quickly
     }
     Expect "killed $Kills times during the first switch, and everybody is as before" (Only ($outside + 'late'))
@@ -351,17 +351,17 @@ try {
     Expect-Owed '' 'chat'  # it was silent before, and shall be when it comes back
     [void](Press-Ab); Expect 'the hotkey: A' (Only $outside)
     [void](Press-Ab); Expect 'the hotkey, with nobody in B: nothing changes' (Only $outside)
-    Check '      and Mixbar says why' ((Read-Shared "$Work\data\mixbar.log") -match 'A/B stays as it is, nobody in B uses audio') ''
+    Check '      and SoundHUD says why' ((Read-Shared "$Work\data\soundhud.log") -match 'A/B stays as it is, nobody in B uses audio') ''
     Start-Tone chat '--hz 500'; Start-Tone call '--hz 550'; Start-Tone late '--hz 600'; $script:gone = @()
     Expect 'they start again, and A is on' (Only $a)
 
     # ---- an orderly exit
-    Quit-Mixbar
-    Expect 'Mixbar exits: everybody as before' (Only ($outside + 'late'))
+    Quit-SoundHUD
+    Expect 'SoundHUD exits: everybody as before' (Only ($outside + 'late'))
     Expect-Owed ''
     # Once more with nobody who had been muted: then nothing is left to be done when A/B ends.
     Set-Tone chat unmute
-    Start-Mixbar
+    Start-SoundHUD
     [void](Press-Ab); Expect 'the hotkey: B' (Only $b)
     foreach ($key in 'chat', 'call', 'late') { Stop-Tone $key }
     $script:gone = @('chat', 'call', 'late')
@@ -369,7 +369,7 @@ try {
     Expect-Owed ''
     $again = Cost 'A/B off again, while an app changes' -Busy
     Check 'nothing of it listens any more' ($again.Ms -lt 0.05) ''
-    Quit-Mixbar
+    Quit-SoundHUD
 } catch {
     $script:wrong++
     Say "WRONG $_ at line $($_.InvocationInfo.ScriptLineNumber)"

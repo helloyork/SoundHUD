@@ -1,10 +1,10 @@
 # Checks recording and the replay buffer on the real sound stack, with programs of its own.
 #
-#   tools\check-record.ps1 -Work D:\tmp\mixbar-record
+#   tools\check-record.ps1 -Work D:\tmp\soundhud-record
 #
 # Two copies of tone.exe play 60 dB below full scale: "one", a pulsed 1000 Hz, is recorded; "other", 3000 Hz,
-# must not be in it. What was recorded is measured by record.exe, which reads the files without Mixbar's code.
-# Then Mixbar saves a replay of "one" from its wheel, on a hidden desktop and with its own data folder. The
+# must not be in it. What was recorded is measured by record.exe, which reads the files without SoundHUD's code.
+# Then SoundHUD saves a replay of "one" from its wheel, on a hidden desktop and with its own data folder. The
 # wheel is driven with the messages its keyboard hook would send; no key is pressed.
 #
 # One step records everything the default device plays, for five seconds and with a tone of 17000 Hz in it.
@@ -21,7 +21,7 @@ $ErrorActionPreference = 'Stop'
 if (-not $Bin) { $Bin = Join-Path $PSScriptRoot '..\build\x64\bin\Release' }
 $Bin = (Resolve-Path -LiteralPath $Bin).Path
 . "$PSScriptRoot\sound-watch.ps1"
-$heard = Get-Sound  # both here and on the hidden desktop: what Mixbar must leave alone
+$heard = Get-Sound  # both here and on the hidden desktop: what SoundHUD must leave alone
 $result = Join-Path $Work 'result.txt'
 
 if (-not $Inner) {
@@ -59,16 +59,16 @@ function Invoke-Record([string]$what, [string[]]$arguments, [switch]$Quiet) {
     if (-not $Quiet -or -not $good) { $said | ForEach-Object { Say "        $_" } }
 }
 
-function Start-Mixbar([string]$arguments = '') {
+function Start-SoundHUD([string]$arguments = '') {
     Assert-Sound $heard
-    $script:mixbar = Start-Guarded "$Bin\mixbar.exe" "--data `"$Work\data`" $arguments" "$Work\data\mixbar.log"
-    [void]$script:mixbar.WaitForInputIdle(10000)
-    for ($i = 0; $i -lt 400 -and -not $script:mixbar.HasExited; ++$i) {
-        $script:hostWindow = [Win.Api]::FindWindowW('Mixbar.Host', 'Mixbar')
+    $script:soundhud = Start-Guarded "$Bin\soundhud.exe" "--data `"$Work\data`" $arguments" "$Work\data\soundhud.log"
+    [void]$script:soundhud.WaitForInputIdle(10000)
+    for ($i = 0; $i -lt 400 -and -not $script:soundhud.HasExited; ++$i) {
+        $script:hostWindow = [Win.Api]::FindWindowW('SoundHUD.Host', 'SoundHUD')
         if ($script:hostWindow -ne [IntPtr]::Zero) { Start-Sleep -Milliseconds 200; return }
         Start-Sleep -Milliseconds 25
     }
-    throw 'Mixbar did not start'
+    throw 'SoundHUD did not start'
 }
 # Opens the wheel, steers to the sector and lets go. There is nothing else on this wheel: the other sectors
 # would switch the output device or the player of whoever is using the computer.
@@ -113,29 +113,29 @@ try {
 
     New-Item -ItemType Directory -Force "$Work\data" | Out-Null
     [IO.File]::WriteAllText("$Work\data\settings.json", ($settings | ConvertTo-Json -Depth 4))  # UTF-8 without a mark
-    Start-Mixbar "--replay $($one.Id)"
+    Start-SoundHUD "--replay $($one.Id)"
     Start-Sleep -Seconds 7
     Invoke-Sector
     $files = Wait-Replays 1
-    Check 'Mixbar: the sector saves a replay' ($files.Count -eq 1) ($files.Name -join ', ')
+    Check 'SoundHUD: the sector saves a replay' ($files.Count -eq 1) ($files.Name -join ', ')
     Invoke-Record 'what is in it' (@('analyse', $files[0].FullName) + $analyse)
     1..3 | ForEach-Object { Invoke-Sector; Start-Sleep -Milliseconds 150 }
     $files = Wait-Replays 4
     Check 'three more at once, and none overwritten' ($files.Count -eq 4) ($files.Name -join ', ')
     Invoke-Sector
     [void][Win.Api]::PostMessageW($script:hostWindow, 0x10, [IntPtr]::Zero, [IntPtr]::Zero)  # WM_CLOSE, as --quit sends it, but at once
-    $ended = $mixbar.WaitForExit(6000)
+    $ended = $soundhud.WaitForExit(6000)
     $files = Wait-Replays 5
     $sizes = @($files | ForEach-Object { $_.Length } | Sort-Object -Unique)
-    Check 'Mixbar exits while it saves: the file is whole' ($ended -and $files.Count -eq 5 -and $sizes.Count -eq 1) "$($files.Count) files of $($sizes -join ', ') bytes"
+    Check 'SoundHUD exits while it saves: the file is whole' ($ended -and $files.Count -eq 5 -and $sizes.Count -eq 1) "$($files.Count) files of $($sizes -join ', ') bytes"
 
-    Start-Mixbar
+    Start-SoundHUD
     Invoke-Sector
     $files = Wait-Replays 6
-    Check 'the buffer is off: the sector saves nothing' ($files.Count -eq 5 -and -not $mixbar.HasExited) "$($files.Count) files"
-    & "$Bin\mixbar.exe" --quit | Out-Null; [void]$mixbar.WaitForExit(6000)
-    $log = Get-Content -LiteralPath "$Work\data\mixbar.log" -Encoding utf8
-    Say "`nWhat Mixbar logged about it:"
+    Check 'the buffer is off: the sector saves nothing' ($files.Count -eq 5 -and -not $soundhud.HasExited) "$($files.Count) files"
+    & "$Bin\soundhud.exe" --quit | Out-Null; [void]$soundhud.WaitForExit(6000)
+    $log = Get-Content -LiteralPath "$Work\data\soundhud.log" -Encoding utf8
+    Say "`nWhat SoundHUD logged about it:"
     $log | Where-Object { $_ -match 'replay|capture|notice' } | ForEach-Object { Say "  $_" }
 } catch {
     $script:wrong++

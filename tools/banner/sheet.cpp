@@ -7,7 +7,7 @@
 
 #include "ui/canvas.h"
 
-using mixbar::ui::ComPtr;
+using soundhud::ui::ComPtr;
 
 namespace {
 
@@ -21,7 +21,7 @@ bool Failed(const wchar_t* what, HRESULT hr) {
 }  // namespace
 
 Sheet::Sheet(int width, int height)
-    : width_(width), height_(height), device_(mixbar::ui::Device::Get(mixbar::ui::Renderer::Software)) {
+    : width_(width), height_(height), device_(soundhud::ui::Device::Get(soundhud::ui::Renderer::Software)) {
     if (!device_->Ready() || FAILED(device_->D2D()->CreateDeviceContext(D2D1_DEVICE_CONTEXT_OPTIONS_NONE, &dc_)) ||
         FAILED(dc_->CreateBitmap(D2D1::SizeU(width_, height_), nullptr, 0,
                                  D2D1::BitmapProperties1(D2D1_BITMAP_OPTIONS_TARGET, kFormat), &bitmap_)))
@@ -37,8 +37,8 @@ Sheet::~Sheet() {
     if (drawing_) dc_->EndDraw();
 }
 
-void Sheet::Paint(mixbar::ui::Scene& scene, mixbar::ui::Point origin, float scale) {
-    using namespace mixbar::ui;
+void Sheet::Paint(soundhud::ui::Scene& scene, soundhud::ui::Point origin, float scale) {
+    using namespace soundhud::ui;
     scene.Layout();
     // What Offscreen::Draw does for a picture at one scale: each layer cut off where its surface ends.
     Canvas canvas(dc_.Get(), *device_, scale, origin);
@@ -57,7 +57,7 @@ void Sheet::Paint(mixbar::ui::Scene& scene, mixbar::ui::Point origin, float scal
     }
 }
 
-bool Sheet::PlaceCentred(const std::wstring& png, mixbar::ui::Point center) {
+bool Sheet::PlaceCentred(const std::wstring& png, soundhud::ui::Point center) {
     ComPtr<IWICImagingFactory> wic;
     ComPtr<IWICBitmapDecoder> decoder;
     ComPtr<IWICBitmapFrameDecode> frame;

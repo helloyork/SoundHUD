@@ -2,7 +2,7 @@
 // the players, with a piece, a cover and a position, and passes the media commands on to it. For
 // checking src/media without touching the players of whoever owns the computer.
 //
-//   player --id Mixbar.Test.A --seconds 30 --log a.log [--title T] [--artist A] [--album B]
+//   player --id SoundHUD.Test.A --seconds 30 --log a.log [--title T] [--artist A] [--album B]
 //          [--duration MS] [--position MS] [--paused] [--without next,previous,play,pause,seek,cover]
 //          [--deaf]
 //
@@ -92,13 +92,13 @@ public:
         controls_.IsPreviousEnabled(Has(L"previous"));
         // Both arrive on threads of the system's and are handled on ours, where everything else is.
         controls_.ButtonPressed([this](auto&&, const media::SystemMediaTransportControlsButtonPressedEventArgs& e) {
-            mixbar::ui_thread::Post([this, button = e.Button()] { OnButton(button); });
+            soundhud::ui_thread::Post([this, button = e.Button()] { OnButton(button); });
         });
         if (Has(L"seek"))
             controls_.PlaybackPositionChangeRequested(
                 [this](auto&&, const media::PlaybackPositionChangeRequestedEventArgs& e) {
                     const auto to = std::chrono::duration_cast<milliseconds>(e.RequestedPlaybackPosition());
-                    mixbar::ui_thread::Post([this, to] {
+                    soundhud::ui_thread::Post([this, to] {
                         Say("command seek " + std::to_string(to.count()));
                         position_ = to;
                         ShowState();
@@ -185,7 +185,7 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
 
     winrt::init_apartment(winrt::apartment_type::single_threaded);
     if (const std::wstring id = Arg(L"--id", L""); !id.empty()) SetCurrentProcessExplicitAppUserModelID(id.c_str());
-    mixbar::ui_thread::Init();
+    soundhud::ui_thread::Init();
 
     try {
         const Player player;

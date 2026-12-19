@@ -1,4 +1,4 @@
-// Installing, updating and removing Mixbar on a made-up computer (fake_install.h): what is created, kept and removed,
+// Installing, updating and removing SoundHUD on a made-up computer (fake_install.h): what is created, kept and removed,
 // and that the user's settings and saved replays are never touched by the elevated part.
 #include <windows.h>
 #include <shellapi.h>
@@ -10,21 +10,21 @@
 #include "fake_install.h"
 #include "setup/install.h"
 
-using namespace mixbar;
-using namespace mixbar::setup;
+using namespace soundhud;
+using namespace soundhud::setup;
 
 namespace {
 
 constexpr wchar_t kUser[] = L"S-1-5-21-1111111111-2222222222-3333333333-1001";
 constexpr wchar_t kAdmin[] = L"S-1-5-21-1111111111-2222222222-3333333333-500";
 constexpr wchar_t kLocal[] = L"C:\\Users\\user\\AppData\\Local";
-constexpr wchar_t kSettings[] = L"C:\\Users\\user\\AppData\\Local\\Mixbar\\settings.json";
-constexpr wchar_t kLayout[] = L"C:\\Users\\user\\AppData\\Local\\Mixbar\\state.json";
-constexpr wchar_t kReplay[] = L"C:\\Users\\user\\Music\\Mixbar\\Mixbar 2026-12-10 08.00.00.wav";
+constexpr wchar_t kSettings[] = L"C:\\Users\\user\\AppData\\Local\\SoundHUD\\settings.json";
+constexpr wchar_t kLayout[] = L"C:\\Users\\user\\AppData\\Local\\SoundHUD\\state.json";
+constexpr wchar_t kReplay[] = L"C:\\Users\\user\\Music\\SoundHUD\\SoundHUD 2026-12-10 08.00.00.wav";
 
-const Places kPlaces{L"C:\\Program Files\\Mixbar", L"C:\\ProgramData\\Microsoft\\Windows\\Start Menu\\Programs\\Mixbar.lnk"};
+const Places kPlaces{L"C:\\Program Files\\SoundHUD", L"C:\\ProgramData\\Microsoft\\Windows\\Start Menu\\Programs\\SoundHUD.lnk"};
 
-// A computer on which the user has used Mixbar before: settings, a layout and a saved replay.
+// A computer on which the user has used SoundHUD before: settings, a layout and a saved replay.
 struct World {
     fake::Machine machine;
     fake::Scheduler tasks;
@@ -46,7 +46,7 @@ struct World {
 
 std::vector<std::wstring> Split(const std::wstring& line) {
     int n = 0;
-    wchar_t** argv = CommandLineToArgvW((L"MixbarSetup.exe " + line).c_str(), &n);
+    wchar_t** argv = CommandLineToArgvW((L"SoundHUDSetup.exe " + line).c_str(), &n);
     std::vector<std::wstring> out(argv + 1, argv + n);
     LocalFree(argv);
     return out;
@@ -59,20 +59,20 @@ TEST(SetupInstallsEverythingInItsPlace) {
     const Outcome o = w.Install();
     CHECK(o.Ok() && !o.wasRunning);
     // The two files, in Program Files.
-    CHECK(w.machine.files[fake::Lower(kPlaces.Exe())] == L"new mixbar");
+    CHECK(w.machine.files[fake::Lower(kPlaces.Exe())] == L"new soundhud");
     CHECK(w.machine.files[fake::Lower(kPlaces.Setup())] == L"new setup");
     // The task: for the user who started the window, running the installed exe in its folder.
     CHECK(w.tasks.task && w.tasks.task->user == kUser && w.tasks.task->command == kPlaces.Exe() &&
           w.tasks.task->folder == kPlaces.folder && w.tasks.task->atLogon);
     // Start, and Settings > Apps: name, version, icon, size, the way to remove it.
     CHECK(w.machine.links[fake::Lower(kPlaces.shortcut)] == kPlaces.Exe());
-    CHECK(w.machine.entry && w.machine.entry->name == L"Mixbar" && w.machine.entry->version == L"0.2.0");
+    CHECK(w.machine.entry && w.machine.entry->name == L"SoundHUD" && w.machine.entry->version == L"0.2.0");
     CHECK(w.machine.entry->icon == kPlaces.Exe() + L",0" && w.machine.entry->folder == kPlaces.folder);
-    CHECK(w.machine.entry->uninstall == L"\"C:\\Program Files\\Mixbar\\MixbarSetup.exe\" --uninstall");
-    CHECK(w.machine.entry->sizeKb == (10000 + 9000 + 1023) / 1024);  // the fake makes a file 1000 bytes a character
+    CHECK(w.machine.entry->uninstall == L"\"C:\\Program Files\\SoundHUD\\SoundHUDSetup.exe\" --uninstall");
+    CHECK(w.machine.entry->sizeKb == (12000 + 9000 + 1023) / 1024);  // the fake makes a file 1000 bytes a character
     CHECK(w.UsersFilesThere());
     // The order: the folder, the files, then what points at them.
-    CHECK(w.machine.log.front() == L"folder C:\\Program Files\\Mixbar" && w.machine.log.back() == L"entry");
+    CHECK(w.machine.log.front() == L"folder C:\\Program Files\\SoundHUD" && w.machine.log.back() == L"entry");
 }
 
 TEST(SetupInstallsWithoutSignInWhenTold) {
@@ -80,10 +80,10 @@ TEST(SetupInstallsWithoutSignInWhenTold) {
     CHECK(w.Install(false).Ok() && w.tasks.task && !w.tasks.task->atLogon);  // the task is there anyway, for Start
 }
 
-TEST(SetupUpdatesOverARunningMixbar) {
+TEST(SetupUpdatesOverARunningSoundHUD) {
     World w;
     CHECK(w.Install(false, L"0.1.0").Ok());
-    w.machine.files[fake::Lower(kPlaces.Exe())] = L"old mixbar";
+    w.machine.files[fake::Lower(kPlaces.Exe())] = L"old soundhud";
     w.machine.running = true;
     w.machine.log.clear();
     // The window shows what is there, and what the user chose before.
@@ -91,8 +91,8 @@ TEST(SetupUpdatesOverARunningMixbar) {
     CHECK(before.installed && *before.installed == L"0.1.0" && !before.atLogon);
     const Outcome o = w.Install(before.atLogon, L"0.2.0");
     CHECK(o.Ok() && o.wasRunning);  // the window starts it again
-    CHECK(w.machine.log.front() == L"end mixbar");  // ended before its file is replaced
-    CHECK(w.machine.files[fake::Lower(kPlaces.Exe())] == L"new mixbar" && w.machine.entry->version == L"0.2.0");
+    CHECK(w.machine.log.front() == L"end soundhud");  // ended before its file is replaced
+    CHECK(w.machine.files[fake::Lower(kPlaces.Exe())] == L"new soundhud" && w.machine.entry->version == L"0.2.0");
     CHECK(w.tasks.task && !w.tasks.task->atLogon && w.tasks.task->user == kUser);  // the choice kept
     CHECK(w.UsersFilesThere());
 }
@@ -168,14 +168,14 @@ TEST(SetupUpdateThatFailsLeavesWhatWasThere) {
     CHECK(w.machine.links.count(fake::Lower(kPlaces.shortcut)));
 }
 
-TEST(SetupStopsWhenMixbarWillNotEnd) {
+TEST(SetupStopsWhenSoundHUDWillNotEnd) {
     World w;
     CHECK(w.Install(true, L"0.1.0").Ok());
     w.machine.running = w.machine.stubborn = true;
     w.machine.log.clear();
     const Outcome o = w.Install(true, L"0.2.0");
-    CHECK(o.failed == Outcome::Step::EndMixbar && o.wasRunning && w.machine.log.empty());
-    CHECK(Uninstall(w.machine, w.tasks, kPlaces).failed == Outcome::Step::EndMixbar && w.tasks.task);
+    CHECK(o.failed == Outcome::Step::EndSoundHUD && o.wasRunning && w.machine.log.empty());
+    CHECK(Uninstall(w.machine, w.tasks, kPlaces).failed == Outcome::Step::EndSoundHUD && w.tasks.task);
 }
 
 TEST(SetupDoesNothingWithoutAPlaceToPutIt) {

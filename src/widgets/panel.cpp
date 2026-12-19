@@ -9,7 +9,7 @@
 #include "ui/scroll.h"
 #include "widgets/preset_line.h"
 
-namespace mixbar::widgets {
+namespace soundhud::widgets {
 
 namespace {
 
@@ -158,4 +158,4 @@ std::unique_ptr<Panel> MakeWidgetsPanel(Services& services, Host& host) {
     return std::make_unique<WidgetsPanel>(services, host);
 }
 
-}  // namespace mixbar::widgets
+}  // namespace soundhud::widgets

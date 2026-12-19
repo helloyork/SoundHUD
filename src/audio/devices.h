@@ -4,7 +4,7 @@
 // The calls that ask the audio service take milliseconds and belong in RunInBackground. For a list
 // that stays right by itself, keep an OutputWatch or an InputWatch for as long as something shows it.
 //
-// Reading about a recording device records nothing: only capture.h and listen.h open one. A Mixbar that runs for a
+// Reading about a recording device records nothing: only capture.h and listen.h open one. A SoundHUD that runs for a
 // check finds no recording device here but those it was told to use (core/reach.h), as if there were no others.
 #pragma once
 
@@ -19,7 +19,7 @@
 #include <string>
 #include <vector>
 
-namespace mixbar::audio {
+namespace soundhud::audio {
 
 // What a device is, as far as its driver says: enough for a picture of it.
 enum class DeviceForm {
@@ -116,13 +116,13 @@ SwitchResult SetDefaultOutput(const std::wstring& id, unsigned roles = kAllRoles
 // The same for recording. The id of anything but a recording device is refused.
 SwitchResult SetDefaultInput(const std::wstring& id, unsigned roles = kAllRoles);
 
-// In a Mixbar that knows only some of the recording devices, the first of them is the default wherever the real one is not
+// In a SoundHUD that knows only some of the recording devices, the first of them is the default wherever the real one is not
 // among them: as it would be if there were no others.
 void StandIn(InputList& list);
 
 // The recording device with this id, or the default one for `role` when it is empty, and its id. Fails with
 // ERROR_NOT_FOUND when it is not there: also when Windows only remembers it, when it is not for recording, and when this
-// Mixbar may not know of it. Blocks like ListInputs.
+// SoundHUD may not know of it. Blocks like ListInputs.
 HRESULT FindInput(const std::wstring& id, ERole role, Microsoft::WRL::ComPtr<IMMDevice>* device, std::wstring* found);
 
 // The list of devices, kept current. `changed` gets the whole list on the UI thread: first as soon as
@@ -166,4 +166,4 @@ private:
     Microsoft::WRL::ComPtr<IMMNotificationClient> client_;
 };
 
-}  // namespace mixbar::audio
+}  // namespace soundhud::audio

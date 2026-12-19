@@ -21,20 +21,20 @@
 #include "posted.h"
 
 // One that nobody has looked at, for what only needs to have one.
-inline std::shared_ptr<mixbar::Microphone> IdleMicrophone(mixbar::Services& services) {
+inline std::shared_ptr<soundhud::Microphone> IdleMicrophone(soundhud::Services& services) {
     const auto clock = std::make_shared<FakeTimersSystem>();
-    return std::make_shared<mixbar::Microphone>(
-        services, mixbar::Microphone::Parts{std::make_shared<FakeMics>(),
+    return std::make_shared<soundhud::Microphone>(
+        services, soundhud::Microphone::Parts{std::make_shared<FakeMics>(),
                                             [clock](double seconds, std::function<void()> then) { return clock->After(seconds, std::move(then)); }});
 }
 
 class MicrophoneAt {
 public:
-    using State = mixbar::Microphone::State;
+    using State = soundhud::Microphone::State;
 
     // `state` is that of the services. Nothing is muted that cannot be written down, so it
     // gets a file. There is one microphone, "headset", and Start begins.
-    MicrophoneAt(mixbar::Services& services, mixbar::Store& state) : services_(services), state_(state) {
+    MicrophoneAt(soundhud::Services& services, soundhud::Store& state) : services_(services), state_(state) {
         wchar_t folder[MAX_PATH] = L"", file[MAX_PATH] = L"";
         GetTempPathW(MAX_PATH, folder);
         GetTempFileNameW(folder, L"mxm", 0, file);
@@ -50,10 +50,10 @@ public:
     MicrophoneAt(const MicrophoneAt&) = delete;
     MicrophoneAt& operator=(const MicrophoneAt&) = delete;
 
-    // Mixbar starts; `key` is what settings.json has for push to talk.
+    // SoundHUD starts; `key` is what settings.json has for push to talk.
     void Start(uint32_t key = 0) {
-        if (key) mixbar::WriteTalkKey(services_.settings, key);
-        parts = mixbar::RegisterMicrophone(services_, actions, {mics, Clock()}, inputs);
+        if (key) soundhud::WriteTalkKey(services_.settings, key);
+        parts = soundhud::RegisterMicrophone(services_, actions, {mics, Clock()}, inputs);
         microphone = parts.microphone;
     }
     // And exits.
@@ -78,7 +78,7 @@ public:
     }
     const std::wstring& Path() const { return file_; }
 
-    mixbar::After Clock() const {
+    soundhud::After Clock() const {
         return [clock = clock](double seconds, std::function<void()> then) { return clock->After(seconds, std::move(then)); };
     }
     State Now() const { return microphone->Now(); }
@@ -88,17 +88,17 @@ public:
     }
     // Whether programs get sound from this device.
     bool Heard(const wchar_t* id) { return !mics->Muted(id); }
-    mixbar::SectorAction& Sector() { return *actions.Find(L"mic.mute"); }
+    soundhud::SectorAction& Sector() { return *actions.Find(L"mic.mute"); }
 
     std::shared_ptr<FakeMics> mics = std::make_shared<FakeMics>();
     std::shared_ptr<FakeOutputs> inputs = std::make_shared<FakeOutputs>();
     std::shared_ptr<FakeTimersSystem> clock = std::make_shared<FakeTimersSystem>();
-    mixbar::Actions actions;
-    mixbar::MicrophoneParts parts;
-    std::shared_ptr<mixbar::Microphone> microphone;
+    soundhud::Actions actions;
+    soundhud::MicrophoneParts parts;
+    std::shared_ptr<soundhud::Microphone> microphone;
 
 private:
-    mixbar::Services& services_;
-    mixbar::Store& state_;
+    soundhud::Services& services_;
+    soundhud::Store& state_;
     std::wstring file_;
 };

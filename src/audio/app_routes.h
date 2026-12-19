@@ -22,7 +22,7 @@
 
 #include "audio/devices.h"
 
-namespace mixbar::audio {
+namespace soundhud::audio {
 
 // The device of its own that a process has, by OutputDevice::id; empty while it follows the default. A process that
 // Windows has no answer for is not in it.
@@ -59,9 +59,9 @@ RoutesNow ReadRoutes(const std::vector<DWORD>& pids);
 bool SetRoutes(const std::vector<DWORD>& pids, const std::wstring& device);
 
 // How every change gets to Windows: for the roles that its own mixer sets, console and multimedia. `path` is the
-// executable of the process. A Mixbar that runs for a check is refused every program but its own (core/reach.h). `call`
+// executable of the process. A SoundHUD that runs for a check is refused every program but its own (core/reach.h). `call`
 // is for tests, in place of Windows'.
 HRESULT SetRoute(DWORD pid, const std::wstring& path, const std::wstring& device,
                  const std::function<HRESULT(DWORD, ERole, const std::wstring& name)>& call = {});
 
-}  // namespace mixbar::audio
+}  // namespace soundhud::audio

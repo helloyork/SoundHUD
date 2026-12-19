@@ -17,7 +17,7 @@
 #include <memory>
 #include <string>
 
-namespace mixbar::audio {
+namespace soundhud::audio {
 
 struct ListenState {
     enum class Kind {
@@ -61,4 +61,4 @@ private:
     std::shared_ptr<Engine> engine_;
 };
 
-}  // namespace mixbar::audio
+}  // namespace soundhud::audio

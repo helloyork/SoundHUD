@@ -7,11 +7,11 @@
 #include "overlay/panel.h"
 #include "widgets/host.h"
 
-namespace mixbar::widgets {
+namespace soundhud::widgets {
 
 inline constexpr wchar_t kPanelId[] = L"widgets";
 
 // `host` outlives it, and its onChanged is the panel's while the panel has a view.
 std::unique_ptr<Panel> MakeWidgetsPanel(Services& services, Host& host);
 
-}  // namespace mixbar::widgets
+}  // namespace soundhud::widgets

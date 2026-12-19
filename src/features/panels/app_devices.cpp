@@ -4,7 +4,7 @@
 
 #include "core/tr.h"
 
-namespace mixbar {
+namespace soundhud {
 
 namespace {
 
@@ -53,4 +53,4 @@ DeviceMenu MenuOf(const AppDevice& device, const audio::OutputList& devices, con
     return menu;
 }
 
-}  // namespace mixbar
+}  // namespace soundhud

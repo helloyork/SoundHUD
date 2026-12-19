@@ -5,7 +5,7 @@
 #include "ui/text.h"
 #include "ui_stage.h"
 
-using namespace mixbar::ui;
+using namespace soundhud::ui;
 
 TEST(UiTransitionsArrive) {
     for (const Curve curve : {kLinear, kEaseOut, kEaseIn, kEaseOutBack}) {

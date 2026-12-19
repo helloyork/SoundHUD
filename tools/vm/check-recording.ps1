@@ -9,11 +9,11 @@
 # panels say meanwhile is in the pictures.
 param([Parameter(Mandatory)][string]$Bin, [Parameter(Mandatory)][string]$Out, [string]$Only = '')
 . "$PSScriptRoot\desk.ps1" -Bin $Bin -Out $Out
-$music = "$([Environment]::GetFolderPath('MyMusic'))\Mixbar"
+$music = "$([Environment]::GetFolderPath('MyMusic'))\SoundHUD"
 $places = @{ who = 100, 40, 560, 317; noise = 100, 380, 380, 285; replay = 680, 40, 380, 329; output = 1080, 40, 360, 344; volume = 1460, 40, 380, 430 }
 $script:hz = 600
 function Get-Saved { Get-ChildItem "$music\*.wav" -ErrorAction SilentlyContinue | Sort-Object LastWriteTime | Select-Object -Last 1 }
-# Plays for three seconds, saves, measures. $ms is how long Mixbar may take until it records again.
+# Plays for three seconds, saves, measures. $ms is how long SoundHUD may take until it records again.
 function Check-Recorded([string]$after, [int]$ms = 2500) {
     Start-Sleep -Milliseconds $ms
     $script:hz += 100
@@ -40,17 +40,17 @@ function Do-Part([string]$name, [scriptblock]$what) {
     Say "---- $name, $(Get-Now)"
     try { . $what } catch { Check "$name came to its end: $_ at line $($_.InvocationInfo.ScriptLineNumber)" $false '' }
     Say-Log
-    if (-not (Get-Process -Id $mixbar.Id -ErrorAction SilentlyContinue)) { Check 'Mixbar is still running' $false ''; Start-Mixbar }
+    if (-not (Get-Process -Id $soundhud.Id -ErrorAction SilentlyContinue)) { Check 'SoundHUD is still running' $false ''; Start-SoundHUD }
 }
 try {
-    $null = Stop-Mixbar
+    $null = Stop-SoundHUD
     $all = @([Sound]::Outputs() | ForEach-Object { ($_ -split '\|')[0] })
     Note "$($all.Count) outputs"
     [Sound]::SetDefault($all[0])
     foreach ($id in $all) { [Sound]::SetVolume($id, 1) }
     Set-Panels @('who', 'noise', 'replay', 'output', 'volume') $places
-    Remove-Item "$MixbarData\settings.json", "$MixbarData\mixbar.log" -ErrorAction SilentlyContinue
-    Start-Mixbar
+    Remove-Item "$SoundHUDData\settings.json", "$SoundHUDData\soundhud.log" -ErrorAction SilentlyContinue
+    Start-SoundHUD
     Start-Sleep -Milliseconds 1500
 
     Do-Part 'start' {
@@ -84,10 +84,10 @@ try {
         Start-Sleep -Milliseconds 400
         Look 'rec-none-sector' 'a notice that there is no output device'
         Start-Sleep -Milliseconds 5000
-        $cpu = $mixbar.TotalProcessorTime.TotalMilliseconds; $mixbar.Refresh(); $cpu = $mixbar.TotalProcessorTime.TotalMilliseconds
+        $cpu = $soundhud.TotalProcessorTime.TotalMilliseconds; $soundhud.Refresh(); $cpu = $soundhud.TotalProcessorTime.TotalMilliseconds
         Start-Sleep -Milliseconds 5000
-        $mixbar.Refresh()
-        Note ("without any output it uses {0:0} ms of processor time in 5 s" -f ($mixbar.TotalProcessorTime.TotalMilliseconds - $cpu))
+        $soundhud.Refresh()
+        Note ("without any output it uses {0:0} ms of processor time in 5 s" -f ($soundhud.TotalProcessorTime.TotalMilliseconds - $cpu))
         foreach ($id in $all) { $null = Ask-Admin "on $id" }
         Wait-Outputs $all.Count
         Note "they are back: $(Get-Now)"
@@ -187,22 +187,22 @@ try {
         }
         Check 'the folder is in front' ([Desk]::ClassOf($front) -eq 'CabinetWClass') (Get-Front)
         Check 'with the file selected' ($selected -eq $file.FullName) "selected: $selected; saved: $($file.FullName)"
-        if ($Elevated) { Check 'Explorer is not elevated, Mixbar is' (([Desk]::Elevation([Desk]::PidOf($front)) -match '^not elevated') -and ([Desk]::Elevation($mixbar.Id) -match '^elevated')) "Explorer $([Desk]::Elevation([Desk]::PidOf($front))), Mixbar $([Desk]::Elevation($mixbar.Id))" }
+        if ($Elevated) { Check 'Explorer is not elevated, SoundHUD is' (([Desk]::Elevation([Desk]::PidOf($front)) -match '^not elevated') -and ([Desk]::Elevation($soundhud.Id) -match '^elevated')) "Explorer $([Desk]::Elevation([Desk]::PidOf($front))), SoundHUD $([Desk]::Elevation($soundhud.Id))" }
         Look 'rec-folder' 'Explorer in front of everything, the file selected'
         if ($window) { $window.Quit() } elseif ([Desk]::ClassOf($front) -eq 'CabinetWClass') { $null = [Desk]::PostMessageW($front, 0x10, [IntPtr]::Zero, [IntPtr]::Zero) }
         Remove-Item $file.FullName
     }
     Do-Part 'program' {
         # One program alone: chosen in state.json, as the list of the panel stores it.
-        $null = Stop-Mixbar
+        $null = Stop-SoundHUD
         $one = Start-Tone 'one' '--seconds 60 --hz 1000 --db -55'
         $two = Start-Tone 'two' '--seconds 60 --hz 3000 --db -55'
-        $state = Read-Shared "$MixbarData\state.json" | ConvertFrom-Json
+        $state = Read-Shared "$SoundHUDData\state.json" | ConvertFrom-Json
         $path = "$Tones\one.exe"
         $program = @{ program = @{ key = $path.ToLowerInvariant(); name = 'one'; path = $path } }
         $state | Add-Member -Force panels ([pscustomobject]@{ replay = $program })
-        [IO.File]::WriteAllText("$MixbarData\state.json", ($state | ConvertTo-Json -Depth 8))
-        Start-Mixbar
+        [IO.File]::WriteAllText("$SoundHUDData\state.json", ($state | ConvertTo-Json -Depth 8))
+        Start-SoundHUD
         Start-Sleep -Milliseconds 5000
         $old = (Get-Saved).FullName
         Use-Sector 5
@@ -221,6 +221,6 @@ try {
 } finally {
     foreach ($id in $all) { try { $null = Ask-Admin "on $id" } catch { } }
     Stop-Tones
-    [IO.File]::WriteAllText("$Out\log.txt", (Read-Shared "$MixbarData\mixbar.log"))
+    [IO.File]::WriteAllText("$Out\log.txt", (Read-Shared "$SoundHUDData\soundhud.log"))
     Say "$script:wrong wrong"
 }

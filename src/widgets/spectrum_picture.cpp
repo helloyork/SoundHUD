@@ -4,7 +4,7 @@
 #include <cmath>
 #include <numbers>
 
-namespace mixbar::widgets {
+namespace soundhud::widgets {
 
 namespace {
 
@@ -175,4 +175,4 @@ void SpectrumPicture::PaintRing(const std::vector<float>& heights, const Spectru
     }
 }
 
-}  // namespace mixbar::widgets
+}  // namespace soundhud::widgets

@@ -16,7 +16,7 @@
 #include "core/reach.h"
 #include "core/ui_thread.h"
 
-namespace mixbar::audio {
+namespace soundhud::audio {
 
 using Microsoft::WRL::ComPtr;
 
@@ -31,7 +31,7 @@ constexpr DWORD kActivationMs = 5000;
 
 // Recording a device makes Windows list a session for us in its volume mixer, as if we played. Its volume and
 // mute apply to what we get: muted, we would record silence. So it is a session apart from any other
-// Mixbar may have, not shown, not remembered, and put right when somebody turns it down all the same.
+// SoundHUD may have, not shown, not remembered, and put right when somebody turns it down all the same.
 //
 // With a recording device it is another matter altogether. The volume and the mute of a session there are those of the
 // device (measured on Windows 11): to set ours to full would turn the user's microphone all the way up and unmute it,
@@ -366,7 +366,7 @@ struct Capture::Engine : std::enable_shared_from_this<Engine> {
     }
 
     void StartThread() {
-        if (StartSoundThread(L"Mixbar capture", true, [self = shared_from_this()] { self->Run(); })) return;  // urgent: see kBuffer
+        if (StartSoundThread(L"SoundHUD capture", true, [self = shared_from_this()] { self->Run(); })) return;  // urgent: see kBuffer
         state.kind = CaptureState::Kind::Failed;
         state.error = HRESULT_FROM_WIN32(GetLastError());
     }
@@ -499,4 +499,4 @@ const CaptureState& Capture::State() const {
 
 bool WaitForCapturesToEnd(DWORD ms) { return WaitForSoundThreads(ms); }
 
-}  // namespace mixbar::audio
+}  // namespace soundhud::audio

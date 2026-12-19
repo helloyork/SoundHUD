@@ -9,7 +9,7 @@
 #include <string>
 #include <vector>
 
-namespace mixbar::media {
+namespace soundhud::media {
 
 using Clock = std::chrono::system_clock;
 using Milliseconds = std::chrono::milliseconds;
@@ -102,4 +102,4 @@ std::wstring NowPlaying(const Player& player);
 // 「3:07」, 「1:02:45」.
 std::wstring FormatTime(Milliseconds time);
 
-}  // namespace mixbar::media
+}  // namespace soundhud::media

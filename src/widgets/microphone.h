@@ -12,12 +12,12 @@
 #include "features/microphone.h"
 #include "widgets/widget.h"
 
-namespace mixbar::widgets {
+namespace soundhud::widgets {
 
 // How many icons of programs go beside the disc.
 int IconsBeside(ui::Size room);
 
-std::unique_ptr<WidgetType> MakeMicrophone(std::shared_ptr<mixbar::Microphone> microphone,
+std::unique_ptr<WidgetType> MakeMicrophone(std::shared_ptr<soundhud::Microphone> microphone,
                                            std::shared_ptr<audio::Recorders> recorders = std::make_shared<audio::Recorders>());
 
-}  // namespace mixbar::widgets
+}  // namespace soundhud::widgets

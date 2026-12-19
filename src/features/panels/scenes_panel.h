@@ -7,8 +7,8 @@
 #include "features/scenes.h"
 #include "overlay/panel.h"
 
-namespace mixbar {
+namespace soundhud {
 
 std::unique_ptr<Panel> MakeScenesPanel(Services& services, std::shared_ptr<Scenes> scenes);
 
-}  // namespace mixbar
+}  // namespace soundhud

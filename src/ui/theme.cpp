@@ -6,7 +6,7 @@
 #include <cmath>
 #include <iterator>
 
-namespace mixbar::ui {
+namespace soundhud::ui {
 
 namespace {
 
@@ -133,4 +133,4 @@ float Seconds(float seconds) {
 
 }  // namespace theme
 
-}  // namespace mixbar::ui
+}  // namespace soundhud::ui

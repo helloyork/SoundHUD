@@ -1,12 +1,12 @@
-![Mixbar: every sound on Windows, one hotkey away](docs/banner.png)
+![SoundHUD: every sound on Windows, one hotkey away](docs/banner.png)
 
-# Mixbar
+# SoundHUD
 
 [简体中文](README.zh-CN.md)
 
 A Game Bar for sound on Windows. Hold a hotkey to bring up the wheel, point in a direction and let go: switch the output device, mute the app in front, hear only that app, or save the last 30 seconds of sound. The overlay has the finer controls, and a waveform, what is playing or a countdown can stay on the screen. Idle, it uses no processor time.
 
-For 64-bit Windows 11 and Windows 10 version 2004 or later, x64 and ARM64. In English or Simplified Chinese: the language Windows is displayed in, or the one chosen in Settings. [Download](https://github.com/helloyork/mixbar/releases/latest)
+For 64-bit Windows 11 and Windows 10 version 2004 or later, x64 and ARM64. In English or Simplified Chinese: the language Windows is displayed in, or the one chosen in Settings. [Download](https://github.com/helloyork/SoundHUD/releases/latest)
 
 ## Features
 
@@ -19,21 +19,21 @@ For 64-bit Windows 11 and Windows 10 version 2004 or later, x64 and ARM64. In En
 - **Scenes**: the devices, the volumes and the microphone as you want them for a meeting, a game or the night, turned on with one click; another one brings back what was there before.
 - **Rules**: a volume limit for each output device, apps that keep their volume, a volume for new apps, a pause when headphones are unplugged. All off at first.
 
-Mixbar never switches devices or mutes apps by itself.
+SoundHUD never switches devices or mutes apps by itself.
 
 How to use it: [the wheel and the hotkeys](docs/wheel.md), [the overlay, panels and widgets](docs/overlay.md), [the settings file](docs/settings.md).
 
 ## Install
 
-Download `Mixbar-Setup-…-x64.exe` from [Releases](https://github.com/helloyork/mixbar/releases/latest), or `Mixbar-Setup-…-arm64.exe` for a PC with an ARM processor. Run it, select **Install**, answer **Yes** when Windows asks for administrator permission, then select **Start Mixbar**. Mixbar has no main window, only an icon in the notification area at the right of the taskbar. To exit, right-click the icon and select **Exit**.
+Download `SoundHUD-Setup-…-x64.exe` from [Releases](https://github.com/helloyork/SoundHUD/releases/latest), or `SoundHUD-Setup-…-arm64.exe` for a PC with an ARM processor. Run it, select **Install**, answer **Yes** when Windows asks for administrator permission, then select **Start SoundHUD**. SoundHUD has no main window, only an icon in the notification area at the right of the taskbar. To exit, right-click the icon and select **Exit**.
 
 - The installer isn't signed yet, so Windows may say **Windows protected your PC**: select **More info**, then **Run anyway**. The administrator prompt shows an unknown publisher for the same reason.
-- The files go to `%ProgramFiles%\Mixbar`; Mixbar appears in the Start menu and in Settings > Apps.
-- Once installed, Mixbar starts at sign-in with administrator rights and without a prompt, so its hotkeys work while an app that runs as administrator is in front. To keep it from starting with Windows, clear **Start at sign-in** in the tray icon's menu.
+- The files go to `%ProgramFiles%\SoundHUD`; SoundHUD appears in the Start menu and in Settings > Apps.
+- Once installed, SoundHUD starts at sign-in with administrator rights and without a prompt, so its hotkeys work while an app that runs as administrator is in front. To keep it from starting with Windows, clear **Start at sign-in** in the tray icon's menu.
 - Update: run the installer of the new version and select **Update**. Settings and layouts stay as they are.
-- Uninstall: in Settings > Apps. `%LOCALAPPDATA%\Mixbar` is removed only with **Also remove settings and layouts** selected; saved replays are never removed.
+- Uninstall: in Settings > Apps. `%LOCALAPPDATA%\SoundHUD` is removed only with **Also remove settings and layouts** selected; saved replays are never removed.
 
-`mixbar.exe` also runs without being installed, but then without administrator rights and without starting with Windows.
+`soundhud.exe` also runs without being installed, but then without administrator rights and without starting with Windows.
 
 ## Build
 
@@ -42,10 +42,10 @@ Needs the C++ build tools of Visual Studio 2022 or later (with the Windows SDK) 
 ```
 cmake --preset x64
 cmake --build build\x64 --config Release
-build\x64\bin\Release\mixbar_tests.exe
+build\x64\bin\Release\soundhud_tests.exe
 ```
 
-This makes `build\x64\bin\Release\mixbar.exe` and the installer `MixbarSetup.exe` that contains it; for ARM64, `cmake --preset arm64`. To take part, see [CONTRIBUTING.md](CONTRIBUTING.md); what changed in each version is in [CHANGELOG.md](CHANGELOG.md).
+This makes `build\x64\bin\Release\soundhud.exe` and the installer `SoundHUDSetup.exe` that contains it; for ARM64, `cmake --preset arm64`. To take part, see [CONTRIBUTING.md](CONTRIBUTING.md); what changed in each version is in [CHANGELOG.md](CHANGELOG.md).
 
 ## License
 

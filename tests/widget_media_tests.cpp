@@ -11,8 +11,8 @@
 #include "widgets/frame.h"
 #include "widgets/outlines.h"
 
-using namespace mixbar;
-using namespace mixbar::widgets;
+using namespace soundhud;
+using namespace soundhud::widgets;
 using namespace std::chrono_literals;
 using media::Playback;
 using ui::Rect;

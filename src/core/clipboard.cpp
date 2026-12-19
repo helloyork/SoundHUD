@@ -15,7 +15,7 @@
 #include "core/ui_thread.h"
 #include "core/utf8.h"
 
-namespace mixbar {
+namespace soundhud {
 
 namespace {
 
@@ -161,4 +161,4 @@ private:
 std::shared_ptr<Clipboard> SystemClipboard() { return std::make_shared<OfWindows>(); }
 std::shared_ptr<Clipboard> FileClipboard(std::wstring path) { return std::make_shared<InFile>(std::move(path)); }
 
-}  // namespace mixbar
+}  // namespace soundhud

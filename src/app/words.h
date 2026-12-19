@@ -1,4 +1,4 @@
-// What Mixbar itself says to the user: on notice cards, in message boxes and beside the tray icon, in the language of the
+// What SoundHUD itself says to the user: on notice cards, in message boxes and beside the tray icon, in the language of the
 // moment (the texts are in core/strings.inc). What a feature says about itself is in the feature. How it is worded:
 // CONTRIBUTING.md.
 #pragma once
@@ -10,7 +10,7 @@
 #include "core/store.h"
 #include "ui/notice.h"
 
-namespace mixbar::words {
+namespace soundhud::words {
 
 // What the user has to know about the two files as they were found at the start; nothing (an empty title) when all is
 // well. One card at most, and the one they can do something about comes first. `line` is where settings.json is broken.
@@ -39,4 +39,4 @@ std::wstring TrayTip(const std::wstring& wheel, const std::wstring& overlay, con
 std::wstring NoHotkeys();
 std::wstring CannotStart(const std::wstring& log);
 
-}  // namespace mixbar::words
+}  // namespace soundhud::words

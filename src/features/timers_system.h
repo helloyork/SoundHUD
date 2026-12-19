@@ -9,7 +9,7 @@
 #include <string>
 #include <vector>
 
-namespace mixbar {
+namespace soundhud {
 
 // An output device as its own volume and mute go, those of the system's volume flyout.
 struct DeviceSound {
@@ -70,7 +70,7 @@ public:
     virtual std::optional<DeviceSounds> ApplyAndWait(std::vector<SoundChange> changes, unsigned ms) = 0;
 };
 
-// A Mixbar that runs for a check changes nothing here (core/reach.h): every change fails.
+// A SoundHUD that runs for a check changes nothing here (core/reach.h): every change fails.
 std::shared_ptr<TimersSystem> WindowsTimersSystem();
 
-}  // namespace mixbar
+}  // namespace soundhud

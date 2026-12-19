@@ -13,7 +13,7 @@
 
 #include "core/tr.h"
 
-namespace mixbar::ui {
+namespace soundhud::ui {
 
 struct Notice {
     enum class Tone {
@@ -48,7 +48,7 @@ struct Ongoing {
     std::function<double()> seconds;  // for how long; asked once for each second that is shown
     std::optional<Str> trouble;       // why nothing comes of it at the moment: "Muted"
     HWND window = nullptr;            // as in a Notice
-    std::wstring name;                // in place of the title, where that is no word of Mixbar's: the app being recorded
+    std::wstring name;                // in place of the title, where that is no word of SoundHUD's: the app being recorded
 };
 
 // What can go on at the same time. Each has a line of its own.
@@ -65,4 +65,4 @@ public:
     virtual void Stay(const std::optional<Ongoing>& ongoing, Going line = Going::Microphone) { (void)ongoing, (void)line; }
 };
 
-}  // namespace mixbar::ui
+}  // namespace soundhud::ui

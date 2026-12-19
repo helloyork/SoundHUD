@@ -18,10 +18,10 @@
 #include "widgets/sound_view.h"
 #include "widgets/widget.h"
 
-namespace mixbar::widgets {
+namespace soundhud::widgets {
 
-using mixbar::Ear;
-using mixbar::Hearing;
+using soundhud::Ear;
+using soundhud::Hearing;
 
 // Who plays and how to listen to it: the same for every widget of a type.
 struct SoundParts {
@@ -96,4 +96,4 @@ private:
     const SoundParts parts_;
 };
 
-}  // namespace mixbar::widgets
+}  // namespace soundhud::widgets

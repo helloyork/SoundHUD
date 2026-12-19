@@ -6,7 +6,7 @@
 #include "check.h"
 #include "rules/volume_limit.h"
 
-using namespace mixbar;
+using namespace soundhud;
 using rules::VolumeLimit;
 
 namespace {

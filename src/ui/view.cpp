@@ -4,7 +4,7 @@
 #include "ui/scene.h"
 #include "ui/theme.h"
 
-namespace mixbar::ui {
+namespace soundhud::ui {
 
 // ---- keeping what was removed
 
@@ -351,4 +351,4 @@ View* View::HitTest(Point p) {
     return inside && TakesPointer() ? this : nullptr;
 }
 
-}  // namespace mixbar::ui
+}  // namespace soundhud::ui

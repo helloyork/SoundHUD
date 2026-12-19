@@ -1,13 +1,13 @@
 // How far this process may reach into what somebody is listening to, and to whom it may listen itself.
 //
-// Checks run Mixbar beside a person who is using the computer. What such a Mixbar may change must not depend on its
+// Checks run SoundHUD beside a person who is using the computer. What such a SoundHUD may change must not depend on its
 // settings, because it has others than the check meant as soon as it cannot read them, and the default wheel has a
 // sector that switches the output device. So the functions below are asked right where Windows is told to change
 // something, and whatever is above them (sectors, panels, scripts that press them) cannot get past.
 //
 // A refusal is logged, and to the caller it looks like a device or a player that refuses.
 //
-// The microphone is not only a setting: whoever opens one hears the person in front of it. So a Mixbar that runs for a
+// The microphone is not only a setting: whoever opens one hears the person in front of it. So a SoundHUD that runs for a
 // check does not even know which recording devices there are, except those that --microphone names, with or without
 // --change-sound. To everything above audio/devices.h it is as if the others were not plugged in.
 #pragma once
@@ -16,14 +16,14 @@
 #include <string>
 #include <vector>
 
-namespace mixbar {
+namespace soundhud {
 
 enum class Reach {
-    Everything,  // the user's own Mixbar
+    Everything,  // the user's own SoundHUD
     OwnOnly,     // one started for a check: no output device, no master volume, and only the check's programs and players
 };
 
-// The user's Mixbar is started without arguments, so any argument at all, even a misspelt one, makes it one for a
+// The user's SoundHUD is started without arguments, so any argument at all, even a misspelt one, makes it one for a
 // check. --change-sound takes that back, for checks on a virtual machine that have to switch a device; but not
 // together with --sessions-under, which is for computers in use.
 Reach ReachFor(const std::vector<std::wstring>& args);
@@ -53,7 +53,7 @@ bool MayChangeDefaultMicrophone();
 // Whether the sound of a program may be changed. `limited`: only programs of the check are visible in the first place.
 bool MayChangeProgram(const std::wstring& name, bool limited);
 // Whether this player exists for us: what somebody listens to is nothing for the pictures and the logs of a check. Those of
-// checks have ids that begin with "Mixbar.Test.".
+// checks have ids that begin with "SoundHUD.Test.".
 bool KnowsPlayer(const std::wstring& id);
 // Whether it may be told something.
 bool MayCommandPlayer(const std::wstring& id);
@@ -63,4 +63,4 @@ bool MayUseClipboard();
 // Whether the settings that Windows has for the notifications of apps may be changed.
 bool MayChangeNotifications();
 
-}  // namespace mixbar
+}  // namespace soundhud

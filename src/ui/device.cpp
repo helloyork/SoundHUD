@@ -5,7 +5,7 @@
 #include "core/log.h"
 #include "core/ui_thread.h"
 
-namespace mixbar::ui {
+namespace soundhud::ui {
 
 namespace {
 
@@ -187,4 +187,4 @@ ID2D1Bitmap1* Device::ShadowTile(ID2D1DeviceContext* dc, int radius, float sigma
     return tile.bitmap.Get();
 }
 
-}  // namespace mixbar::ui
+}  // namespace soundhud::ui

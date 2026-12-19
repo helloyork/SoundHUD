@@ -8,7 +8,7 @@
 #include "features/timers.h"
 #include "widgets/widget.h"
 
-namespace mixbar::widgets {
+namespace soundhud::widgets {
 
 // Where each of some things goes, all of them as high as one another. `height` is how high in DIPs.
 struct Placing {
@@ -20,4 +20,4 @@ Placing PlaceIn(ui::Size room, const std::vector<float>& widths);
 
 std::unique_ptr<WidgetType> MakeCountdown(std::shared_ptr<Timers> timers);
 
-}  // namespace mixbar::widgets
+}  // namespace soundhud::widgets

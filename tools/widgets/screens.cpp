@@ -32,8 +32,8 @@
 #include "widgets/wave_settings.h"
 #include "widgets/waveform.h"
 
-using namespace mixbar;
-using namespace mixbar::widgets;
+using namespace soundhud;
+using namespace soundhud::widgets;
 using ui::Point;
 using ui::Rect;
 
@@ -76,7 +76,7 @@ Hearing HearingOf(const std::shared_ptr<const audio::Ring>& sound, audio::Ticks 
     return {[sound](const audio::CaptureSource&, std::function<void()>) { return std::make_unique<OneEar>(sound); }, [now] { return now; }};
 }
 
-// What shows a sound, in the order in which Mixbar has them.
+// What shows a sound, in the order in which SoundHUD has them.
 void AddSounds(WidgetTypes* types, const Hearing& hearing) {
     const auto sessions = std::make_shared<FakeSessions>();
     types->Add(MakeWaveform(sessions, hearing));
@@ -455,7 +455,7 @@ bool DrawCards(const std::wstring& folder) {
 // microphone-<dpi>.png: on black, on white, on a page full of text and on the dimmed screen, in each of its states and
 // sizes, with and without programs that record.
 bool DrawMicrophones(const std::wstring& folder) {
-    using State = mixbar::Microphone::State;
+    using State = soundhud::Microphone::State;
     struct One {
         ui::Size size;
         uint32_t key = 0;

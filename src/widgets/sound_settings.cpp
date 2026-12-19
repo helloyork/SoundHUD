@@ -3,7 +3,7 @@
 #include <algorithm>
 #include <cmath>
 
-namespace mixbar::widgets {
+namespace soundhud::widgets {
 
 float Between(const json::Value& v, float fallback, float least, float most) {
     return std::clamp(static_cast<float>(v.AsNumber(fallback)), least, most);
@@ -31,4 +31,4 @@ void SaveSound(const SoundSettings& sound, json::Value* settings) {
 
 std::vector<std::wstring> SourceMembers() { return {L"program", L"programName", L"microphone"}; }
 
-}  // namespace mixbar::widgets
+}  // namespace soundhud::widgets

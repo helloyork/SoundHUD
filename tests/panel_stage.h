@@ -25,10 +25,10 @@ struct Surroundings {
         HWND Foreground() const override { return front; }
         HWND front = nullptr;
     };
-    mixbar::Store settings, state;
+    soundhud::Store settings, state;
     FakeNotices notices;
     Shell shell;
-    mixbar::Services services{settings, state, notices, shell};
+    soundhud::Services services{settings, state, notices, shell};
 };
 
 // Solo itself over made-up sessions, with a state.json of its own.
@@ -48,10 +48,10 @@ public:
         actions = {};
         DeleteFileW(file_.c_str());
     }
-    mixbar::SectorAction& Sector() { return *actions.Find(L"solo"); }
+    soundhud::SectorAction& Sector() { return *actions.Find(L"solo"); }
 
-    mixbar::Actions actions;
-    std::shared_ptr<mixbar::SoloStatus> status;
+    soundhud::Actions actions;
+    std::shared_ptr<soundhud::SoloStatus> status;
 
 private:
     std::wstring file_;
@@ -59,15 +59,15 @@ private:
 
 class PanelStage {
 public:
-    explicit PanelStage(mixbar::Panel& panel, float scale = 1) : PanelStage(panel, panel.Info().size, scale) {}
-    PanelStage(mixbar::Panel& panel, mixbar::ui::Size size, float scale) : panel_(panel) {
-        using namespace mixbar::ui;
+    explicit PanelStage(soundhud::Panel& panel, float scale = 1) : PanelStage(panel, panel.Info().size, scale) {}
+    PanelStage(soundhud::Panel& panel, soundhud::ui::Size size, float scale) : panel_(panel) {
+        using namespace soundhud::ui;
         theme::SetAnimations(true);
         scene.clock = [this] { return time; };
         // Room round it for the shadow.
         scene.Resize({size.w + 2 * kRoom, size.h + 2 * kRoom}, scale);
         layer_ = &scene.AddLayer();
-        auto& frame = layer_->SetRoot<PanelFrame>(mixbar::Tr(panel.Info().title));
+        auto& frame = layer_->SetRoot<PanelFrame>(soundhud::Tr(panel.Info().title));
         panel.Start();
         std::unique_ptr<View> view = panel.CreateView();
         content = view.get();
@@ -111,29 +111,29 @@ public:
         for (const double end = time + seconds; time < end;) Step();
     }
 
-    void Click(mixbar::ui::Point at) {
+    void Click(soundhud::ui::Point at) {
         scene.PointerMove(at);
         scene.PointerDown(at);
         scene.PointerUp(at);
         scene.Layout();
     }
-    void Click(const mixbar::ui::View& view) { Click(view.WindowBounds().Center()); }
+    void Click(const soundhud::ui::View& view) { Click(view.WindowBounds().Center()); }
 
     static constexpr float kRoom = 46;
-    mixbar::ui::Scene scene;
-    mixbar::ui::View* content = nullptr;  // what the panel made
-    mixbar::ui::View* bar = nullptr;      // and for its title bar, if anything
+    soundhud::ui::Scene scene;
+    soundhud::ui::View* content = nullptr;  // what the panel made
+    soundhud::ui::View* bar = nullptr;      // and for its title bar, if anything
     double time = 1;
 
 private:
-    mixbar::Panel& panel_;
-    mixbar::ui::Layer* layer_ = nullptr;
+    soundhud::Panel& panel_;
+    soundhud::ui::Layer* layer_ = nullptr;
     double refreshed_ = 0;
 };
 
 // The views of this class in the tree that can be seen, in the order they are drawn.
 template <class T>
-std::vector<T*> FindViews(mixbar::ui::View& in) {
+std::vector<T*> FindViews(soundhud::ui::View& in) {
     std::vector<T*> found;
     if (T* view = dynamic_cast<T*>(&in)) found.push_back(view);
     for (const auto& child : in.Children()) {
@@ -145,19 +145,19 @@ std::vector<T*> FindViews(mixbar::ui::View& in) {
 }
 // The first of them, or null.
 template <class T>
-T* FindView(mixbar::ui::View& in) {
+T* FindView(soundhud::ui::View& in) {
     const std::vector<T*> all = FindViews<T>(in);
     return all.empty() ? nullptr : all.front();
 }
 
 // Every text that can be seen, in that order.
-inline std::vector<std::wstring> Texts(mixbar::ui::View& in) {
+inline std::vector<std::wstring> Texts(soundhud::ui::View& in) {
     std::vector<std::wstring> texts;
-    for (const mixbar::ui::Label* l : FindViews<mixbar::ui::Label>(in))
+    for (const soundhud::ui::Label* l : FindViews<soundhud::ui::Label>(in))
         if (!l->Text().empty()) texts.push_back(l->Text());
     return texts;
 }
-inline bool Says(mixbar::ui::View& in, const std::wstring& text) {
+inline bool Says(soundhud::ui::View& in, const std::wstring& text) {
     for (const std::wstring& t : Texts(in))
         if (t.find(text) != std::wstring::npos) return true;
     return false;

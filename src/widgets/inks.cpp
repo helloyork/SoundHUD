@@ -3,7 +3,7 @@
 #include <cmath>
 #include <string>
 
-namespace mixbar::widgets {
+namespace soundhud::widgets {
 
 namespace {
 
@@ -70,4 +70,4 @@ void SaveInks(const Inks& inks, json::Value* settings) {
     settings->Set(L"gradient", inks.into ? IdOf(*inks.into) : L"none");
 }
 
-}  // namespace mixbar::widgets
+}  // namespace soundhud::widgets

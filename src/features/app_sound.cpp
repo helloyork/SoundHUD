@@ -14,7 +14,7 @@
 #include "core/log.h"
 #include "core/ui_thread.h"
 
-namespace mixbar {
+namespace soundhud {
 
 using audio::CaptureState;
 using audio::Column;
@@ -294,7 +294,7 @@ public:
         : job_(std::make_shared<Job>(std::move(name), std::move(changed))) {
         if (processes.empty()) job_->Add({audio::CaptureSource::Kind::DefaultOutput});
         for (const DWORD pid : processes) job_->Add({audio::CaptureSource::Kind::Program, {}, pid});
-        if (audio::StartSoundThread(L"Mixbar recording an app", false, [job = job_] { job->Run(job); })) return;
+        if (audio::StartSoundThread(L"SoundHUD recording an app", false, [job = job_] { job->Run(job); })) return;
         job_->error = GetLastError();
         job_->ended = true;
         job_->LetGo();
@@ -349,4 +349,4 @@ MakeAppRecorder AppToFile() {
     };
 }
 
-}  // namespace mixbar
+}  // namespace soundhud

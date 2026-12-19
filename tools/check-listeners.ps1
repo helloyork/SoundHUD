@@ -1,6 +1,6 @@
 ﻿# Checks the panels that listen and record on the real sound stack, with programs of its own.
 #
-#   tools\check-listeners.ps1 -Work D:\tmp\mixbar-listeners [-Cost]
+#   tools\check-listeners.ps1 -Work D:\tmp\soundhud-listeners [-Cost]
 #
 # The panels run in listeners.exe on a hidden desktop and see no programs but copies of tone.exe, at -55 dBFS and
 # below. These say themselves when they were heard, and what the panels show is held against that: who it was,

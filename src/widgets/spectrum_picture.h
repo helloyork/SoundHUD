@@ -10,7 +10,7 @@
 #include "widgets/spectrum.h"
 #include "widgets/strips.h"
 
-namespace mixbar::widgets {
+namespace soundhud::widgets {
 
 enum class SpectrumStyle { Bars, Line, Ring };
 
@@ -59,4 +59,4 @@ private:
     std::vector<float> tips_;
 };
 
-}  // namespace mixbar::widgets
+}  // namespace soundhud::widgets

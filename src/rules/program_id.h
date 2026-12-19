@@ -10,7 +10,7 @@
 
 #include "audio/sessions.h"
 
-namespace mixbar::rules {
+namespace soundhud::rules {
 
 // The path in lower case, with a # for every version in a folder's name: "c:\...\discord\app-#\discord.exe". A version is
 // at least two numbers with a dot in between. The name of the file stays as it is.
@@ -28,4 +28,4 @@ std::wstring VolumeId(const audio::Session& session);
 // A short stand-in for a long name. Two names can have the same one, though hardly two on one computer.
 uint32_t HashOf(const std::wstring& text);
 
-}  // namespace mixbar::rules
+}  // namespace soundhud::rules

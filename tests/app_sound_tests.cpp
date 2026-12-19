@@ -8,7 +8,7 @@
 #include "check.h"
 #include "recording_at.h"
 
-using namespace mixbar;
+using namespace soundhud;
 using audio::Frame;
 using audio::kRate;
 using audio::kSecond;

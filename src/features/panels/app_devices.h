@@ -8,7 +8,7 @@
 #include "audio/app_routes.h"
 #include "ui/controls.h"
 
-namespace mixbar {
+namespace soundhud {
 
 struct AppDevice {
     bool known = false;   // Windows keeps a device for it: there is something to show and to choose
@@ -41,4 +41,4 @@ struct DeviceMenu {
 // The default, the devices in their order, and last the one the app has if that is not there.
 DeviceMenu MenuOf(const AppDevice& device, const audio::OutputList& devices, const audio::OutputList& named);
 
-}  // namespace mixbar
+}  // namespace soundhud

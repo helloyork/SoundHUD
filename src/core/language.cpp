@@ -4,7 +4,7 @@
 
 #include <atomic>
 
-namespace mixbar {
+namespace soundhud {
 
 namespace {
 
@@ -70,4 +70,4 @@ Language LanguageArgument(const std::vector<std::wstring>& args) {
     return Language::English;
 }
 
-}  // namespace mixbar
+}  // namespace soundhud

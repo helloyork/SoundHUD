@@ -12,7 +12,7 @@
 #include "features/panels/replay_panel.h"
 #include "overlay/panel.h"
 
-namespace mixbar {
+namespace soundhud {
 
 std::unique_ptr<Panel> MakeRecordPanel(Services& services, std::shared_ptr<AppRecording> recording, std::shared_ptr<audio::Sessions> sessions,
                                        ReplayOutside outside = ReplayOutside::Real());
@@ -28,4 +28,4 @@ struct AppGuess {
 // `heard`: the key of the one heard last, if that is known. Without it the list itself is asked who is loudest now.
 AppGuess GuessApp(const audio::Listing& list, const audio::Target& front, const std::wstring& heard);
 
-}  // namespace mixbar
+}  // namespace soundhud

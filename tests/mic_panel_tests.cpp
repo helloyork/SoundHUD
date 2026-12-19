@@ -8,7 +8,7 @@
 #include "posted.h"
 #include "ui/picture.h"
 
-using namespace mixbar;
+using namespace soundhud;
 using Kind = audio::CaptureState::Kind;
 using State = MicrophoneAt::State;
 

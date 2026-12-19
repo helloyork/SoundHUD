@@ -8,7 +8,7 @@
 
 #include "ui/geometry.h"
 
-namespace mixbar::ui {
+namespace soundhud::ui {
 
 enum class TextStyle {
     Caption,  // 12: what explains something next to it
@@ -59,7 +59,7 @@ private:
 };
 
 // One glyph of the icon font (Segoe Fluent Icons, or Segoe MDL2 Assets on Windows 10, which has the
-// same code points for what Mixbar uses), at this size. The format fills a square of that size.
+// same code points for what SoundHUD uses), at this size. The format fills a square of that size.
 IDWriteTextFormat* GlyphFormat(float size);
 // How far to move it, so that what it draws is in the middle of where its square was.
 Point GlyphOffset(wchar_t glyph, float size);
@@ -80,4 +80,4 @@ IconTextLook IconTextFor(const std::wstring& text, float size);
 // on the box's middle, and on whole pixels at this scale, so that what the font puts on pixel edges stays there.
 Point IconTextPen(const Rect& box, float advance, float cap, float scale);
 
-}  // namespace mixbar::ui
+}  // namespace soundhud::ui

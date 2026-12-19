@@ -3,7 +3,7 @@
 //
 // The file is in the folder of the replays, and its name says when it was begun. It is always seen: the notice that stays
 // (ui/notice.h) is there for as long as it goes on. It ends when it is asked to, by itself when nothing more can be written,
-// and when Mixbar exits. What there is by then is kept, and it is said what came of it.
+// and when SoundHUD exits. What there is by then is kept, and it is said what came of it.
 #pragma once
 
 #include <windows.h>
@@ -16,7 +16,7 @@
 #include "audio/capture.h"
 #include "features/feature.h"
 
-namespace mixbar {
+namespace soundhud {
 
 // Who writes the file: audio::FileRecorder for the microphone (see there), the one in app_sound.h for apps, others in tests.
 class Recorder {
@@ -75,7 +75,7 @@ public:
     // What is to be seen has changed.
     void Show();
 
-    // Mixbar exits: ends it, and waits until it is in the file. Says nothing, but calls Owner::ended if there is a file.
+    // SoundHUD exits: ends it, and waits until it is in the file. Says nothing, but calls Owner::ended if there is a file.
     void Close();
     bool Closed() const { return closed_; }
 
@@ -101,4 +101,4 @@ private:
 // Whether something is being recorded in this state, or will be in a moment.
 bool ComesIn(audio::CaptureState::Kind kind);
 
-}  // namespace mixbar
+}  // namespace soundhud

@@ -3,10 +3,10 @@
 
 #include "ui/canvas.h"
 
-namespace mixbar::ui {
+namespace soundhud::ui {
 
 // `radius` to the middle of the line, which is `width` wide and has round ends. `left` is how much of it there still is,
 // from 0 to 1.
 void PaintRing(Canvas& canvas, Point center, float radius, float width, float left, Color color);
 
-}  // namespace mixbar::ui
+}  // namespace soundhud::ui

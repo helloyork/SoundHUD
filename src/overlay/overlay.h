@@ -26,7 +26,7 @@
 #include "overlay/panel.h"
 #include "ui/window.h"
 
-namespace mixbar::overlay {
+namespace soundhud::overlay {
 
 class Overlay {
 public:
@@ -36,7 +36,7 @@ public:
     Overlay(const Overlay&) = delete;
     Overlay& operator=(const Overlay&) = delete;
 
-    // The features of the panels that are open, from Mixbar's start to its end. The overlay need not be shown.
+    // The features of the panels that are open, from SoundHUD's start to its end. The overlay need not be shown.
     void StartPanels() { desk_.StartPanels(); }
     void StopPanels();
 
@@ -107,4 +107,4 @@ private:
     std::wstring whyNot_;   // why it did not the last time it was asked to, if it did not
 };
 
-}  // namespace mixbar::overlay
+}  // namespace soundhud::overlay

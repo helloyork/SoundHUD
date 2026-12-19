@@ -1,6 +1,6 @@
 #include "ui/canvas.h"
 
-namespace mixbar::ui {
+namespace soundhud::ui {
 
 namespace {
 
@@ -201,4 +201,4 @@ void Canvas::Image(ID2D1Bitmap1* bitmap, const Rect& r, float opacity, float rad
         FillWith(to, radius, brush.Get());
 }
 
-}  // namespace mixbar::ui
+}  // namespace soundhud::ui

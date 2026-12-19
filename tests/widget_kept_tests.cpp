@@ -9,8 +9,8 @@
 #include "widgets/kept.h"
 #include "widgets/places.h"
 
-using namespace mixbar;
-using namespace mixbar::widgets;
+using namespace soundhud;
+using namespace soundhud::widgets;
 using ui::Rect;
 
 namespace {
@@ -194,7 +194,7 @@ TEST(WidgetsReadWhatMakesSenseInTheFile) {
     CHECK(Inside(kept.PlaceOf(3, {kLaptop}, kSize), {kLaptop}));
     // One without any place gets one.
     CHECK(Inside(kept.PlaceOf(4, {kMain}, kSize), {kMain}));
-    // What this Mixbar does not know is still there after it has written.
+    // What this SoundHUD does not know is still there after it has written.
     kept.SetHidden(true);
     Store again;
     Restart(state, again);

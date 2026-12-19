@@ -1,13 +1,13 @@
 # Where the buttons of the overlay's rail are, for the check scripts that press them. Dot-source it:
 #
 #   . "$PSScriptRoot\rail.ps1"
-#   $rail = Get-Rail <Mixbar's log>               ordered, from the top: id of the panel -> x and y, in pixels from the
+#   $rail = Get-Rail <SoundHUD's log>               ordered, from the top: id of the panel -> x and y, in pixels from the
 #                                                 top left of the overlay
-#   $x, $y = Get-RailButton <Mixbar's log> who    the one of this panel; it is an error when there is none
-#   $list = Get-RailList <Mixbar's log>           the list that All opens, once it has been opened: id of the panel -> x and
+#   $x, $y = Get-RailButton <SoundHUD's log> who    the one of this panel; it is an error when there is none
+#   $list = Get-RailList <SoundHUD's log>           the list that All opens, once it has been opened: id of the panel -> x and
 #                                                 y of its line, and the x of the star on it
 #
-# Below the panels are "all", the button that opens the list, and "settings". Mixbar writes them down each time the overlay
+# Below the panels are "all", the button that opens the list, and "settings". SoundHUD writes them down each time the overlay
 # is shown, and when its screen or what is on the rail changes ("rail: volume 50,291; output 50,351"). So no script has to
 # count panels, and none has to change when there is one more.
 #

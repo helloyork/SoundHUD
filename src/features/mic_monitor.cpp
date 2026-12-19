@@ -7,7 +7,7 @@
 #include "audio/mic_listen.h"
 #include "core/log.h"
 
-namespace mixbar {
+namespace soundhud {
 
 namespace {
 
@@ -87,4 +87,4 @@ void MicMonitor::Look() {
     timer_ = parts_.after(kEvery, [this] { Look(); });
 }
 
-}  // namespace mixbar
+}  // namespace soundhud

@@ -2,7 +2,7 @@
 
 #include <windows.h>
 
-namespace mixbar::audio {
+namespace soundhud::audio {
 
 double MeterClock() {
     static const double perMs = [] {
@@ -36,4 +36,4 @@ void MeterFollower::Read(double at, float heard, bool running, std::vector<Level
     stopped_ = at;
 }
 
-}  // namespace mixbar::audio
+}  // namespace soundhud::audio

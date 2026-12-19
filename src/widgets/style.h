@@ -1,7 +1,7 @@
 // The style of a widget: how it looks, apart from what it shows and from when it is out of sight. It can be kept as a preset (presets.h), used for another
 // widget of that type, and given to somebody as one line of text:
 //
-//   mixbar-widget:{"format":1,"type":"waveform","look":{"opacity":1,...},"settings":{"style":"bars",...}}
+//   soundhud-widget:{"format":1,"type":"waveform","look":{"opacity":1,...},"settings":{"style":"bars",...}}
 //
 // What is read here was written by strangers. Nothing of it is taken as it is: only members that the type knows, each with
 // a value that the type makes sense of (WidgetType::Complete), and never one that says what the widget shows. Nor does a
@@ -17,7 +17,7 @@
 #include "widgets/kept.h"
 #include "widgets/widget.h"
 
-namespace mixbar::widgets {
+namespace soundhud::widgets {
 
 struct WidgetStyle {
     std::wstring type;  // WidgetInfo::id
@@ -34,7 +34,7 @@ json::Value InStyle(const WidgetType& type, const WidgetStyle& style, const json
 // And the look: when it hides stays.
 WidgetLook InStyle(const WidgetStyle& style, WidgetLook look);
 
-// As it stands in settings.json and in the text. Nothing is read where it is no style, is one of a type that this Mixbar
+// As it stands in settings.json and in the text. Nothing is read where it is no style, is one of a type that this SoundHUD
 // does not have, or is written as only a later one can read it.
 json::Value SaveStyle(const WidgetStyle& style);
 std::optional<WidgetStyle> LoadStyle(const json::Value& value, const WidgetTypes& types);
@@ -45,4 +45,4 @@ std::wstring StyleText(const WidgetStyle& style);
 // White space round it does not matter: it comes along when somebody selects a line.
 std::optional<WidgetStyle> ReadStyleText(std::wstring_view text, const WidgetTypes& types);
 
-}  // namespace mixbar::widgets
+}  // namespace soundhud::widgets

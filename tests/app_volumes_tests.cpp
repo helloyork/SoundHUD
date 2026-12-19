@@ -9,7 +9,7 @@
 #include "rules/app_volumes.h"
 #include "rules/program_id.h"
 
-using namespace mixbar;
+using namespace soundhud;
 using rules::AppVolumes;
 
 namespace {
@@ -247,7 +247,7 @@ TEST(ProgramsThatAreThereAlreadyAreLearntAndLeftAlone) {
     CHECK(c.apps.kept.Size() == 1);
 }
 
-TEST(WhatIsSetInMixbarIsWantedAtOnceAlsoInTheFirstSeconds) {
+TEST(WhatIsSetInSoundHUDIsWantedAtOnceAlsoInTheFirstSeconds) {
     Bench b;
     b.apps.Keep(true);
     b.Look();

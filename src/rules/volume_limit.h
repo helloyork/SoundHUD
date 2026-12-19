@@ -1,7 +1,7 @@
 // How loud each output device may get at most. Decides only: what to turn down, and when to look again.
 //
 // Whoever turns a device up past its limit is undone at once: a program, the keyboard, the volume flyout, another part of
-// Mixbar. Two that insist would go on forever, so there is a budget for it. A key that is held repeats some 30 times a
+// SoundHUD. Two that insist would go on forever, so there is a budget for it. A key that is held repeats some 30 times a
 // second and goes one step too far each time, which costs next to nothing; a volume that is dragged or set far above the
 // limit costs more. Who has used up the budget is left alone until nobody has touched the volume for a moment, and each
 // time that does not last the moment gets longer, up to ten seconds. Then it is worth a word to the user.
@@ -23,7 +23,7 @@
 #include "audio/devices.h"
 #include "features/timers_system.h"
 
-namespace mixbar::rules {
+namespace soundhud::rules {
 
 class VolumeLimit {
 public:
@@ -91,4 +91,4 @@ private:
 // later nor so much that it is none.
 int FirstLimit(int percent);
 
-}  // namespace mixbar::rules
+}  // namespace soundhud::rules

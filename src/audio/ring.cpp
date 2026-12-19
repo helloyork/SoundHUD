@@ -4,7 +4,7 @@
 #include <bit>
 #include <cmath>
 
-namespace mixbar::audio {
+namespace soundhud::audio {
 
 namespace {
 
@@ -197,4 +197,4 @@ double Ring::Envelope(Ticks now, double seconds, Column* out, size_t count) cons
     return static_cast<double>(edge % width) / static_cast<double>(width);
 }
 
-}  // namespace mixbar::audio
+}  // namespace soundhud::audio

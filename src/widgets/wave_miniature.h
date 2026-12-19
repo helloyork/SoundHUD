@@ -7,7 +7,7 @@
 #include "widgets/wave_settings.h"
 #include "widgets/widget.h"
 
-namespace mixbar::widgets {
+namespace soundhud::widgets {
 
 class WaveMiniature : public Miniature {
 public:
@@ -24,4 +24,4 @@ private:
     Shade shade_;                               // that they were made with
 };
 
-}  // namespace mixbar::widgets
+}  // namespace soundhud::widgets

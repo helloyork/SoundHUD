@@ -12,21 +12,21 @@
 
 #include "features/replay.h"
 
-class FakeReplay : public mixbar::Replay {
+class FakeReplay : public soundhud::Replay {
 public:
-    using Kind = mixbar::audio::CaptureState::Kind;
+    using Kind = soundhud::audio::CaptureState::Kind;
 
-    explicit FakeReplay(mixbar::Store& settings) : Replay(settings), settings_(settings) {}
+    explicit FakeReplay(soundhud::Store& settings) : Replay(settings), settings_(settings) {}
 
     // ---- what it holds
 
     State state;
-    std::shared_ptr<mixbar::audio::Ring> sound;
+    std::shared_ptr<soundhud::audio::Ring> sound;
 
     // So many seconds were recorded up to now. `wave` gives the sample at so many seconds before now.
     void Hold(double seconds, const std::function<float(double ago)>& wave) {
-        using namespace mixbar::audio;
-        const Ticks now = mixbar::audio::Now();
+        using namespace soundhud::audio;
+        const Ticks now = soundhud::audio::Now();
         state.held = std::min(seconds, state.seconds);
         const Ticks begin = now - static_cast<Ticks>(state.held * kSecond);
         sound = std::make_shared<Ring>(state.seconds, begin);
@@ -44,7 +44,7 @@ public:
             if (const auto call = w.lock()) (*call)();
     }
     // A file that was being saved is done, or could not be.
-    void EndSave(const mixbar::SavedReplay& saved) {
+    void EndSave(const soundhud::SavedReplay& saved) {
         --state.saving;
         state.last = saved;
         state.last->program = std::exchange(of_, {});
@@ -54,7 +54,7 @@ public:
     // ---- what it was asked to do
 
     struct Started {
-        mixbar::audio::CaptureSource source;
+        soundhud::audio::CaptureSource source;
         std::wstring program;
         bool sameProgram = false;
         double seconds = 0;
@@ -64,8 +64,8 @@ public:
 
     // ---- Replay
 
-    void Start(const mixbar::audio::CaptureSource& source, const std::wstring& program, bool sameProgram) override {
-        const double seconds = mixbar::ReplaySeconds(settings_);
+    void Start(const soundhud::audio::CaptureSource& source, const std::wstring& program, bool sameProgram) override {
+        const double seconds = soundhud::ReplaySeconds(settings_);
         starts.push_back({source, program, sameProgram, seconds});
         if (!state.running || !(sameProgram || source == state.source)) {
             Leave();
@@ -86,7 +86,7 @@ public:
         Leave();
         Reset();
         state.waiting = true;
-        state.seconds = mixbar::ReplaySeconds(settings_);
+        state.seconds = soundhud::ReplaySeconds(settings_);
         state.program = program;
         Tell();
     }
@@ -96,7 +96,7 @@ public:
         state.leftover.reset();
         Tell();
     }
-    void Save(std::function<void(const mixbar::SavedReplay&)>) override {
+    void Save(std::function<void(const soundhud::SavedReplay&)>) override {
         ++saves;
         ++state.saving;
         of_ = state.program;
@@ -115,8 +115,8 @@ public:
         Tell();
     }
     State Now() const override { return state; }
-    std::unique_ptr<mixbar::audio::Subscription> Subscribe(std::function<void()> changed) override {
-        struct Watch : mixbar::audio::Subscription {
+    std::unique_ptr<soundhud::audio::Subscription> Subscribe(std::function<void()> changed) override {
+        struct Watch : soundhud::audio::Subscription {
             std::shared_ptr<std::function<void()>> call;
         };
         auto watch = std::make_unique<Watch>();
@@ -124,14 +124,14 @@ public:
         watchers_.push_back(watch->call);
         return watch;
     }
-    std::shared_ptr<const mixbar::audio::Ring> Sound() const override { return sound; }
+    std::shared_ptr<const soundhud::audio::Ring> Sound() const override { return sound; }
 
 private:
     void Leave() {
         if (!sound || state.held < 1) return;
-        std::vector<mixbar::audio::Column> columns(64);
-        sound->Envelope(mixbar::audio::Now(), state.seconds, columns.data(), columns.size());
-        const bool silent = std::ranges::all_of(columns, [](const auto& c) { return c == mixbar::audio::Column{}; });
+        std::vector<soundhud::audio::Column> columns(64);
+        sound->Envelope(soundhud::audio::Now(), state.seconds, columns.data(), columns.size());
+        const bool silent = std::ranges::all_of(columns, [](const auto& c) { return c == soundhud::audio::Column{}; });
         if (!silent) state.leftover = {state.program, state.held};
     }
     void Reset() {
@@ -142,7 +142,7 @@ private:
         state.source = {};
     }
 
-    mixbar::Store& settings_;
+    soundhud::Store& settings_;
     std::wstring of_;  // whose sound is being saved
     std::vector<std::weak_ptr<std::function<void()>>> watchers_;
 };

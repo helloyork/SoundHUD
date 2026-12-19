@@ -2,7 +2,7 @@
 #include "audio/capture.h"
 #include "check.h"
 
-using namespace mixbar::audio;
+using namespace soundhud::audio;
 
 TEST(CaptureTriesAgainLessAndLessOften) {
     CHECK(RetryDelay(0) == 0 && RetryDelay(1) == 0);

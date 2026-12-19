@@ -32,7 +32,7 @@
 #include "core/json.h"
 #include "features/ab_groups.h"
 
-namespace mixbar {
+namespace soundhud {
 
 // Can be copied, so that a step which turns out to be impossible can be taken back.
 class SoloRules {
@@ -176,4 +176,4 @@ private:
     std::map<std::wstring, bool> changedByHand_;
 };
 
-}  // namespace mixbar
+}  // namespace soundhud

@@ -16,7 +16,7 @@
 #include "features/panels/time_words.h"
 #include "ui/notice.h"
 
-namespace mixbar {
+namespace soundhud {
 
 // The record of who was heard. Both panels use one, so that having both open costs no more than one, and the
 // second to be opened can look back as far as the first. Virtual for tests and pictures, which make it up.
@@ -119,4 +119,4 @@ private:
     std::vector<Row> rows_;
 };
 
-}  // namespace mixbar
+}  // namespace soundhud

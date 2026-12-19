@@ -11,7 +11,7 @@
 #include "ui/scene.h"
 #include "ui/scroll.h"
 
-namespace mixbar {
+namespace soundhud {
 
 // Calls `tick` again and again for as long as it is in a scene, each time after as many seconds as `tick`
 // said. That makes it the clock of a panel: there is none while the panel cannot be seen. Takes no room.
@@ -165,4 +165,4 @@ private:
     ui::IconButton* button_;
 };
 
-}  // namespace mixbar
+}  // namespace soundhud

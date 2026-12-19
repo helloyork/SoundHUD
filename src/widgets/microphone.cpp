@@ -15,10 +15,10 @@
 #include "widgets/outlines.h"
 #include "widgets/setting_lines.h"
 
-namespace mixbar::widgets {
+namespace soundhud::widgets {
 
 using namespace ui;
-using State = mixbar::Microphone::State;
+using State = soundhud::Microphone::State;
 
 namespace {
 
@@ -114,7 +114,7 @@ private:
 
 class MicrophoneWidget : public Widget {
 public:
-    MicrophoneWidget(std::shared_ptr<mixbar::Microphone> microphone, const std::shared_ptr<audio::Recorders>& recorders, const json::Value& settings,
+    MicrophoneWidget(std::shared_ptr<soundhud::Microphone> microphone, const std::shared_ptr<audio::Recorders>& recorders, const json::Value& settings,
                      bool onBackground)
         : microphone_(std::move(microphone)), when_(WhenOf(settings)), onBackground_(onBackground) {
         state_ = microphone_->Now();
@@ -167,7 +167,7 @@ private:
         else if (!fades_) view_->Show(state_ == State::Unknown ? State::Open : state_, who_, onBackground_, 0.5f);
     }
 
-    const std::shared_ptr<mixbar::Microphone> microphone_;
+    const std::shared_ptr<soundhud::Microphone> microphone_;
     When when_;
     bool onBackground_;
     State state_ = State::Unknown;
@@ -193,7 +193,7 @@ protected:
 
 class MicrophoneType : public WidgetType {
 public:
-    MicrophoneType(std::shared_ptr<mixbar::Microphone> microphone, std::shared_ptr<audio::Recorders> recorders)
+    MicrophoneType(std::shared_ptr<soundhud::Microphone> microphone, std::shared_ptr<audio::Recorders> recorders)
         : WidgetType({.id = L"microphone", .name = Str::Microphone, .glyph = kMicGlyph, .size = {136, 48}, .least = {32, 32}}),
           microphone_(std::move(microphone)),
           recorders_(std::move(recorders)) {}
@@ -228,7 +228,7 @@ private:
     static std::wstring Words(When when) {
         return Tr(when == When::Always ? Str::Always : when == When::Recording ? Str::WhileRecording : Str::WhileMuted);
     }
-    const std::shared_ptr<mixbar::Microphone> microphone_;
+    const std::shared_ptr<soundhud::Microphone> microphone_;
     const std::shared_ptr<audio::Recorders> recorders_;
 };
 
@@ -241,8 +241,8 @@ int IconsBeside(Size room) {
     return std::max(0, static_cast<int>((left + h * kGap / 2 + 0.01f) / each));
 }
 
-std::unique_ptr<WidgetType> MakeMicrophone(std::shared_ptr<mixbar::Microphone> microphone, std::shared_ptr<audio::Recorders> recorders) {
+std::unique_ptr<WidgetType> MakeMicrophone(std::shared_ptr<soundhud::Microphone> microphone, std::shared_ptr<audio::Recorders> recorders) {
     return std::make_unique<MicrophoneType>(std::move(microphone), std::move(recorders));
 }
 
-}  // namespace mixbar::widgets
+}  // namespace soundhud::widgets

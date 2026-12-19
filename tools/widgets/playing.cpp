@@ -27,8 +27,8 @@
 #include "widgets/media_widget.h"
 #include "widgets/output_widget.h"
 
-using namespace mixbar;
-using namespace mixbar::widgets;
+using namespace soundhud;
+using namespace soundhud::widgets;
 using namespace std::chrono_literals;
 using ui::Rect;
 
@@ -246,7 +246,7 @@ void Pump(double seconds, const std::function<void()>& now_and_then = {}) {
     }
 }
 
-// A widget in a window of its own, as Mixbar has it.
+// A widget in a window of its own, as SoundHUD has it.
 struct Shown {
     std::unique_ptr<Widget> widget;
     std::unique_ptr<ui::Window> window = std::make_unique<ui::Window>();
@@ -311,7 +311,7 @@ bool MeasurePlaying(const std::wstring& file) {
     }
     during("now playing, hidden");
 
-    // Through all there is of Mixbar's own between Windows and the widget.
+    // Through all there is of SoundHUD's own between Windows and the widget.
     const auto volume = Microsoft::WRL::Make<FakeVolume>();
     const auto output = MakeOutput(DefaultOutput([volume] { return audio::VolumeEndpoint{volume, L"WH-1000XM5", audio::DeviceForm::Headphones, {}, L"id"}; }));
     {

@@ -18,7 +18,7 @@
 #include "features/solo.h"
 #include "overlay/panel.h"
 
-namespace mixbar {
+namespace soundhud {
 
 // `find` is where the default device comes from; tests give their own.
 std::unique_ptr<Panel> MakeVolumePanel(Services& services, std::shared_ptr<audio::Sessions> sessions,
@@ -27,4 +27,4 @@ std::unique_ptr<Panel> MakeVolumePanel(Services& services, std::shared_ptr<audio
                                        std::shared_ptr<audio::AppRoutes> routes,
                                        std::function<audio::VolumeEndpoint()> find = audio::DefaultVolumeEndpoint);
 
-}  // namespace mixbar
+}  // namespace soundhud

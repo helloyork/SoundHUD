@@ -1,4 +1,4 @@
-// A Mixbar that runs for a check changes nothing that somebody is listening to. Everything it could change is made up
+// A SoundHUD that runs for a check changes nothing that somebody is listening to. Everything it could change is made up
 // here: no test asks Windows to change a device, a volume or a player.
 #include <windows.h>
 #include <audioclient.h>
@@ -15,12 +15,12 @@
 #include "core/reach.h"
 #include "fake_volume.h"
 
-using namespace mixbar;
+using namespace soundhud;
 using Microsoft::WRL::ComPtr;
 
 namespace {
 
-// As a Mixbar started like this, for the length of a test.
+// As a SoundHUD started like this, for the length of a test.
 struct StartedWith {
     explicit StartedWith(const std::vector<std::wstring>& args) {
         SetReach(ReachFor(args));
@@ -116,8 +116,8 @@ TEST(ReachOfACheckIsItsOwnPrograms) {
 TEST(ReachOfACheckIsItsOwnPlayers) {
     CHECK(MayCommandPlayer(L"Spotify.exe") && KnowsPlayer(L"Spotify.exe"));
     const StartedWith check({L"--data", L"D:\\x"});
-    for (const wchar_t* id : {L"Spotify.exe", L"MSEdge", L"", L"mixbar.exe", L"Other.Mixbar.Test.A"}) CHECK(!MayCommandPlayer(id) && !KnowsPlayer(id));
-    CHECK(MayCommandPlayer(L"Mixbar.Test.Overlay") && KnowsPlayer(L"Mixbar.Test.Overlay"));
+    for (const wchar_t* id : {L"Spotify.exe", L"MSEdge", L"", L"soundhud.exe", L"Other.SoundHUD.Test.A"}) CHECK(!MayCommandPlayer(id) && !KnowsPlayer(id));
+    CHECK(MayCommandPlayer(L"SoundHUD.Test.Overlay") && KnowsPlayer(L"SoundHUD.Test.Overlay"));
 }
 
 TEST(ReachOfACheckIsTheMicrophoneItWasGiven) {
@@ -172,7 +172,7 @@ TEST(ReachMakesTheMicrophoneOfACheckTheDefaultOne) {
     };
     using namespace audio;
     using Roles = std::vector<unsigned>;
-    CHECK((two(0, 0) == Roles{0, 0}));  // the user's Mixbar: there is none, and it says so
+    CHECK((two(0, 0) == Roles{0, 0}));  // the user's SoundHUD: there is none, and it says so
     const StartedWith check({L"--microphone", L"a", L"--microphone", L"b"});
     CHECK((two(0, 0) == Roles{kAllRoles, 0}));
     CHECK((two(0, kCommunications) == Roles{kConsole | kMultimedia, kCommunications}));

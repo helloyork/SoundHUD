@@ -12,7 +12,7 @@
 #include "features/media.h"
 #include "widgets/widget.h"
 
-namespace mixbar::widgets {
+namespace soundhud::widgets {
 
 // Where things go in a room of this size, which is what the user has made of it: the cover at the left of the words, or
 // above them in one that is not much wider than it is high. What there is no room for is empty: where it is low, the artist
@@ -35,4 +35,4 @@ MediaProgress ProgressOf(const media::Player& player, media::Clock::time_point n
 std::unique_ptr<WidgetType> MakeMedia(std::shared_ptr<PlayerControl> players,
                                       std::function<media::Clock::time_point()> clock = media::Clock::now);
 
-}  // namespace mixbar::widgets
+}  // namespace soundhud::widgets

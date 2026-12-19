@@ -9,7 +9,7 @@
 #include "mark.h"
 #include "ui/canvas.h"
 
-namespace mixbar::setup {
+namespace soundhud::setup {
 
 using namespace ui;
 
@@ -18,7 +18,7 @@ namespace {
 constexpr wchar_t kClose = 0xE8BB;
 constexpr float kButton = 28;
 
-// Mixbar's mark, as its icon has it.
+// SoundHUD's mark, as its icon has it.
 class Logo : public View {
 public:
     static constexpr float kSize = 20;
@@ -65,7 +65,7 @@ std::wstring Problem(const SetupState& s) {
     std::optional<Str> what;
     switch (s.outcome.failed) {
     case Step::None: break;
-    case Step::EndMixbar: what = Str::CouldNotCloseMixbar; break;
+    case Step::EndSoundHUD: what = Str::CouldNotCloseSoundHUD; break;
     case Step::Folder: what = Str::CouldNotCreateInstallFolder; break;
     case Step::Files: what = Str::CouldNotWriteInstallFolder; break;
     case Step::Task: what = u ? Str::CouldNotRemoveTask : Str::CouldNotCreateTask; break;
@@ -88,7 +88,7 @@ SetupCard::SetupCard() : Card(theme::kBody, theme::kRadiusPanel, Shadow{10, 4, 0
     bar.SetPadding({16, 0, 6, 0});
     bar.SetHeight(kTitleHeight);
     bar.Add<Logo>().SetMargin({0, 0, 10, 0});
-    title_ = &bar.Add<Label>(L"Mixbar", TextStyle::Strong);
+    title_ = &bar.Add<Label>(L"SoundHUD", TextStyle::Strong);
     auto& version = bar.Add<Label>(L"", TextStyle::Caption);
     version.SetMargin({8, 0, 0, 0});
     version.SetGrow(1);
@@ -132,7 +132,7 @@ void SetupCard::Set(const SetupState& s) {
     Str main;
     if (s.uninstall) main = working ? Str::Uninstalling : done ? Str::Done : Str::Uninstall;
     else if (working) main = Str::Installing;
-    else if (done) main = s.restarted ? Str::Done : Str::StartMixbar;
+    else if (done) main = s.restarted ? Str::Done : Str::StartSoundHUD;
     else main = !s.installed ? Str::Install : same ? Str::Reinstall : Str::Update;
     main_->SetText(Tr(main));
     main_->SetEnabled(!working);
@@ -161,4 +161,4 @@ bool SetupCard::CaptionAt(Point p) const {
     return Rect{card.x, card.y, card.w, kTitleHeight}.Contains(p) && !close_->WindowBounds().Contains(p);
 }
 
-}  // namespace mixbar::setup
+}  // namespace soundhud::setup

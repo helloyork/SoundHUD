@@ -11,27 +11,27 @@
 
 #include "features/panels/listening.h"
 
-class FakeListening : public mixbar::Listening {
+class FakeListening : public soundhud::Listening {
 public:
     struct Heard {
         double from = 0, to = 0;  // 0 for one that is still going on
         float loudest = 0.1f;
     };
 
-    explicit FakeListening(std::shared_ptr<mixbar::audio::Sessions> sessions, double recordedSeconds = 3600)
+    explicit FakeListening(std::shared_ptr<soundhud::audio::Sessions> sessions, double recordedSeconds = 3600)
         : Listening(std::move(sessions)) {
         heard.now = 5'000'000;
         heard.recordingSince = heard.now - recordedSeconds * 1000;
     }
 
-    mixbar::audio::ActivitySnapshot heard;
+    soundhud::audio::ActivitySnapshot heard;
     bool anyOutput = true;
     int recording = 0, watchingOutputs = 0;
 
     // Adds a program. `loudness` is how loud it is now, and `since` for how long it has been sounding, if it is.
     void Add(const std::wstring& program, std::vector<Heard> sounds, float loudness = 0, double since = 0, bool system = false,
              const std::wstring& name = {}) {
-        using namespace mixbar::audio;
+        using namespace soundhud::audio;
         ProgramActivity p;
         p.source = std::make_shared<Source>(Source{program, name.empty() ? program : name, system ? L"" : program, system});
         for (const Heard& s : sounds) {
@@ -67,19 +67,19 @@ public:
 
     // ---- Listening
 
-    std::unique_ptr<mixbar::audio::Subscription> Record(std::function<void()> changed) override {
+    std::unique_ptr<soundhud::audio::Subscription> Record(std::function<void()> changed) override {
         changed_ = std::move(changed);
         return std::make_unique<Counted>(recording);
     }
     bool Recording() const override { return recording > 0; }
-    mixbar::audio::ActivitySnapshot Look() const override { return heard; }
-    std::unique_ptr<mixbar::audio::Subscription> WatchOutputs(std::function<void(bool)> changed) override {
+    soundhud::audio::ActivitySnapshot Look() const override { return heard; }
+    std::unique_ptr<soundhud::audio::Subscription> WatchOutputs(std::function<void(bool)> changed) override {
         outputsChanged_ = changed;
         changed(anyOutput);
         return std::make_unique<Counted>(watchingOutputs);
     }
     // It is 14:26:41 on the 7th of December.
-    mixbar::ClockTimes Clock(double msAgo) const override {
+    soundhud::ClockTimes Clock(double msAgo) const override {
         constexpr int kDay = 86400, kNow = 14 * 3600 + 26 * 60 + 41;
         const auto at = [](int seconds) {
             const int day = seconds < 0 ? (seconds - kDay + 1) / kDay : 0, s = seconds - day * kDay;
@@ -90,7 +90,7 @@ public:
     }
 
 private:
-    struct Counted : mixbar::audio::Subscription {
+    struct Counted : soundhud::audio::Subscription {
         explicit Counted(int& n) : count(n) { ++count; }
         ~Counted() override { --count; }
         int& count;

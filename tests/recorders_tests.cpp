@@ -3,7 +3,7 @@
 #include "check.h"
 #include "fake_sessions.h"
 
-using namespace mixbar::audio;
+using namespace soundhud::audio;
 
 namespace {
 

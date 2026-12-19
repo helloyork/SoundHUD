@@ -13,7 +13,7 @@
 #include "features/panels/app_devices.h"
 #include "features/solo.h"
 
-namespace mixbar {
+namespace soundhud {
 
 struct VolumeRow {
     std::wstring key;  // audio::Program::key
@@ -102,4 +102,4 @@ private:
     bool changed_ = false;  // a row has come, gone or been renamed since the last Arrange
 };
 
-}  // namespace mixbar
+}  // namespace soundhud

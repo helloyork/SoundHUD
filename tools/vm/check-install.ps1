@@ -1,23 +1,23 @@
-# MixbarSetup.exe and the task that starts Mixbar elevated at sign-in, through the real window, the mouse and the UAC
+# SoundHUDSetup.exe and the task that starts SoundHUD elevated at sign-in, through the real window, the mouse and the UAC
 # prompt. For a virtual machine (see desk.ps1) whose user is an administrator, as most are: signed in, they run without
 # elevation and are asked before anything gets it. In parts, because some end with the session and some need somebody
 # outside the machine:
 #
-#   check-install.ps1 -Bin <programs> -Out <folder> -Part <part> [-Setup <MixbarSetup.exe>] [-Want on|off] [-Tick]
+#   check-install.ps1 -Bin <programs> -Out <folder> -Part <part> [-Setup <SoundHUDSetup.exe>] [-Want on|off] [-Tick]
 #
-#   install      the setup window from Downloads: the prompt declined once, then answered; then its button that starts Mixbar
-#   apps         Settings > Apps shows Mixbar: name, version, icon, size
-#   hand         --quit from this shell; Mixbar from Start, no prompt; from Start again while it runs, nothing new
+#   install      the setup window from Downloads: the prompt declined once, then answered; then its button that starts SoundHUD
+#   apps         Settings > Apps shows SoundHUD: name, version, icon, size
+#   hand         --quit from this shell; SoundHUD from Start, no prompt; from Start again while it runs, nothing new
 #   front        ELEVATED: an elevated window in front, the wheel and a sector, the overlay
 #   tray         ELEVATED: the tray's item for starting at sign-in set to -Want
-#   update       the setup window over a running Mixbar: settings, layout and the choice kept, Mixbar running again
+#   update       the setup window over a running SoundHUD: settings, layout and the choice kept, SoundHUD running again
 #   uninstall    ELEVATED: from Settings > Apps, which may itself ask for administrator rights and then starts the
 #                uninstaller elevated; -Tick for also removing the settings and the layout
-#   leave        panels open in an elevated Mixbar; -Want signout signs out, otherwise somebody restarts the machine
+#   leave        panels open in an elevated SoundHUD; -Want signout signs out, otherwise somebody restarts the machine
 #   after        in the next session: -Want running or none
 #
 # Somebody outside: when <folder>\outside.txt appears, do what it says and delete it. "uac yes" or "uac no": answer the
-# prompt with Yes or No; "start mixbar": press Win, type mixbar, press Enter; "look <name>": take a picture of the screen.
+# prompt with Yes or No; "start soundhud": press Win, type soundhud, press Enter; "look <name>": take a picture of the screen.
 # ASCII only: Windows PowerShell reads a file without a byte order mark in the code page of the machine.
 param(
     [Parameter(Mandatory)][string]$Bin,
@@ -30,12 +30,12 @@ param(
 . "$PSScriptRoot\desk.ps1" -Bin $Bin -Out $Out
 Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes, System.Drawing
 $UIA = [Windows.Automation.AutomationElement]
-$Folder = "$env:ProgramFiles\Mixbar"
-$Link = "$env:ProgramData\Microsoft\Windows\Start Menu\Programs\Mixbar.lnk"
-$Entry = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\Mixbar'
+$Folder = "$env:ProgramFiles\SoundHUD"
+$Link = "$env:ProgramData\Microsoft\Windows\Start Menu\Programs\SoundHUD.lnk"
+$Entry = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\SoundHUD'
 $Me = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value
 function Words([int[]]$codes) { -join ($codes | ForEach-Object { [char]$_ }) }
-# The tray's item, in English or in Chinese: Mixbar speaks the language Windows is displayed in, unless told otherwise.
+# The tray's item, in English or in Chinese: SoundHUD speaks the language Windows is displayed in, unless told otherwise.
 $AtLogonSaid = @('Start at sign-in', (Words 0x767B, 0x5F55, 0x65F6, 0x542F, 0x52A8))
 $AtLogon = 'Start at sign-in'
 
@@ -47,23 +47,23 @@ function Ask-Outside([string]$wish, [int]$seconds = 180) {
     Move-Item "$Out\outside.tmp" "$Out\outside.txt" -Force
     if (-not (Wait-For { -not (Test-Path "$Out\outside.txt") } ($seconds * 1000))) { throw "nobody outside did: $wish" }
 }
-function Get-Task { try { $s = New-Object -ComObject Schedule.Service; $s.Connect(); $s.GetFolder('\').GetTask('Mixbar') } catch { $null } }
+function Get-Task { try { $s = New-Object -ComObject Schedule.Service; $s.Connect(); $s.GetFolder('\').GetTask('SoundHUD') } catch { $null } }
 function Get-TaskXml { $t = Get-Task; if ($t) { [xml]($t.Xml -replace '^\s*<\?xml[^>]*\?>', '') } }
 function Get-AtLogon { $x = Get-TaskXml; if (-not $x) { 'no task' } elseif ($x.Task.Triggers.LogonTrigger.Enabled -eq 'false') { 'off' } else { 'on' } }
 function Get-Consent { @(Get-Process consent -ErrorAction SilentlyContinue).Count }
 # Who started a process, with what, at which level. Windows does not tell a process that is not elevated the command line
-# of one that is: then Mixbar's log says it (the line it writes when it has started).
+# of one that is: then SoundHUD's log says it (the line it writes when it has started).
 function Describe([int]$id) {
     $p = Get-CimInstance Win32_Process -Filter "ProcessId = $id"
     $parent = Get-CimInstance Win32_Process -Filter "ProcessId = $($p.ParentProcessId)"
     "pid $id, $([Desk]::Elevation($id)); command line [$($p.CommandLine)]; started by $($parent.Name) ($($p.ParentProcessId))"
 }
-function Get-Started { @((Read-Shared "$MixbarData\mixbar.log") -split "`r?`n" | Where-Object { $_ -match 'started (with|without) full rights' })[-1] }
+function Get-Started { @((Read-Shared "$SoundHUDData\soundhud.log") -split "`r?`n" | Where-Object { $_ -match 'started (with|without) full rights' })[-1] }
 function Without-Arguments([int]$id) {
     $line = (Get-CimInstance Win32_Process -Filter "ProcessId = $id").CommandLine
     if (-not $line -and (Get-Started) -match 'command line (.*)$') { $line = $Matches[1] }
     $line = "$line".Trim()
-    $line -eq "`"$Folder\mixbar.exe`"" -or $line -eq "$Folder\mixbar.exe"
+    $line -eq "`"$Folder\soundhud.exe`"" -or $line -eq "$Folder\soundhud.exe"
 }
 function Is-Elevated([int]$id) {
     $e = [Desk]::Elevation($id)
@@ -73,14 +73,14 @@ function Note-Log([int]$last = 12) { foreach ($line in @((Get-NewLog) -split "`n
 # What the installer puts there, and what of it is there.
 function Check-Installed([string]$version) {
     $files = @(Get-ChildItem $Folder -Force -ErrorAction SilentlyContinue | ForEach-Object { $_.Name } | Sort-Object)
-    Check 'Program Files\Mixbar has mixbar.exe and MixbarSetup.exe, nothing else' (($files -join ' ') -eq 'mixbar.exe MixbarSetup.exe') ($files -join ' ')
+    Check 'Program Files\SoundHUD has soundhud.exe and SoundHUDSetup.exe, nothing else' (($files -join ' ') -eq 'soundhud.exe SoundHUDSetup.exe') ($files -join ' ')
     $target = if (Test-Path $Link) { (New-Object -ComObject WScript.Shell).CreateShortcut($Link).TargetPath } else { 'no link' }
-    Check 'Start has Mixbar, for everybody, pointing at it' ($target -eq "$Folder\mixbar.exe") $target
+    Check 'Start has SoundHUD, for everybody, pointing at it' ($target -eq "$Folder\soundhud.exe") $target
     $e = Get-ItemProperty $Entry -ErrorAction SilentlyContinue
     $said = if ($e) { "$($e.DisplayName) | $($e.DisplayVersion) | $($e.DisplayIcon) | $($e.UninstallString) | $($e.InstallLocation) | $($e.EstimatedSize) KB | NoModify $($e.NoModify) NoRepair $($e.NoRepair) | $($e.InstallDate)" } else { 'no entry' }
-    Check 'Settings > Apps has its entry: name, version, icon, size, uninstall; no modify, no repair' ($e -and $e.DisplayName -eq 'Mixbar' -and $e.DisplayVersion -eq $version -and $e.DisplayIcon -eq "$Folder\mixbar.exe,0" -and $e.UninstallString -eq "`"$Folder\MixbarSetup.exe`" --uninstall" -and $e.EstimatedSize -gt 100 -and $e.NoModify -eq 1 -and $e.NoRepair -eq 1) $said
+    Check 'Settings > Apps has its entry: name, version, icon, size, uninstall; no modify, no repair' ($e -and $e.DisplayName -eq 'SoundHUD' -and $e.DisplayVersion -eq $version -and $e.DisplayIcon -eq "$Folder\soundhud.exe,0" -and $e.UninstallString -eq "`"$Folder\SoundHUDSetup.exe`" --uninstall" -and $e.EstimatedSize -gt 100 -and $e.NoModify -eq 1 -and $e.NoRepair -eq 1) $said
     $x = Get-TaskXml
-    if (-not $x) { Check 'the task Mixbar is there' $false ''; return }
+    if (-not $x) { Check 'the task SoundHUD is there' $false ''; return }
     (Get-Task).Xml | Set-Content "$Out\task-xml.txt" -Encoding UTF8
     $t = $x.Task
     $s = $t.Settings
@@ -89,22 +89,22 @@ function Check-Installed([string]$version) {
     Check 'the task: this user, interactive, highest available, at their sign-in, priority 4, no limit, IgnoreNew, on batteries too, the installed exe in its folder, no arguments' (
         $t.Principals.Principal.UserId -eq $Me -and $t.Principals.Principal.LogonType -eq 'InteractiveToken' -and $t.Principals.Principal.RunLevel -eq 'HighestAvailable' -and
         ($t.Triggers.LogonTrigger.UserId -eq $Me -or $t.Triggers.LogonTrigger.UserId -eq "$env:USERDOMAIN\$env:USERNAME") -and $s.Priority -eq '4' -and $s.ExecutionTimeLimit -eq 'PT0S' -and $s.MultipleInstancesPolicy -eq 'IgnoreNew' -and
-        $s.DisallowStartIfOnBatteries -eq 'false' -and $s.StopIfGoingOnBatteries -eq 'false' -and $exec.Command -eq "$Folder\mixbar.exe" -and
+        $s.DisallowStartIfOnBatteries -eq 'false' -and $s.StopIfGoingOnBatteries -eq 'false' -and $exec.Command -eq "$Folder\soundhud.exe" -and
         $exec.WorkingDirectory -eq $Folder -and -not $exec.Arguments) $said
 }
 function Check-Gone {
-    Check 'Program Files\Mixbar is gone, the uninstaller with it' (-not (Test-Path $Folder)) "$(@(Get-ChildItem $Folder -Force -ErrorAction SilentlyContinue).Name -join ' ')"
+    Check 'Program Files\SoundHUD is gone, the uninstaller with it' (-not (Test-Path $Folder)) "$(@(Get-ChildItem $Folder -Force -ErrorAction SilentlyContinue).Name -join ' ')"
     Check 'the Start entry is gone' (-not (Test-Path $Link)) ''
     Check 'the entry in Settings > Apps is gone' (-not (Test-Path $Entry)) ''
     Check 'the task is gone' (-not (Get-Task)) ''
-    Check 'Mixbar does not run' (-not (Get-Process mixbar -ErrorAction SilentlyContinue)) ''
+    Check 'SoundHUD does not run' (-not (Get-Process soundhud -ErrorAction SilentlyContinue)) ''
 }
-# The installed Mixbar, started by the task: elevated, no arguments, its tray icon there.
+# The installed SoundHUD, started by the task: elevated, no arguments, its tray icon there.
 function Check-Running([string]$how) {
-    if (-not (Wait-For { Find-Mixbar } 60000)) { Check "$how, Mixbar runs" $false ''; return }
+    if (-not (Wait-For { Find-SoundHUD } 60000)) { Check "$how, SoundHUD runs" $false ''; return }
     Start-Sleep -Seconds 2
-    $id = $script:mixbar.Id
-    Check "$how, Mixbar runs elevated, without arguments, from Program Files" ((Is-Elevated $id) -and (Without-Arguments $id) -and [Desk]::ImageOf($id) -eq "$Folder\mixbar.exe") "$(Describe $id); log: $(Get-Started)"
+    $id = $script:soundhud.Id
+    Check "$how, SoundHUD runs elevated, without arguments, from Program Files" ((Is-Elevated $id) -and (Without-Arguments $id) -and [Desk]::ImageOf($id) -eq "$Folder\soundhud.exe") "$(Describe $id); log: $(Get-Started)"
     $tray = [Desk]::TrayIcon($script:hostWindow, 1)
     Check 'its tray icon is there' ($tray -match '^at ') $tray
 }
@@ -112,11 +112,11 @@ function Check-Running([string]$how) {
 # ---- the setup window: found by its class, its main button by the band of colour in the middle of the card
 
 function Get-SetupWindow {
-    foreach ($p in @(Get-Process | Where-Object { $_.ProcessName -like 'MixbarSetup*' })) {
-        foreach ($w in [Desk]::Windows($p.Id, 'Mixbar.Ui')) { if ([Desk]::IsWindowVisible($w)) { return $w } }
+    foreach ($p in @(Get-Process | Where-Object { $_.ProcessName -like 'SoundHUDSetup*' })) {
+        foreach ($w in [Desk]::Windows($p.Id, 'SoundHUD.Ui')) { if ([Desk]::IsWindowVisible($w)) { return $w } }
     }
 }
-function Get-Setups { @(Get-Process | Where-Object { $_.ProcessName -like 'MixbarSetup*' }).Count }
+function Get-Setups { @(Get-Process | Where-Object { $_.ProcessName -like 'SoundHUDSetup*' }).Count }
 # The card is 360 wide in a window 420 wide (its shadow round it). The main button is the first band in the middle of
 # the card that differs from the card beside it and is at least 40 high.
 function Find-Main {
@@ -156,7 +156,7 @@ function Front-Setup {
     if ([Desk]::At($x, $y) -eq $w) { Click-At $x $y }
     else {
         $bar = Get-Taskbar
-        $button = if ($bar) { Find-Ui $bar { param($e) $e.Current.ControlType -eq [Windows.Automation.ControlType]::Button -and $e.Current.Name -match '^Mixbar' } 3000 }
+        $button = if ($bar) { Find-Ui $bar { param($e) $e.Current.ControlType -eq [Windows.Automation.ControlType]::Button -and $e.Current.Name -match '^SoundHUD' } 3000 }
         Note "the setup window is under another; its taskbar button: $(if ($button) { $button.Current.Name } else { 'not found' })"
         if ($button) { Click-Ui $button }
     }
@@ -221,10 +221,10 @@ function Open-Apps {
     Note "the search box: $($box.Current.Name) | $($box.Current.AutomationId)"
     Click-Ui $box
     [Desk]::Down($VK.Ctrl); [Desk]::Tap(0x41); [Desk]::Up($VK.Ctrl)  # what is in it already goes
-    foreach ($k in 0x4D, 0x49, 0x58, 0x42, 0x41, 0x52) { [Desk]::Tap($k) }  # mixbar
+    foreach ($k in 0x4D, 0x49, 0x58, 0x42, 0x41, 0x52) { [Desk]::Tap($k) }  # soundhud
     Start-Sleep -Seconds 3
-    $script:app = Find-Ui $script:settings { param($e) $e.Current.Name -match '^Mixbar' -and $e.Current.ControlType -ne [Windows.Automation.ControlType]::Edit } 15000
-    if (-not $script:app) { Dump-Ui $script:settings 'apps-list'; throw 'Mixbar is not in the list of apps' }
+    $script:app = Find-Ui $script:settings { param($e) $e.Current.Name -match '^SoundHUD' -and $e.Current.ControlType -ne [Windows.Automation.ControlType]::Edit } 15000
+    if (-not $script:app) { Dump-Ui $script:settings 'apps-list'; throw 'SoundHUD is not in the list of apps' }
     $script:settings
 }
 function Close-Apps { if ($script:settings) { [Desk]::PostMessageW([IntPtr]$script:settings.Current.NativeWindowHandle, 0x10, [IntPtr]::Zero, [IntPtr]::Zero) | Out-Null } }
@@ -233,26 +233,26 @@ try {
     Note "$([Environment]::OSVersion.Version), $env:USERNAME ($Me), this check $([Desk]::Elevation($PID)), part $Part"
     switch ($Part) {
         'install' {
-            $data = Test-Path $MixbarData
-            $copy = "$env:USERPROFILE\Downloads\MixbarSetup.exe"
+            $data = Test-Path $SoundHUDData
+            $copy = "$env:USERPROFILE\Downloads\SoundHUDSetup.exe"
             Copy-Item $Setup $copy -Force
             $window = Open-Setup $copy
-            Look-Setup 'install-window' 'the setup window: Mixbar and its version, start at sign-in on, the button Install'
+            Look-Setup 'install-window' 'the setup window: SoundHUD and its version, start at sign-in on, the button Install'
             Answer 'no'
-            foreach ($line in @((Read-Shared "$env:TEMP\MixbarSetup.log") -split "`r?`n" | Where-Object { $_ } | Select-Object -Last 3)) { Note "setup log: $line" }
+            foreach ($line in @((Read-Shared "$env:TEMP\SoundHUDSetup.log") -split "`r?`n" | Where-Object { $_ } | Select-Object -Last 3)) { Note "setup log: $line" }
             Check 'declined: the window stays, alone, no message box' ((Get-Setups) -eq 1 -and (Get-SetupWindow) -and -not @([Desk]::Windows($window.Id, '#32770')).Count) "setups $(Get-Setups)"
             # The window asks for the front back (its log says whether Windows let it); a flyout of the shell can keep it.
             Note "in front after the prompt: $(if ([Desk]::GetForegroundWindow() -eq (Get-SetupWindow)) { 'the setup window' } else { Get-Front })"
             Look-Setup 'install-declined' 'one line under the button: needs administrator rights; no message box'
             Check 'nothing was installed' (-not (Test-Path $Folder) -and -not (Get-Task)) ''
             Answer 'yes'
-            Look-Setup 'install-done' 'the button Start Mixbar, and Installed under it'
+            Look-Setup 'install-done' 'the button Start SoundHUD, and Installed under it'
             Check-Installed ((Get-ItemProperty $Entry -ErrorAction SilentlyContinue).DisplayVersion)
-            Check 'installing left the user data alone' ((Test-Path $MixbarData) -eq $data) "there before: $data"
-            Check 'Mixbar does not run yet' (-not (Get-Process mixbar -ErrorAction SilentlyContinue)) ''
+            Check 'installing left the user data alone' ((Test-Path $SoundHUDData) -eq $data) "there before: $data"
+            Check 'SoundHUD does not run yet' (-not (Get-Process soundhud -ErrorAction SilentlyContinue)) ''
             $consents = 0
             Click-Main
-            $null = Wait-For { if (Get-Consent) { $script:consents++ }; Find-Mixbar } 30000
+            $null = Wait-For { if (Get-Consent) { $script:consents++ }; Find-SoundHUD } 30000
             Check-Running 'from the setup window'
             Check 'no prompt came for it' ($consents -eq 0) ''
             Check 'the setup window went' (Wait-For { -not (Get-SetupWindow) } 5000) ''
@@ -261,39 +261,39 @@ try {
         'apps' {
             $null = Open-Apps
             Start-Sleep -Seconds 1
-            Look 'apps-entry' 'Settings > Apps: Mixbar with its icon, version and size'
+            Look 'apps-entry' 'Settings > Apps: SoundHUD with its icon, version and size'
             Note "list entry: $($script:app.Current.Name)"
             Close-Apps
         }
         'hand' {
-            if (-not (Find-Mixbar)) { throw 'Mixbar does not run' }
-            $was = $script:mixbar.Id
+            if (-not (Find-SoundHUD)) { throw 'SoundHUD does not run' }
+            $was = $script:soundhud.Id
             Note "running: $(Describe $was)"
-            & "$Folder\mixbar.exe" --quit | Out-Null
-            Check 'mixbar.exe --quit from a shell that is not elevated ends the elevated one' (Wait-For { -not (Get-Process -Id $was -ErrorAction SilentlyContinue) } 10000) ''
+            & "$Folder\soundhud.exe" --quit | Out-Null
+            Check 'soundhud.exe --quit from a shell that is not elevated ends the elevated one' (Wait-For { -not (Get-Process -Id $was -ErrorAction SilentlyContinue) } 10000) ''
             $null = Get-NewLog
             $consents = 0
-            Ask-Outside 'start mixbar'
-            $null = Wait-For { if (Get-Consent) { $script:consents++ }; Find-Mixbar } 30000
+            Ask-Outside 'start soundhud'
+            $null = Wait-For { if (Get-Consent) { $script:consents++ }; Find-SoundHUD } 30000
             Check-Running 'from Start'
             Check 'no prompt came for it' ($consents -eq 0) ''
             Look 'from-start' 'the desktop; no prompt, no message'
             Note-Log 6
-            $first = $script:mixbar.Id
+            $first = $script:soundhud.Id
             $windows = @([Desk]::Windows(0, '') | Where-Object { [Desk]::IsWindowVisible($_) }).Count
-            Ask-Outside 'start mixbar'
+            Ask-Outside 'start soundhud'
             Start-Sleep -Seconds 8
-            $all = @(Get-Process mixbar -ErrorAction SilentlyContinue)
+            $all = @(Get-Process soundhud -ErrorAction SilentlyContinue)
             $boxes = @($all | ForEach-Object { [Desk]::Windows($_.Id, '#32770') } | Where-Object { [Desk]::IsWindowVisible($_) })
-            Check 'from Start again while it runs: still the one Mixbar, no box' ($all.Count -eq 1 -and $all[0].Id -eq $first -and -not $boxes.Count) "mixbar $($all.Id -join ','), boxes $($boxes.Count)"
+            Check 'from Start again while it runs: still the one SoundHUD, no box' ($all.Count -eq 1 -and $all[0].Id -eq $first -and -not $boxes.Count) "soundhud $($all.Id -join ','), boxes $($boxes.Count)"
             Note "visible windows before $windows, after $(@([Desk]::Windows(0, '') | Where-Object { [Desk]::IsWindowVisible($_) }).Count)"
             Look 'from-start-again' 'the same desktop: nothing new'
             Note-Log 6
         }
         'front' {
             Check 'this part runs elevated' $Elevated ([Desk]::Elevation($PID))
-            if (-not (Find-Mixbar)) { throw 'Mixbar does not run' }
-            Note "Mixbar: $(Describe $script:mixbar.Id)"
+            if (-not (Find-SoundHUD)) { throw 'SoundHUD does not run' }
+            Note "SoundHUD: $(Describe $script:soundhud.Id)"
             $null = New-Item -ItemType Directory -Force $Tones
             Add-Type -TypeDefinition ([IO.File]::ReadAllText("$PSScriptRoot\program.cs")) -ReferencedAssemblies System.Windows.Forms, System.Drawing -OutputAssembly "$Tones\admin.exe" -OutputType WindowsApplication
             $admin = Start-Process "$Tones\admin.exe" "--text `"$Out\admin.txt`" --at 900,250 --title Administrator" -PassThru
@@ -326,8 +326,8 @@ try {
         'tray' {
             Check 'this part runs elevated' $Elevated ([Desk]::Elevation($PID))
             # Signing in may not have started it (the item was off): then it is started from Start's file.
-            if (-not (Find-Mixbar)) { Start-Process "$Folder\mixbar.exe"; $null = Wait-For { Find-Mixbar } 30000; Start-Sleep -Seconds 2 }
-            if (-not (Find-Mixbar)) { throw 'Mixbar does not run' }
+            if (-not (Find-SoundHUD)) { Start-Process "$Folder\soundhud.exe"; $null = Wait-For { Find-SoundHUD } 30000; Start-Sleep -Seconds 2 }
+            if (-not (Find-SoundHUD)) { throw 'SoundHUD does not run' }
             $before = Get-AtLogon
             $script:menu = [IntPtr]::Zero
             # The icon may be among the hidden ones. Windows 10 says so, and gives the place of the button that shows them:
@@ -355,7 +355,7 @@ try {
                 # Its own menu window: other programs keep hidden ones of the same class about. UI Automation sees
                 # nothing inside it, so the menu is read from the window itself.
                 $null = Wait-For {
-                    $script:menu = @([Desk]::Windows($script:mixbar.Id, '#32768') | Where-Object { [Desk]::IsWindowVisible($_) })[0]
+                    $script:menu = @([Desk]::Windows($script:soundhud.Id, '#32768') | Where-Object { [Desk]::IsWindowVisible($_) })[0]
                     if (-not $script:menu) { $script:menu = [IntPtr]::Zero }
                     $script:menu -ne [IntPtr]::Zero
                 } 3000
@@ -377,20 +377,20 @@ try {
             Start-Sleep -Seconds 2
             $now = Get-AtLogon
             Check "signing in starts it: $now, as chosen" ($now -eq $Want) "before $before"
-            Check 'and the task is otherwise the same' ((Get-TaskXml).Task.Actions.Exec.Command -eq "$Folder\mixbar.exe") ''
+            Check 'and the task is otherwise the same' ((Get-TaskXml).Task.Actions.Exec.Command -eq "$Folder\soundhud.exe") ''
             Note-Log 4
         }
         'update' {
-            if (-not (Find-Mixbar)) { Start-Process "$Folder\mixbar.exe"; $null = Wait-For { Find-Mixbar } 30000 }
-            if (-not (Find-Mixbar)) { throw 'Mixbar does not run' }
-            $was = $script:mixbar.Id
+            if (-not (Find-SoundHUD)) { Start-Process "$Folder\soundhud.exe"; $null = Wait-For { Find-SoundHUD } 30000 }
+            if (-not (Find-SoundHUD)) { throw 'SoundHUD does not run' }
+            $was = $script:soundhud.Id
             $choice = Get-AtLogon
             $version = (Get-ItemProperty $Entry).DisplayVersion
-            [IO.File]::WriteAllText("$MixbarData\mine.txt", 'left here by the check')
+            [IO.File]::WriteAllText("$SoundHUDData\mine.txt", 'left here by the check')
             $kept = @{}
-            foreach ($f in Get-ChildItem $MixbarData -File -Filter *.json) { $kept[$f.Name] = (Read-Shared $f.FullName) }
-            Note "before: $version, Mixbar $(Describe $was), signing in starts it: $choice; data $(@($kept.Keys) -join ' ')"
-            $copy = "$env:USERPROFILE\Downloads\MixbarSetup.exe"
+            foreach ($f in Get-ChildItem $SoundHUDData -File -Filter *.json) { $kept[$f.Name] = (Read-Shared $f.FullName) }
+            Note "before: $version, SoundHUD $(Describe $was), signing in starts it: $choice; data $(@($kept.Keys) -join ' ')"
+            $copy = "$env:USERPROFILE\Downloads\SoundHUDSetup.exe"
             Copy-Item $Setup $copy -Force
             $null = Open-Setup $copy
             Look-Setup 'update-window' "the button Update, Installed $version above it, start at sign-in $choice"
@@ -400,12 +400,12 @@ try {
             Check-Installed $new
             Check 'the version is the new one' ($new -ne $version) "$version -> $new"
             Check 'the choice is kept' ((Get-AtLogon) -eq $choice) "$choice -> $(Get-AtLogon)"
-            Check 'the Mixbar that ran was ended' (-not (Get-Process -Id $was -ErrorAction SilentlyContinue)) ''
+            Check 'the SoundHUD that ran was ended' (-not (Get-Process -Id $was -ErrorAction SilentlyContinue)) ''
             Check-Running 'after the update'
-            Check 'it is another process' ($script:mixbar.Id -ne $was) ''
-            Check 'a file of the user in its data stays' ((Read-Shared "$MixbarData\mine.txt") -eq 'left here by the check') ''
+            Check 'it is another process' ($script:soundhud.Id -ne $was) ''
+            Check 'a file of the user in its data stays' ((Read-Shared "$SoundHUDData\mine.txt") -eq 'left here by the check') ''
             foreach ($name in $kept.Keys) {
-                $now = Read-Shared "$MixbarData\$name"
+                $now = Read-Shared "$SoundHUDData\$name"
                 if ($name -eq 'state.json') {
                     $a = ($kept[$name] | ConvertFrom-Json).overlay; $b = ($now | ConvertFrom-Json).overlay
                     Check 'the layout is kept' ((($a.open | Sort-Object) -join ' ') -eq (($b.open | Sort-Object) -join ' ') -and ($a.places | ConvertTo-Json -Depth 6 -Compress) -eq ($b.places | ConvertTo-Json -Depth 6 -Compress)) "open: $($b.open -join ' ')"
@@ -419,14 +419,14 @@ try {
         }
         'uninstall' {
             $music = [Environment]::GetFolderPath('MyMusic')
-            $replay = "$music\Mixbar\Mixbar 2026-12-10 08.00.00.wav"
+            $replay = "$music\SoundHUD\SoundHUD 2026-12-10 08.00.00.wav"
             $null = New-Item -ItemType Directory -Force (Split-Path $replay)
             [IO.File]::WriteAllText($replay, 'a saved replay')
-            $null = New-Item -ItemType Directory -Force $MixbarData
-            $running = Find-Mixbar
-            Note "Mixbar running: $running; data: $(@(Get-ChildItem $MixbarData -Name) -join ' ')"
+            $null = New-Item -ItemType Directory -Force $SoundHUDData
+            $running = Find-SoundHUD
+            Note "SoundHUD running: $running; data: $(@(Get-ChildItem $SoundHUDData -Name) -join ' ')"
             $null = Open-Apps
-            Look 'uninstall-apps' 'Settings > Apps, Mixbar found'
+            Look 'uninstall-apps' 'Settings > Apps, SoundHUD found'
             # Windows 11: the button with three dots beside it, then Uninstall. Windows 10: the entry itself opens.
             $item = $script:app
             $walker = [Windows.Automation.TreeWalker]::ControlViewWalker
@@ -462,28 +462,28 @@ try {
                 if (-not $Elevated) { throw 'the uninstall window is elevated: this part has to run elevated to reach it' }
                 $holder = Split-Path $image
                 $sddl = (Get-Acl $holder).Sddl
-                Check 'elevated, the copy is in a folder of its own in Windows\Temp that only SYSTEM and administrators can write to' ($holder -like "$env:SystemRoot\Temp\Mixbar-{*}" -and $sddl -match 'D:P\(A;OICI;FA;;;SY\)\(A;OICI;FA;;;BA\)\(A;OICI;0x1200a9;;;BU\)$') "$holder $sddl"
+                Check 'elevated, the copy is in a folder of its own in Windows\Temp that only SYSTEM and administrators can write to' ($holder -like "$env:SystemRoot\Temp\SoundHUD-{*}" -and $sddl -match 'D:P\(A;OICI;FA;;;SY\)\(A;OICI;FA;;;BA\)\(A;OICI;0x1200a9;;;BU\)$') "$holder $sddl"
             }
             Look-Setup 'uninstall-window' 'the uninstall window: also remove settings and layout off, the button Uninstall'
             if ($Tick) { Click-Choice; Start-Sleep -Milliseconds 500; Look-Setup 'uninstall-ticked' 'also remove settings and layout on' }
             Answer 'yes'
             Look-Setup 'uninstall-done' 'the button Done, and Uninstalled under it'
             Check-Gone
-            if ($Tick) { Check 'the settings and the layout went, as asked' (-not (Test-Path $MixbarData)) "$(@(Get-ChildItem $MixbarData -Name -ErrorAction SilentlyContinue) -join ' ')" }
-            else { Check 'the settings and the layout stay' (Test-Path $MixbarData) "$(@(Get-ChildItem $MixbarData -Name -ErrorAction SilentlyContinue) -join ' ')" }
+            if ($Tick) { Check 'the settings and the layout went, as asked' (-not (Test-Path $SoundHUDData)) "$(@(Get-ChildItem $SoundHUDData -Name -ErrorAction SilentlyContinue) -join ' ')" }
+            else { Check 'the settings and the layout stay' (Test-Path $SoundHUDData) "$(@(Get-ChildItem $SoundHUDData -Name -ErrorAction SilentlyContinue) -join ' ')" }
             Check 'the saved replay stays' ((Get-Content $replay -Raw) -eq 'a saved replay') ''
             $pending = (Get-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Control\Session Manager' -ErrorAction SilentlyContinue).PendingFileRenameOperations
-            Note "removed at the next restart: $(@($pending | Where-Object { $_ -match 'Mixbar' }) -join ' ')"
+            Note "removed at the next restart: $(@($pending | Where-Object { $_ -match 'SoundHUD' }) -join ' ')"
             Click-Main
             Check 'the button closes the window' (Wait-For { -not (Get-SetupWindow) } 5000) ''
             Close-Apps
             Remove-Item (Split-Path $replay) -Recurse -Force
         }
         'leave' {
-            if (Find-Mixbar) { & "$Folder\mixbar.exe" --quit | Out-Null; $null = Wait-For { -not (Get-Process mixbar -ErrorAction SilentlyContinue) } 10000 }
+            if (Find-SoundHUD) { & "$Folder\soundhud.exe" --quit | Out-Null; $null = Wait-For { -not (Get-Process soundhud -ErrorAction SilentlyContinue) } 10000 }
             Set-Panels @('volume', 'who') @{ volume = 100, 60, 560, 400; who = 680, 60, 440, 420 }
-            Remove-Item "$MixbarData\mixbar.log" -ErrorAction SilentlyContinue
-            Start-Process "$Folder\mixbar.exe"
+            Remove-Item "$SoundHUDData\soundhud.log" -ErrorAction SilentlyContinue
+            Start-Process "$Folder\soundhud.exe"
             Check-Running 'started by hand'
             Start-Sleep -Seconds 2
             $log = Get-NewLog
@@ -495,14 +495,14 @@ try {
         'after' {
             if ($Want -eq 'none') {
                 Start-Sleep -Seconds 40
-                Check 'signing in did not start Mixbar' (-not (Get-Process mixbar -ErrorAction SilentlyContinue)) "$(@(Get-Process mixbar -ErrorAction SilentlyContinue | ForEach-Object { Describe $_.Id }) -join '; ')"
+                Check 'signing in did not start SoundHUD' (-not (Get-Process soundhud -ErrorAction SilentlyContinue)) "$(@(Get-Process soundhud -ErrorAction SilentlyContinue | ForEach-Object { Describe $_.Id }) -join '; ')"
                 break
             }
             Check-Running 'after signing in'
             $log = Get-NewLog
             foreach ($line in @($log -split "`n" | Select-Object -Last 10)) { if ($line) { Note "log: $line" } }
             Check 'the panels that were open are open again' ($log -match 'panel volume starts; it was open' -and $log -match 'panel who starts; it was open') ''
-            Look 'after-signin' 'the desktop after signing in, Mixbar in the tray'
+            Look 'after-signin' 'the desktop after signing in, SoundHUD in the tray'
         }
         default { throw "no part $Part" }
     }

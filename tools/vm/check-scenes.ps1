@@ -1,7 +1,7 @@
 # Scenes with real devices: which one plays, how loud each is at every moment on the way, what comes back, and what becomes of
-# it when Mixbar is killed, a device goes or the user signs out. For a virtual machine with two outputs or more (see
+# it when SoundHUD is killed, a device goes or the user signs out. For a virtual machine with two outputs or more (see
 # desk.ps1), and with admin.ps1 running there. What plays where and how loud is read from Core Audio by desk.cs and
-# sessions.exe, which have none of Mixbar's code in that. The volumes of programs alone are checked by
+# sessions.exe, which have none of SoundHUD's code in that. The volumes of programs alone are checked by
 # tools\check-scenes.ps1, on any computer.
 #
 #   check-scenes.ps1 -Bin <programs> -Out <folder>                    five minutes; results in <folder>\result.txt
@@ -16,7 +16,7 @@
 # Windows gives some virtual devices another id at a restart. So the second step finds the devices of the first by what
 # Windows calls them, which the first leaves in <folder>\devices.json, and a note says which have another id now.
 #
-# Mixbar runs as a user starts it, without arguments: with any, it would know no microphone (src\core\reach.h). The pictures
+# SoundHUD runs as a user starts it, without arguments: with any, it would know no microphone (src\core\reach.h). The pictures
 # (look) are for somebody who looks at them: above all the glyphs of the scenes, which Windows 10 has in another font.
 # ASCII only: Windows PowerShell reads a file without a byte order mark in the code page of the machine.
 param(
@@ -34,8 +34,8 @@ $virtual = @([Sound]::Inputs() | Where-Object { $_ -match '\|.*\((\d+- )?Steam S
 $microphone = if ($virtual -and @([Sound]::Inputs()).Count -eq $virtual.Count) { ($virtual[0] -split '\|')[0] }
 $second = if ($microphone -and $virtual.Count -gt 1) { ($virtual[1] -split '\|')[0] }
 
-function Start-Scened { Start-Mixbar }
-# What Mixbar calls the devices, by their ids: a scene goes by that where an id is another.
+function Start-Scened { Start-SoundHUD }
+# What SoundHUD calls the devices, by their ids: a scene goes by that where an id is another.
 function Get-Names {
     $names = @{}
     foreach ($line in @(& "$Bin\probe.exe" outputs) + @(& "$Bin\probe.exe" inputs)) {
@@ -65,7 +65,7 @@ function Find-Devices {
 # Night: on the other device, at 20 percent and with the microphone muted. Party: on this one, loud and with it open. With
 # a second microphone, Night records with that one, and Party has it for calls only.
 function Set-Up([hashtable]$rules = @{}) {
-    $null = Stop-Mixbar
+    $null = Stop-SoundHUD
     Set-Panels @('scenes') @{ scenes = 100, 60, 344, 274 }
     $app = { param($name, $volume, $muted) @{ name = $name; path = "$Tones\$name.exe"; volume = $volume; muted = $muted } }
     $names = Get-Names
@@ -75,9 +75,9 @@ function Set-Up([hashtable]$rules = @{}) {
     if ($microphone) { $one.microphone = 'muted'; $two.microphone = 'open' }
     if ($second) { $one.input = & $device $second; $two.input = (& $device $microphone) + @{ calls = $second } }
     $settings = @{ language = 'en'; wheel = @{ sectors = 'scene', 'scene.night', 'scene.party', 'solo', 'mute.timed', 'output', 'overlay', 'none' }; scenes = @($one, $two); rules = $rules }
-    [IO.File]::WriteAllText("$MixbarData\settings.json", ($settings | ConvertTo-Json -Depth 8))
+    [IO.File]::WriteAllText("$SoundHUDData\settings.json", ($settings | ConvertTo-Json -Depth 8))
     $script:logRead = 0
-    Remove-Item "$MixbarData\mixbar.log" -ErrorAction SilentlyContinue
+    Remove-Item "$SoundHUDData\soundhud.log" -ErrorAction SilentlyContinue
 }
 
 # ---- the programs: they go along when another device becomes the default one
@@ -121,7 +121,7 @@ function Reset-All {
 $before = 'here, here 0.50, there 0.70, music 0.90, chat 0.60' + (& $with $true)
 $atNight = 'there, here 0.50, there 0.20, music 0.30, chat 0.40 MUTED' + (& $with $false '222')
 $atParty = 'here, here 0.80, there 0.70, music 1.00, chat 0.60' + (& $with $true '112')
-function Scenes-State { $s = Read-Shared "$MixbarData\state.json"; if ($s) { ($s | ConvertFrom-Json).scenes } }
+function Scenes-State { $s = Read-Shared "$SoundHUDData\state.json"; if ($s) { ($s | ConvertFrom-Json).scenes } }
 function Check-Nothing { Start-Sleep -Milliseconds 700; $s = Scenes-State; Check 'state.json owes nothing' (-not ($s.on -or $s.turning -or $s.output -or $s.volumes -or $s.apps)) (($s | ConvertTo-Json -Compress -Depth 6)) }
 
 # Chooses a sector and writes down how loud the two devices are and which one is the default, each time that is another, for
@@ -223,7 +223,7 @@ function Test-Others {
     Use-Sector $mute; Start-Sleep -Milliseconds 600
     Use-Sector $night
     Wait-All $before 'both off'
-    Check 'Mixbar ends' (Stop-Mixbar)
+    Check 'SoundHUD ends' (Stop-SoundHUD)
 
     Set-Up @{ volumeLimits = @{ $here = 60; $there = 10 }; keepAppVolumes = $true }; Reset-All
     Start-Scened
@@ -239,7 +239,7 @@ function Test-Others {
     Stop-Process -Id $tone.music.Id -Force; Start-Sleep -Milliseconds 500
     $script:tone.music = Start-Tone 'music' '--seconds 1500 --db -60 --follow'; Start-Sleep -Milliseconds 1500
     Check 'a program that starts after it has the volume that is kept, and not that of a scene' ((Get-App music $here) -eq '0.90') (Get-App music $here)
-    Check 'Mixbar ends' (Stop-Mixbar)
+    Check 'SoundHUD ends' (Stop-SoundHUD)
 }
 
 function Test-Killed {
@@ -250,7 +250,7 @@ function Test-Killed {
         Start-Scened
         Hold-Wheel; Steer $night; Release-Wheel
         Start-Sleep -Milliseconds $ms
-        Stop-Process -Id $mixbar.Id -Force
+        Stop-Process -Id $soundhud.Id -Force
         Start-Sleep -Milliseconds 600
         $left = Get-All
         Start-Scened
@@ -261,7 +261,7 @@ function Test-Killed {
         $now = Get-All
         $ends += "$ms ms: $left"
         if ($now -ne $before -or $silent) { Check "killed $ms ms after the sector was chosen" $false "left $left; now $now$(if ($silent) { '; the device that plays was left without a volume' })" }
-        $null = Stop-Mixbar
+        $null = Stop-SoundHUD
     }
     Check 'killed twelve times' ($ends.Count -eq 12) ''
     foreach ($e in $ends) { Note $e }
@@ -285,30 +285,30 @@ try {
             Use-Sector $night; Wait-All $atNight 'Night'
             Save-Devices
             Note 'signing out'
-            [IO.File]::WriteAllText("$Out\log.txt", (Read-Shared "$MixbarData\mixbar.log"))
+            [IO.File]::WriteAllText("$Out\log.txt", (Read-Shared "$SoundHUDData\soundhud.log"))
             Leave-Session -Restart:$Restart
         }
         'signed-on' {
             Find-Devices
-            Check 'the scene outlives the session, without Mixbar' ([Sound]::Defaults()[0] -eq $there -and [Math]::Abs([Sound]::Volume($there) - 0.2) -lt 0.005) "$([Sound]::Defaults()[0]) at $([Sound]::Volume($there))"
+            Check 'the scene outlives the session, without SoundHUD' ([Sound]::Defaults()[0] -eq $there -and [Math]::Abs([Sound]::Volume($there) - 0.2) -lt 0.005) "$([Sound]::Defaults()[0]) at $([Sound]::Volume($there))"
             Start-Tones
             Start-Scened
-            Check 'and is on when Mixbar starts' ((Scenes-State).on.id -eq 'night') "$((Scenes-State).on.id)"
+            Check 'and is on when SoundHUD starts' ((Scenes-State).on.id -eq 'night') "$((Scenes-State).on.id)"
             Use-Sector $night
             Wait-All $before 'off: everything is as it was before signing out'
             Check-Nothing
         }
     }
-    $log = Read-Shared "$MixbarData\mixbar.log"
+    $log = Read-Shared "$SoundHUDData\soundhud.log"
     Check 'nothing in the log is a failure' ($log -notmatch 'could not|refused|0x8') (($log -split "`n" | Where-Object { $_ -match 'could not|refused|0x8' }) -join ' / ')
 } catch {
     Check "the script came to its end: $_ at line $($_.InvocationInfo.ScriptLineNumber)" $false ''
 } finally {
     if ($Step -ne 'signoff') {
         Stop-Tones
-        $null = Stop-Mixbar
+        $null = Stop-SoundHUD
         if ($microphone) { [Sound]::SetMuted($microphone, $false) }
     }
-    [IO.File]::WriteAllText("$Out\log.txt", (Read-Shared "$MixbarData\mixbar.log"))
+    [IO.File]::WriteAllText("$Out\log.txt", (Read-Shared "$SoundHUDData\soundhud.log"))
     Say "$script:wrong wrong"
 }

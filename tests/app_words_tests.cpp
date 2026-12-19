@@ -1,4 +1,4 @@
-// What Mixbar itself says, word by word, and what the sectors of the wheel are called before their features are asked.
+// What SoundHUD itself says, word by word, and what the sectors of the wheel are called before their features are asked.
 #include <windows.h>
 
 #include <dwrite.h>
@@ -14,7 +14,7 @@
 #include "features/sectors.h"
 #include "features/solo.h"
 
-using namespace mixbar;
+using namespace soundhud;
 using Trouble = Store::Trouble;
 
 namespace {
@@ -64,11 +64,11 @@ TEST(AppSaysWhatIsWrongInTheSettings) {
 
 TEST(AppTrayTipNamesTheHotkeys) {
     CHECK(words::TrayTip(L"Win+Shift+Z", L"Win+Shift+X", L"Win+Shift+M") ==
-          L"Mixbar\n轮盘  Win+Shift+Z\n叠层  Win+Shift+X\n静音应用  Win+Shift+M");
-    CHECK(words::TrayTip(L"Win+Shift+Z", L"", L"Win+Shift+M") == L"Mixbar\n轮盘  Win+Shift+Z\n静音应用  Win+Shift+M");
-    CHECK(words::TrayTip(L"Win+Shift+Z", L"Win+Shift+X", L"") == L"Mixbar\n轮盘  Win+Shift+Z\n叠层  Win+Shift+X");
-    CHECK(words::TrayTip(L"Win+Shift+Z", L"", L"") == L"Mixbar\n轮盘  Win+Shift+Z");
-    CHECK(words::TrayTip(L"Win+Shift+Z", L"Win+Shift+X", L"", L"Ctrl+Alt+B") == L"Mixbar\n轮盘  Win+Shift+Z\n叠层  Win+Shift+X\nA/B  Ctrl+Alt+B");
+          L"SoundHUD\n轮盘  Win+Shift+Z\n叠层  Win+Shift+X\n静音应用  Win+Shift+M");
+    CHECK(words::TrayTip(L"Win+Shift+Z", L"", L"Win+Shift+M") == L"SoundHUD\n轮盘  Win+Shift+Z\n静音应用  Win+Shift+M");
+    CHECK(words::TrayTip(L"Win+Shift+Z", L"Win+Shift+X", L"") == L"SoundHUD\n轮盘  Win+Shift+Z\n叠层  Win+Shift+X");
+    CHECK(words::TrayTip(L"Win+Shift+Z", L"", L"") == L"SoundHUD\n轮盘  Win+Shift+Z");
+    CHECK(words::TrayTip(L"Win+Shift+Z", L"Win+Shift+X", L"", L"Ctrl+Alt+B") == L"SoundHUD\n轮盘  Win+Shift+Z\n叠层  Win+Shift+X\nA/B  Ctrl+Alt+B");
     // The tray cuts a tip at 127 characters; the longest hotkeys there can be fit with room to spare.
     CHECK(words::TrayTip(L"Win+Shift+Z", L"Win+Ctrl+Alt+Shift+F24", L"Win+Ctrl+Alt+Shift+F23").size() < 128);
 }
@@ -80,7 +80,7 @@ TEST(AppSpeaksInTheHouseStyle) {
     CHECK(InTheHouseStyle(words::NoHotkeys()) && InTheHouseStyle(words::TrayTip(L"A", L"B", L"C")));
     CHECK(Is(words::AtLogonNotChanged(), L"登录时启动", L"更改失败"));
     // A box that stays until it is answered may say it in a sentence, and says where to look.
-    CHECK(words::CannotStart(L"D:\\x\\mixbar.log").find(L"D:\\x\\mixbar.log") != std::wstring::npos);
+    CHECK(words::CannotStart(L"D:\\x\\soundhud.log").find(L"D:\\x\\soundhud.log") != std::wstring::npos);
 }
 
 TEST(AppWheelHasEightSectorsWithShortNames) {
@@ -113,7 +113,7 @@ TEST(AppSaysItInEnglish) {
     CHECK(Is(words::HotkeyTaken(Hotkey::Mute, Hotkey::Overlay), L"Mute app hotkey is the same as the overlay's", L"Mute app hotkey is off"));
     CHECK(Is(words::NoSuchSector(L"output.next"), L"Unknown sector \u201Coutput.next\u201D", L"wheel.sectors in settings.json"));
     CHECK(Is(words::AtLogonNotChanged(), L"Start at sign-in", L"Couldn't change"));
-    CHECK(words::TrayTip(L"Win+Shift+Z", L"Win+Shift+X", L"Win+Shift+M") == L"Mixbar\nWheel  Win+Shift+Z\nOverlay  Win+Shift+X\nMute app  Win+Shift+M");
+    CHECK(words::TrayTip(L"Win+Shift+Z", L"Win+Shift+X", L"Win+Shift+M") == L"SoundHUD\nWheel  Win+Shift+Z\nOverlay  Win+Shift+X\nMute app  Win+Shift+M");
     // Four of the longest do not fit, and then a line is missing rather than cut.
     const std::wstring longest = words::TrayTip(L"Win+Ctrl+Alt+Shift+F21", L"Win+Ctrl+Alt+Shift+F24", L"Win+Ctrl+Alt+Shift+F23", L"Win+Ctrl+Alt+Shift+F22");
     CHECK(longest.size() < 128 && longest.ends_with(L"+F23"));
@@ -121,7 +121,7 @@ TEST(AppSaysItInEnglish) {
     // The tray cuts a tip at 127 characters, in English too.
     CHECK(words::TrayTip(L"Win+Shift+Z", L"Win+Ctrl+Alt+Shift+F24", L"Win+Ctrl+Alt+Shift+F23").size() < 128);
     for (const ui::Notice& n : words::All()) CHECK(!n.title.empty() && !n.text.empty() && n.text.back() != L'.');
-    CHECK(words::CannotStart(L"D:\\x\\mixbar.log").find(L"D:\\x\\mixbar.log") != std::wstring::npos);
+    CHECK(words::CannotStart(L"D:\\x\\soundhud.log").find(L"D:\\x\\soundhud.log") != std::wstring::npos);
 
     const std::vector<wheel::Item> items = DescribeSectors(DefaultSectors(), {}, Actions(), nullptr);
     const std::vector<std::wstring> names{L"Output", L"Play/pause", L"Solo", L"Mute app", L"Hide widgets", L"Save replay", L"Mute mic", L"Sound history"};

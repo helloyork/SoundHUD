@@ -1,13 +1,13 @@
 # Checks the overlay, the panel of the programs' volumes and that of the player as they are used, on the real sound
 # stack, with programs of its own.
 #
-#   tools\check-overlay.ps1 -Work D:\tmp\mixbar-overlay [-Language en|zh-CN] [-Elsewhere <part of a device id>]
+#   tools\check-overlay.ps1 -Work D:\tmp\soundhud-overlay [-Language en|zh-CN] [-Elsewhere <part of a device id>]
 #
 # -Elsewhere names an output device that nobody listens to, such as that of a streaming program (tools\probe outputs lists
 # them). One of the tones is then given that device in the volume panel, and gets the default back. Without it that part
 # is left out.
 #
-# Mixbar runs on a hidden desktop with its own data folder and with --sessions-under, so that it sees the sound of
+# SoundHUD runs on a hidden desktop with its own data folder and with --sessions-under, so that it sees the sound of
 # copies of tone.exe only, 60 dB below full scale. Its windows get the messages that the mouse and the keyboard hook
 # would send; nothing is pressed or moved on the user's desktop. After each step volumes and mutes are read back
 # from Core Audio by sessions.exe. The sessions of everybody else, the output devices and the master volume are
@@ -23,14 +23,14 @@
 #
 # The player is tools\player, without a window or a sound. Windows only lists players of the desktop in use, so it runs
 # there, and the keyboard's media keys may reach it meanwhile. settings.json names it as the one to control, so that
-# Mixbar sends nothing to any other.
+# SoundHUD sends nothing to any other.
 #
 # Prints a line for each step and ends with the number of steps that went wrong. Pictures of the overlay are in
 # <Work>\*.png.
 param(
     [Parameter(Mandatory)][string]$Work,
     [string]$Bin = '',  # build\x64\bin\Release of this checkout
-    [ValidateSet('en', 'zh-CN')][string]$Language = 'en',  # what Mixbar speaks: written into its settings.json
+    [ValidateSet('en', 'zh-CN')][string]$Language = 'en',  # what SoundHUD speaks: written into its settings.json
     [string]$Elsewhere = '',
     [switch]$Inner
 )
@@ -39,14 +39,14 @@ if (-not $Bin) { $Bin = Join-Path $PSScriptRoot '..\build\x64\bin\Release' }
 $Bin = (Resolve-Path -LiteralPath $Bin).Path
 . "$PSScriptRoot\sound-watch.ps1"
 . "$PSScriptRoot\rail.ps1"
-$heard = Get-Sound  # both here and on the hidden desktop: what Mixbar must leave alone
+$heard = Get-Sound  # both here and on the hidden desktop: what SoundHUD must leave alone
 
 if (-not $Inner) {
     New-Item -ItemType Directory -Force "$Work\tones", "$Work\data" | Out-Null
     $Work = (Resolve-Path -LiteralPath $Work).Path
     $tones = "$Work\tones"
     foreach ($name in 'game', 'music', 'chat', 'late', 'apart') { Copy-Item "$Bin\tone.exe" "$tones\$name.exe" -Force }
-    foreach ($old in 'result.txt', 'data\state.json', 'data\mixbar.log') { if (Test-Path "$Work\$old") { Remove-Item "$Work\$old" } }
+    foreach ($old in 'result.txt', 'data\state.json', 'data\soundhud.log') { if (Test-Path "$Work\$old") { Remove-Item "$Work\$old" } }
     # Who else has sound: device, process, mute, volume. Not the peak, which is their business.
     function Others {
         & "$Bin\sessions.exe" | Where-Object { $_ -notlike "*$tones*" } | ForEach-Object { $_ -replace '  (playing|-      )  peak \S+', '' }
@@ -54,7 +54,7 @@ if (-not $Inner) {
         & "$Bin\probe.exe" volume watch 1 | Select-Object -Last 1 | ForEach-Object { $_ -replace '^\s*\S+ ms\s+', '' }
     }
     $before = @(Others)
-    $player = Start-Process "$Bin\player.exe" "--id Mixbar.Test.Overlay --log `"$Work\player.log`" --seconds 290 --title Nocturne --duration 600000 --position 30000" -PassThru -WindowStyle Hidden
+    $player = Start-Process "$Bin\player.exe" "--id SoundHUD.Test.Overlay --log `"$Work\player.log`" --seconds 290 --title Nocturne --duration 600000 --position 30000" -PassThru -WindowStyle Hidden
     $more = if ($Elsewhere) { "-Elsewhere $Elsewhere" }
     & "$PSScriptRoot\run-hidden.ps1" -Exe powershell.exe -Seconds 300 -WorkingDirectory $Work `
         -Arguments "-NoProfile -ExecutionPolicy Bypass -File `"$PSCommandPath`" -Work `"$Work`" -Bin `"$Bin`" -Language $Language $more -Inner"
@@ -203,11 +203,11 @@ function Expect([string]$what, [hashtable]$want) {
     Check $what (-not $bad) ((($now.Keys | ForEach-Object { "$_ $($now[$_])" }) -join ', ') + $(if ($bad) { '; expected ' + (($bad | ForEach-Object { "$_ $($want[$_])" }) -join ', ') }))
 }
 
-# ---- Mixbar
+# ---- SoundHUD
 
 # The new lines of the log.
 function LogSince {
-    $stream = [IO.File]::Open("$data\mixbar.log", 'Open', 'Read', 'ReadWrite, Delete')
+    $stream = [IO.File]::Open("$data\soundhud.log", 'Open', 'Read', 'ReadWrite, Delete')
     $reader = New-Object IO.StreamReader($stream, [Text.Encoding]::UTF8)
     $lines = @($reader.ReadToEnd() -split "`r?`n" | Where-Object { $_ })
     $reader.Close()
@@ -215,21 +215,21 @@ function LogSince {
     $script:read = $lines.Count
     $new -join "`n"
 }
-function Start-Mixbar {
+function Start-SoundHUD {
     Assert-Sound $heard
-    $script:mixbar = Start-Guarded "$Bin\mixbar.exe" "--data `"$data`" --sessions-under `"$tones`" --screen 1920x1080@96" "$data\mixbar.log"
-    for ($i = 0; $i -lt 400 -and -not $script:mixbar.HasExited; ++$i) {
-        $script:hostWindow = [Win]::Find($script:mixbar.Id, 'Mixbar.Host', 0)
+    $script:soundhud = Start-Guarded "$Bin\soundhud.exe" "--data `"$data`" --sessions-under `"$tones`" --screen 1920x1080@96" "$data\soundhud.log"
+    for ($i = 0; $i -lt 400 -and -not $script:soundhud.HasExited; ++$i) {
+        $script:hostWindow = [Win]::Find($script:soundhud.Id, 'SoundHUD.Host', 0)
         if ($script:hostWindow -ne [IntPtr]::Zero) { Start-Sleep -Milliseconds 800; return }
         Start-Sleep -Milliseconds 25
     }
-    throw 'Mixbar did not start'
+    throw 'SoundHUD did not start'
 }
-function Stop-Mixbar {
+function Stop-SoundHUD {
     [void][Win]::PostMessageW($script:hostWindow, 0x10, [IntPtr]::Zero, [IntPtr]::Zero)
-    $script:mixbar.WaitForExit(8000)
+    $script:soundhud.WaitForExit(8000)
 }
-function Overlay { [Win]::Find($script:mixbar.Id, 'Mixbar.Ui', 1080) }
+function Overlay { [Win]::Find($script:soundhud.Id, 'SoundHUD.Ui', 1080) }
 function Seen { $h = Overlay; $h -ne [IntPtr]::Zero -and [Win]::IsWindowVisible($h) }
 # What the keyboard hook sends (kMsgHook in src\app\main.cpp, wheel::Event): 1 the wheel opens, 2 a sector is chosen,
 # 3 let go, 5 the overlay's hotkey, 6 Esc.
@@ -237,7 +237,7 @@ function Hook([int]$event, [IntPtr]$param = [IntPtr]::Zero) { Assert-Sound $hear
 function GameWindow { [IntPtr][Convert]::ToInt64($script:tone.game.window, 16) }
 # Until the changes of the last action are in the file.
 function State { Start-Sleep -Milliseconds 800; ([IO.File]::ReadAllText("$data\state.json") | ConvertFrom-Json).overlay }
-# Whom Solo has to give their sound back, as the file has it: what a Mixbar that was killed goes by.
+# Whom Solo has to give their sound back, as the file has it: what a SoundHUD that was killed goes by.
 function Check-Owed([string]$want) {
     $read = { (@(([IO.File]::ReadAllText("$data\state.json") | ConvertFrom-Json).solo.muted | Where-Object { $_ } | ForEach-Object { $_.name }) | Sort-Object) -join ', ' }
     for ($i = 0; $i -lt 100 -and (& $read) -ne $want; ++$i) { Start-Sleep -Milliseconds 20 }
@@ -255,7 +255,7 @@ $px = 100; $py = 12  # where panels are
 $volumeAt = "$px,$py 575x430"
 $panelAt = "$volumeAt open"
 function Click([int]$x, [int]$y) { Assert-Sound $heard; $h = Overlay; [Win]::Move($h, $x, $y, $false); [Win]::Down($h, $x, $y); [Win]::Up($h, $x, $y); Start-Sleep -Milliseconds 500 }
-function Click-Rail([string]$id) { $x, $y = Get-RailButton "$data\mixbar.log" $id; Click $x $y }
+function Click-Rail([string]$id) { $x, $y = Get-RailButton "$data\soundhud.log" $id; Click $x $y }
 # The pointer beside everything, so that the strips may move.
 function Leave { [Win]::Move((Overlay), 1500, 900, $false); Start-Sleep -Milliseconds 600 }
 # The pointer on a strip, to stay there. After a move Windows says at once that the pointer has left, because the real one
@@ -332,7 +332,7 @@ function Check-Groups([string]$want) {
 
 try {
     # The wheel has the overlay and Solo; other sectors would reach what the user is listening to.
-    Set-Content -LiteralPath "$data\settings.json" -Encoding ascii -Value "{ `"language`": `"$Language`", `"wheel`": { `"sectors`": [`"overlay`", `"none`", `"solo`", `"none`", `"none`", `"none`", `"none`", `"none`"] }, `"media`": { `"player`": `"Mixbar.Test.Overlay`" } }"
+    Set-Content -LiteralPath "$data\settings.json" -Encoding ascii -Value "{ `"language`": `"$Language`", `"wheel`": { `"sectors`": [`"overlay`", `"none`", `"solo`", `"none`", `"none`", `"none`", `"none`", `"none`"] }, `"media`": { `"player`": `"SoundHUD.Test.Overlay`" } }"
     Set-Content -LiteralPath "$data\state.json" -Encoding ascii -Value ('{ "overlay": { "open": ["volume"], "places": [ { "width": 1920, "height": 1080, "dpi": 96, "panels": [' +
         ' { "id": "volume", "x": 100, "y": 12, "w": 575, "h": 430, "collapsed": false } ] } ] } }')
     Start-Tone game '--window --hz 300'
@@ -344,7 +344,7 @@ try {
     Set-Tone music 0.8; Set-Tone music2 0.4
 
     Say '-- opening'
-    Start-Mixbar
+    Start-SoundHUD
     $log = LogSince
     Check 'the panel that was open runs before the overlay is shown' (($log -match 'panel volume starts; it was open') -and -not (Seen))
     Check 'the others do not' (-not ($log -match 'panel (output|media|who|noise|replay|widgets|settings) starts'))
@@ -400,9 +400,9 @@ try {
     Expect 'from the wheel for game' @{ game = '1.000'; chat = '0.490 MUTED'; music = '0.400 MUTED'; music2 = '0.200 MUTED' }
     Click-Solo 3
     Expect 'then on the strip of music: it goes over' @{ game = '1.000 MUTED'; chat = '0.490 MUTED'; music = '0.400'; music2 = '0.200' }
-    Stop-Process -Id $script:mixbar.Id -Force; $script:mixbar.WaitForExit()
+    Stop-Process -Id $script:soundhud.Id -Force; $script:soundhud.WaitForExit()
     Check-Owed 'chat, game'
-    Start-Mixbar; Expect 'Mixbar is killed and starts again: everything back' $all
+    Start-SoundHUD; Expect 'SoundHUD is killed and starts again: everything back' $all
     Check-Owed ''
     [void](LogSince)
     Hook 5 (GameWindow); Check 'the overlay is shown' (Seen)
@@ -470,11 +470,11 @@ try {
     Leave; [Win]::Shot((Overlay), "$Work\9-opened.png")
     Turn 2 -1; Expect 'and it works' @{ late = '0.580' }
 
-    Say '-- Mixbar ends and starts'
+    Say '-- SoundHUD ends and starts'
     Leave
-    Check 'it ends with the overlay up' (Stop-Mixbar)
+    Check 'it ends with the overlay up' (Stop-SoundHUD)
     Check 'the panel stays open for the next time' ((LogSince) -match 'panel volume stops; it stays open')
-    Start-Mixbar
+    Start-SoundHUD
     Check 'the panel runs, and the overlay is not there' (((LogSince) -match 'panel volume starts; it was open') -and -not (Seen))
     Hook 5 (GameWindow)
     Check 'it is where it was' ((Place 'volume') -eq $panelAt) (Place 'volume')
@@ -482,7 +482,7 @@ try {
     Leave
     Hook 1 (Overlay); Hook 2 ([IntPtr]2); Hook 3
     Expect 'Solo for game' @{ game = '1.000'; late = '0.590 MUTED'; music = '0.300 MUTED' }
-    Check 'Mixbar ends' (Stop-Mixbar)
+    Check 'SoundHUD ends' (Stop-SoundHUD)
     Expect 'and gives everything back' @{ game = '1.000'; late = '0.590'; music = '0.300' }
 
     if ($Elsewhere) {
@@ -527,7 +527,7 @@ try {
         }
         Start-Tone apart '--follow --hz 700'
         Set-Tone apart 'unmute'; Set-Tone apart '1'
-        Start-Mixbar
+        Start-SoundHUD
         Hook 5 (GameWindow)
         Leave  # by their names: apart is the first
         Expect-Device 'everybody plays on the default device' @{ apart = $default; game = $default; music = $default }
@@ -542,10 +542,10 @@ try {
         Say 'look  9b-apart.png must show: the button of the first strip in the accent color, with the icon of its device; the others faint'
         Start-Tone apart '--hz 750' 'apart2'
         Expect-Device 'a new process of apart goes there too' @{ apart = $target; apart2 = $target }
-        Check 'Mixbar ends' (Stop-Mixbar)
+        Check 'SoundHUD ends' (Stop-SoundHUD)
         Start-Sleep -Milliseconds 500
-        Expect-Device 'apart stays there without Mixbar' @{ apart = $target; game = $default }
-        Start-Mixbar
+        Expect-Device 'apart stays there without SoundHUD' @{ apart = $target; game = $default }
+        Start-SoundHUD
         Hook 5 (GameWindow)
         Leave; [Win]::Shot((Overlay), "$Work\9c-again.png")
         Say 'look  9c-again.png must show: the first strip as in 9b-apart.png'
@@ -553,14 +553,14 @@ try {
         $at = StripPoint 1 'entry' 0; Click $at[0] $at[1]
         Expect-Device 'Default chosen: it is back' @{ apart = $default; game = $default; music = $default }
         Expect-Kept 'and Windows keeps a device for nobody' ''
-        Check 'Mixbar ends' (Stop-Mixbar)
+        Check 'SoundHUD ends' (Stop-SoundHUD)
         foreach ($key in 'apart', 'apart2') { Stop-Process -Id $script:tone[$key].pid -Force }
     }
 
     Say '-- the player'
     Set-Content -LiteralPath "$data\state.json" -Encoding ascii -Value ('{ "overlay": { "open": ["media"], "places": [ { "width": 1920, "height": 1080, "dpi": 96, "panels": [' +
         ' { "id": "media", "x": 100, "y": 12, "w": 380, "h": 199, "collapsed": false } ] } ] } }')
-    Start-Mixbar
+    Start-SoundHUD
     Hook 5 (GameWindow)
     Check 'its panel is there' ((Seen) -and (LogSince) -match 'panel media starts; it was open')
     Start-Sleep -Milliseconds 800
@@ -574,11 +574,11 @@ try {
     Expect-Told 'previous' 156 124 { param($c) $c -eq 'previous' }
     Expect-Told 'a click in the middle of the position, of 10 minutes' 190 176 { param($c) $c -match '^seek (\d+)$' -and [Math]::Abs([int]$Matches[1] - 300000) -lt 6000 }
     Leave; [Win]::Shot((Overlay), "$Work\12-sought.png")
-    Check 'Mixbar ends' (Stop-Mixbar)
+    Check 'SoundHUD ends' (Stop-SoundHUD)
 
     Say '-- the settings and the background'
     Set-Content -LiteralPath "$data\state.json" -Encoding ascii -Value '{ "overlay": { "open": [] } }'
-    Start-Mixbar
+    Start-SoundHUD
     Hook 5 (GameWindow)
     Check 'the overlay is dimmed' ((LogSince) -match 'overlay shown on 1920x1080 at 96 dpi, over')
     Click-Rail 'settings'
@@ -592,11 +592,11 @@ try {
     $log = LogSince
     Check 'blur is taken at once on this computer, which has a discrete GPU' (($log -match 'gpu: .*there is a discrete one') -and ($log -match 'overlay background now blur, blurred')) (($log -split "`n" | Where-Object { $_ -match 'gpu:|background' }) -join ' / ')
     $settings = [IO.File]::ReadAllText("$data\settings.json") | ConvertFrom-Json
-    Check 'and kept in settings.json, next to what was there' ($settings.overlay.background -eq 'blur' -and $settings.media.player -eq 'Mixbar.Test.Overlay')
+    Check 'and kept in settings.json, next to what was there' ($settings.overlay.background -eq 'blur' -and $settings.media.player -eq 'SoundHUD.Test.Overlay')
     Leave; [Win]::Shot((Overlay), "$Work\14-blur.png")
     Say 'look  14-blur.png must show: the right half taken, and no question (the blur itself is DWM''s, and not in a picture of the window)'
     $perMs = [Win]::CyclesPerMs()
-    $p = $script:mixbar
+    $p = $script:soundhud
     $cycles = [Win]::Cycles($p.Handle); Start-Sleep -Seconds 10
     $p.Refresh(); $shown = (([Win]::Cycles($p.Handle) - $cycles) / $perMs); $threadsShown = $p.Threads.Count
     Hook 6
@@ -628,14 +628,14 @@ try {
     Click $list[0] $list[1]
     Click $entry ($s.y + 259)
     $settings = [IO.File]::ReadAllText("$data\settings.json") | ConvertFrom-Json
-    # Which language that is, Mixbar wrote when it started, as Windows told it (GetUserPreferredUILanguages). This shell's
+    # Which language that is, SoundHUD wrote when it started, as Windows told it (GetUserPreferredUILanguages). This shell's
     # own culture may say something else: on a Chinese Windows a program can be given English.
-    $stream = [IO.File]::Open("$data\mixbar.log", 'Open', 'Read', 'ReadWrite, Delete')
+    $stream = [IO.File]::Open("$data\soundhud.log", 'Open', 'Read', 'ReadWrite, Delete')
     $reader = New-Object IO.StreamReader($stream, [Text.Encoding]::UTF8); $all = $reader.ReadToEnd(); $reader.Close()
     $windows = if ($all -match 'Windows is displayed in zh') { 'Chinese' } else { 'English' }
     Check "Auto chosen: the language Windows is displayed in, $windows, and kept" (((LogSince) -match "settings: the language is auto, which is $windows here") -and $settings.language -eq 'auto' -and $settings.overlay.background -eq 'dim')
     Hook 6
-    Check 'Mixbar ends' (Stop-Mixbar)
+    Check 'SoundHUD ends' (Stop-SoundHUD)
 } catch {
     $script:wrong++
     Say "WRONG $_ at line $($_.InvocationInfo.ScriptLineNumber)"

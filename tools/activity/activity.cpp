@@ -1,11 +1,11 @@
-// activity: which programs are heard, and when, as Mixbar sees it. Only reads meters; records no sound.
+// activity: which programs are heard, and when, as SoundHUD sees it. Only reads meters; records no sound.
 //
 //   activity [--under <folder>] [--busy <ms>] watch <seconds>
 //       Prints each sound as it ends, and at the end all of them, in a form for scripts:
 //         sound <from> <to> <dBFS> <name>          times in ms of QueryPerformanceCounter
 //         loudest <dBFS> <since> steady|- <name>   who is sounding at the end, loudest first
 //       --under  only programs inside this folder
-//       --busy   keeps the UI thread busy for this long at a time, as slow work in Mixbar would
+//       --busy   keeps the UI thread busy for this long at a time, as slow work in SoundHUD would
 //   activity cost <seconds>
 //       What recording costs when a panel looks ten times a second, and what is left when it is closed.
 
@@ -31,7 +31,7 @@
 #include "audio/activity.h"
 #include "core/ui_thread.h"
 
-using namespace mixbar;
+using namespace soundhud;
 
 namespace {
 

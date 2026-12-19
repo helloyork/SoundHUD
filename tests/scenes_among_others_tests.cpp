@@ -1,8 +1,8 @@
-// Scenes beside Solo, the timers, the microphone and its key; the ends of Mixbar; and how scenes are made and reached.
+// Scenes beside Solo, the timers, the microphone and its key; the ends of SoundHUD; and how scenes are made and reached.
 #include "features/scenes.h"
 #include "scenes_bench.h"
 
-using namespace mixbar;
+using namespace soundhud;
 using Moment = ScenesAt::Moment;
 
 // ---------------------------------------------------------------- Solo
@@ -101,7 +101,7 @@ TEST(ASceneUnmutesNobodyBesideSolo) {
     CHECK(Same(before, b.at.Now()) && b.OwesNothing());
 }
 
-// Mixbar is killed at any moment: Solo ends then, and the scene does not.
+// SoundHUD is killed at any moment: Solo ends then, and the scene does not.
 TEST(KilledWhileASceneComesUnderSolo) {
     for (const wchar_t* to : {L"quiet", L""}) {
         std::vector<Moment> moments;
@@ -277,7 +277,7 @@ TEST(NobodyOfTheSilentGroupIsHeardOnAnotherDevice) {
     CHECK(b.Of(2).muted && b.AllOver());
 }
 
-// Mixbar is killed at any moment: A/B ends then, and the scene does not.
+// SoundHUD is killed at any moment: A/B ends then, and the scene does not.
 TEST(KilledWhileASceneAndAbAreOn) {
     std::vector<Moment> moments;
     Moment before;
@@ -474,7 +474,7 @@ TEST(PushToTalkGoesOnAfterAScene) {
     CHECK(b.at.microphone.microphone->Now() == Microphone::State::Muted);
 }
 
-// ---------------------------------------------------------------- what cannot be kept, and the ends of Mixbar
+// ---------------------------------------------------------------- what cannot be kept, and the ends of SoundHUD
 
 TEST(ASceneTakesNothingThatCannotBeWrittenDown) {
     Bench b;
@@ -493,7 +493,7 @@ TEST(ASceneTakesNothingThatCannotBeWrittenDown) {
     DeleteFileW(path);
 }
 
-TEST(ASceneStaysOnWhenMixbarExits) {
+TEST(ASceneStaysOnWhenSoundHUDExits) {
     Bench b;
     const Moment before = b.at.Now();
     b.Go(L"night");
@@ -507,7 +507,7 @@ TEST(ASceneStaysOnWhenMixbarExits) {
     CHECK(Same(before, b.at.Now()) && b.OwesNothing());
 }
 
-// Windows signs off in the middle, or Mixbar is told to exit: no device stays at no volume.
+// Windows signs off in the middle, or SoundHUD is told to exit: no device stays at no volume.
 TEST(ExitingOnTheWayLeavesNoDeviceSilent) {
     Bench b;
     const Moment before = b.at.Now();

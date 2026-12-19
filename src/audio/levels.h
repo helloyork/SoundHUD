@@ -9,7 +9,7 @@
 #include <string>
 #include <vector>
 
-namespace mixbar::audio {
+namespace soundhud::audio {
 
 // Milliseconds since the computer started. The same in every process; goes on while the computer sleeps.
 double MeterClock();
@@ -61,4 +61,4 @@ private:
     double stopped_ = -1e9;  // when the stream was last cut off
 };
 
-}  // namespace mixbar::audio
+}  // namespace soundhud::audio

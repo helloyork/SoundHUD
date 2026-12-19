@@ -3,7 +3,7 @@
 #include <string>
 #include <utility>
 
-namespace mixbar::widgets {
+namespace soundhud::widgets {
 
 namespace {
 
@@ -34,4 +34,4 @@ json::Value SaveWave(const WaveSettings& wave, json::Value settings) {
     return settings;
 }
 
-}  // namespace mixbar::widgets
+}  // namespace soundhud::widgets

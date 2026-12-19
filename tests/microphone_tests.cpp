@@ -11,8 +11,8 @@
 #include "microphone_at.h"
 #include "posted.h"
 
-using namespace mixbar;
-using namespace mixbar::audio;
+using namespace soundhud;
+using namespace soundhud::audio;
 using State = Microphone::State;
 using Tone = ui::Notice::Tone;
 
@@ -38,7 +38,7 @@ struct Bench {
         CHECK(LookUntil([&] { return at.mics->Registered() == 0; }));
         settings.Finish();
     }
-    // Mixbar runs, and somebody looks.
+    // SoundHUD runs, and somebody looks.
     void Start(uint32_t key = 0) {
         at.Start(key);
         Look();
@@ -75,7 +75,7 @@ TEST(MicrophoneIsMutedAndOpenedByHand) {
     CHECK(b.told == 3 && b.notices.shown.size() == 2);
 }
 
-TEST(MicrophoneStaysMutedWhenMixbarExitsAndIsThereAtTheNextStart) {
+TEST(MicrophoneStaysMutedWhenSoundHUDExitsAndIsThereAtTheNextStart) {
     Bench b;
     b.Start();
     b.at.microphone->SetMuted(true);
@@ -186,7 +186,7 @@ TEST(PushToTalkGivesBackWhatItMuted) {
     CHECK(b.Heard() && !b.Heard(L"desk") && b.at.File().find("headset") == std::string::npos);
 }
 
-TEST(PushToTalkWithTheKeyHeldWhenMixbarEnds) {
+TEST(PushToTalkWithTheKeyHeldWhenSoundHUDEnds) {
     for (const bool mutedBefore : {false, true}) {
         Bench b;
         (*b.at.mics)[L"headset"].muted = mutedBefore;
@@ -203,9 +203,9 @@ TEST(PushToTalkWithTheKeyHeldWhenMixbarEnds) {
     }
 }
 
-// Mixbar is killed, held or not, and starts again: with the same key, with another, or with none, because push to talk has
+// SoundHUD is killed, held or not, and starts again: with the same key, with another, or with none, because push to talk has
 // been switched off in settings.json meanwhile or what is written there is no key.
-TEST(PushToTalkAfterMixbarWasKilled) {
+TEST(PushToTalkAfterSoundHUDWasKilled) {
     enum class Next { SameKey, OtherKey, Off, NoKey };
     for (const bool mutedBefore : {false, true})
         for (const bool held : {false, true})
@@ -267,7 +267,7 @@ TEST(PushToTalkMutesAgainAfterAKillWhenNothingCanBeWritten) {
     CloseHandle(locked);
 }
 
-// The device is unplugged while the key is held, Mixbar is killed, and the device comes back later.
+// The device is unplugged while the key is held, SoundHUD is killed, and the device comes back later.
 TEST(PushToTalkAfterAKillWithTheDeviceGone) {
     for (const bool keyStays : {false, true}) {
         Bench b;
@@ -418,7 +418,7 @@ TEST(MutingByHandWinsOverTheKey) {
     b.keyboard.Release(kKey);
     b.Wait(1);
     CHECK(!b.Heard());
-    // Whose mute it is outlasts Mixbar.
+    // Whose mute it is outlasts SoundHUD.
     b.watch.reset();
     b.at.Exit();
     CHECK(!b.Heard());

@@ -1,7 +1,7 @@
-// What graphics hardware the computer has, as far as Mixbar's choices depend on it: whether there is a discrete GPU.
+// What graphics hardware the computer has, as far as SoundHUD's choices depend on it: whether there is a discrete GPU.
 //
 // A blurred background is drawn by DWM for every frame while it is on screen. With a GPU of its own that is next to
-// nothing; on the integrated graphics of a laptop it is work the GPU and the battery feel, so Mixbar asks before it
+// nothing; on the integrated graphics of a laptop it is work the GPU and the battery feel, so SoundHUD asks before it
 // turns one on there.
 //
 // The answer comes from DXGI's list of adapters, which needs no driver loaded into the process. DXGI does not say
@@ -15,7 +15,7 @@
 #include <string>
 #include <vector>
 
-namespace mixbar::gpu {
+namespace soundhud::gpu {
 
 // One entry of DXGI's list.
 struct Adapter {
@@ -41,4 +41,4 @@ std::wstring Describe(const Adapter& adapter);
 // Takes a few milliseconds; from any thread.
 std::vector<Adapter> ListAdapters();
 
-}  // namespace mixbar::gpu
+}  // namespace soundhud::gpu

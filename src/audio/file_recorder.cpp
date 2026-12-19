@@ -9,7 +9,7 @@
 #include "core/log.h"
 #include "core/ui_thread.h"
 
-namespace mixbar::audio {
+namespace soundhud::audio {
 
 namespace {
 
@@ -208,7 +208,7 @@ FileRecorder::FileRecorder(const CaptureSource& source, std::function<std::wstri
     job_->changed = std::move(changed);
     job_->capture = std::make_unique<Capture>(source, kHeld, [job = job_.get()] { job->Tell(); });
     job_->sound = job_->capture->Sound();
-    if (StartSoundThread(L"Mixbar recording to a file", false, [job = job_] { job->Run(job); })) return;
+    if (StartSoundThread(L"SoundHUD recording to a file", false, [job = job_] { job->Run(job); })) return;
     job_->error = GetLastError();
     job_->ended = true;
     job_->LetGo();
@@ -232,4 +232,4 @@ DWORD FileRecorder::Error() const { return job_->error; }
 const std::wstring& FileRecorder::Path() const { return job_->path; }
 double FileRecorder::Seconds() const { return static_cast<double>(job_->frames) / kRate; }
 
-}  // namespace mixbar::audio
+}  // namespace soundhud::audio

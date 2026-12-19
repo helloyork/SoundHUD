@@ -9,7 +9,7 @@
 #include "check.h"
 #include "core/as_user.h"
 
-using namespace mixbar::audio;
+using namespace soundhud::audio;
 
 namespace {
 
@@ -96,13 +96,13 @@ TEST(AGrowingFileIsMadeWithTheRightsOfTheUserOnly) {
     const Folder folder;
     GrowingWav file;
     {
-        const mixbar::as_user::Pretend none(nullptr);  // which cannot be had: then there is no file, rather than one with more
+        const soundhud::as_user::Pretend none(nullptr);  // which cannot be had: then there is no file, rather than one with more
         CHECK(file.Create(folder.Names()) == ERROR_ACCESS_DENIED && file.Path().empty());
         CHECK(GetFileAttributesW(folder.path.c_str()) == INVALID_FILE_ATTRIBUTES);
     }
     CHECK(CreateDirectoryW(folder.path.c_str(), nullptr));
     {
-        const mixbar::as_user::Pretend none(nullptr);
+        const soundhud::as_user::Pretend none(nullptr);
         CHECK(file.Create(folder.Names()) == ERROR_ACCESS_DENIED && GetFileAttributesW(folder.Name(1).c_str()) == INVALID_FILE_ATTRIBUTES);
     }
     CHECK(file.Create(folder.Names()) == ERROR_SUCCESS);

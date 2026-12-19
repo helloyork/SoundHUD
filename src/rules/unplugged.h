@@ -19,7 +19,7 @@
 
 #include "audio/devices.h"
 
-namespace mixbar::rules {
+namespace soundhud::rules {
 
 // Whether it is a device that can be pulled out, or go out of range.
 bool CanBeUnplugged(const audio::OutputDevice& device);
@@ -50,4 +50,4 @@ private:
     std::optional<double> empty_;  // since when there is no device at all
 };
 
-}  // namespace mixbar::rules
+}  // namespace soundhud::rules

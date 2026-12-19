@@ -5,11 +5,11 @@
 #include "check.h"
 #include "overlay/geometry.h"
 
-using namespace mixbar::overlay;
-using mixbar::ui::kBottom;
-using mixbar::ui::kLeft;
-using mixbar::ui::kRight;
-using mixbar::ui::kTop;
+using namespace soundhud::overlay;
+using soundhud::ui::kBottom;
+using soundhud::ui::kLeft;
+using soundhud::ui::kRight;
+using soundhud::ui::kTop;
 
 namespace {
 

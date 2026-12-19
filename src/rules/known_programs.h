@@ -14,7 +14,7 @@
 
 #include "core/json.h"
 
-namespace mixbar::rules {
+namespace soundhud::rules {
 
 class KnownPrograms {
 public:
@@ -43,4 +43,4 @@ private:
 // Windows has no such list.
 std::vector<std::wstring> ProgramsWindowsHasHeard(HKEY user);
 
-}  // namespace mixbar::rules
+}  // namespace soundhud::rules

@@ -6,7 +6,7 @@
 
 #include "core/tr.h"
 
-namespace mixbar::words {
+namespace soundhud::words {
 
 namespace {
 
@@ -99,7 +99,7 @@ std::vector<ui::Notice> All() {
 
 std::wstring TrayTip(const std::wstring& wheel, const std::wstring& overlay, const std::wstring& mute, const std::wstring& ab) {
     constexpr size_t kMost = 127;  // the tray cuts the rest
-    std::wstring tip = L"Mixbar";
+    std::wstring tip = L"SoundHUD";
     for (const auto& [which, keys] :
          {std::pair<Hotkey, const std::wstring&>{Hotkey::Wheel, wheel}, {Hotkey::Overlay, overlay}, {Hotkey::Mute, mute}, {Hotkey::Ab, ab}})
         if (const std::wstring line = L"\n" + Tr(NameOf(which)) + L"  " + keys; !keys.empty() && tip.size() + line.size() <= kMost) tip += line;
@@ -114,4 +114,4 @@ std::wstring CannotStart(const std::wstring& log) {
     return Tr(Str::CannotStart, log);
 }
 
-}  // namespace mixbar::words
+}  // namespace soundhud::words

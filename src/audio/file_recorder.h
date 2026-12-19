@@ -1,7 +1,7 @@
 // Recording straight into a file, for as long as one likes: a memo.
 //
 // The file is a WAV file like those of replays (wav.h), and a whole one at any moment: what its header says is in it is
-// brought up to date twice a second, after the sound has been written. Should Mixbar be ended by force, the last half
+// brought up to date twice a second, after the sound has been written. Should SoundHUD be ended by force, the last half
 // second is missing (in the first two seconds: all there is) and nothing else is wrong. A second on the clock is a second in the file; while nothing can be recorded,
 // because the device is unplugged for example, that second is silence. Holes that are there while the device wakes up do not
 // click (SoftenHoles).
@@ -16,7 +16,7 @@
 
 #include "audio/capture.h"
 
-namespace mixbar::audio {
+namespace soundhud::audio {
 
 // The file while it grows. Any one thread.
 class GrowingWav {
@@ -29,7 +29,7 @@ public:
     GrowingWav& operator=(const GrowingWav&) = delete;
 
     // Makes a new file, under the first of `name(1)`, `name(2)` ... that nobody has yet, and the folder it is in if that is
-    // not there. Others may read it meanwhile. It goes where the user may write without being elevated, whatever Mixbar may
+    // not there. Others may read it meanwhile. It goes where the user may write without being elevated, whatever SoundHUD may
     // (core/as_user.h).
     DWORD Create(const std::function<std::wstring(int attempt)>& name);
     const std::wstring& Path() const { return path_; }
@@ -95,4 +95,4 @@ private:
     std::shared_ptr<Job> job_;
 };
 
-}  // namespace mixbar::audio
+}  // namespace soundhud::audio

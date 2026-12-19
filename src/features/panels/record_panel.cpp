@@ -13,7 +13,7 @@
 #include "features/replay.h"
 #include "ui/notice_card.h"
 
-namespace mixbar {
+namespace soundhud {
 
 using namespace ui;
 
@@ -458,4 +458,4 @@ std::unique_ptr<Panel> MakeRecordPanel(Services& services, std::shared_ptr<AppRe
     return std::make_unique<RecordPanel>(services, std::move(recording), std::move(sessions), std::move(outside));
 }
 
-}  // namespace mixbar
+}  // namespace soundhud

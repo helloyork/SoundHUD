@@ -3,7 +3,7 @@
 #include <algorithm>
 #include <cmath>
 
-namespace mixbar::widgets {
+namespace soundhud::widgets {
 
 namespace {
 
@@ -105,4 +105,4 @@ double Wave::QuietFor() const {
     return playhead_.Started() ? std::max(0.0, playhead_.Clock() - heard_) / kCellsPerSecond : 0;
 }
 
-}  // namespace mixbar::widgets
+}  // namespace soundhud::widgets

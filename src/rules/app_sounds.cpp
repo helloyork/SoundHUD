@@ -15,7 +15,7 @@
 #include "core/reach.h"
 #include "core/start.h"
 
-namespace mixbar::rules {
+namespace soundhud::rules {
 
 namespace {
 
@@ -194,4 +194,4 @@ bool SwitchAppSound(const std::vector<std::wstring>& ids, bool on) {
     return all;
 }
 
-}  // namespace mixbar::rules
+}  // namespace soundhud::rules

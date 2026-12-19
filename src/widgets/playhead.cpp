@@ -3,7 +3,7 @@
 #include <algorithm>
 #include <cmath>
 
-namespace mixbar::widgets {
+namespace soundhud::widgets {
 
 namespace {
 
@@ -34,4 +34,4 @@ int64_t Playhead::End(const audio::Ring& ring, audio::Ticks now) const {
     return std::min(static_cast<int64_t>(std::floor(Moment() * kCellFrames)), ring.EdgeAt(now));
 }
 
-}  // namespace mixbar::widgets
+}  // namespace soundhud::widgets

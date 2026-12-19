@@ -1,15 +1,15 @@
-# Checks the widgets as they are used, in a real Mixbar: added, moved, set up, hidden, shown, and there again after a
+# Checks the widgets as they are used, in a real SoundHUD: added, moved, set up, hidden, shown, and there again after a
 # restart. Then one each of the spectrum, the oscilloscope and the level meter, with a tone whose place and level are known.
 # Then the countdown, with the timers it shows: their sectors, their panel, and what is kept of them. Then the widgets of
 # what is playing and of the output device. At last presets: kept, used, copied, pasted and removed. A file in <Work>\data
 # takes the place of the clipboard, which is the user's.
 #
-#   tools\check-widgets.ps1 -Work D:\tmp\mixbar-widgets [-Cost | -EachKind | -Presets] [-Language en|zh-CN]
+#   tools\check-widgets.ps1 -Work D:\tmp\soundhud-widgets [-Cost | -EachKind | -Presets] [-Language en|zh-CN]
 #                           [-Device <part of an output's id>]
 #
-# Mixbar runs on a hidden desktop with data of its own, sees no programs but copies of tone.exe (--sessions-under), and
+# SoundHUD runs on a hidden desktop with data of its own, sees no programs but copies of tone.exe (--sessions-under), and
 # its windows get the messages that the keyboard hook and the mouse would send. Nothing is pressed or moved on the user's
-# desktop, and no panel is open but Widgets and Timers. The timers would mute the device people listen to; a Mixbar that is
+# desktop, and no panel is open but Widgets and Timers. The timers would mute the device people listen to; a SoundHUD that is
 # started for a check is refused that, and this is the place to see that it is, and that it says so.
 #
 # A new widget that shows a sound listens to everything the computer plays, so for a few seconds this one does too. It keeps nothing, and
@@ -25,9 +25,9 @@
 # -Device has the tones play on another output than the default one: one that nobody listens to (probe.exe outputs). What the
 # sleep timer does when something still plays cannot be seen then.
 #
-# Four minutes. -Presets checks nothing but the presets, without any tone, in half a minute. -EachKind measures what Mixbar uses with one of each kind of widget that shows a sound: while there
+# Four minutes. -Presets checks nothing but the presets, without any tone, in half a minute. -EachKind measures what SoundHUD uses with one of each kind of widget that shows a sound: while there
 # is some, in silence and hidden, and what it holds after all of them have come and gone many times (seven minutes). -Cost
-# measures the waveform, one and three of them, a timer that runs and the countdown, and what Mixbar holds after a waveform
+# measures the waveform, one and three of them, a timer that runs and the countdown, and what SoundHUD holds after a waveform
 # has come and gone many times (five minutes). These widgets draw with DWM's frames, so both start with how often there is
 # one: when the monitors are off it is about four times a second, and the numbers say nothing about a screen that is on.
 param(
@@ -37,7 +37,7 @@ param(
     [switch]$EachKind,
     [switch]$Presets,
     [string]$Device = '',
-    [ValidateSet('en', 'zh-CN')][string]$Language = 'en',  # what Mixbar speaks: written into its settings.json
+    [ValidateSet('en', 'zh-CN')][string]$Language = 'en',  # what SoundHUD speaks: written into its settings.json
     [switch]$Inner
 )
 $ErrorActionPreference = 'Stop'
@@ -49,11 +49,11 @@ $tones = "$Work\tones"
 $data = "$Work\data"
 
 . "$PSScriptRoot\sound-watch.ps1"
-$heard = Get-Sound  # both here and on the hidden desktop: what Mixbar must leave alone
+$heard = Get-Sound  # both here and on the hidden desktop: what SoundHUD must leave alone
 
 if (-not $Inner) {
     foreach ($name in 'music', 'game') { Copy-Item "$Bin\tone.exe" "$tones\$name.exe" -Force }
-    foreach ($old in 'result.txt', 'data\state.json', 'data\mixbar.log', 'data\clipboard.txt') { if (Test-Path "$Work\$old") { Remove-Item "$Work\$old" } }
+    foreach ($old in 'result.txt', 'data\state.json', 'data\soundhud.log', 'data\clipboard.txt') { if (Test-Path "$Work\$old") { Remove-Item "$Work\$old" } }
     Get-ChildItem $Work -Filter *.png | Remove-Item
     $more = if ($Cost) { '-Cost' } elseif ($EachKind) { '-EachKind' } elseif ($Presets) { '-Presets' } else { '' }
     if ($Device) { $more += " -Device $Device" }
@@ -206,27 +206,27 @@ function Read-Shared([string]$path) {
 }
 # The new lines of the log.
 function LogSince {
-    $lines = @((Read-Shared "$data\mixbar.log") -split "`r?`n" | Where-Object { $_ })
+    $lines = @((Read-Shared "$data\soundhud.log") -split "`r?`n" | Where-Object { $_ })
     $new = @($lines | Select-Object -Skip $script:read)
     $script:read = $lines.Count
     $new -join "`n"
 }
 
-# ---- Mixbar
+# ---- SoundHUD
 
-function Start-Mixbar([string]$more = '') {
+function Start-SoundHUD([string]$more = '') {
     Assert-Sound $heard
-    $script:mixbar = Start-Guarded "$Bin\mixbar.exe" "--data `"$data`" --sessions-under `"$tones`" --screen 1920x1080@96 $more" "$data\mixbar.log"
-    for ($i = 0; $i -lt 400 -and -not $script:mixbar.HasExited; ++$i) {
-        $script:main = @([Win]::All($script:mixbar.Id, 'Mixbar.Host', ''))[0]
+    $script:soundhud = Start-Guarded "$Bin\soundhud.exe" "--data `"$data`" --sessions-under `"$tones`" --screen 1920x1080@96 $more" "$data\soundhud.log"
+    for ($i = 0; $i -lt 400 -and -not $script:soundhud.HasExited; ++$i) {
+        $script:main = @([Win]::All($script:soundhud.Id, 'SoundHUD.Host', ''))[0]
         if ($script:main) { Start-Sleep -Milliseconds 1200; return }
         Start-Sleep -Milliseconds 25
     }
-    throw 'Mixbar did not start'
+    throw 'SoundHUD did not start'
 }
-function Stop-Mixbar {
+function Stop-SoundHUD {
     [void][Win]::PostMessageW($script:main, 0x10, [IntPtr]::Zero, [IntPtr]::Zero)
-    $script:mixbar.WaitForExit(8000)
+    $script:soundhud.WaitForExit(8000)
 }
 # What the keyboard hook sends (kMsgHook in src\app\main.cpp, wheel::Event): 1 the wheel opens, 2 a sector is chosen,
 # 3 let go, 5 the overlay's hotkey, 6 Esc.
@@ -235,21 +235,21 @@ function Hook([int]$event, [int]$param = 0) { Assert-Sound $heard; [void][Win]::
 # a picture of the wheel before it is let go.
 function Flick([string]$name = '', [int]$sector = 0) {
     Hook 1; Hook 2 $sector
-    if ($name) { [Win]::Shot(@([Win]::All($script:mixbar.Id, 'Wheel.Window', ''))[0], "$Work\$name.png", 0, 0, 0, 0) }
+    if ($name) { [Win]::Shot(@([Win]::All($script:soundhud.Id, 'Wheel.Window', ''))[0], "$Work\$name.png", 0, 0, 0, 0) }
     Hook 3
 }
 function Overlay {
-    foreach ($h in [Win]::All($script:mixbar.Id, 'Mixbar.Ui', '')) { if ([Win]::Bounds($h)[3] -ge 1080) { return $h } }
+    foreach ($h in [Win]::All($script:soundhud.Id, 'SoundHUD.Ui', '')) { if ([Win]::Bounds($h)[3] -ge 1080) { return $h } }
     [IntPtr]::Zero
 }
 function Seen { $h = Overlay; $h -ne [IntPtr]::Zero -and [Win]::IsWindowVisible($h) }
-# The title of a widget's window, in the language Mixbar speaks here.
-$title = if ($Language -eq 'en') { 'Mixbar widget' } else { 'Mixbar ' + [char]0x6302 + [char]0x4EF6 }
-function Windows { , @([Win]::All($script:mixbar.Id, 'Mixbar.Ui', $title)) }
+# The title of a widget's window, in the language SoundHUD speaks here.
+$title = if ($Language -eq 'en') { 'SoundHUD widget' } else { 'SoundHUD ' + [char]0x6302 + [char]0x4EF6 }
+function Windows { , @([Win]::All($script:soundhud.Id, 'SoundHUD.Ui', $title)) }
 function ShownWindows { , @((Windows) | Where-Object { [Win]::IsWindowVisible($_) }) }
 function Captures {
-    $script:mixbar.Refresh()
-    @($script:mixbar.Threads | Where-Object { [Win]::ThreadName($_.Id) -eq 'Mixbar capture' }).Count
+    $script:soundhud.Refresh()
+    @($script:soundhud.Threads | Where-Object { [Win]::ThreadName($_.Id) -eq 'SoundHUD capture' }).Count
 }
 # Until the changes of the last action are in the file.
 function State { Start-Sleep -Milliseconds 800; (Read-Shared "$data\state.json") | ConvertFrom-Json }
@@ -309,7 +309,7 @@ function Test-Widgets {
     [void][Win]::SetWindowPos($below, [IntPtr]::Zero, 100, 360, 1200, 600, 0x10)
 
     Say '-- with no widget'
-    Start-Mixbar
+    Start-SoundHUD
     Check 'there is no window, and nobody listens' ((Windows).Count -eq 0 -and (Captures) -eq 0)
     Flick 'wheel-1-none'
     Check 'the sector opens the panel to add one' ((Seen) -and (LogSince) -match 'panel widgets starts')
@@ -382,8 +382,8 @@ function Test-Widgets {
     $gone = Wait-Until { (ShownWindows).Count -eq 0 } 8000
     Check 'the program ends: the widget fades away' $gone
     Start-Sleep -Milliseconds 800
-    $cycles = [Win]::Cycles($script:mixbar.Handle); Start-Sleep -Seconds 3
-    $used = ([Win]::Cycles($script:mixbar.Handle) - $cycles) / $perMs / 30
+    $cycles = [Win]::Cycles($script:soundhud.Handle); Start-Sleep -Seconds 3
+    $used = ([Win]::Cycles($script:soundhud.Handle) - $cycles) / $perMs / 30
     Check 'and costs next to nothing' ($used -lt 0.5) ('{0:0.00} % of a core' -f $used)
     $music = Start-Tone 'music' $playing
     Check 'it plays again, as another process: the widget is back' (Wait-Until { (ShownWindows).Count -eq 1 } 5000)
@@ -393,18 +393,18 @@ function Test-Widgets {
     Flick 'wheel-2-shown'
     Check 'the sector hides it: no window, and nobody listens' ((Windows).Count -eq 0 -and (Captures) -eq 0) "$((Windows).Count) windows, $(Captures) threads"
     Check 'and that is written down' ((State).widgets.hidden)
-    $cycles = [Win]::Cycles($script:mixbar.Handle); Start-Sleep -Seconds 5
-    $used = ([Win]::Cycles($script:mixbar.Handle) - $cycles) / $perMs
+    $cycles = [Win]::Cycles($script:soundhud.Handle); Start-Sleep -Seconds 5
+    $used = ([Win]::Cycles($script:soundhud.Handle) - $cycles) / $perMs
     Check 'nothing is worked out any more' ($used -lt 3) ('{0:0.00} ms of CPU in 5 s' -f $used)
-    Check 'Mixbar ends' (Stop-Mixbar)
-    Start-Mixbar
+    Check 'SoundHUD ends' (Stop-SoundHUD)
+    Start-SoundHUD
     Check 'it starts, and the widget is still hidden' ((Windows).Count -eq 0 -and (Captures) -eq 0 -and (LogSince) -match '1 widgets, hidden')
     Hook 5; Leave; Picture '8-hidden'; Hook 6
     Flick 'wheel-3-hidden'
     $all = ShownWindows
     Check 'the sector shows it where it was' ($all.Count -eq 1 -and ([Win]::Bounds($all[0]) -join ' ') -eq '460 452 460 96' -and (Captures) -eq 1)
-    Check 'Mixbar ends' (Stop-Mixbar)
-    Start-Mixbar
+    Check 'SoundHUD ends' (Stop-SoundHUD)
+    Start-SoundHUD
     $all = ShownWindows
     Check 'it starts, and the widget is there' ($all.Count -eq 1 -and ([Win]::Bounds($all[0]) -join ' ') -eq '460 452 460 96' -and (Captures) -eq 1)
     Check 'the overlay is not' (-not (Seen))
@@ -430,8 +430,8 @@ function Test-Widgets {
     Check 'and who listened for them has stopped' ((Captures) -eq 1) "$(Captures)"
     Click-Tile 1; Click-Card (Place 1) 'remove'
     Check 'the last one' (@((State).widgets.all).Count -eq 0 -and (Windows).Count -eq 0 -and (Captures) -eq 0)
-    Check 'Mixbar ends with the overlay up' (Stop-Mixbar)
-    Check 'without a complaint' (-not ((Read-Shared "$data\mixbar.log") -match 'could not|failed'))
+    Check 'SoundHUD ends with the overlay up' (Stop-SoundHUD)
+    Check 'without a complaint' (-not ((Read-Shared "$data\soundhud.log") -match 'could not|failed'))
 }
 
 # ---- the spectrum, the oscilloscope and the level meter
@@ -455,11 +455,11 @@ function Test-Visuals {
     [IO.File]::WriteAllText("$data\state.json", '{ "overlay": { "open": ["widgets"], "places": [ { "width": 1920, "height": 1080, "dpi": 96, "panels": [' +
         ' { "id": "widgets", "x": 100, "y": 12, "w": 340, "h": 231, "collapsed": false } ] } ] } }')
     $script:read = 0
-    Remove-Item "$data\mixbar.log" -ErrorAction SilentlyContinue
+    Remove-Item "$data\soundhud.log" -ErrorAction SilentlyContinue
     # Nothing else may play under this name.
     Get-Process -Name music, game -ErrorAction SilentlyContinue | Where-Object { $_.Path -like "$tones\*" } | Stop-Process
     $tone = Start-Tone 'music' '--seconds 60 --db -50 --hz 1000'
-    Start-Mixbar
+    Start-SoundHUD
     Hook 5
     $n = 0
     foreach ($kind in 'spectrum', 'scope', 'meter') {
@@ -469,11 +469,11 @@ function Test-Visuals {
         Check "$kind can be added" ((LogSince) -match "widget $n, $kind, starts")
     }
     Check 'all of them listen through one thread' ((Captures) -eq 1) "$(Captures)"
-    Check 'Mixbar ends' (Stop-Mixbar)
+    Check 'SoundHUD ends' (Stop-SoundHUD)
 
     Set-Widgets @(@{ type = 'spectrum'; settings = '"colour": "white", "bars": 32'; w = 320; h = 120 }, @{ type = 'spectrum'; settings = '"colour": "white", "style": "ring"'; w = 170; h = 170 },
         @{ type = 'scope'; settings = '"colour": "white"'; w = 320; h = 120 }, @{ type = 'meter'; settings = '"colour": "white"'; w = 320; h = 56 })
-    Start-Mixbar
+    Start-SoundHUD
     Start-Sleep -Milliseconds 2500
     $all = ShownWindows
     $all = @($all | Sort-Object { [Win]::Bounds($_)[1] })
@@ -505,14 +505,14 @@ function Test-Visuals {
     Flick
     Check 'hidden, nobody listens' ((Windows).Count -eq 0 -and (Captures) -eq 0)
     Stop-Process -Id $tone.Id
-    Check 'Mixbar ends' (Stop-Mixbar)
+    Check 'SoundHUD ends' (Stop-SoundHUD)
 
     # A check knows no microphone unless it is told of one, and then there is none to listen to.
     $microphone = [IO.File]::ReadAllText("$data\state.json") -replace '"program": "[^"]*"', '"microphone": true'
     [IO.File]::WriteAllText("$data\state.json", $microphone.Replace('"hidden": true', '"hidden": false'))
-    Start-Mixbar
+    Start-SoundHUD
     Check 'of the microphone they stay, also in silence' (-not (Wait-Until { (ShownWindows).Count -lt 4 } 4000))
-    Check 'Mixbar ends' (Stop-Mixbar)
+    Check 'SoundHUD ends' (Stop-SoundHUD)
 }
 
 # ---- the countdown and the timers
@@ -531,7 +531,7 @@ function Seconds-Left { $t = (State).timers.sleep; if ($t.ends) { [int]($t.ends 
 # What Windows shows of the notices: windows of the same class, in no list of widgets and not the overlay.
 function Notice([string]$name) {
     $known = @(Windows | ForEach-Object { $_ }) + (Overlay)
-    $notice = @([Win]::All($script:mixbar.Id, 'Mixbar.Ui', '') | Where-Object { $known -notcontains $_ -and [Win]::IsWindowVisible($_) })[0]
+    $notice = @([Win]::All($script:soundhud.Id, 'SoundHUD.Ui', '') | Where-Object { $known -notcontains $_ -and [Win]::IsWindowVisible($_) })[0]
     if ($notice) { [Win]::Shot($notice, "$Work\$name.png", 0, 0, 0, 0) }
     [bool]$notice
 }
@@ -544,10 +544,10 @@ function Set-Countdown([string]$timers = '{}', [string]$open = '"timers"') {
 }
 function Test-Timers {
     $script:read = 0
-    Remove-Item "$data\mixbar.log"
+    Remove-Item "$data\soundhud.log"
     Set-Countdown '{}' '"widgets", "timers"'
     Say '-- the countdown, with no timer'
-    Start-Mixbar
+    Start-SoundHUD
     Check 'it has a window that is not shown' ((Windows).Count -eq 1 -and (ShownWindows).Count -eq 0)
     Hook 5; Leave; Picture '10-timers-off'
     Click-Tile 1; Leave; Picture '11-countdown-card'
@@ -560,7 +560,7 @@ function Test-Timers {
     Start-Sleep -Milliseconds 300
     Check 'a notice says what came of the mute' (Notice '13-notice-refused')
     $log = LogSince
-    Check 'this Mixbar may not mute the device, and knows it' ($log -match 'refused to change the mute of the output device' -and $log -match 'timers: the device could not be muted') $log
+    Check 'this SoundHUD may not mute the device, and knows it' ($log -match 'refused to change the mute of the output device' -and $log -match 'timers: the device could not be muted') $log
     $kept = (State).timers
     Check 'so no timer runs, and nobody is owed a sound' (-not $kept.mute.ends -and -not $kept.owed -and (ShownWindows).Count -eq 0) ($kept | ConvertTo-Json -Compress -Depth 5)
     Start-Sleep -Milliseconds 2500
@@ -573,12 +573,12 @@ function Test-Timers {
     [Win]::Shot((Windows)[0], "$Work\15-countdown.png", 0, 0, 0, 0)
     Start-Sleep -Milliseconds 2500
     Hook 1; Hook 2 2
-    [Win]::Shot(@([Win]::All($script:mixbar.Id, 'Wheel.Window', ''))[0], "$Work\16-wheel-on.png", 0, 0, 0, 0)
+    [Win]::Shot(@([Win]::All($script:soundhud.Id, 'Wheel.Window', ''))[0], "$Work\16-wheel-on.png", 0, 0, 0, 0)
     Hook 6
 
-    Say '-- over the end of Mixbar'
-    Check 'Mixbar ends' (Stop-Mixbar)
-    Start-Mixbar
+    Say '-- over the end of SoundHUD'
+    Check 'SoundHUD ends' (Stop-SoundHUD)
+    Start-SoundHUD
     Check 'and the timer goes on' ((LogSince) -match 'the sleep timer goes on' -and (Seconds-Left) -gt 1700) "$(Seconds-Left) s"
     Check 'with the countdown' ((ShownWindows).Count -eq 1)
 
@@ -601,29 +601,29 @@ function Test-Timers {
     Flick '' 2
     Start-Sleep -Milliseconds 900
     Check 'the sector ends it, and the countdown goes' ((Seconds-Left) -eq 0 -and (ShownWindows).Count -eq 0)
-    Check 'Mixbar ends again' (Stop-Mixbar)
+    Check 'SoundHUD ends again' (Stop-SoundHUD)
 
     Say '-- the end of the time, with minutes of a second'
     $music = Start-Tone 'music' '--seconds 60 --db -50 --hz 300'
     Set-Countdown '{ "sleep": { "minutes": 5 } }'
     $script:read = 0
-    Remove-Item "$data\mixbar.log"
-    Start-Mixbar '--short-minutes'
+    Remove-Item "$data\soundhud.log"
+    Start-SoundHUD '--short-minutes'
     Flick '' 2
-    $seen = Wait-Until { (Read-Shared "$data\mixbar.log") -match 'timers: the volume falls' } 15000
-    Check 'the volume is to fall, and may not' ($seen -and (Wait-Until { (Read-Shared "$data\mixbar.log") -match 'refused to change the master volume' } 3000))
+    $seen = Wait-Until { (Read-Shared "$data\soundhud.log") -match 'timers: the volume falls' } 15000
+    Check 'the volume is to fall, and may not' ($seen -and (Wait-Until { (Read-Shared "$data\soundhud.log") -match 'refused to change the master volume' } 3000))
     if ($Device) {
         Say 'note  what the timer does when something still plays is not checked: the tone is not on the device that it would mute'
         $null = Wait-Until { $t = (State).timers; -not $t.sleep.ends -and -not $t.owed } 45000
     } else {
-        $seen = Wait-Until { (Read-Shared "$data\mixbar.log") -match 'timers: something still plays' } 45000
-        Check 'half a minute later the tone is heard, and the device is to be muted, and may not' ($seen -and (Wait-Until { (Read-Shared "$data\mixbar.log") -match 'refused to change the mute' } 3000))
+        $seen = Wait-Until { (Read-Shared "$data\soundhud.log") -match 'timers: something still plays' } 45000
+        Check 'half a minute later the tone is heard, and the device is to be muted, and may not' ($seen -and (Wait-Until { (Read-Shared "$data\soundhud.log") -match 'refused to change the mute' } 3000))
     }
     Start-Sleep -Milliseconds 1200
     $kept = (State).timers
     Check 'it is over, and nobody is owed anything' (-not $kept.sleep.ends -and -not $kept.owed -and (ShownWindows).Count -eq 0) ($kept | ConvertTo-Json -Compress -Depth 5)
     Stop-Process -Id $music.Id
-    Check 'Mixbar ends once more' (Stop-Mixbar)
+    Check 'SoundHUD ends once more' (Stop-SoundHUD)
 }
 
 # ---- what is playing, and the output device
@@ -633,8 +633,8 @@ function Test-Playing {
     [IO.File]::WriteAllText("$data\state.json", '{ "overlay": { "open": ["widgets"], "places": [ { "width": 1920, "height": 1080, "dpi": 96, "panels": [' +
         ' { "id": "widgets", "x": 100, "y": 12, "w": 340, "h": 231, "collapsed": false } ] } ] } }')
     $script:read = 0
-    Remove-Item "$data\mixbar.log" -ErrorAction SilentlyContinue
-    Start-Mixbar
+    Remove-Item "$data\soundhud.log" -ErrorAction SilentlyContinue
+    Start-SoundHUD
     Hook 5
     $n = 0
     foreach ($kind in @('media', 6), @('output', 7)) {
@@ -655,18 +655,18 @@ function Test-Playing {
     Check 'where it was put' ($at[0] -eq $place.x -and $at[1] -eq $place.y -and $at[2] -eq $place.w -and $at[3] -eq $place.h) "$at, and kept is $(Text $place)"
     [Win]::Shot((ShownWindows)[0], "$Work\25-output.png", 0, 0, 0, 0)
     Start-Sleep -Seconds 3
-    $cycles = [Win]::Cycles($script:mixbar.Handle)
+    $cycles = [Win]::Cycles($script:soundhud.Handle)
     Start-Sleep -Seconds 10
-    $ms = ([Win]::Cycles($script:mixbar.Handle) - $cycles) / $perMs
+    $ms = ([Win]::Cycles($script:soundhud.Handle) - $cycles) / $perMs
     Check 'while nothing changes they do nothing' ($ms -lt 10) ('{0:0.0} ms of CPU in 10 s' -f $ms)
     Flick
     Check 'hidden, they are gone' ((Windows).Count -eq 0)
     Flick
     Check 'and come back' (Wait-Until { (Windows).Count -eq 2 -and (ShownWindows).Count -eq 1 } 3000)
-    Check 'Mixbar ends' (Stop-Mixbar)
-    Start-Mixbar
+    Check 'SoundHUD ends' (Stop-SoundHUD)
+    Start-SoundHUD
     Check 'there again after a restart' ((Windows).Count -eq 2 -and (ShownWindows).Count -eq 1)
-    Check 'Mixbar ends again' (Stop-Mixbar)
+    Check 'SoundHUD ends again' (Stop-SoundHUD)
 }
 
 # ---- presets
@@ -676,8 +676,8 @@ function Presets { Start-Sleep -Milliseconds 800; , @(((Read-Shared "$data\setti
 function Test-Presets {
     Say '-- presets'
     $script:read = 0
-    Remove-Item "$data\mixbar.log", "$data\clipboard.txt" -ErrorAction SilentlyContinue
-    # One in the file that this Mixbar cannot read, and which has to stay there.
+    Remove-Item "$data\soundhud.log", "$data\clipboard.txt" -ErrorAction SilentlyContinue
+    # One in the file that this SoundHUD cannot read, and which has to stay there.
     $file = (Read-Shared "$data\settings.json") | ConvertFrom-Json
     $file | Add-Member -Force widgets @{ presets = @(@{ format = 1; type = 'comet'; settings = @{ tail = 3 } }) }
     [IO.File]::WriteAllText("$data\settings.json", ($file | ConvertTo-Json -Depth 6))
@@ -689,7 +689,7 @@ function Test-Presets {
         ' { "id": 3, "type": "meter", "settings": { "program": "c:\\none\\two.exe", "programName": "two" } } ],' +
         ' "arrangements": [ { "monitors": [ { "x": 0, "y": 0, "width": 1920, "height": 1080, "dpi": 96 } ], "places": [ { "id": 1, "monitor": 0, "x": 780, "y": 100, "w": 360, "h": 96 },' +
         ' { "id": 2, "monitor": 0, "x": 780, "y": 700, "w": 360, "h": 96 }, { "id": 3, "monitor": 0, "x": 780, "y": 400, "w": 320, "h": 56 } ] } ] } }'))
-    Start-Mixbar
+    Start-SoundHUD
     $one = Place 1; $two = Place 2
     Hook 5
     Click-Tile 1; Click-Card $one 'preset'  # with none, the plus is in its place
@@ -707,7 +707,7 @@ function Test-Presets {
 
     Click-Card $two 'copy'
     $text = if (Wait-Until { Test-Path "$data\clipboard.txt" } 3000) { Read-Shared "$data\clipboard.txt" } else { '' }
-    Check 'its style is copied as one line, without the program and when it hides' ($text.StartsWith('mixbar-widget:{"format":1,"type":"waveform"') -and $text -notmatch 'two|program|microphone|hide|\n') $text
+    Check 'its style is copied as one line, without the program and when it hides' ($text.StartsWith('soundhud-widget:{"format":1,"type":"waveform"') -and $text -notmatch 'two|program|microphone|hide|\n') $text
     Leave; Picture '27-copied'
     # Somebody has put another style into it, and a source.
     $sly = $text.Replace('"style":"filled"', '"style":"line","microphone":true,"program":"c:\\none\\three.exe","programName":"three"').Replace('"corners":30', '"corners":3000,"hideFromCapture":true,"hideOverFullScreen":true')
@@ -718,7 +718,7 @@ function Test-Presets {
         $w.settings.microphone -eq $false) ($w | ConvertTo-Json -Compress -Depth 5)
     $before = (State).widgets | ConvertTo-Json -Compress -Depth 8
     [void](LogSince)
-    foreach ($junk in 'hello', $text.Substring(0, $text.Length - 1), ('mixbar-widget:' + '[' * 5000), ($text.Replace('"format":1', '"format":2')), ('x' * 3000000)) {
+    foreach ($junk in 'hello', $text.Substring(0, $text.Length - 1), ('soundhud-widget:' + '[' * 5000), ($text.Replace('"format":1', '"format":2')), ('x' * 3000000)) {
         [IO.File]::WriteAllText("$data\clipboard.txt", $junk)
         Click-Card $one 'paste'
         Check "what begins with $($junk.Substring(0, [Math]::Min(24, $junk.Length))) and has $($junk.Length) characters is no style" ((LogSince) -match 'is no style for it')
@@ -736,59 +736,59 @@ function Test-Presets {
     $w = @((State).widgets.all)[3]
     Check 'a new widget can begin with it' ((LogSince) -match 'widget 4, waveform, added as a preset' -and $w.settings.style -eq 'filled' -and $w.look.corners -eq 30 -and $w.settings.program -eq '')
     Click-Card (Place 4) 'remove'
-    Check 'Mixbar ends' (Stop-Mixbar)
+    Check 'SoundHUD ends' (Stop-SoundHUD)
 
-    Start-Mixbar
+    Start-SoundHUD
     Hook 5
     Click-Tile 2; Leave; Picture '30-again'
     Click-Card $two 'forget'
     $all = Presets
     Check 'after a restart it is there, and can be removed' ($all.Count -eq 1 -and $all[0].type -eq 'comet')
     Check 'the widget keeps the style' (@((State).widgets.all)[1].settings.style -eq 'filled')
-    Check 'nobody asked for the real clipboard' (-not ((Read-Shared "$data\mixbar.log") -match 'the clipboard'))
-    Check 'Mixbar ends again' (Stop-Mixbar)
+    Check 'nobody asked for the real clipboard' (-not ((Read-Shared "$data\soundhud.log") -match 'the clipboard'))
+    Check 'SoundHUD ends again' (Stop-SoundHUD)
 }
 
 # ---- what it costs
 
-function Measure-Mixbar([string]$what) {
-    $cycles = [Win]::Cycles($script:mixbar.Handle)
+function Measure-SoundHUD([string]$what) {
+    $cycles = [Win]::Cycles($script:soundhud.Handle)
     $from = [Win]::Now()
     Start-Sleep -Seconds 10
-    $ms = ([Win]::Cycles($script:mixbar.Handle) - $cycles) / $perMs
+    $ms = ([Win]::Cycles($script:soundhud.Handle) - $cycles) / $perMs
     $took = [Win]::Now() - $from
     $listening = Captures
     Say ("  {0,-26} {1,7:0.0} ms of CPU in {2:0.0} s = {3:0.00} % of a core | {4} of {5} windows shown | {6} threads, {7} of them listen | {8:0.0} MB" -f `
-        $what, $ms, ($took / 1000), ($ms / $took * 100), (ShownWindows).Count, (Windows).Count, $script:mixbar.Threads.Count, $listening, ($script:mixbar.PrivateMemorySize64 / 1MB))
+        $what, $ms, ($took / 1000), ($ms / $took * 100), (ShownWindows).Count, (Windows).Count, $script:soundhud.Threads.Count, $listening, ($script:soundhud.PrivateMemorySize64 / 1MB))
 }
 function Say-Held([string]$what) {
     Start-Sleep -Seconds 3
-    $script:mixbar.Refresh()
-    Say ("  {0,-40} {1} handles | {2} threads | {3:0.0} MB" -f $what, $script:mixbar.HandleCount, $script:mixbar.Threads.Count, ($script:mixbar.PrivateMemorySize64 / 1MB))
+    $script:soundhud.Refresh()
+    Say ("  {0,-40} {1} handles | {2} threads | {3:0.0} MB" -f $what, $script:soundhud.HandleCount, $script:soundhud.Threads.Count, ($script:soundhud.PrivateMemorySize64 / 1MB))
 }
 # The ring of the countdown has 240 steps, and in the last minute the number is another one each second.
 function Measure-Timers {
     Say 'a sleep timer, and the countdown'
     $now = { [int]([DateTime]::UtcNow - [DateTime]'1970-01-01').TotalSeconds }
     Set-Countdown '{}' ''
-    Start-Mixbar
+    Start-SoundHUD
     Start-Sleep -Seconds 3
-    Measure-Mixbar 'no timer'
+    Measure-SoundHUD 'no timer'
     Flick '' 2
     Start-Sleep -Seconds 5
-    Measure-Mixbar '30 min, with the countdown'
+    Measure-SoundHUD '30 min, with the countdown'
     Flick; Start-Sleep -Seconds 3  # hides it
-    Measure-Mixbar '30 min, nobody looks'
+    Measure-SoundHUD '30 min, nobody looks'
     Flick; Start-Sleep -Seconds 1
     Flick '' 2; Start-Sleep -Seconds 5
-    Measure-Mixbar 'cancelled'
-    [void](Stop-Mixbar)
+    Measure-SoundHUD 'cancelled'
+    [void](Stop-SoundHUD)
     Set-Countdown "{ `"sleep`": { `"minutes`": 5, `"ends`": $((& $now) + 58), `"length`": 330 } }" ''
-    Start-Mixbar
+    Start-SoundHUD
     Start-Sleep -Seconds 2
-    Measure-Mixbar 'the last minute, counting'
+    Measure-SoundHUD 'the last minute, counting'
     Flick '' 2
-    [void](Stop-Mixbar)
+    [void](Stop-SoundHUD)
 }
 # One of each at the same size, and the ring in a square with as many pixels.
 function Measure-Kinds {
@@ -797,26 +797,26 @@ function Measure-Kinds {
         Say "$($kind[0]) $($kind[1])"
         $music = Start-Tone 'music' $playing
         Set-Widgets @(@{ type = $kind[0]; settings = "`"style`": `"$($kind[1])`""; w = $kind[2]; h = $kind[3] })
-        Start-Mixbar
+        Start-SoundHUD
         Start-Sleep -Seconds 3
-        Measure-Mixbar 'with sound'
+        Measure-SoundHUD 'with sound'
         Stop-Process -Id $music.Id
         Start-Sleep -Seconds 10
-        Measure-Mixbar 'in silence'
+        Measure-SoundHUD 'in silence'
         Flick
         Start-Sleep -Seconds 4
-        Measure-Mixbar 'hidden'
-        [void](Stop-Mixbar)
+        Measure-SoundHUD 'hidden'
+        [void](Stop-SoundHUD)
     }
     Say 'one of each, again and again'
     $music = Start-Tone 'music' $playing
     Set-Widgets @(@{ type = 'waveform'; w = 320; h = 60 }, @{ type = 'spectrum'; w = 320; h = 60 }, @{ type = 'spectrum'; settings = '"style": "ring"'; w = 120; h = 120 },
         @{ type = 'scope'; w = 320; h = 60 }, @{ type = 'meter'; settings = '"gradient": "amber"'; w = 320; h = 56 })
-    Start-Mixbar
+    Start-SoundHUD
     Start-Sleep -Seconds 3
-    Measure-Mixbar 'five with sound'
+    Measure-SoundHUD 'five with sound'
     foreach ($round in 1..4) { Hide-And-Show; Say-Held 'hidden and shown 20 times' }
-    [void](Stop-Mixbar)
+    [void](Stop-SoundHUD)
 }
 function Hide-And-Show {
     foreach ($i in 1..40) { foreach ($event in 1, 2, 3) { [void][Win]::PostMessageW($script:main, 0x8000 + 10, [IntPtr]$event, [IntPtr]::Zero); Start-Sleep -Milliseconds 70 } }
@@ -831,16 +831,16 @@ function Measure-Widgets {
         Say "$count of them"
         $music = Start-Tone 'music' $playing
         Set-Widgets (@(@{ type = 'waveform'; w = 360; h = 96 }) * $count)
-        Start-Mixbar
+        Start-SoundHUD
         Start-Sleep -Seconds 3
-        Measure-Mixbar 'with sound'
+        Measure-SoundHUD 'with sound'
         Stop-Process -Id $music.Id
         Start-Sleep -Seconds 10
-        Measure-Mixbar 'in silence'
+        Measure-SoundHUD 'in silence'
         Flick
         Start-Sleep -Seconds 5
-        Measure-Mixbar 'hidden'
-        [void](Stop-Mixbar)
+        Measure-SoundHUD 'hidden'
+        [void](Stop-SoundHUD)
     }
     Measure-Timers
     # The numbers are for reading, not checked. Handles rise by some 30, together with a few threads, and stay level
@@ -849,7 +849,7 @@ function Measure-Widgets {
     Say 'one of them, again and again'
     $music = Start-Tone 'music' $playing
     Set-Widgets @(@{ type = 'waveform'; w = 360; h = 96 })
-    Start-Mixbar
+    Start-SoundHUD
     foreach ($round in 1..3) {
         Hide-And-Show
         Say-Held 'hidden and shown 20 times'
@@ -859,7 +859,7 @@ function Measure-Widgets {
         Say-Held 'the overlay shown and put away 20 times'
     }
     Check 'it is still there' ((ShownWindows).Count -eq 1 -and (Captures) -eq 1 -and -not (Seen))
-    [void](Stop-Mixbar)
+    [void](Stop-SoundHUD)
 }
 
 $perMs = [Win]::CyclesPerMs()
@@ -872,6 +872,6 @@ try {
     $script:wrong++
     Say "WRONG $_ at line $($_.InvocationInfo.ScriptLineNumber)"
 } finally {
-    Get-Process -Name music, game, mixbar -ErrorAction SilentlyContinue | Where-Object { $_.Path -like "$tones\*" -or $_.Id -eq $script:mixbar.Id } | Stop-Process
+    Get-Process -Name music, game, soundhud -ErrorAction SilentlyContinue | Where-Object { $_.Path -like "$tones\*" -or $_.Id -eq $script:soundhud.Id } | Stop-Process
     Say "$script:wrong wrong"
 }

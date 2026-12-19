@@ -1,20 +1,20 @@
-# Checks that Mixbar starts and that nothing is lost, whatever became of its files: nonsense in settings.json and
-# state.json, files that were cut off, a folder that cannot be written, and Mixbar killed while it saves and while it
+# Checks that SoundHUD starts and that nothing is lost, whatever became of its files: nonsense in settings.json and
+# state.json, files that were cut off, a folder that cannot be written, and SoundHUD killed while it saves and while it
 # mutes others for Solo.
 #
-#   tools\check-files.ps1 -Work D:\tmp\mixbar-files
+#   tools\check-files.ps1 -Work D:\tmp\soundhud-files
 #
-# Mixbar runs on a hidden desktop with data folders of its own and with --sessions-under, so that it sees the sound of
+# SoundHUD runs on a hidden desktop with data folders of its own and with --sessions-under, so that it sees the sound of
 # copies of tone.exe only, 60 dB below full scale. Its host window gets the messages that the keyboard hook would
 # send; no key is pressed. Mutes are read back from Core Audio by sessions.exe. The sessions of everybody else, the
 # output devices and the master volume are read before and after, and at every step.
 #
 # --sessions-under does not cover the output device and the players, and the default wheel has a sector for each. When
-# Mixbar cannot read settings.json it uses that wheel, and some steps here bring that about. Mixbar itself refuses to
+# SoundHUD cannot read settings.json it uses that wheel, and some steps here bring that about. SoundHUD itself refuses to
 # change those two when it runs for a check (src\core\reach.h). Besides, this script only chooses a sector when the
 # log says that the wheel is its own, and its two sectors are where the default wheel has them too.
 #
-# A full disk is not made here: it takes a disk. For Mixbar it is the same as the folder that cannot be written, with
+# A full disk is not made here: it takes a disk. For SoundHUD it is the same as the folder that cannot be written, with
 # another error; the unit tests of the store have both.
 #
 # Prints a line for each step and ends with the number of steps that went wrong. Pictures of the notices are in
@@ -29,7 +29,7 @@ $ErrorActionPreference = 'Stop'
 if (-not $Bin) { $Bin = Join-Path $PSScriptRoot '..\build\x64\bin\Release' }
 $Bin = (Resolve-Path -LiteralPath $Bin).Path
 . "$PSScriptRoot\sound-watch.ps1"
-$heard = Get-Sound  # both here and on the hidden desktop: what Mixbar must leave alone
+$heard = Get-Sound  # both here and on the hidden desktop: what SoundHUD must leave alone
 
 if (-not $Inner) {
     New-Item -ItemType Directory -Force "$Work\tones" | Out-Null
@@ -73,7 +73,7 @@ public static class Win {
     [DllImport("user32")] public static extern bool PostMessageW(IntPtr h, uint m, IntPtr w, IntPtr l);
     [DllImport("user32")] static extern bool PrintWindow(IntPtr h, IntPtr dc, uint flags);
     [DllImport("user32")] static extern IntPtr SetThreadDpiAwarenessContext(IntPtr c);
-    // A window of this process and class; of those of the interface (Mixbar.Ui), one that is shown and not higher than a notice.
+    // A window of this process and class; of those of the interface (SoundHUD.Ui), one that is shown and not higher than a notice.
     public static IntPtr Find(int pid, string cls) {
         SetThreadDpiAwarenessContext((IntPtr)(-4));
         IntPtr found = IntPtr.Zero;
@@ -81,7 +81,7 @@ public static class Win {
             int owner; GetWindowThreadProcessId(h, out owner);
             var s = new StringBuilder(256); GetClassNameW(h, s, 256);
             RECT r; GetWindowRect(h, out r);
-            if (owner != pid || s.ToString() != cls || (cls == "Mixbar.Ui" && (!IsWindowVisible(h) || r.b - r.t > 400))) return true;
+            if (owner != pid || s.ToString() != cls || (cls == "SoundHUD.Ui" && (!IsWindowVisible(h) || r.b - r.t > 400))) return true;
             found = h;
             return false;
         }, IntPtr.Zero);
@@ -116,7 +116,7 @@ function Check([string]$what, $ok, [string]$saw = '') {
     Say ("{0,-5} {1}{2}" -f $(if ($ok) { 'ok' } else { 'WRONG' }), $what, $(if ($saw) { "   [$saw]" }))
 }
 
-# ---- Mixbar
+# ---- SoundHUD
 
 $hook = 0x8000 + 10  # kMsgHook in src\app\main.cpp; the numbers are wheel::Event
 # A new data folder with these files.
@@ -126,16 +126,16 @@ function New-Data([string]$name, [string]$settings, [string]$state) {
     if ($settings) { [IO.File]::WriteAllText("$data\settings.json", $settings, $utf8) }
     if ($state) { [IO.File]::WriteAllText("$data\state.json", $state, $utf8) }
 }
-function Start-Mixbar {
+function Start-SoundHUD {
     Assert-Sound $heard
     $script:own = $false
-    $script:mixbar = Start-Guarded "$Bin\mixbar.exe" "--data `"$data`" --sessions-under `"$tones`" --screen 1920x1080@96" "$data\mixbar.log"
-    for ($i = 0; $i -lt 400 -and -not $mixbar.HasExited; ++$i) {
-        $script:hostWindow = [Win]::Find($mixbar.Id, 'Mixbar.Host')
+    $script:soundhud = Start-Guarded "$Bin\soundhud.exe" "--data `"$data`" --sessions-under `"$tones`" --screen 1920x1080@96" "$data\soundhud.log"
+    for ($i = 0; $i -lt 400 -and -not $soundhud.HasExited; ++$i) {
+        $script:hostWindow = [Win]::Find($soundhud.Id, 'SoundHUD.Host')
         if ($hostWindow -ne [IntPtr]::Zero) {
             Start-Sleep -Milliseconds 500
             $script:own = (Get-StartLog) -match '  sectors: none, none, solo, none, widgets, none, none, none\r?\n'
-            return -not $mixbar.HasExited
+            return -not $soundhud.HasExited
         }
         Start-Sleep -Milliseconds 10
     }
@@ -155,21 +155,21 @@ function Aim([int]$sector) {
     Hook 2 ([IntPtr]$sector) 20
 }
 function Choose([int]$sector) { Aim $sector; Hook 3 }
-# Opens the overlay and the wheel and closes them, and ends Mixbar. Says whether all went well.
+# Opens the overlay and the wheel and closes them, and ends SoundHUD. Says whether all went well.
 function Use-AndStop {
     Hook 5 $gameWindow 300
     Hook 5 $gameWindow 200
     Hook 1 $gameWindow
     Hook 4
-    return Stop-Mixbar
+    return Stop-SoundHUD
 }
-function Stop-Mixbar {
+function Stop-SoundHUD {
     [void][Win]::PostMessageW($hostWindow, 0x10, [IntPtr]::Zero, [IntPtr]::Zero)
-    return $mixbar.WaitForExit(8000) -and $mixbar.ExitCode -eq 0
+    return $soundhud.WaitForExit(8000) -and $soundhud.ExitCode -eq 0
 }
 function Notice([string]$name) {
     Start-Sleep -Milliseconds 300
-    $h = [Win]::Find($mixbar.Id, 'Mixbar.Ui')
+    $h = [Win]::Find($soundhud.Id, 'SoundHUD.Ui')
     if ($h -eq [IntPtr]::Zero) { return $false }
     [Win]::Shot($h, "$Work\$name.png")
     return $true
@@ -241,14 +241,14 @@ try {
     $nonsense = '{"wheel": {"sectors": [1, null, "nosuch", {"a": []}, "", "widgets", "solo", true, "none"]}, "overlay": {"hotkey": "q"},' +
         ' "output": {"skip": "all"}, "media": {"player": 7}, "replay": {"seconds": 1e300, "folder": ["x"]}, "later": {"kept": 1}}'
     New-Data 'nonsense' $nonsense $good
-    Check 'values of the wrong kind: it starts' (Start-Mixbar)
+    Check 'values of the wrong kind: it starts' (Start-SoundHUD)
     Check 'and says that the hotkey cannot be one' (Notice '1-hotkey')
     Check 'works and ends' (Use-AndStop)
     Check 'the file is as it was' ([IO.File]::ReadAllText("$data\settings.json") -ceq $nonsense)
 
     $mistake = "{`n  `"overlay`": { `"hotkey`": `"ctrl+f9`" },`n  `"replay`": { `"seconds`": 60 }`n  `"wheel`": { `"sectors`": [`"solo`"] }`n}`n"
     New-Data 'mistake' $mistake
-    Check 'a comma is missing after line 3: it starts' (Start-Mixbar)
+    Check 'a comma is missing after line 3: it starts' (Start-SoundHUD)
     Check 'and says so' ((Notice '2-mistake') -and (Get-StartLog) -match 'settings\.json makes no sense from line 4')
     Check 'what comes before it counts' ((Get-StartLog) -match 'overlay on Ctrl\+F9')
     Check 'works and ends' (Use-AndStop)
@@ -256,7 +256,7 @@ try {
 
     New-Data 'locked' $ownWheel $good
     $lock = [IO.File]::Open("$data\settings.json", 'Open', 'ReadWrite', 'None')
-    Check 'somebody else has it to himself: it starts' (Start-Mixbar)
+    Check 'somebody else has it to himself: it starts' (Start-SoundHUD)
     Check 'and says so' (Notice '3-locked')
     $lock.Close()
     Check 'works and ends' (Use-AndStop)
@@ -264,7 +264,7 @@ try {
 
     Say '-- state.json'
     New-Data 'good' $ownWheel $good
-    Check 'as it should be: it starts' (Start-Mixbar)
+    Check 'as it should be: it starts' (Start-SoundHUD)
     Check 'and has nothing to say' (-not (Notice 'none'))
     Choose $widgets; Start-Sleep -Milliseconds 400
     Check 'works and ends' (Use-AndStop)
@@ -277,7 +277,7 @@ try {
     foreach ($at in $cuts) {
         $half = $good.Substring(0, $at)
         New-Data "cut-$at" $ownWheel $half
-        $ok = Start-Mixbar
+        $ok = Start-SoundHUD
         if ($at -eq $cuts[8]) { $ok = (Notice '4-cut') -and $ok }
         Choose $widgets  # without widgets this opens their panel: something to save in any case
         $ok = (Use-AndStop) -and $ok
@@ -298,23 +298,23 @@ try {
             $text = $text.Remove($values[$v].Index, $values[$v].Length).Insert($values[$v].Index, $others[($v * 3 + $i) % $others.Count])
         }
         New-Data "values-$i" $ownWheel $text
-        $ok = Start-Mixbar
+        $ok = Start-SoundHUD
         Choose $widgets
         $ok = (Use-AndStop) -and $ok
         ++$runs
-        if (-not $ok -or (Get-StartLog) -notmatch 'Mixbar exited' -or -not (Read-Json "$data\state.json")) { $bad += $i }
+        if (-not $ok -or (Get-StartLog) -notmatch 'SoundHUD exited' -or -not (Read-Json "$data\state.json")) { $bad += $i }
     }
     Check "$runs files with other values in a third of the $($values.Count) places: starts, works, saves" (-not $bad) ($bad -join ', ')
 
     Say '-- a folder that cannot be written'
     New-Data 'denied' $ownWheel $good
-    [IO.File]::WriteAllText("$data\mixbar.log", '')
+    [IO.File]::WriteAllText("$data\soundhud.log", '')
     # No file can be made or replaced in it. Everything in it can be read, and the log, which is there, be added to.
     # Not the short form (W): it takes SYNCHRONIZE along, and without that nothing can be read either.
     icacls $data /deny '*S-1-1-0:(WD,DC)' | Out-Null
     if ([IO.File]::ReadAllText("$data\settings.json") -cne $ownWheel) { throw 'settings.json cannot be read' }
     try {
-        Check 'it starts' (Start-Mixbar)
+        Check 'it starts' (Start-SoundHUD)
         Choose $widgets
         Check 'the widgets are hidden: it says that this is not kept' (Notice '5-denied')
         Choose $solo
@@ -330,7 +330,7 @@ try {
     New-Data 'killed' $ownWheel $good
     $bad = @(); $cutShort = 0; $left = 0
     for ($i = 0; $i -lt $Kills; ++$i) {
-        if (-not (Start-Mixbar)) { $bad += "$i did not start"; break }
+        if (-not (Start-SoundHUD)) { $bad += "$i did not start"; break }
         if ((Wait-Muted 0) -ne 0) { $bad += "$i left somebody muted" }
         Aim $solo
         $ending = $i % 3 -eq 2
@@ -339,7 +339,7 @@ try {
             if ((Wait-Muted 2) -ne 2) { $bad += "$i Solo did not begin" }
             Aim $solo
         }
-        [Win]::LetGoAndKill($hostWindow, $hook, $mixbar, $random.NextDouble() * 45)
+        [Win]::LetGoAndKill($hostWindow, $hook, $soundhud, $random.NextDouble() * 45)
         $muted = Get-Muted
         if ($muted) { ++$left }
         if (-not (Read-Json "$data\state.json")) { $bad += "$i broke state.json" }
@@ -351,10 +351,10 @@ try {
 
     $bad = @(); $cutShort = 0; $saved = 0
     for ($i = 0; $i -lt $Kills; ++$i) {
-        if (-not (Start-Mixbar)) { $bad += "$i did not start"; break }
+        if (-not (Start-SoundHUD)) { $bad += "$i did not start"; break }
         $before = (Read-Json "$data\state.json").widgets.hidden
         Aim $widgets
-        [Win]::LetGoAndKill($hostWindow, $hook, $mixbar, 140 + $random.NextDouble() * 40)
+        [Win]::LetGoAndKill($hostWindow, $hook, $soundhud, 140 + $random.NextDouble() * 40)
         $after = Read-Json "$data\state.json"
         if (-not $after -or $after.widgets.all.Count -ne 2 -or -not $after.later.kept) { $bad += "$i lost something" }
         if ($after.widgets.hidden -ne $before) { ++$saved }
@@ -362,7 +362,7 @@ try {
     }
     Check "$Kills times, 140 to 180 ms after the widgets were switched: the file is the old one or the new one" (-not $bad) `
         "$saved times the new one, $cutShort times it was writing$(if ($bad) { '; ' + ($bad -join ', ') })"
-    Check 'after all that it starts' (Start-Mixbar)
+    Check 'after all that it starts' (Start-SoundHUD)
     Check 'works and ends' (Use-AndStop)
     Check 'nobody is muted' ((Wait-Muted 0) -eq 0)
     Check 'nothing was put aside' (-not (Test-Path "$data\state.json.bak"))
@@ -370,7 +370,7 @@ try {
     $script:wrong++
     Say "stopped: $_ $($_.ScriptStackTrace)"
 } finally {
-    if ($script:mixbar -and -not $mixbar.HasExited) { $mixbar.Kill() }
+    if ($script:soundhud -and -not $soundhud.HasExited) { $soundhud.Kill() }
     foreach ($id in $pids.Values) {
         & "$Bin\sessions.exe" --under $tones --set $id unmute | Out-Null
         Stop-Process -Id $id -Force -ErrorAction SilentlyContinue

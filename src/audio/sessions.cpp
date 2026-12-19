@@ -19,7 +19,7 @@
 #include "core/tr.h"
 #include "core/ui_thread.h"
 
-namespace mixbar::audio {
+namespace soundhud::audio {
 
 using Microsoft::WRL::ComPtr;
 
@@ -752,7 +752,7 @@ void Work(Shared& shared) {
 
 DWORD WINAPI ThreadMain(void* param) {
     const std::unique_ptr<std::shared_ptr<Shared>> shared(static_cast<std::shared_ptr<Shared>*>(param));
-    SetThreadDescription(GetCurrentThread(), L"Mixbar sessions");
+    SetThreadDescription(GetCurrentThread(), L"SoundHUD sessions");
     // Somebody has pressed a key and is waiting, often with a game taking every processor.
     SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_HIGHEST);
     // Windows reports new sessions only to a multithreaded apartment.
@@ -958,4 +958,4 @@ bool InSight(const std::wstring& path, bool* limited) {
     return _wcsnicmp(path.c_str(), g_onlyUnder.c_str(), g_onlyUnder.size()) == 0;
 }
 
-}  // namespace mixbar::audio
+}  // namespace soundhud::audio

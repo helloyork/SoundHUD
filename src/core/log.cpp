@@ -9,7 +9,7 @@
 
 #include "core/as_user.h"
 
-namespace mixbar {
+namespace soundhud {
 
 namespace {
 
@@ -31,7 +31,7 @@ void CloseFile() {
 
 // The log stays open between lines: closing a file that was written to makes virus scanners read it, which
 // took 5 to 8 ms for each line on the developer's machine, and over 100 when it was busy. Others may read it,
-// add to it (a second Mixbar started for a check) or delete it in the meantime.
+// add to it (a second SoundHUD started for a check) or delete it in the meantime.
 bool EnsureOpen() {
     const as_user::Scope user;  // for finding and opening it; what is written goes through the handle
     if (!user) return false;
@@ -58,7 +58,7 @@ std::wstring DataDir() {
         PWSTR base = nullptr;
         // Only where it is; making it is for MakeFolder (see core/as_user.h).
         if (d.empty() && SUCCEEDED(SHGetKnownFolderPath(FOLDERID_LocalAppData, KF_FLAG_DONT_VERIFY, nullptr, &base)))
-            d = std::wstring(base) + L"\\Mixbar";
+            d = std::wstring(base) + L"\\SoundHUD";
         CoTaskMemFree(base);
         if (!d.empty()) as_user::MakeFolder(d);
         return d;
@@ -126,4 +126,4 @@ std::wstring DescribeWindow(void* handle) {
     return Fmt(L"[%ls \"%ls\" pid %u %ls]", cls, title, pid, exe);
 }
 
-}  // namespace mixbar
+}  // namespace soundhud

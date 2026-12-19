@@ -5,7 +5,7 @@
 //                                that is elsewhere on the wheel is dim there, and the two swap. Below a line, Remove
 //   the plus in the middle       the same card with what is not on the wheel yet, as long as there is room for one more
 //   a sector dragged on another  the two swap. Let go of anywhere else, or with Esc, nothing has happened
-//   Reset on the title bar       the wheel Mixbar comes with, while this is another one; Undo after that, until something
+//   Reset on the title bar       the wheel SoundHUD comes with, while this is another one; Undo after that, until something
 //                                else is changed or the panel is out of sight
 //
 // What a sector is called here is its plain name, not what goes on at the moment. All of it holds from the next time the
@@ -21,10 +21,10 @@
 #include "features/sectors.h"
 #include "overlay/panel.h"
 
-namespace mixbar {
+namespace soundhud {
 
 inline constexpr wchar_t kWheelPanel[] = L"wheel";
 
 std::unique_ptr<Panel> MakeWheelPanel(Services& services, std::shared_ptr<Sectors> sectors, std::shared_ptr<Scenes> scenes);
 
-}  // namespace mixbar
+}  // namespace soundhud

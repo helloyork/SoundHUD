@@ -19,7 +19,7 @@
 #include "wheel/geometry.h"
 #include "wheel/paint.h"
 
-namespace mixbar {
+namespace soundhud {
 
 namespace {
 
@@ -477,4 +477,4 @@ std::unique_ptr<Panel> MakeWheelPanel(Services& services, std::shared_ptr<Sector
     return std::make_unique<WheelPanel>(services, std::move(sectors), std::move(scenes));
 }
 
-}  // namespace mixbar
+}  // namespace soundhud

@@ -14,11 +14,11 @@
 
 #include "features/timers_system.h"
 
-class FakeTimersSystem : public mixbar::TimersSystem {
+class FakeTimersSystem : public soundhud::TimersSystem {
 public:
-    using Device = mixbar::DeviceSound;
-    using Sounds = mixbar::DeviceSounds;
-    using Change = mixbar::SoundChange;
+    using Device = soundhud::DeviceSound;
+    using Sounds = soundhud::DeviceSounds;
+    using Change = soundhud::SoundChange;
 
     // ---- the world, as tests set it up
 

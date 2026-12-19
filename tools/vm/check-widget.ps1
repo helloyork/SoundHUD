@@ -11,8 +11,8 @@
 param([Parameter(Mandatory)][string]$Bin, [Parameter(Mandatory)][string]$Out, [switch]$Two)
 . "$PSScriptRoot\desk.ps1" -Bin $Bin -Out $Out
 Add-Type -AssemblyName System.Windows.Forms
-# The title of a widget's window: Mixbar speaks English or Chinese, as Windows is displayed or as settings.json says.
-$titles = @('Mixbar widget', ('Mixbar ' + [char]0x6302 + [char]0x4EF6))
+# The title of a widget's window: SoundHUD speaks English or Chinese, as Windows is displayed or as settings.json says.
+$titles = @('SoundHUD widget', ('SoundHUD ' + [char]0x6302 + [char]0x4EF6))
 $sector = 4  # at the bottom of the wheel
 # Its tiles are 152x84, from 14, 40 on. The one after the last widget adds another; the one of a widget on another monitor
 # has a button in its lower right corner that brings it.
@@ -22,11 +22,11 @@ $tile = ($panel[0] + 90), ($panel[1] + 82)
 $which = $tile[0], ($tile[1] + 69)
 $bring = ($panel[0] + 148), ($panel[1] + 109)
 $playing = '--seconds 600 --hz 300 --on 700 --off 300 --db -50'
-function Get-Widgets { @([Desk]::Windows($mixbar.Id, 'Mixbar.Ui') | Where-Object { $titles -contains [Desk]::TitleOf($_) }) }
+function Get-Widgets { @([Desk]::Windows($soundhud.Id, 'SoundHUD.Ui') | Where-Object { $titles -contains [Desk]::TitleOf($_) }) }
 function Get-Shown { @(Get-Widgets | Where-Object { [Desk]::IsWindowVisible($_) }) }
 function Get-Where { (Get-Shown | ForEach-Object { [Desk]::RectOf($_) -join ' ' }) -join ' ; ' }
 # When the changes of the last action are in the file.
-function Get-Kept { Start-Sleep -Milliseconds 900; (Read-Shared "$MixbarData\state.json" | ConvertFrom-Json).widgets }
+function Get-Kept { Start-Sleep -Milliseconds 900; (Read-Shared "$SoundHUDData\state.json" | ConvertFrom-Json).widgets }
 function Drag([int[]]$from, [int[]]$to) {
     [Desk]::MoveTo($from[0], $from[1]); Start-Sleep -Milliseconds 200
     [Desk]::Button($true); [Desk]::Glide($from[0], $from[1], $to[0], $to[1], 500); Start-Sleep -Milliseconds 150; [Desk]::Button($false)
@@ -57,10 +57,10 @@ function Type-Until([scriptblock]$what, [int]$ms) {
 function Test-One {
     $music = Start-Tone 'music' $playing
     $editor = Start-Program 'editor' '--at 700,420 --title Editor'
-    $null = Stop-Mixbar
+    $null = Stop-SoundHUD
     Set-Panels @() @{ widgets = $panel }
-    Remove-Item "$MixbarData\settings.json", "$MixbarData\mixbar.log" -ErrorAction SilentlyContinue
-    Start-Mixbar
+    Remove-Item "$SoundHUDData\settings.json", "$SoundHUDData\soundhud.log" -ErrorAction SilentlyContinue
+    Start-SoundHUD
     Set-Front $editor.MainWindowHandle
 
     Show-Sector 'widget-wheel-none' 'the sector at the bottom adds a widget: a plus'
@@ -164,15 +164,15 @@ function Test-One {
     Check 'and shows it where it was' ((Get-Where) -eq '780 492 360 96') (Get-Where)
 
     # ---- the lock screen. The source is the microphone from here on: Windows writes down who has it open, and since when.
-    $null = Stop-Mixbar
-    $state = Read-Shared "$MixbarData\state.json" | ConvertFrom-Json
+    $null = Stop-SoundHUD
+    $state = Read-Shared "$SoundHUDData\state.json" | ConvertFrom-Json
     @($state.widgets.all)[0].settings = [pscustomobject]@{ microphone = $true }
-    [IO.File]::WriteAllText("$MixbarData\state.json", ($state | ConvertTo-Json -Depth 20))
-    Start-Mixbar
+    [IO.File]::WriteAllText("$SoundHUDData\state.json", ($state | ConvertTo-Json -Depth 20))
+    Start-SoundHUD
     $uses = { @(Get-ChildItem 'HKCU:\Software\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\microphone\NonPackaged' -ErrorAction SilentlyContinue |
-        Where-Object { $_.PSChildName -like '*#mixbar.exe' -and $_.GetValue('LastUsedTimeStop') -eq 0 }).Count }
+        Where-Object { $_.PSChildName -like '*#soundhud.exe' -and $_.GetValue('LastUsedTimeStop') -eq 0 }).Count }
     Check 'with the microphone as its source it is there' (Wait-For { (Get-Shown).Count -eq 1 } 5000) (Get-Where)
-    Check 'and Windows says that Mixbar uses it' (Wait-For { (& $uses) -eq 1 } 5000)
+    Check 'and Windows says that SoundHUD uses it' (Wait-For { (& $uses) -eq 1 } 5000)
     $null = [Desk]::LockWorkStation()
     Check 'the machine locks' (Wait-For { Get-Process LogonUI -ErrorAction SilentlyContinue } 15000)
     Check 'behind the lock screen nothing uses the microphone' (Wait-For { (& $uses) -eq 0 } 5000)
@@ -186,12 +186,12 @@ function Test-Two {
     $null = Start-Tone 'music' $playing
     $count = { [Windows.Forms.SystemInformation]::MonitorCount }
     if ((& $count) -ne 2) { throw "there are $(& $count) monitors" }
-    $null = Stop-Mixbar
+    $null = Stop-SoundHUD
     $screens = @(foreach ($s in @(1920, 1080), @(1280, 720)) { @{ width = $s[0]; height = $s[1]; dpi = 96; panels = @(@{ id = 'widgets'; x = $panel[0]; y = $panel[1]; w = $panel[2]; h = $panel[3]; collapsed = $false }) } })
-    $null = New-Item -ItemType Directory -Force $MixbarData
-    [IO.File]::WriteAllText("$MixbarData\state.json", (@{ overlay = @{ open = @('widgets'); places = $screens } } | ConvertTo-Json -Depth 8))
-    Remove-Item "$MixbarData\mixbar.log" -ErrorAction SilentlyContinue
-    Start-Mixbar
+    $null = New-Item -ItemType Directory -Force $SoundHUDData
+    [IO.File]::WriteAllText("$SoundHUDData\state.json", (@{ overlay = @{ open = @('widgets'); places = $screens } } | ConvertTo-Json -Depth 8))
+    Remove-Item "$SoundHUDData\soundhud.log" -ErrorAction SilentlyContinue
+    Start-SoundHUD
     $first = { [Desk]::MoveTo(1500, 900); $null = Show-Overlay }
     $second = { [Desk]::MoveTo(1920 + 900, 600); $null = Show-Overlay }
 
@@ -238,12 +238,12 @@ function Test-Two {
 
 try {
     if ($Two) { Test-Two } else { Test-One }
-    Check 'there is no complaint in the log' (-not ((Read-Shared "$MixbarData\mixbar.log") -match 'could not|failed'))
+    Check 'there is no complaint in the log' (-not ((Read-Shared "$SoundHUDData\soundhud.log") -match 'could not|failed'))
 } catch {
     Check "the script came to its end: $_ at line $($_.InvocationInfo.ScriptLineNumber)" $false ''
 } finally {
     Stop-Tones
     Get-Process msedge -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
-    [IO.File]::WriteAllText("$Out\log.txt", (Read-Shared "$MixbarData\mixbar.log"))
+    [IO.File]::WriteAllText("$Out\log.txt", (Read-Shared "$SoundHUDData\soundhud.log"))
     Say "$script:wrong wrong"
 }

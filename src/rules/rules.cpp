@@ -10,7 +10,7 @@
 #include "rules/power.h"
 #include "rules/volume_keys.h"
 
-namespace mixbar::rules {
+namespace soundhud::rules {
 
 namespace {
 
@@ -395,4 +395,4 @@ void Rules::OnKey(uint32_t key, bool repeat) {
     services_.notices.Show(notice);
 }
 
-}  // namespace mixbar::rules
+}  // namespace soundhud::rules

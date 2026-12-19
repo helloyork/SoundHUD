@@ -1,6 +1,6 @@
 // Runs every TEST, or only those whose name contains the first argument.
 //
-// Each test begins in Chinese: most of them were written when Mixbar spoke nothing else, and compare what it says with
+// Each test begins in Chinese: most of them were written when SoundHUD spoke nothing else, and compare what it says with
 // Chinese text. Those about English say so with a SpeakingIn of their own.
 //
 // Many tests keep files in the temporary folder, under names that are always the same. So each run has a temporary folder of
@@ -17,7 +17,7 @@
 namespace {
 
 struct OwnTemporaryFolder {
-    std::filesystem::path path = std::filesystem::temp_directory_path() / (L"mixbar-tests-" + std::to_wstring(GetCurrentProcessId()));
+    std::filesystem::path path = std::filesystem::temp_directory_path() / (L"soundhud-tests-" + std::to_wstring(GetCurrentProcessId()));
 
     OwnTemporaryFolder() {
         std::error_code failed;
@@ -41,7 +41,7 @@ int main(int argc, char** argv) {
     for (const check::Case& c : check::Cases()) {
         if (filter && !std::strstr(c.name, filter)) continue;
         const int before = check::Failures();
-        mixbar::SetLanguage(mixbar::Language::Chinese);
+        soundhud::SetLanguage(soundhud::Language::Chinese);
         c.run();
         ++run;
         const bool ok = check::Failures() == before;

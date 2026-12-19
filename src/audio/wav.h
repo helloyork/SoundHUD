@@ -13,7 +13,7 @@
 
 #include "audio/ring.h"
 
-namespace mixbar::audio {
+namespace soundhud::audio {
 
 constexpr size_t kWavFrameBytes = 6;
 constexpr size_t kWavHeaderBytes = 80;
@@ -36,7 +36,7 @@ struct WavFile {
 
 // Writes the sound (from ToPcm24) to a new file in the folder, under RecordingName. Creates the folder if it
 // is not there. Never touches a file that is, and leaves none behind that is not complete. It goes where the user may
-// write without being elevated, whatever Mixbar may (core/as_user.h).
+// write without being elevated, whatever SoundHUD may (core/as_user.h).
 WavFile WriteWav(const std::wstring& folder, const std::wstring& what, const SYSTEMTIME& at, const std::vector<uint8_t>& pcm);
 
-}  // namespace mixbar::audio
+}  // namespace soundhud::audio

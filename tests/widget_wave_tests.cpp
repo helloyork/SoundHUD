@@ -15,8 +15,8 @@
 #include "widgets/wave_settings.h"
 #include "widgets/wave_view.h"
 
-using namespace mixbar;
-using namespace mixbar::widgets;
+using namespace soundhud;
+using namespace soundhud::widgets;
 using audio::Frame;
 using audio::kRate;
 using audio::kSecond;
@@ -361,7 +361,7 @@ TEST(WaveSettingsThatMakeNoSenseAreTheDefaults) {
     CHECK(w.sound == SoundSettings{});
     CHECK(w.style == WaveSettings{}.style && w.mirrored);
     CHECK(w.lineWidth == WaveSettings::kMostLine && w.smoothing == 0);
-    CHECK(SaveWave(w, *v)[L"later"].Items().size() == 1);  // from a newer Mixbar: not ours to throw away
+    CHECK(SaveWave(w, *v)[L"later"].Items().size() == 1);  // from a newer SoundHUD: not ours to throw away
 }
 
 // As it stood in state.json before there were a microphone, gradients and more than two colours.

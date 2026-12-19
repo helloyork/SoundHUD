@@ -4,7 +4,7 @@
 #include "fake_sessions.h"
 #include "features/mute.h"
 
-using namespace mixbar;
+using namespace soundhud;
 
 namespace {
 

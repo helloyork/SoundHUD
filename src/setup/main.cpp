@@ -1,17 +1,17 @@
-// MixbarSetup.exe: installs Mixbar for the user who starts it, updates it, and removes it again.
+// SoundHUDSetup.exe: installs SoundHUD for the user who starts it, updates it, and removes it again.
 //
-//   MixbarSetup.exe                       the window that installs (or updates), as the user, not elevated
-//   MixbarSetup.exe --uninstall           the window that removes it; Settings > Apps starts it so
-//   MixbarSetup.exe --elevated ...        the part that does the work, started by the window through UAC (install.h)
-//   MixbarSetup.exe --render <folder>     the window in every state, as PNGs, with nothing shown and nothing changed;
+//   SoundHUDSetup.exe                       the window that installs (or updates), as the user, not elevated
+//   SoundHUDSetup.exe --uninstall           the window that removes it; Settings > Apps starts it so
+//   SoundHUDSetup.exe --elevated ...        the part that does the work, started by the window through UAC (install.h)
+//   SoundHUDSetup.exe --render <folder>     the window in every state, as PNGs, with nothing shown and nothing changed;
 //                                         --lang zh-CN for the Chinese (English without it)
 //
 // The window is in the language Windows is displayed in: Chinese for Chinese of any kind, English otherwise. There is no
-// settings file to ask, before Mixbar is installed or after it is gone. --lang en|zh-CN puts the window in that language
+// settings file to ask, before SoundHUD is installed or after it is gone. --lang en|zh-CN puts the window in that language
 // instead, to look at it in the other one.
 //
-// The window waits for the elevated part, shows what came of it, and is the one that starts Mixbar afterwards, so
-// that Mixbar is started as the user. UAC declined: the window stays, and says so in one line.
+// The window waits for the elevated part, shows what came of it, and is the one that starts SoundHUD afterwards, so
+// that SoundHUD is started as the user. UAC declined: the window stays, and says so in one line.
 //
 // Settings > Apps asks for administrator rights itself before it starts an uninstaller of the whole machine, so the
 // uninstalling window is often elevated already. Elevated, the window writes nothing into the user's folders with its
@@ -33,19 +33,19 @@
 #include "core/log.h"
 #include "core/logon_task.h"
 #include "core/ui_thread.h"
-#include "mixbar/version.h"
+#include "soundhud/version.h"
 #include "setup/install.h"
 #include "setup/machine.h"
 #include "setup/setup_view.h"
 #include "ui/offscreen.h"
 #include "ui/window.h"
 
-namespace mixbar::setup {
+namespace soundhud::setup {
 
 namespace {
 
 const std::wstring kVersion = []{
-    const char* v = MIXBAR_VERSION;
+    const char* v = SOUNDHUD_VERSION;
     return std::wstring(v, v + strlen(v));
 }();
 
@@ -83,7 +83,7 @@ bool Inside(const std::wstring& path, const std::wstring& folder) {
 // A copy that the uninstalling window runs from, so that nothing in the install folder is in use while it goes.
 bool IsUninstallCopy(const std::wstring& path) {
     const std::wstring name = path.substr(path.find_last_of(L'\\') + 1);
-    return name.starts_with(L"MixbarSetup-") && name.ends_with(L".exe");
+    return name.starts_with(L"SoundHUDSetup-") && name.ends_with(L".exe");
 }
 
 bool Elevated() { return logon_task::OwnToken() == logon_task::Token::Elevated; }
@@ -102,7 +102,7 @@ std::wstring NewAdminFolder() {
     GUID id;
     wchar_t name[40];
     if (temp.empty() || FAILED(CoCreateGuid(&id)) || !StringFromGUID2(id, name, 40)) return {};
-    const std::wstring folder = temp + L"\\Mixbar-" + name;
+    const std::wstring folder = temp + L"\\SoundHUD-" + name;
     SECURITY_ATTRIBUTES sa{sizeof(sa)};
     if (!ConvertStringSecurityDescriptorToSecurityDescriptorW(L"D:P(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)(A;OICI;0x1200a9;;;BU)",
                                                               SDDL_REVISION_1, &sa.lpSecurityDescriptor, nullptr))
@@ -114,7 +114,7 @@ std::wstring NewAdminFolder() {
 
 bool IsAdminFolder(const std::wstring& folder) {
     const std::wstring name = folder.substr(folder.find_last_of(L'\\') + 1);
-    return name.starts_with(L"Mixbar-{") && Inside(folder, WindowsTemp());
+    return name.starts_with(L"SoundHUD-{") && Inside(folder, WindowsTemp());
 }
 
 // The string form of the user a token is for.
@@ -187,7 +187,7 @@ bool HandOverToCopy() {
         Log(L"setup: no folder for a copy of itself");
         return false;
     }
-    const std::wstring copy = folder + L"\\MixbarSetup-" + std::to_wstring(GetCurrentProcessId()) + L".exe";
+    const std::wstring copy = folder + L"\\SoundHUDSetup-" + std::to_wstring(GetCurrentProcessId()) + L".exe";
     // In the user's temp folder a copy left from before the last restart may have the name.
     if (!CopyFileW(self.c_str(), copy.c_str(), elevated)) {
         Log(L"setup: could not copy itself to %ls (%u)", copy.c_str(), GetLastError());
@@ -225,7 +225,7 @@ public:
     }
 
     bool Open() {
-        if (!window_.Create({.standalone = true, .title = L"Mixbar"})) return false;
+        if (!window_.Create({.standalone = true, .title = L"SoundHUD"})) return false;
         layer_ = &window_.GetScene().AddLayer();
         card_ = &layer_->SetRoot<SetupCard>();
         layer_->SetOutset(card_->GetShadow().Extent());
@@ -298,7 +298,7 @@ private:
         case Phase::Working:
             return;
         case Phase::Done:
-            if (!state_.uninstall && !state_.restarted) StartMixbar();
+            if (!state_.uninstall && !state_.restarted) StartSoundHUD();
             PostQuitMessage(0);
             return;
         default:
@@ -378,14 +378,14 @@ private:
             Log(L"setup: removing the settings and the layout: 0x%08X", static_cast<unsigned>(hr));
             if (FAILED(hr)) outcome.failed = Outcome::Step::UserData, outcome.error = hr;
         }
-        // An update ended the Mixbar that ran: it runs again, whatever else happened.
-        if (!state_.uninstall && outcome.wasRunning && machine_->Exists(places_.Exe())) state_.restarted = StartMixbar();
+        // An update ended the SoundHUD that ran: it runs again, whatever else happened.
+        if (!state_.uninstall && outcome.wasRunning && machine_->Exists(places_.Exe())) state_.restarted = StartSoundHUD();
         state_.outcome = outcome;
         Show(outcome.Ok() ? Phase::Done : Phase::Failed);
     }
 
     // As the user, without arguments: it goes on to the task by itself and comes up elevated.
-    bool StartMixbar() {
+    bool StartSoundHUD() {
         const std::wstring exe = places_.Exe();
         std::wstring line = L"\"" + exe + L"\"";
         STARTUPINFOW si{sizeof(si)};
@@ -445,7 +445,7 @@ int Render(const std::wstring& to) {
     SHCreateDirectoryExW(nullptr, full, nullptr);
     SetupState s;
     s.version = kVersion;
-    s.folder = L"C:\\Program Files\\Mixbar";
+    s.folder = L"C:\\Program Files\\SoundHUD";
     struct Named {
         const wchar_t* name;
         SetupState state;
@@ -481,7 +481,7 @@ int Render(const std::wstring& to) {
     add(L"uninstall-failed", [](SetupState& t) {
         t.uninstall = true;
         t.phase = Phase::Failed;
-        t.outcome.failed = Outcome::Step::EndMixbar;
+        t.outcome.failed = Outcome::Step::EndSoundHUD;
     });
     bool ok = true;
     for (const int dpi : {96, 144, 192})
@@ -491,11 +491,11 @@ int Render(const std::wstring& to) {
 
 }  // namespace
 
-}  // namespace mixbar::setup
+}  // namespace soundhud::setup
 
 int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
-    using namespace mixbar;
-    using namespace mixbar::setup;
+    using namespace soundhud;
+    using namespace soundhud::setup;
     // Elevated, this runs from wherever it was downloaded to: no DLL is ever taken from there.
     SetDefaultDllDirectories(LOAD_LIBRARY_SEARCH_SYSTEM32);
 
@@ -517,7 +517,7 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
         rc = Render(*folder);
     } else {
         // Elevated, no log: the user's temp folder is the user's to point elsewhere.
-        if (!Elevated()) LogInit(TempFolder() + L"MixbarSetup.log");
+        if (!Elevated()) LogInit(TempFolder() + L"SoundHUDSetup.log");
         // There are no settings yet, or none any more: it speaks the language Windows is displayed in, unless --lang says.
         const std::wstring display = DisplayLanguage();
         SetLanguage(Arg(args, L"--lang") ? LanguageArgument(args) : Resolve(LanguageChoice::Auto, display));

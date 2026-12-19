@@ -1,4 +1,4 @@
-# What Windows' own Settings app and Mixbar say of each other, with the switches there pressed as a person presses them: the
+# What Windows' own Settings app and SoundHUD say of each other, with the switches there pressed as a person presses them: the
 # sound of one program's notifications, and the access of desktop apps to the microphone. For a virtual machine in English
 # (see desk.ps1) that prepare.ps1 has made ready.
 #
@@ -38,7 +38,7 @@ function Test-Sounds {
     $loud = Hear-Notification 'The second one'
     Check 'a notification is heard' ($loud -gt 0.001) $loud.ToString('0.0000')
     $listed = Get-Listed
-    Check 'Mixbar lists the program, with its sound on' ($listed -match '^on') $listed
+    Check 'SoundHUD lists the program, with its sound on' ($listed -match '^on') $listed
     $name = $listed -replace '^(on|off)\s+', ''
     Open-Settings 'notifications'
     $entry = Find-Ui $script:settings { param($e) $e.Current.Name -match '^Windows PowerShell' -and $e.Current.ControlType.ProgrammaticName -match 'ListItem|Button|Group' } 15000
@@ -56,7 +56,7 @@ function Test-Sounds {
     $now = Read-Tree $tree
     Say-Changes 'Settings switches it off' $before $now
     $listed = Get-Listed
-    Check 'switched off in Settings: Mixbar has it off' ((Get-Switch $switch) -eq 'Off' -and $listed -match '^off') "$(Get-Switch $switch), $listed"
+    Check 'switched off in Settings: SoundHUD has it off' ((Get-Switch $switch) -eq 'Off' -and $listed -match '^off') "$(Get-Switch $switch), $listed"
     Look 'settings-sound-off' 'Settings with the sound of Windows PowerShell off'
     $quiet = Hear-Notification 'Without a sound'
     Check 'and the next notification is silent' ($loud -gt 0.001 -and $quiet -lt 0.0005) $quiet.ToString('0.0000')
@@ -64,25 +64,25 @@ function Test-Sounds {
     Press-Switch $switch
     $now = Read-Tree $tree
     Say-Changes 'Settings switches it on' $before $now
-    Check 'switched on in Settings: Mixbar has it on' ((Get-Listed) -match '^on') (Get-Listed)
+    Check 'switched on in Settings: SoundHUD has it on' ((Get-Listed) -match '^on') (Get-Listed)
     $loud = Hear-Notification 'With a sound'
     Check 'and the next one is heard' ($loud -gt 0.001) $loud.ToString('0.0000')
     $before = Read-Tree $tree
     Note (& "$Bin\rules.exe" --sound $name off | Select-Object -First 1)
-    Say-Changes 'Mixbar switches it off' $before (Read-Tree $tree)
+    Say-Changes 'SoundHUD switches it off' $before (Read-Tree $tree)
     Open-Settings 'notifications'
     $entry = Find-Ui $script:settings { param($e) $e.Current.Name -match '^Windows PowerShell' -and $e.Current.ControlType.ProgrammaticName -match 'ListItem|Button|Group' } 15000
     try { $entry.GetCurrentPattern([Windows.Automation.ScrollItemPattern]::Pattern).ScrollIntoView(); Start-Sleep -Milliseconds 800 } catch { }
     $r = $entry.Current.BoundingRectangle
     Click-At ([int]($r.X + 90)) ([int]($r.Y + $r.Height / 2))
     $switch = Find-Switch '^Play a sound when a notification arrives'
-    Check 'switched off in Mixbar: Settings shows it off' ($switch -and (Get-Switch $switch) -eq 'Off') $(if ($switch) { Get-Switch $switch })
-    Look 'settings-sound-by-mixbar' 'Settings with the sound of Windows PowerShell off again'
+    Check 'switched off in SoundHUD: Settings shows it off' ($switch -and (Get-Switch $switch) -eq 'Off') $(if ($switch) { Get-Switch $switch })
+    Look 'settings-sound-by-soundhud' 'Settings with the sound of Windows PowerShell off again'
     $quiet = Hear-Notification 'Without a sound again'
     Check 'and the next notification is silent too' ($loud -gt 0.001 -and $quiet -lt 0.0005) $quiet.ToString('0.0000')
     Note (& "$Bin\rules.exe" --sound $name on | Select-Object -First 1)
     $loud = Hear-Notification 'With a sound again'
-    Check 'switched on in Mixbar: the next one is heard' ($loud -gt 0.001) $loud.ToString('0.0000')
+    Check 'switched on in SoundHUD: the next one is heard' ($loud -gt 0.001) $loud.ToString('0.0000')
     Use-NoSound
     Close-Settings
 }
@@ -127,7 +127,7 @@ function Test-Access {
 
 try {
     Note "$([Environment]::OSVersion.Version), $env:USERNAME, $([Desk]::Elevation($PID)), step $Step"
-    $null = Stop-Mixbar
+    $null = Stop-SoundHUD
     if ($Step -in 'all', 'sounds') { Test-Sounds }
     if ($Step -in 'all', 'access') { Test-Access }
 } catch {

@@ -19,7 +19,7 @@
 #include "core/log.h"
 #include "core/ui_thread.h"
 
-namespace mixbar::audio {
+namespace soundhud::audio {
 
 using Microsoft::WRL::ComPtr;
 
@@ -324,4 +324,4 @@ std::shared_ptr<DeviceFormats> WindowsFormats() {
     return std::make_shared<FormatsOfWindows>();
 }
 
-}  // namespace mixbar::audio
+}  // namespace soundhud::audio

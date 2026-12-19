@@ -11,7 +11,7 @@
 #include "ui/theme.h"
 #include "widgets/outlines.h"
 
-namespace mixbar::widgets {
+namespace soundhud::widgets {
 
 using namespace ui;
 
@@ -216,4 +216,4 @@ private:
 
 std::unique_ptr<WidgetType> MakeCountdown(std::shared_ptr<Timers> timers) { return std::make_unique<CountdownType>(std::move(timers)); }
 
-}  // namespace mixbar::widgets
+}  // namespace soundhud::widgets

@@ -6,7 +6,7 @@
 #include "ui/grip.h"
 #include "ui/scene.h"
 
-namespace mixbar::ui {
+namespace soundhud::ui {
 
 namespace {
 
@@ -224,4 +224,4 @@ void PanelFrame::OnReset() {
     gliding_ = false;
 }
 
-}  // namespace mixbar::ui
+}  // namespace soundhud::ui

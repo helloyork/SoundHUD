@@ -9,7 +9,7 @@
 #include "core/log.h"
 #include "core/tr.h"
 
-namespace mixbar {
+namespace soundhud {
 
 namespace {
 
@@ -104,7 +104,7 @@ void Timers::Load() {
             Log(L"timers: the sleep timer goes on, %.0f s left", left);
             Arm();
         } else {
-            Log(L"timers: the sleep timer has run out while Mixbar was not there");
+            Log(L"timers: the sleep timer has run out while SoundHUD was not there");
         }
     }
     Write();
@@ -596,7 +596,7 @@ constexpr wchar_t kMuteSector[] = L"mute.timed", kSleepSector[] = L"sleep.timer"
 
 class TimerSector : public SectorAction {
 public:
-    // What both sectors hold. When the last of them goes, Mixbar exits.
+    // What both sectors hold. When the last of them goes, SoundHUD exits.
     struct Open {
         explicit Open(std::shared_ptr<Timers> t) : timers(std::move(t)) {}
         ~Open() { timers->Close(); }
@@ -677,4 +677,4 @@ std::shared_ptr<Timers> TimersOf(const Actions& actions) {
     return sector ? sector->Shared() : nullptr;
 }
 
-}  // namespace mixbar
+}  // namespace soundhud

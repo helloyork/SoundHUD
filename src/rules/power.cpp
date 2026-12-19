@@ -9,7 +9,7 @@
 #include "core/log.h"
 #include "core/ui_thread.h"
 
-namespace mixbar::rules {
+namespace soundhud::rules {
 
 namespace {
 
@@ -44,4 +44,4 @@ private:
 
 std::shared_ptr<void> WatchSleep(std::function<void(bool awake)> told) { return std::make_shared<Watch>(std::move(told)); }
 
-}  // namespace mixbar::rules
+}  // namespace soundhud::rules

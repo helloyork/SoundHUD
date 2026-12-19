@@ -12,7 +12,7 @@
 #include "audio/sessions.h"
 #include "features/feature.h"
 
-namespace mixbar {
+namespace soundhud {
 
 // What stands for Solo wherever it is shown, in place of an icon: the letter S, as on the solo buttons of mixing desks
 // and audio software. The headphones glyph means a device of that kind.
@@ -77,4 +77,4 @@ std::shared_ptr<SoloStatus> RegisterSolo(Actions& actions, std::shared_ptr<Silen
 std::shared_ptr<SoloStatus> RegisterSolo(Services& services, Actions& actions, std::shared_ptr<audio::Sessions> sessions,
                                          std::function<bool(const std::wstring&)> exists = {});
 
-}  // namespace mixbar
+}  // namespace soundhud

@@ -7,7 +7,7 @@
 #include "check.h"
 #include "wheel/chord.h"
 
-using namespace mixbar;
+using namespace soundhud;
 using wheel::ChordTracker;
 using wheel::Event;
 using wheel::Verdict;

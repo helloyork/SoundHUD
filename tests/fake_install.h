@@ -1,4 +1,4 @@
-// A computer made up for the installer: files by path, a Start menu entry, the entry in Apps and a Mixbar that may be
+// A computer made up for the installer: files by path, a Start menu entry, the entry in Apps and a SoundHUD that may be
 // running. Nothing here touches the real one.
 #pragma once
 
@@ -18,13 +18,13 @@ inline std::wstring Lower(std::wstring s) {
     return s;
 }
 
-class Machine : public mixbar::setup::Machine {
+class Machine : public soundhud::setup::Machine {
 public:
     std::map<std::wstring, std::wstring> files;  // lower-case path: what is in it
     std::set<std::wstring> folders;              // lower-case
     std::map<std::wstring, std::wstring> links;  // lower-case link: target
-    std::optional<mixbar::setup::AppsEntry> entry;
-    bool running = false;    // a Mixbar runs
+    std::optional<soundhud::setup::AppsEntry> entry;
+    bool running = false;    // a SoundHUD runs
     bool stubborn = false;   // and will not end
     std::wstring failPut;    // a path that cannot be written
     bool failLink = false, failEntry = false, failFolder = false;
@@ -44,10 +44,10 @@ public:
         log.push_back(L"folder " + path);
         return S_OK;
     }
-    HRESULT PutFile(const std::wstring& path, mixbar::setup::Payload what) override {
+    HRESULT PutFile(const std::wstring& path, soundhud::setup::Payload what) override {
         if (!failPut.empty() && Lower(path) == Lower(failPut)) return HRESULT_FROM_WIN32(ERROR_ACCESS_DENIED);
         if (running) return HRESULT_FROM_WIN32(ERROR_SHARING_VIOLATION);  // it runs from there
-        files[Lower(path)] = what == mixbar::setup::Payload::Mixbar ? L"new mixbar" : L"new setup";
+        files[Lower(path)] = what == soundhud::setup::Payload::SoundHUD ? L"new soundhud" : L"new setup";
         log.push_back(L"put " + path);
         return S_OK;
     }
@@ -70,8 +70,8 @@ public:
         log.push_back(L"link " + link);
         return S_OK;
     }
-    std::optional<mixbar::setup::AppsEntry> ReadEntry() override { return entry; }
-    HRESULT WriteEntry(const mixbar::setup::AppsEntry& e) override {
+    std::optional<soundhud::setup::AppsEntry> ReadEntry() override { return entry; }
+    HRESULT WriteEntry(const soundhud::setup::AppsEntry& e) override {
         if (failEntry) return HRESULT_FROM_WIN32(ERROR_ACCESS_DENIED);
         entry = e;
         log.push_back(L"entry");
@@ -82,10 +82,10 @@ public:
         log.push_back(L"remove entry");
         return S_OK;
     }
-    bool EndMixbar(const std::wstring&, bool* ended) override {
+    bool EndSoundHUD(const std::wstring&, bool* ended) override {
         *ended = running;
         if (running && stubborn) return false;
-        if (running) log.push_back(L"end mixbar");
+        if (running) log.push_back(L"end soundhud");
         running = false;
         return true;
     }

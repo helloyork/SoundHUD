@@ -1,7 +1,7 @@
 // What the setup window shows: one card with a title bar, a switch, the main button and a line for what happened.
 //
-// It is drawn by Mixbar's own src/ui, so it looks like the panels. It knows nothing about installing: the program sets
-// a SetupState and is called back for what the user does. MixbarSetup.exe --render <folder> draws every state.
+// It is drawn by SoundHUD's own src/ui, so it looks like the panels. It knows nothing about installing: the program sets
+// a SetupState and is called back for what the user does. SoundHUDSetup.exe --render <folder> draws every state.
 #pragma once
 
 #include <functional>
@@ -14,7 +14,7 @@
 #include "ui/controls.h"
 #include "ui/layout.h"
 
-namespace mixbar::setup {
+namespace soundhud::setup {
 
 enum class Phase {
     Ready,     // nothing done yet
@@ -30,7 +30,7 @@ struct SetupState {
     std::optional<std::wstring> installed;  // what is installed already, when installing
     bool choice = true;  // Start at sign-in when installing, Also remove settings and layouts when uninstalling
     Phase phase = Phase::Ready;
-    bool restarted = false;  // Done: Mixbar was running, and has been started again
+    bool restarted = false;  // Done: SoundHUD was running, and has been started again
     Outcome outcome;         // Failed: what went wrong
     std::wstring folder;     // the install folder, for the tip on the main button
 };
@@ -65,4 +65,4 @@ private:
     ui::Label* status_;
 };
 
-}  // namespace mixbar::setup
+}  // namespace soundhud::setup

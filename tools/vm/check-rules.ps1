@@ -1,6 +1,6 @@
 # The rules that change what is the user's, on real devices: the volume limit, the notice of the volume keys, the pause when
 # headphones are unplugged and the sounds of notifications. For a virtual machine with two outputs or more (see desk.ps1),
-# and with admin.ps1 running there. What is loud, muted and playing is read without any of Mixbar's code. The rules for the
+# and with admin.ps1 running there. What is loud, muted and playing is read without any of SoundHUD's code. The rules for the
 # volumes of apps are checked by tools\check-rules.ps1, on any computer; what the Settings app makes of the sounds of
 # notifications, by check-settings.ps1.
 #
@@ -10,7 +10,7 @@
 #   check-rules.ps1 -Bin <programs> -Out <folder> -Step sleep     a player plays on headphones; then let the machine sleep
 #   check-rules.ps1 -Bin <programs> -Out <folder> -Step woken     and wake it: it must still play
 #
-# Mixbar runs as a user starts it, without arguments. The sound of notifications is a quiet one of this script's while they
+# SoundHUD runs as a user starts it, without arguments. The sound of notifications is a quiet one of this script's while they
 # are checked: the machine is heard in the room of its host.
 # ASCII only: Windows PowerShell reads a file without a byte order mark in the code page of the machine.
 param(
@@ -43,14 +43,14 @@ public static class Hang {
 }
 '@
 
-function Start-Ruled { Start-Mixbar }
+function Start-Ruled { Start-SoundHUD }
 # The rules that are on, as settings.json has them, and the panel where it can be seen.
 function Set-Up([hashtable]$rules) {
-    $null = Stop-Mixbar
+    $null = Stop-SoundHUD
     Set-Panels @('rules') @{ rules = 100, 60, 380, 500 }
-    [IO.File]::WriteAllText("$MixbarData\settings.json", (@{ language = 'en'; rules = $rules } | ConvertTo-Json -Depth 5))
+    [IO.File]::WriteAllText("$SoundHUDData\settings.json", (@{ language = 'en'; rules = $rules } | ConvertTo-Json -Depth 5))
     $script:logRead = 0
-    Remove-Item "$MixbarData\mixbar.log" -ErrorAction SilentlyContinue
+    Remove-Item "$SoundHUDData\soundhud.log" -ErrorAction SilentlyContinue
 }
 $screen = @(80, 40, 460, 540)  # the panel
 $bottom = @(560, 860, 800, 200)  # where the notice is
@@ -58,8 +58,8 @@ function Level([string]$id = $here) { [int][Math]::Round([Sound]::Volume($id) * 
 function Wait-Level([int]$wanted, [string]$what, [int]$ms = 2000) { $null = Wait-For { (Level) -eq $wanted } $ms; Check $what ((Level) -eq $wanted) "$(Level)%" }
 function Start-Player([string]$name, [int]$seconds, [string]$more = '') {
     Remove-Item "$Out\$name.log" -ErrorAction SilentlyContinue
-    Copy-Item "$Bin\player.exe" "$Out\Mixbar.Test.$name.exe" -Force
-    $p = Start-Process "$Out\Mixbar.Test.$name.exe" "--id Mixbar.Test.$name.exe --seconds $seconds --log `"$Out\$name.log`" $more" -PassThru -WindowStyle Hidden
+    Copy-Item "$Bin\player.exe" "$Out\SoundHUD.Test.$name.exe" -Force
+    $p = Start-Process "$Out\SoundHUD.Test.$name.exe" "--id SoundHUD.Test.$name.exe --seconds $seconds --log `"$Out\$name.log`" $more" -PassThru -WindowStyle Hidden
     $null = Wait-For { (Read-Shared "$Out\$name.log") -match 'ready' } 8000
     $p
 }
@@ -70,7 +70,7 @@ function Test-Limit {
     Set-Up @{ volumeLimits = @{ $here = 50 } }
     [Sound]::SetDefault($here); [Sound]::SetVolume($here, 0.8); [Sound]::SetVolume($there, 0.8); [Sound]::SetMuted($here, $false)
     Start-Ruled
-    Wait-Level 50 'the device was at 80 percent when Mixbar started, and is at the limit'
+    Wait-Level 50 'the device was at 80 percent when SoundHUD started, and is at the limit'
     $took = foreach ($i in 1..10) {
         [Sound]::SetVolume($here, 0.9)
         $clock = [Diagnostics.Stopwatch]::StartNew()
@@ -101,7 +101,7 @@ function Test-Limit {
 
     # Somebody who insists: a hundred times a second, for eight seconds.
     $null = Get-NewLog
-    $mixbar.Refresh(); $cpu = $mixbar.TotalProcessorTime.TotalMilliseconds
+    $soundhud.Refresh(); $cpu = $soundhud.TotalProcessorTime.TotalMilliseconds
     $clock = [Diagnostics.Stopwatch]::StartNew(); $turns = 0; $was = $false; $said = ''; $asked = 0
     while ($clock.ElapsedMilliseconds -lt 8000) {
         [Sound]::SetVolume($here, 0.9)
@@ -113,15 +113,15 @@ function Test-Limit {
             if ($said -match 'Keeps being') { Look-WhenSaid 'rules-insists' 'Keeps being turned up' 'a notice: Volume limit, Keeps being turned up' $bottom }
         }
     }
-    $mixbar.Refresh(); $cpu = $mixbar.TotalProcessorTime.TotalMilliseconds - $cpu
+    $soundhud.Refresh(); $cpu = $soundhud.TotalProcessorTime.TotalMilliseconds - $cpu
     Check 'against somebody who insists it costs next to nothing' ($cpu -lt 400) "$($cpu.ToString('0')) ms of CPU in 8 s; the volume went up or down $turns times"
     Check 'and it says so' ($said -match 'keeps turning') ''
     Wait-Level 50 'when they stop, the limit holds again' 12000
 
-    Check 'Mixbar ends' (Stop-Mixbar)
+    Check 'SoundHUD ends' (Stop-SoundHUD)
     Check 'and the volume stays at the limit' ((Level) -eq 50) "$(Level)%"
     [Sound]::SetVolume($here, 0.9); Start-Sleep -Milliseconds 500
-    Check 'without Mixbar there is no limit' ((Level) -eq 90) "$(Level)%"
+    Check 'without SoundHUD there is no limit' ((Level) -eq 90) "$(Level)%"
 }
 
 function Test-Keys {
@@ -147,7 +147,7 @@ function Test-Keys {
     [Desk]::Tap($VK.Up); Start-Sleep -Milliseconds 200
     Check 'up unmutes it' (-not [Sound]::Muted($here) -and (Level) -eq 60) "$(Level)%"
 
-    # Mixbar hangs: its window stands still, its keyboard hook does not.
+    # SoundHUD hangs: its window stands still, its keyboard hook does not.
     [Sound]::SetVolume($here, 0.4); Start-Sleep -Milliseconds 300
     $null = [Hang]::Set($hostWindow, $true)
     [Desk]::Tap($VK.Up); Start-Sleep -Milliseconds 900
@@ -161,10 +161,10 @@ function Test-Keys {
     [Sound]::SetVolume($here, 0.4); Start-Sleep -Milliseconds 300
     [Desk]::Tap($VK.Up)
     Wait-Level 42 'it goes on, and has them again'
-    Look 'keys-again' 'the notice of Mixbar' $bottom
+    Look 'keys-again' 'the notice of SoundHUD' $bottom
 
     [Desk]::Down($VK.Up); Start-Sleep -Milliseconds 100
-    Stop-Process -Id $mixbar.Id -Force
+    Stop-Process -Id $soundhud.Id -Force
     Start-Sleep -Milliseconds 500
     [Desk]::Up($VK.Up)
     [Sound]::SetVolume($here, 0.4); Start-Sleep -Milliseconds 300
@@ -177,19 +177,19 @@ function Test-Keys {
     $null = Show-Overlay
     Click-At 446 156  # the second line
     # Once, on Windows 10, this click did nothing, with the pointer on the switch; why is not known. If it happens again, what
-    # is said here tells whose click it was, and Mixbar's log is kept, which the next part deletes.
-    $off = Wait-For { (Read-Shared "$MixbarData\settings.json") -notmatch 'volumeKeys' } 3000
+    # is said here tells whose click it was, and SoundHUD's log is kept, which the next part deletes.
+    $off = Wait-For { (Read-Shared "$SoundHUDData\settings.json") -notmatch 'volumeKeys' } 3000
     $under = [Desk]::At(446, 156)
-    Check 'a click on the switch turns it off' $off "in front: $(Get-Front); under the pointer: $([Desk]::ClassOf($under)) of $([Desk]::PidOf($under)), Mixbar is $($mixbar.Id)"
-    if (-not $off) { [IO.File]::WriteAllText("$Out\log-click.txt", (Read-Shared "$MixbarData\mixbar.log")) }
+    Check 'a click on the switch turns it off' $off "in front: $(Get-Front); under the pointer: $([Desk]::ClassOf($under)) of $([Desk]::PidOf($under)), SoundHUD is $($soundhud.Id)"
+    if (-not $off) { [IO.File]::WriteAllText("$Out\log-click.txt", (Read-Shared "$SoundHUDData\soundhud.log")) }
     Look 'rules-keys-off' 'the panel: Volume key notice is off' $screen
     $null = Hide-Overlay
     [Sound]::SetVolume($here, 0.4)
     foreach ($i in 1..3) { [Desk]::Tap($VK.Up); Start-Sleep -Milliseconds 100 }
     Start-Sleep -Milliseconds 300
     Look 'keys-off' 'what Windows itself shows for the volume keys'
-    Check 'switched off: the keys are those of Windows' ((Level) -eq 46 -and (Read-Shared "$MixbarData\settings.json") -notmatch 'volumeKeys') "$(Level)%"
-    Check 'Mixbar ends' (Stop-Mixbar)
+    Check 'switched off: the keys are those of Windows' ((Level) -eq 46 -and (Read-Shared "$SoundHUDData\settings.json") -notmatch 'volumeKeys') "$(Level)%"
+    Check 'SoundHUD ends' (Stop-SoundHUD)
 }
 
 # One click on a switch of the overlay while the list of networks is open. That is in front then and stays so when the
@@ -200,7 +200,7 @@ function Test-Flyout {
     Say '-- a click while a flyout of Windows is open'
     Set-Up @{ volumeKeys = $true }
     Start-Ruled
-    $kept = { (Read-Shared "$MixbarData\settings.json") -match 'volumeKeys' }
+    $kept = { (Read-Shared "$SoundHUDData\settings.json") -match 'volumeKeys' }
     $round = 0
     foreach ($one in @($false, 50), @($true, 50), @($true, 50), @($true, 250), @($false, 250)) {
         $flyout, $held = $one
@@ -226,7 +226,7 @@ function Test-Flyout {
         if ($flyout) { [Desk]::Tap($VK.Esc) }
         Start-Sleep -Milliseconds 600
     }
-    Check 'Mixbar ends' (Stop-Mixbar)
+    Check 'SoundHUD ends' (Stop-SoundHUD)
 }
 
 # Says that the first device is headphones. Few virtual machines have any.
@@ -258,7 +258,7 @@ function Test-Unplug {
     Note "on: $(Ask-Admin "on $here")"; Start-Sleep -Seconds 3
     Check 'they are back: nothing starts' ((Commands Unplug) -eq 'command pause') (Commands Unplug)
     Stop-Process -Id $player.Id -Force
-    Check 'Mixbar ends' (Stop-Mixbar)
+    Check 'SoundHUD ends' (Stop-SoundHUD)
     Note "form: $(Ask-Admin "form $here $was")"
 }
 
@@ -293,7 +293,7 @@ function Test-Sounds {
     $loud = Hear-Notification 'With a sound again'
     Check 'switched on, the next one makes a sound' ($loud -gt 0.001 -and (Get-SoundFile) -eq 'none') "peak $($loud.ToString('0.0000')), SoundFile $(Get-SoundFile)"
     Use-NoSound
-    Check 'Mixbar ends' (Stop-Mixbar)
+    Check 'SoundHUD ends' (Stop-SoundHUD)
 }
 try {
     $devices = @(& "$Bin\probe.exe" outputs | Select-Object -Skip 1 | ForEach-Object { ($_ -split ' \| ')[-1].Trim() })
@@ -319,20 +319,20 @@ try {
         }
         'woken' {
             Start-Sleep -Seconds 15
-            Check 'Mixbar is still there' (Find-Mixbar)
+            Check 'SoundHUD is still there' (Find-SoundHUD)
             Check 'the player was not told to pause' ((Commands Sleep) -eq '') (Commands Sleep)
             [Sound]::SetVolume($here, 0.9)
             Wait-Level 50 'the limit holds' 5000
-            Check 'Mixbar ends' (Stop-Mixbar)
+            Check 'SoundHUD ends' (Stop-SoundHUD)
         }
     }
-    $log = Read-Shared "$MixbarData\mixbar.log"
+    $log = Read-Shared "$SoundHUDData\soundhud.log"
     Check 'nothing in the log is a failure' ($log -notmatch 'could not|refused|0x8') (($log -split "`n" | Where-Object { $_ -match 'could not|refused|0x8' }) -join ' / ')
 } catch {
     Check "the script came to its end: $_ at line $($_.InvocationInfo.ScriptLineNumber)" $false ''
 } finally {
-    if ($Step -ne 'sleep') { Get-Process | Where-Object { $_.Path -like "$Out\Mixbar.Test.*" } | Stop-Process -Force -ErrorAction SilentlyContinue }
+    if ($Step -ne 'sleep') { Get-Process | Where-Object { $_.Path -like "$Out\SoundHUD.Test.*" } | Stop-Process -Force -ErrorAction SilentlyContinue }
     if ($hostWindow) { $null = [Hang]::Set($hostWindow, $false) }
-    [IO.File]::WriteAllText("$Out\log.txt", (Read-Shared "$MixbarData\mixbar.log"))
+    [IO.File]::WriteAllText("$Out\log.txt", (Read-Shared "$SoundHUDData\soundhud.log"))
     Say "$script:wrong wrong"
 }

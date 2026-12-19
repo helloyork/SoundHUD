@@ -9,7 +9,7 @@
 
 #include "overlay/geometry.h"
 
-namespace mixbar::widgets {
+namespace soundhud::widgets {
 
 // In pixels on the virtual screen.
 struct Monitor {
@@ -43,4 +43,4 @@ ui::Rect PlaceNew(ui::Size size, const std::vector<ui::Rect>& others, const ui::
 // uncovered. Inside the room in any case, and where the widget leaves no such place, where the card covers least of it.
 ui::Rect PlaceBeside(ui::Size card, const ui::Rect& widget, const ui::Rect& room);
 
-}  // namespace mixbar::widgets
+}  // namespace soundhud::widgets

@@ -9,7 +9,7 @@
 
 #include "core/log.h"
 
-namespace mixbar::gpu {
+namespace soundhud::gpu {
 
 namespace {
 
@@ -63,4 +63,4 @@ std::vector<Adapter> ListAdapters() {
     return adapters;
 }
 
-}  // namespace mixbar::gpu
+}  // namespace soundhud::gpu

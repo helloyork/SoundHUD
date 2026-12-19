@@ -3,7 +3,7 @@
 #include <algorithm>
 #include <cmath>
 
-namespace mixbar::widgets {
+namespace soundhud::widgets {
 
 namespace {
 
@@ -89,4 +89,4 @@ void Strips::Fill(const Look& look, ui::Pixels& out) {
     }
 }
 
-}  // namespace mixbar::widgets
+}  // namespace soundhud::widgets

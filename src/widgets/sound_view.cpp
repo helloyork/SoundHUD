@@ -8,7 +8,7 @@
 #include "ui/theme.h"
 #include "widgets/level.h"
 
-namespace mixbar::widgets {
+namespace soundhud::widgets {
 
 // Pictures belong to a grid of times. A frame takes the next place on it when it comes after that, or just before:
 // frames waver by a millisecond or so, and one that has been held up must not cost the one after it.
@@ -146,4 +146,4 @@ void PixelView::Paint(ui::Canvas& canvas) {
     canvas.Image(bitmap_.Get(), all);
 }
 
-}  // namespace mixbar::widgets
+}  // namespace soundhud::widgets

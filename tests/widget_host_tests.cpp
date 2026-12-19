@@ -29,8 +29,8 @@
 #include "widgets/wave_settings.h"
 #include "widgets/waveform.h"
 
-using namespace mixbar;
-using namespace mixbar::widgets;
+using namespace soundhud;
+using namespace soundhud::widgets;
 using ui::Point;
 using ui::Rect;
 
@@ -159,7 +159,7 @@ struct Desktop {
         host->onChanged = [this] { ++told; };
         host->Start();
     }
-    // Mixbar ends and starts again: what is left is what is in the file.
+    // SoundHUD ends and starts again: what is left is what is in the file.
     void Restart() {
         host->Stop();
         CHECK(windows.empty() && dots.running.empty() && !watch);
@@ -1038,7 +1038,7 @@ TEST(WidgetStyleGoesFromOneToAnotherByTheClipboard) {
     Click(d, *Line(d).copy);
     CHECK(!d.clipboard->text && d.clipboard->Waiting() == 1 && Line(d).name->Text() == Tr(Str::Presets));
     d.clipboard->Answer();
-    CHECK(d.clipboard->text == L"mixbar-widget:{\"format\":1,\"type\":\"dot\",\"look\":{\"opacity\":0.5,\"background\":true,\"corners\":10},"
+    CHECK(d.clipboard->text == L"soundhud-widget:{\"format\":1,\"type\":\"dot\",\"look\":{\"opacity\":0.5,\"background\":true,\"corners\":10},"
                                L"\"settings\":{\"colour\":\"blue\"}}");
     CHECK(Line(d).name->Text() == Tr(Str::StyleCopied));
     d.Run(3);

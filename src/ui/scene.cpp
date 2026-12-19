@@ -5,7 +5,7 @@
 #include "ui/controls.h"
 #include "ui/layout.h"
 
-namespace mixbar::ui {
+namespace soundhud::ui {
 
 namespace {
 
@@ -557,4 +557,4 @@ void Scene::RunTimers() {
     }
 }
 
-}  // namespace mixbar::ui
+}  // namespace soundhud::ui

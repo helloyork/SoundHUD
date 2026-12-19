@@ -1,4 +1,4 @@
-// Scenes, the microphone's own mute, push to talk and whoever else mutes or opens a single device, in any order, and Mixbar
+// Scenes, the microphone's own mute, push to talk and whoever else mutes or opens a single device, in any order, and SoundHUD
 // closed and started again, with Windows giving some of the devices another id in between. The one thing
 // that may never happen: that a microphone is open in the end which nobody wants open. And where nobody has touched any of
 // them, each is as it was.
@@ -16,7 +16,7 @@
 #include "check.h"
 #include "scenes_bench.h"
 
-using namespace mixbar;
+using namespace soundhud;
 
 namespace {
 
@@ -70,14 +70,14 @@ public:
     }
 
     void Tell(const Step& step) {
-        mixbar::Microphone& microphone = *b.at.microphone.microphone;
+        soundhud::Microphone& microphone = *b.at.microphone.microphone;
         switch (step.what) {
         case Do::Night: b.scenes().TurnOn(L"night", kWindow); break;
         case Do::Party: b.scenes().TurnOn(L"party", kWindow); break;
         case Do::Quiet: b.scenes().TurnOn(L"quiet", kWindow); break;
         case Do::Off: b.scenes().TurnOff(kWindow); break;
         case Do::Toggle: {
-            const bool mute = microphone.Now() != mixbar::Microphone::State::Muted;
+            const bool mute = microphone.Now() != soundhud::Microphone::State::Muted;
             microphone.SetMuted(mute);
             for (auto& [id, blocked] : blocked_) blocked = mute;
             // Whoever opens it from here wants the default one open; with a key, only that the key works.
@@ -179,12 +179,12 @@ Story Shortest(Story story) {
     return story;
 }
 
-// MIXBAR_MICROPHONES=1-2000 tells those stories instead.
+// SOUNDHUD_MICROPHONES=1-2000 tells those stories instead.
 void TellStories(bool byHand) {
     unsigned first = 1, last = 100;
     char wanted[64] = {};
     size_t length = 0;
-    if (getenv_s(&length, wanted, "MIXBAR_MICROPHONES") == 0 && length) sscanf_s(wanted, "%u-%u", &first, &last);
+    if (getenv_s(&length, wanted, "SOUNDHUD_MICROPHONES") == 0 && length) sscanf_s(wanted, "%u-%u", &first, &last);
     int wrong = 0;
     for (unsigned seed = first; seed <= last && wrong < 5; ++seed) {
         const Story story = Invent(seed, byHand);

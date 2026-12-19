@@ -12,7 +12,7 @@
 
 #include "audio/ring.h"
 
-namespace mixbar::widgets {
+namespace soundhud::widgets {
 
 class Meter {
 public:
@@ -44,4 +44,4 @@ private:
     int64_t next_ = 0;  // the first piece that has not been taken in
 };
 
-}  // namespace mixbar::widgets
+}  // namespace soundhud::widgets

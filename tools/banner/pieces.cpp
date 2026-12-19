@@ -51,7 +51,7 @@
 #include "widgets/wave_settings.h"
 #include "widgets/waveform.h"
 
-using namespace mixbar;
+using namespace soundhud;
 using namespace std::chrono_literals;
 using ui::Point;
 using ui::Rect;

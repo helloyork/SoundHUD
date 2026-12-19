@@ -1,12 +1,12 @@
-![Mixbar：Windows 上的所有声音，一个热键就能掌控](docs/banner.png)
+![SoundHUD：Windows 上的所有声音，一个热键就能掌控](docs/banner.png)
 
-# Mixbar
+# SoundHUD
 
 [English](README.md)
 
 Windows 上的「声音 Game Bar」。按住热键呼出轮盘，指向一个方向再松开，即可切换输出设备、静音前台应用、只保留它的声音，或者保存最近 30 秒的声音。更细的操作在叠层上，波形、正在播放的曲目或倒计时可以常驻屏幕。闲置时不占用处理器。
 
-支持 64 位的 Windows 11 和 Windows 10 2004 及以上版本，x64 和 ARM64。界面有英文和简体中文，跟随 Windows 的显示语言，也可以在「设置」面板中指定。[下载](https://github.com/helloyork/mixbar/releases/latest)
+支持 64 位的 Windows 11 和 Windows 10 2004 及以上版本，x64 和 ARM64。界面有英文和简体中文，跟随 Windows 的显示语言，也可以在「设置」面板中指定。[下载](https://github.com/helloyork/SoundHUD/releases/latest)
 
 ## 功能
 
@@ -25,15 +25,15 @@ Windows 上的「声音 Game Bar」。按住热键呼出轮盘，指向一个方
 
 ## 安装
 
-从 [Releases](https://github.com/helloyork/mixbar/releases/latest) 下载 `Mixbar-Setup-…-x64.exe`，ARM 处理器的电脑下载 `Mixbar-Setup-…-arm64.exe`。运行后点「安装」，在管理员权限提示中选「是」，完成后点「启动 Mixbar」。Mixbar 没有主窗口，只在任务栏右下角显示托盘图标；退出时右键单击托盘图标，选「退出」。
+从 [Releases](https://github.com/helloyork/SoundHUD/releases/latest) 下载 `SoundHUD-Setup-…-x64.exe`，ARM 处理器的电脑下载 `SoundHUD-Setup-…-arm64.exe`。运行后点「安装」，在管理员权限提示中选「是」，完成后点「启动 SoundHUD」。SoundHUD 没有主窗口，只在任务栏右下角显示托盘图标；退出时右键单击托盘图标，选「退出」。
 
 - 安装程序还没有数字签名，Windows 可能提示「Windows 已保护你的电脑」：点「更多信息」，再点「仍要运行」。管理员权限提示里显示「未知发布者」也是这个原因。
-- 文件装在 `%ProgramFiles%\Mixbar`，开始菜单和「设置 → 应用」中出现 Mixbar。
-- 安装后 Mixbar 在登录时以管理员权限启动，不弹提示，因此以管理员身份运行的应用在前台时热键照样可用。不想随 Windows 启动，在托盘菜单中取消「登录时启动」。
+- 文件装在 `%ProgramFiles%\SoundHUD`，开始菜单和「设置 → 应用」中出现 SoundHUD。
+- 安装后 SoundHUD 在登录时以管理员权限启动，不弹提示，因此以管理员身份运行的应用在前台时热键照样可用。不想随 Windows 启动，在托盘菜单中取消「登录时启动」。
 - 更新：运行新版本的安装程序，点「更新」，设置和布局不变。
-- 卸载：在「设置 → 应用」中卸载。勾选「同时删除设置和布局」时才删除 `%LOCALAPPDATA%\Mixbar`；保存的回放从不删除。
+- 卸载：在「设置 → 应用」中卸载。勾选「同时删除设置和布局」时才删除 `%LOCALAPPDATA%\SoundHUD`；保存的回放从不删除。
 
-不安装、直接运行 `mixbar.exe` 也可以，但它不以管理员权限运行，也不随 Windows 启动。
+不安装、直接运行 `soundhud.exe` 也可以，但它不以管理员权限运行，也不随 Windows 启动。
 
 ## 构建
 
@@ -42,10 +42,10 @@ Windows 上的「声音 Game Bar」。按住热键呼出轮盘，指向一个方
 ```
 cmake --preset x64
 cmake --build build\x64 --config Release
-build\x64\bin\Release\mixbar_tests.exe
+build\x64\bin\Release\soundhud_tests.exe
 ```
 
-生成 `build\x64\bin\Release\mixbar.exe` 和内含它的安装程序 `MixbarSetup.exe`；ARM64 用 `cmake --preset arm64`。参与开发见 [CONTRIBUTING.md](CONTRIBUTING.md)，各版本的变化见 [CHANGELOG.md](CHANGELOG.md)（均为英文）。
+生成 `build\x64\bin\Release\soundhud.exe` 和内含它的安装程序 `SoundHUDSetup.exe`；ARM64 用 `cmake --preset arm64`。参与开发见 [CONTRIBUTING.md](CONTRIBUTING.md)，各版本的变化见 [CHANGELOG.md](CHANGELOG.md)（均为英文）。
 
 ## 许可证
 

@@ -5,7 +5,7 @@
 #include "core/log.h"
 #include "core/tr.h"
 
-namespace mixbar {
+namespace soundhud {
 
 namespace {
 
@@ -18,7 +18,7 @@ std::optional<DWORD> SystemUsesLightTheme() {
     return value;
 }
 
-// Mixbar's mark in one colour from the resources (res/tray-white.ico and res/tray-black.ico, drawn by tools/icon, are
+// SoundHUD's mark in one colour from the resources (res/tray-white.ico and res/tray-black.ico, drawn by tools/icon, are
 // icons 2 and 3; icon 1 is the program icon in colour), at the size the tray wants at this scale.
 HICON LoadMark(TrayMark mark) {
     const int n = GetSystemMetricsForDpi(SM_CXSMICON, GetDpiForSystem());
@@ -113,7 +113,7 @@ void Tray::Remove() {
 
 UINT Tray::ShowMenu(POINT at, const AtLogon& atLogon) {
     HMENU menu = CreatePopupMenu();
-    AppendMenuW(menu, MF_STRING | MF_GRAYED, 0, L"Mixbar");
+    AppendMenuW(menu, MF_STRING | MF_GRAYED, 0, L"SoundHUD");
     AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
     if (atLogon.shown)
         AppendMenuW(menu, MF_STRING | (atLogon.on ? MF_CHECKED : MF_UNCHECKED) | (atLogon.changeable ? 0 : MF_GRAYED), kAtLogon,
@@ -128,4 +128,4 @@ UINT Tray::ShowMenu(POINT at, const AtLogon& atLogon) {
     return cmd;
 }
 
-}  // namespace mixbar
+}  // namespace soundhud

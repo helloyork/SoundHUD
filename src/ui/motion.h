@@ -4,7 +4,7 @@
 
 #include <algorithm>
 
-namespace mixbar::ui {
+namespace soundhud::ui {
 
 // How a movement is spread over its time: f(s) = a s + b s^2 + c s^3 for s from 0 to 1, with
 // f(1) = 1. A cubic because that is what DirectComposition evaluates on its own clock.
@@ -73,4 +73,4 @@ private:
     unsigned revision_ = 1;
 };
 
-}  // namespace mixbar::ui
+}  // namespace soundhud::ui

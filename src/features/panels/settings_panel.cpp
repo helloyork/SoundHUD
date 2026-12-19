@@ -19,7 +19,7 @@
 #include "ui/layout.h"
 #include "ui/scroll.h"
 
-namespace mixbar {
+namespace soundhud {
 
 namespace {
 
@@ -232,4 +232,4 @@ std::unique_ptr<Panel> MakeSettingsPanel(Services& services, overlay::Background
     return std::make_unique<SettingsPanel>(services, background, std::move(replay), std::move(microphone), std::move(outside));
 }
 
-}  // namespace mixbar
+}  // namespace soundhud

@@ -2,7 +2,7 @@
 #include "core/language.h"
 #include "features/panels/time_words.h"
 
-using namespace mixbar;
+using namespace soundhud;
 
 TEST(LastedSpeaksOfTenthsWhileTheyMatter) {
     CHECK(Lasted(0) == L"0.1 秒");  // whoever was heard was heard for some time

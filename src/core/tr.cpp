@@ -3,7 +3,7 @@
 #include <array>
 #include <cwctype>
 
-namespace mixbar {
+namespace soundhud {
 
 namespace {
 
@@ -17,21 +17,21 @@ const Texts& All() {
     static const Texts texts = [] {
         Texts t;
         size_t i = 0;
-#define MIXBAR_STR(id, english_, chinese_) \
+#define SOUNDHUD_STR(id, english_, chinese_) \
     t.english[i] = english_;               \
     t.chinese[i] = chinese_;               \
     ++i;
 #include "core/strings.inc"
-#undef MIXBAR_STR
+#undef SOUNDHUD_STR
         return t;
     }();
     return texts;
 }
 
 constexpr const wchar_t* kNames[] = {
-#define MIXBAR_STR(id, english, chinese) L## #id,
+#define SOUNDHUD_STR(id, english, chinese) L## #id,
 #include "core/strings.inc"
-#undef MIXBAR_STR
+#undef SOUNDHUD_STR
 };
 
 // What is written with Chinese characters, the ideographs, not the punctuation that goes with them: 「」 are not where a
@@ -85,4 +85,4 @@ std::wstring Fill(std::wstring_view text, std::initializer_list<std::wstring> pi
     return out;
 }
 
-}  // namespace mixbar
+}  // namespace soundhud

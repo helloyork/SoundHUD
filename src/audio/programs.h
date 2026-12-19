@@ -14,7 +14,7 @@
 #include <string>
 #include <vector>
 
-namespace mixbar::audio {
+namespace soundhud::audio {
 
 // The program behind a window. `pid` is 0 when there is none: no window, the desktop, the taskbar, or
 // a window of our own.
@@ -75,4 +75,4 @@ std::vector<DWORD> HelperOf(ProcessFacts& processes, DWORD pid);
 // program of its own.
 DWORD OwnerOf(ProcessFacts& processes, DWORD pid);
 
-}  // namespace mixbar::audio
+}  // namespace soundhud::audio

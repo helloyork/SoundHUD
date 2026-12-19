@@ -10,7 +10,7 @@
 
 #include "audio/ring.h"
 
-namespace mixbar::audio {
+namespace soundhud::audio {
 
 namespace {
 
@@ -120,4 +120,4 @@ DWORD WindowsBuild() {
     return build;
 }
 
-}  // namespace mixbar::audio
+}  // namespace soundhud::audio

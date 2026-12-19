@@ -4,8 +4,8 @@
 #include "check.h"
 #include "overlay/layouts.h"
 
-using namespace mixbar;
-using namespace mixbar::overlay;
+using namespace soundhud;
+using namespace soundhud::overlay;
 
 namespace {
 

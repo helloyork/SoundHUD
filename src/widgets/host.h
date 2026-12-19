@@ -29,7 +29,7 @@
 #include "widgets/presets.h"
 #include "widgets/widget.h"
 
-namespace mixbar::widgets {
+namespace soundhud::widgets {
 
 class Host : public overlay::Guests {
 public:
@@ -37,7 +37,7 @@ public:
     Host(Store& settings, Store& state, const WidgetTypes& types, Outside outside);
     ~Host() override;
 
-    // From Mixbar's start to its end. Those that were shown the last time are there at once, and again the next time.
+    // From SoundHUD's start to its end. Those that were shown the last time are there at once, and again the next time.
     void Start();
     void Stop();
 
@@ -130,7 +130,7 @@ private:
     const Outside outside_;
     KeptWidgets kept_;
     Presets presets_;
-    std::vector<std::unique_ptr<Item>> items_;  // every widget that this Mixbar has the type of
+    std::vector<std::unique_ptr<Item>> items_;  // every widget that this SoundHUD has the type of
     bool running_ = false;
     bool seen_ = true;
     Monitors monitors_;
@@ -148,4 +148,4 @@ private:
     std::shared_ptr<int> cardOpen_;  // as long as this card is there, for what the clipboard answers later
 };
 
-}  // namespace mixbar::widgets
+}  // namespace soundhud::widgets

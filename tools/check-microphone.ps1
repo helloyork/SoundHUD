@@ -1,13 +1,13 @@
-# Checks everything Mixbar does with a microphone on the real sound stack, without anybody's microphone: with a virtual pair,
+# Checks everything SoundHUD does with a microphone on the real sound stack, without anybody's microphone: with a virtual pair,
 # an output of which every sound comes in again at a recording device.
 #
-#   tools\check-microphone.ps1 -Work D:\tmp\mixbar-microphone [-Listen 60]
+#   tools\check-microphone.ps1 -Work D:\tmp\soundhud-microphone [-Listen 60]
 #
 # The pair is "Steam Streaming Microphone", which Steam installs. tone.exe plays into its output, at most -50 dBFS, and
 # record.exe and probe.exe record, mute and turn up the other end. "Steam Streaming Speakers" is the output where nobody listens,
 # for what has to come out somewhere. All are named by their ids. No other recording device is opened or changed: the
 # programs know no other, and this script reads the level, the mute and the defaults of all of them before, meanwhile and
-# at the end, with code that is not Mixbar's. The default devices stay what they are.
+# at the end, with code that is not SoundHUD's. The default devices stay what they are.
 #
 # The computer may be streaming to somebody through the same devices. Then this stops at once and has changed nothing.
 #
@@ -96,12 +96,12 @@ function Stop-Mine { foreach ($p in $script:mine) { if (-not $p.HasExited) { Sto
 try {
     foreach ($old in 'saves', 'memo.wav', 'muted.wav', 'killed.wav', 'played') { if (Test-Path "$Work\$old") { Remove-Item "$Work\$old" -Recurse } }
 
-    '--- what Mixbar knows'
+    '--- what SoundHUD knows'
     Show (& "$Bin\probe.exe" inputs)
 
     '--- recording'
     # The driver of the pair skips a part of a millisecond now and then, above all in the first seconds, for every program that
-    # records it at that moment. What is measured here to the last bit may therefore take another try; whether Mixbar loses
+    # records it at that moment. What is measured here to the last bit may therefore take another try; whether SoundHUD loses
     # anything is the next step's.
     $pulses = '--hz', '1000', '--on', '300', '--off', '200', '--db', '-55'
     $null = Start-Voice 60 '--hz 1000 --on 300 --off 200 --db -55'
@@ -115,7 +115,7 @@ try {
     Check 'the last 6 s of the microphone are what was played, to the last bit' ($try -le 3) "try $([Math]::Min($try, 3))"
     Show $said
     Stop-Mine
-    # A reader with none of Mixbar's code runs beside, and tells which places are the driver's.
+    # A reader with none of SoundHUD's code runs beside, and tells which places are the driver's.
     $null = Start-Voice 75 '--hz 1000 --db -55'
     $said = @(& "$Bin\record.exe" beside $microphone 61 "$Work\memo.wav")
     Check 'a minute straight into a file, and nothing is missing in it' ($LASTEXITCODE -eq 0)

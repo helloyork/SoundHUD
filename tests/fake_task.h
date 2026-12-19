@@ -7,18 +7,18 @@
 
 namespace fake {
 
-class Scheduler : public mixbar::logon_task::Scheduler {
+class Scheduler : public soundhud::logon_task::Scheduler {
 public:
-    std::optional<mixbar::logon_task::Definition> task;
+    std::optional<soundhud::logon_task::Definition> task;
     HRESULT failRegister = S_OK, failRemove = S_OK, failRun = S_OK;
     int registered = 0, runs = 0;
 
-    std::optional<mixbar::logon_task::Found> Read() override {
+    std::optional<soundhud::logon_task::Found> Read() override {
         if (!task) return std::nullopt;
         // Through the XML, as Task Scheduler gives it back.
-        return mixbar::logon_task::Parse(mixbar::logon_task::Xml(*task));
+        return soundhud::logon_task::Parse(soundhud::logon_task::Xml(*task));
     }
-    HRESULT Register(const mixbar::logon_task::Definition& d) override {
+    HRESULT Register(const soundhud::logon_task::Definition& d) override {
         if (FAILED(failRegister)) return failRegister;
         ++registered;
         task = d;

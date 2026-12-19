@@ -4,11 +4,11 @@
 // Two things turn a program's volume up and down: people and the program itself, and Windows does not say which it was. What
 // tells them apart is the time. A program sets its volume as it starts, within a moment of its session being there; a
 // person has to find the slider first. So in the first seconds a program is held to the volume it should have, and what
-// changes after that is what somebody wants, once it has stood for a moment. What is set in Mixbar itself is wanted at
+// changes after that is what somebody wants, once it has stood for a moment. What is set in SoundHUD itself is wanted at
 // once, at any time.
 //
 // - A program that insists is undone three times and then left alone, until it starts again.
-// - Sessions that are there already, when the rule is switched on or Mixbar starts, are not touched: nobody knows who has
+// - Sessions that are there already, when the rule is switched on or SoundHUD starts, are not touched: nobody knows who has
 //   set them to what. They are only learnt from where nothing is known yet.
 // - So is a program that starts with another volume than 100 % and leaves it at that: Windows remembers it from before.
 // - A volume that is set for now (ForNow: a scene sets it, and gives back what was there before) is nobody's wish for the
@@ -33,7 +33,7 @@
 #include "rules/kept_volumes.h"
 #include "rules/known_programs.h"
 
-namespace mixbar::rules {
+namespace soundhud::rules {
 
 class AppVolumes {
 public:
@@ -62,7 +62,7 @@ public:
     Step Look(const audio::Listing& list, double now);
     // What Look has asked for went out with this ticket. Lists from before it say nothing about what came of it.
     void Asked(const Step& step, uint64_t ticket);
-    // Somebody has set volumes in Mixbar, with this ticket.
+    // Somebody has set volumes in SoundHUD, with this ticket.
     bool ByHand(const std::vector<audio::Change>& changes, uint64_t ticket, double now);
     // Somebody has set volumes for now, with this ticket, or given back what was there before.
     bool ForNow(const std::vector<audio::Change>& changes, uint64_t ticket, double now);
@@ -101,4 +101,4 @@ private:
     std::set<std::wstring> given_;  // the programs that have got back what they had, by the changes that are looked at
 };
 
-}  // namespace mixbar::rules
+}  // namespace soundhud::rules

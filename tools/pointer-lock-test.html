@@ -1,6 +1,6 @@
 <!doctype html>
 <!--
-  A stand-in for a game that hides the cursor, for trying Mixbar's wheel in its "locked" mouse mode.
+  A stand-in for a game that hides the cursor, for trying SoundHUD's wheel in its "locked" mouse mode.
   Open it in a browser, pick a mode, then hold Win+Shift+Z over it. While Win+Shift is held, the
   page records what reached it (mouse movement, keys, scroll, clicks, focus and lock), which is what
   a real game would have received while the wheel was open.
@@ -9,7 +9,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Mixbar 锁定光标测试</title>
+<title>SoundHUD 锁定光标测试</title>
 <style>
   :root {
     color-scheme: dark;
@@ -90,7 +90,7 @@
 
 <div class="start" id="start">
   <div class="panel card">
-    <h1>Mixbar 锁定光标测试</h1>
+    <h1>SoundHUD 锁定光标测试</h1>
     <p>一个把光标藏起来的“游戏”：移动鼠标转视角。选一种方式进入：</p>
     <div class="modes">
       <button class="mode" data-mode="lock"><b>锁定指针</b>
@@ -104,7 +104,7 @@
       <li>进入后按住 <span class="kbd">Win+Shift+Z</span>，甩鼠标选扇区，看中心弧线跟不跟手；松开执行。</li>
       <li>右边列出按住 Win+Shift 的这段时间里，“游戏”收到的鼠标位移、按键、滚轮、点击，以及有没有丢焦点、丢锁定。</li>
       <li><span class="kbd">Esc</span> 回到这里。轮盘开着时按 Esc 只会取消轮盘，“游戏”收不到。</li>
-      <li>Mixbar 的日志 <span class="kbd">%LOCALAPPDATA%\Mixbar\mixbar.log</span> 每次呼出会写明这次鼠标是
+      <li>SoundHUD 的日志 <span class="kbd">%LOCALAPPDATA%\SoundHUD\soundhud.log</span> 每次呼出会写明这次鼠标是
         <span class="kbd">locked</span> 还是 <span class="kbd">follows the cursor</span>。</li>
     </ol>
   </div>
@@ -366,7 +366,7 @@ function finish(s) {
   html += line("鼠标点击", s.clicks ? `收到 ${s.clicks} 次` : "没有", s.clicks ? "warn" : "ok");
   html += line("窗口焦点", s.lostFocus ? "丢失了" : "一直保持", s.lostFocus ? "bad" : "ok");
   if (s.lockedAtStart) html += line("指针锁定", s.lostLock ? "丢失了" : "一直保持", s.lostLock ? "bad" : "ok");
-  if (s.guard) html += `<div class="note">另收到 ${s.guard} 次 0xE8：Mixbar 补发的未分配按键，用来防止松开 Win 时弹出开始菜单。</div>`;
+  if (s.guard) html += `<div class="note">另收到 ${s.guard} 次 0xE8：SoundHUD 补发的未分配按键，用来防止松开 Win 时弹出开始菜单。</div>`;
   html += "</div>";
   if (sessionCount === 1) sessionsEl.innerHTML = "";
   sessionsEl.insertAdjacentHTML("afterbegin", html);

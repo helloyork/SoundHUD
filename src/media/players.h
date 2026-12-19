@@ -16,7 +16,7 @@
 
 #include "media/player.h"
 
-namespace mixbar::media {
+namespace soundhud::media {
 
 enum class Detail {
     Basic,   // everything but the covers
@@ -93,4 +93,4 @@ private:
     std::shared_ptr<Hub> hub_;
 };
 
-}  // namespace mixbar::media
+}  // namespace soundhud::media

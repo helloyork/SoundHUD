@@ -5,8 +5,8 @@
 #include "fake_sessions.h"
 #include "features/media.h"
 
-using namespace mixbar;
-using namespace mixbar::media;
+using namespace soundhud;
+using namespace soundhud::media;
 using namespace std::chrono_literals;
 
 namespace {

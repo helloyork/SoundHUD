@@ -15,7 +15,7 @@
 #include "core/tr.h"
 #include "core/ui_thread.h"
 
-namespace mixbar::audio {
+namespace soundhud::audio {
 
 using Microsoft::WRL::ComPtr;
 
@@ -401,4 +401,4 @@ DeviceWatch::~DeviceWatch() {
     state_->End();
 }
 
-}  // namespace mixbar::audio
+}  // namespace soundhud::audio

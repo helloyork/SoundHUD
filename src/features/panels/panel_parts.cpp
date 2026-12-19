@@ -5,7 +5,7 @@
 
 #include "core/tr.h"
 
-namespace mixbar {
+namespace soundhud {
 
 using namespace ui;
 
@@ -232,4 +232,4 @@ void LastFile::Bind(const Words& says, std::function<void()> act) {
     onClick = says.missing || says.offers == Words::Offers::Nothing ? nullptr : std::move(act);
 }
 
-}  // namespace mixbar
+}  // namespace soundhud

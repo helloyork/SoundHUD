@@ -9,7 +9,7 @@
 #include "ui/controls.h"
 #include "ui/scene.h"
 
-namespace mixbar::overlay {
+namespace soundhud::overlay {
 
 namespace {
 
@@ -292,4 +292,4 @@ std::vector<std::pair<std::wstring, Point>> Rail::Places() const {
     return places;
 }
 
-}  // namespace mixbar::overlay
+}  // namespace soundhud::overlay

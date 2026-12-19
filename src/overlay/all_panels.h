@@ -10,11 +10,11 @@
 #include "overlay/panel.h"
 #include "ui/layout.h"
 
-namespace mixbar::ui {
+namespace soundhud::ui {
 class ScrollView;
 }
 
-namespace mixbar::overlay {
+namespace soundhud::overlay {
 
 class AllPanels : public ui::Card {
 public:
@@ -53,4 +53,4 @@ private:
     std::vector<Row*> rows_;
 };
 
-}  // namespace mixbar::overlay
+}  // namespace soundhud::overlay

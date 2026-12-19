@@ -8,7 +8,7 @@
 #include "core/log.h"
 #include "core/tr.h"
 
-namespace mixbar {
+namespace soundhud {
 
 using audio::Listing;
 using ui::Notice;
@@ -45,7 +45,7 @@ struct Scenes::Going {
     SoundScene about;              // that is said
     HWND window = nullptr;
 
-    // It was cut short while the device that plays was at no volume, by the end of the Mixbar before this one.
+    // It was cut short while the device that plays was at no volume, by the end of the SoundHUD before this one.
     bool resumed = false;
 
     // Nothing has been changed yet: it waits for devices that are missing.
@@ -61,7 +61,7 @@ struct Scenes::Going {
     // The programs, from the moment on when the devices have been switched.
     bool apps = false, appsDone = false;
     std::set<DWORD> moving;  // the processes that play on the device before
-    std::set<DWORD> silent;  // those of them that Mixbar keeps silent for a while
+    std::set<DWORD> silent;  // those of them that SoundHUD keeps silent for a while
     bool expects = false;    // and some of them may come up on the other device with what a scene has given them
     bool late = false;       // they have had their time
     std::shared_ptr<void> timeout;
@@ -197,7 +197,7 @@ void Scenes::Resume(bool on) {
         going_->plan.up = devices_.ToRaise();
         const std::wstring output = DefaultsIn(now.outputs).device;
         const bool plays = std::any_of(going_->plan.up.begin(), going_->plan.up.end(), [&](const SoundChange& c) { return c.device == output; });
-        Log(L"scenes: Mixbar ended while %ls was on its way, with a device at no volume%ls", on_->id.c_str(), plays ? L"" : L" that does not play");
+        Log(L"scenes: SoundHUD ended while %ls was on its way, with a device at no volume%ls", on_->id.c_str(), plays ? L"" : L" that does not play");
         if (!plays) return Raise();
         apps_.Want(going_->to ? on_->apps : std::nullopt);
         SetApps();
@@ -467,7 +467,7 @@ void Scenes::Look(bool microphone, std::function<void(const Present&)> done) {
 bool Scenes::Follow(const audio::OutputList* outputs, const audio::InputList* inputs) {
     static const audio::DeviceList kNone;
     for (SoundScene* scene : {on_ ? &*on_ : nullptr, going_ && going_->to ? &*going_->to : nullptr})
-        if (scene) mixbar::Follow(outputs ? *outputs : kNone, inputs ? *inputs : kNone, scene);
+        if (scene) soundhud::Follow(outputs ? *outputs : kNone, inputs ? *inputs : kNone, scene);
     bool any = outputs && devices_.FollowOutputs(*outputs);
     any |= outputs && apps_.Follow(*outputs);
     any |= inputs && devices_.FollowInputs(*inputs);
@@ -573,7 +573,7 @@ void Scenes::OnSessions(const Listing& list) {
     // Read before our last change was carried out: one that has it follows.
     if (list.applied < applied_ || !listening_) return;
     if (going_ && !going_->apps) return;
-    // Mixbar has only just started, and does not know yet which device plays.
+    // SoundHUD has only just started, and does not know yet which device plays.
     if (!going_ && apps_.Wants() && outputs_.empty()) return;
     if (Act(list)) return;
     if (going_) AppsMaybeSet(list);
@@ -787,7 +787,7 @@ void Scenes::Close() {
     alive_.reset();
     outputWatch_.reset(), inputWatch_.reset(), microphoneWatch_.reset(), soloWatch_.reset(), hearing_.reset(), listening_.reset(), expecting_.reset();
     if (!going_) return;
-    Log(L"scenes: Mixbar exits while %ls", going_->to ? L"a scene comes on" : L"a scene goes");
+    Log(L"scenes: SoundHUD exits while %ls", going_->to ? L"a scene comes on" : L"a scene goes");
     going_->timeout.reset();
     // Nothing can come back to the UI thread any more, so this waits.
     std::vector<SoundChange> changes = devices_.ToRaise();
@@ -842,7 +842,7 @@ namespace {
 constexpr wchar_t kSector[] = L"scene", kPanel[] = L"scenes";
 constexpr wchar_t kUnknown = 0xE9CE, kAdd = 0xE710;
 
-// What all the sectors hold. When the last of them goes, Mixbar exits.
+// What all the sectors hold. When the last of them goes, SoundHUD exits.
 struct Shared {
     explicit Shared(std::shared_ptr<Scenes> s) : scenes(std::move(s)) {}
     ~Shared() { scenes->Close(); }
@@ -945,4 +945,4 @@ std::shared_ptr<Scenes> RegisterScenes(Services& services, Actions& actions, Sce
     return shared->scenes;
 }
 
-}  // namespace mixbar
+}  // namespace soundhud

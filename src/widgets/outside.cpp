@@ -11,7 +11,7 @@
 #include "core/tr.h"
 #include "ui/window.h"
 
-namespace mixbar::widgets {
+namespace soundhud::widgets {
 
 namespace {
 
@@ -196,4 +196,4 @@ Outside Outside::Real(std::shared_ptr<Clipboard> clipboard, std::optional<overla
             .clipboard = std::move(clipboard)};
 }
 
-}  // namespace mixbar::widgets
+}  // namespace soundhud::widgets

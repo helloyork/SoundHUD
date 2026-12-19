@@ -7,7 +7,7 @@
 #include "audio/devices.h"
 #include "core/log.h"
 
-namespace mixbar {
+namespace soundhud {
 
 // ---------------------------------------------------------------- the record
 
@@ -148,4 +148,4 @@ const std::vector<CalmRows::Row>& CalmRows::Arrange(const std::vector<Who>& rank
     return rows_;
 }
 
-}  // namespace mixbar
+}  // namespace soundhud

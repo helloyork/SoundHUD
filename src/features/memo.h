@@ -12,7 +12,7 @@
 #include "features/microphone.h"
 #include "features/recording.h"
 
-namespace mixbar {
+namespace soundhud {
 
 using MemoRecorder = Recorder;
 using MakeMemoRecorder = MakeRecorder;
@@ -38,7 +38,7 @@ public:
     // Begins one, or ends it and saves it. What comes of it is said on the monitor of `window`.
     void Toggle(HWND window);
 
-    // Mixbar exits: ends what is going on, and waits until it is in the file.
+    // SoundHUD exits: ends what is going on, and waits until it is in the file.
     void Close();
 
 private:
@@ -51,11 +51,11 @@ private:
     const std::shared_ptr<int> alive_ = std::make_shared<int>();
 
     std::shared_ptr<void> microphoneWatch_, limit_;
-    mixbar::Recording recording_;
+    soundhud::Recording recording_;
 };
 
 std::shared_ptr<Memo> RegisterMemo(Services& services, Actions& actions, std::shared_ptr<Microphone> microphone);
 // The same with parts of one's own, for tests.
 std::shared_ptr<Memo> RegisterMemo(Services& services, Actions& actions, std::shared_ptr<Microphone> microphone, Memo::Parts parts);
 
-}  // namespace mixbar
+}  // namespace soundhud

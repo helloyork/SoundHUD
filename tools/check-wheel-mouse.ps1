@@ -6,12 +6,12 @@ It MOVES THE MOUSE for about eight seconds (relative moves through SendInput; no
 and pins the cursor to one pixel for part of that, so run it only when the machine is yours to
 drive. The pin is released in a finally block; Ctrl+Alt+Del also releases it.
 
-  powershell -ExecutionPolicy Bypass -File tools\check-wheel-mouse.ps1 [-Exe path\to\mixbar.exe]
+  powershell -ExecutionPolicy Bypass -File tools\check-wheel-mouse.ps1 [-Exe path\to\soundhud.exe]
 
 Exits 0 when every stop matches. A stop within the wheel's 3-degree hysteresis of a boundary may
 light either neighbour.
 #>
-param([string]$Exe = "$PSScriptRoot\..\build\x64\bin\Release\mixbar.exe")
+param([string]$Exe = "$PSScriptRoot\..\build\x64\bin\Release\soundhud.exe")
 $ErrorActionPreference = 'Stop'
 . "$PSScriptRoot\sound-watch.ps1"
 $heard = Get-Sound
@@ -86,7 +86,7 @@ function Glide([int]$dx, [int]$dy, [scriptblock]$track) {
 # Far right, then back up over the top after the overshoot, across to the lower left, swing right.
 $plan = @(@(300, 0), @(-200, -350), @(-500, 400), @(380, -40))
 $failures = 0
-$data = Join-Path $env:TEMP 'mixbar-wheel-check'
+$data = Join-Path $env:TEMP 'soundhud-wheel-check'
 $saved = New-Object WheelCheck+POINT; [WheelCheck]::GetCursorPos([ref]$saved) | Out-Null
 $wheel = $null
 try {
@@ -97,7 +97,7 @@ try {
             $pin = New-Object WheelCheck+RECT; $pin.L = $cx; $pin.T = $cy; $pin.R = $cx + 1; $pin.B = $cy + 1
             [WheelCheck]::ClipCursor([ref]$pin) | Out-Null
         }
-        $wheel = Start-Guarded $Exe "--data `"$data`" --show-wheel 3500" "$data\mixbar.log"
+        $wheel = Start-Guarded $Exe "--data `"$data`" --show-wheel 3500" "$data\soundhud.log"
         Start-Sleep -Milliseconds 700
         $script:px = 0.0; $script:py = 0.0
         "$mode mode (pointer speed $speed, dpi $dpiX)"

@@ -37,7 +37,7 @@ function Use-QuietSound {
     & $tag 'RIFF'; $w.Write([int](36 + 48000)); & $tag 'WAVEfmt '; $w.Write(16); $w.Write([int16]1); $w.Write([int16]1); $w.Write(48000); $w.Write(96000); $w.Write([int16]2); $w.Write([int16]16)
     & $tag 'data'; $w.Write(48000)
     for ($i = 0; $i -lt 24000; $i++) { $w.Write([int16][Math]::Round(103 * [Math]::Sin(2 * [Math]::PI * 1000 * $i / 48000))) }
-    $file = "$env:SystemRoot\Media\mixbar-check.wav"
+    $file = "$env:SystemRoot\Media\soundhud-check.wav"
     [IO.File]::WriteAllBytes($file, $s.ToArray())
     $null = New-Item -Force 'HKCU:\AppEvents\Schemes\Apps\.Default\Notification.Default\.Current'
     Set-ItemProperty 'HKCU:\AppEvents\Schemes\Apps\.Default\Notification.Default\.Current' '(default)' $file
@@ -47,5 +47,5 @@ function Use-QuietSound {
 function Use-NoSound {
     Set-ItemProperty 'HKCU:\AppEvents\Schemes' '(default)' '.None'
     Set-ItemProperty 'HKCU:\AppEvents\Schemes\Apps\.Default\Notification.Default\.Current' '(default)' ''
-    Remove-Item "$env:SystemRoot\Media\mixbar-check.wav" -Force -ErrorAction SilentlyContinue
+    Remove-Item "$env:SystemRoot\Media\soundhud-check.wav" -Force -ErrorAction SilentlyContinue
 }

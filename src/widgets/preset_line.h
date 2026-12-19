@@ -15,7 +15,7 @@
 #include "widgets/style.h"
 #include "widgets/widget.h"
 
-namespace mixbar::widgets {
+namespace soundhud::widgets {
 
 // One of them, to press.
 class PresetTile : public ui::Tile {
@@ -72,4 +72,4 @@ protected:
     void OnReset() override;
 };
 
-}  // namespace mixbar::widgets
+}  // namespace soundhud::widgets

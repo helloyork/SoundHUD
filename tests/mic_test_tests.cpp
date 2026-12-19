@@ -15,7 +15,7 @@
 #include "microphone_at.h"
 #include "posted.h"
 
-using namespace mixbar;
+using namespace soundhud;
 using audio::Frame;
 using audio::kRate;
 using Verdict = VoiceReport::Verdict;

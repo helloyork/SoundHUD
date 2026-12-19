@@ -11,7 +11,7 @@
 #include "overlay/blur.h"
 #include "ui/theme.h"
 
-namespace mixbar::overlay {
+namespace soundhud::overlay {
 
 namespace {
 
@@ -299,4 +299,4 @@ void Overlay::FrontChanged(HWND front) {
     Hide();
 }
 
-}  // namespace mixbar::overlay
+}  // namespace soundhud::overlay

@@ -1,17 +1,17 @@
-# For the check scripts that start Mixbar on a computer somebody is using. Dot-source it:
+# For the check scripts that start SoundHUD on a computer somebody is using. Dot-source it:
 #
 #   . "$PSScriptRoot\sound-watch.ps1"
-#   $heard = Get-Sound          before Mixbar starts
-#   $mixbar = Start-Guarded <exe> <arguments> <its log>    in place of Start-Process
+#   $heard = Get-Sound          before SoundHUD starts
+#   $soundhud = Start-Guarded <exe> <arguments> <its log>    in place of Start-Process
 #   Assert-Sound $heard         at every step: stops the script at the first difference
 #   Show-Sound $heard           at the end: prints both, and WRONG when they differ
 #
-# Start-Guarded returns once the log says that this Mixbar leaves alone what others listen to (src\core\reach.h). One
+# Start-Guarded returns once the log says that this SoundHUD leaves alone what others listen to (src\core\reach.h). One
 # that does not say so, because it was built before there was such a thing or was given --change-sound, is ended
 # before it has got a single message, and the script stops.
 #
 # The rest reads the default output devices for the three roles Windows has, and the volume and the mute of the first, with
-# no code of Mixbar's. Nothing here changes them: should something have changed, the person who is listening decides what becomes
+# no code of SoundHUD's. Nothing here changes them: should something have changed, the person who is listening decides what becomes
 # of it. They may have changed it themselves, which looks the same from here.
 
 if (-not ('SoundWatch' -as [type])) {
@@ -82,12 +82,12 @@ function Get-Sound {
     "console: $(Get-SoundName ([SoundWatch]::DefaultId(0))); multimedia: $(Get-SoundName ([SoundWatch]::DefaultId(1))); " +
         "communications: $(Get-SoundName ([SoundWatch]::DefaultId(2))); master volume: $([SoundWatch]::Volume())"
 }
-# What the last Mixbar from Start-Guarded has logged so far.
+# What the last SoundHUD from Start-Guarded has logged so far.
 function Get-StartLog {
     if (-not (Test-Path -LiteralPath $script:guardLog)) { return '' }
     $reader = New-Object IO.StreamReader ([IO.File]::Open($script:guardLog, 'Open', 'Read', 'ReadWrite, Delete')), ([Text.Encoding]::UTF8)
     try { $text = $reader.ReadToEnd() } finally { $reader.Close() }
-    if ($text.Length -lt $script:guardFrom) { return $text }  # it had grown too long, and this Mixbar began another
+    if ($text.Length -lt $script:guardFrom) { return $text }  # it had grown too long, and this SoundHUD began another
     $text.Substring($script:guardFrom)
 }
 function Start-Guarded([string]$exe, [string]$arguments, [string]$log) {
@@ -101,7 +101,7 @@ function Start-Guarded([string]$exe, [string]$arguments, [string]$log) {
         $said = Get-StartLog
         if ($said -match 'started for a check; the output device, the master volume and what others play stay as they are') { return $process }
         Start-Sleep -Milliseconds 10
-    } while (-not $process.HasExited -and $said -notmatch 'Mixbar \S+ started|--change-sound' -and $clock.ElapsedMilliseconds -lt 10000)
+    } while (-not $process.HasExited -and $said -notmatch 'SoundHUD \S+ started|--change-sound' -and $clock.ElapsedMilliseconds -lt 10000)
     if (-not $process.HasExited) { $process.Kill() }
     throw "$exe does not say in $log that it leaves alone what others listen to, so it was ended"
 }

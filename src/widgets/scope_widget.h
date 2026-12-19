@@ -6,7 +6,7 @@
 #include "widgets/scope_picture.h"
 #include "widgets/sound_widget.h"
 
-namespace mixbar::widgets {
+namespace soundhud::widgets {
 
 // As it stands in state.json, with what is in sound_settings.h: { "duration": 20, "lineWidth": 2 }
 struct ScopeSettings {
@@ -58,4 +58,4 @@ private:
 
 std::unique_ptr<WidgetType> MakeScope(std::shared_ptr<audio::Sessions> sessions, Hearing hearing = Hearing::Real(2));
 
-}  // namespace mixbar::widgets
+}  // namespace soundhud::widgets

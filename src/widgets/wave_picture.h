@@ -12,7 +12,7 @@
 #include "widgets/strips.h"
 #include "widgets/wave.h"
 
-namespace mixbar::widgets {
+namespace soundhud::widgets {
 
 // How fast the picture moves, at every size: a wider widget shows more of the past, not the same faster.
 inline constexpr float kDipsPerSecond = 60;
@@ -49,4 +49,4 @@ private:
     float base_ = 0, room_ = 0;  // where silence is, and how far above it the loudest there is, in pixels
 };
 
-}  // namespace mixbar::widgets
+}  // namespace soundhud::widgets

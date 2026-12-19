@@ -2,7 +2,7 @@
 
 #include <string>
 
-namespace mixbar::media {
+namespace soundhud::media {
 
 // The name people know a program by, from its application user model id: what Start calls it; or, for a
 // desktop program that Windows identifies by its file ("foobar2000.exe"), the description in that
@@ -15,4 +15,4 @@ std::wstring AppName(const std::wstring& id);
 // thread either.
 std::wstring AppPath(const std::wstring& id);
 
-}  // namespace mixbar::media
+}  // namespace soundhud::media

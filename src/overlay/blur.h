@@ -11,9 +11,9 @@
 
 #include <string>
 
-namespace mixbar::overlay {
+namespace soundhud::overlay {
 
 // Turns the blur behind `window` on or off. False, with the reason in `why`, when Windows would not.
 bool SetBlurBehind(HWND window, bool on, std::wstring* why);
 
-}  // namespace mixbar::overlay
+}  // namespace soundhud::overlay

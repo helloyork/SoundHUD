@@ -17,7 +17,7 @@
 #include "ui/controls.h"
 #include "ui/layout.h"
 
-namespace mixbar::ui {
+namespace soundhud::ui {
 
 class PanelFrame : public Card {
 public:
@@ -88,4 +88,4 @@ private:
     bool gliding_ = false;
 };
 
-}  // namespace mixbar::ui
+}  // namespace soundhud::ui

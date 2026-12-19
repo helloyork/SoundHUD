@@ -7,7 +7,7 @@
 #include "widgets/sound_settings.h"
 #include "widgets/wave_picture.h"
 
-namespace mixbar::widgets {
+namespace soundhud::widgets {
 
 struct WaveSettings {
     static constexpr float kLeastLine = 1, kMostLine = 8;  // DIPs
@@ -26,4 +26,4 @@ WaveSettings LoadWave(const json::Value& settings);
 // Writes them into `settings`. What else is in there stays.
 json::Value SaveWave(const WaveSettings& wave, json::Value settings = json::Value::Object());
 
-}  // namespace mixbar::widgets
+}  // namespace soundhud::widgets

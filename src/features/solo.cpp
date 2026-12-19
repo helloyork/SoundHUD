@@ -3,7 +3,7 @@
 #include "core/tr.h"
 #include "features/silencer.h"
 
-namespace mixbar {
+namespace soundhud {
 
 std::shared_ptr<void> SoloStatus::Watch(std::function<void()> changed) {
     auto watcher = std::make_shared<std::function<void()>>(std::move(changed));
@@ -51,4 +51,4 @@ std::shared_ptr<SoloStatus> RegisterSolo(Services& services, Actions& actions, s
     return RegisterSolo(actions, std::make_shared<Silencer>(services, std::move(sessions), std::move(exists)));
 }
 
-}  // namespace mixbar
+}  // namespace soundhud

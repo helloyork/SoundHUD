@@ -3,7 +3,7 @@
 #include <algorithm>
 #include <cmath>
 
-namespace mixbar {
+namespace soundhud {
 
 namespace {
 
@@ -228,4 +228,4 @@ void VolumeRows::DeviceSet(const std::wstring& key) {
     if (Entry* row = Find(key)) row->choosing = false;
 }
 
-}  // namespace mixbar
+}  // namespace soundhud

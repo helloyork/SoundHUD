@@ -9,7 +9,7 @@
 #include "widgets/scope.h"
 #include "widgets/strips.h"
 
-namespace mixbar::widgets {
+namespace soundhud::widgets {
 
 struct ScopeLook {
     float lineWidth = 2;  // DIPs
@@ -27,4 +27,4 @@ private:
     std::vector<float> high_, low_;  // how far up and down the curve goes within each place across the picture
 };
 
-}  // namespace mixbar::widgets
+}  // namespace soundhud::widgets

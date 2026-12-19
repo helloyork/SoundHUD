@@ -2,13 +2,13 @@
 //
 //   rules --trace <folder> <seconds>
 //       Writes down what happens to the sessions of the programs inside this folder, as Core Audio tells it and with no code
-//       of Mixbar's, a line each: what, process, milliseconds on the clock of QueryPerformanceCounter, volume, and "muted"
+//       of SoundHUD's, a line each: what, process, milliseconds on the clock of QueryPerformanceCounter, volume, and "muted"
 //       if it is. "new", "volume", "plays", "stops". Reads only.
 //   rules --insist <folder> <pid> <volume> <times a second> <seconds>
 //       Sets the volume of a program inside this folder again and again, as one does that has its own idea of it.
 //   rules --unplug <times>
 //       Runs the rule "Pause when headphones are unplugged" over output devices made up here and the real list of players,
-//       of which it sees those with an id that begins with "Mixbar.Test." (tools/player). Says how long it takes from the
+//       of which it sees those with an id that begins with "SoundHUD.Test." (tools/player). Says how long it takes from the
 //       news to the answer of the last player.
 //   rules --devices
 //       What the output devices of this computer are, what each is connected by, and whether that rule counts it. Without
@@ -46,7 +46,7 @@
 #include "rules/rules.h"
 
 using Microsoft::WRL::ComPtr;
-using namespace mixbar;
+using namespace soundhud;
 
 namespace {
 
@@ -238,7 +238,7 @@ int Unplug(int times) {
     rules::Rules::Parts parts;
     parts.system = std::make_shared<FakeTimersSystem>();
     parts.sessions = std::make_shared<FakeSessions>();
-    parts.players = WindowsPlayers([](const std::wstring& id) { return id.starts_with(L"Mixbar.Test."); });
+    parts.players = WindowsPlayers([](const std::wstring& id) { return id.starts_with(L"SoundHUD.Test."); });
     parts.outputs = outputs;
     rules::Rules rules(services, std::move(parts));
     for (int i = 0; i < times; ++i) {

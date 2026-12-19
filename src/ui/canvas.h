@@ -16,7 +16,7 @@
 #include "ui/text.h"
 #include "ui/theme.h"
 
-namespace mixbar::ui {
+namespace soundhud::ui {
 
 class Canvas {
 public:
@@ -89,4 +89,4 @@ private:
     std::vector<float> opacity_{1};
 };
 
-}  // namespace mixbar::ui
+}  // namespace soundhud::ui

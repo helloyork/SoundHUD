@@ -7,7 +7,7 @@
 #include "recording_at.h"
 #include "ui/notice_card.h"
 
-using namespace mixbar;
+using namespace soundhud;
 using Kind = audio::CaptureState::Kind;
 using Tone = ui::Notice::Tone;
 
@@ -195,7 +195,7 @@ TEST(EverythingThatPlaysGoesOnWithoutADevice) {
     CHECK(!b.recording.Going() && b.Said().title == L"无输出设备");
 }
 
-TEST(ARecordingThatRunsIsWholeWhenMixbarExits) {
+TEST(ARecordingThatRunsIsWholeWhenSoundHUDExits) {
     Bench b;
     b.Begin();
     const auto life = b.at.made.back();

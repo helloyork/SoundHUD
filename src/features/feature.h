@@ -1,7 +1,7 @@
 // What a feature is given and what it gives back.
 //
 // A feature (Solo, the replay buffer, ...) lives in files of its own under features/ and is wired up
-// by one line in features.cpp. It talks to the rest of Mixbar only through Services, and everything
+// by one line in features.cpp. It talks to the rest of SoundHUD only through Services, and everything
 // in it runs on the UI thread unless it says otherwise.
 #pragma once
 
@@ -18,7 +18,7 @@
 #include "ui/notice.h"
 #include "wheel/wheel.h"
 
-namespace mixbar {
+namespace soundhud {
 
 // The overlay and the widgets, as features see them.
 class Shell {
@@ -46,7 +46,7 @@ public:
 //
 // Each call gives back a Listening, and lasts as long as that is kept: put it in a member. Letting go of it ends it, at
 // once and without a call of the handler. Handlers run on the UI thread, from the message loop, and may do anything, also
-// let go of their own Listening. All of it can be asked for while the features are made; keys come once Mixbar runs.
+// let go of their own Listening. All of it can be asked for while the features are made; keys come once SoundHUD runs.
 class Keys {
 public:
     using Listening = std::shared_ptr<void>;
@@ -56,25 +56,25 @@ public:
     // Caps Lock. For key 0, which is no key, nothing happens and null comes back.
     //
     // The key is not taken from anybody: the program in front gets it as ever, and it types. Nor does a press count here
-    // that Mixbar keeps from the program in front: the Z of Win+Shift+Z, a hotkey, a key that is taken or picked (below).
+    // that SoundHUD keeps from the program in front: the Z of Win+Shift+Z, a hotkey, a key that is taken or picked (below).
     // A modifier is never kept, so it can be held for this and for the wheel at once: with the left Shift as the key,
     // Win+Shift+Z opens the wheel while the key is held. With Z, a Z by itself counts, and Win+Shift+Z is only the wheel.
     //
     // After handler(true) comes handler(false), unless the Listening ends first: then whoever ends it puts back what the
     // key has changed. Where the release cannot be seen (a UAC prompt, the lock screen, a window with more rights than
-    // Mixbar), handler(false) comes a tenth of a second later at most. A key that is down already when this is called
+    // SoundHUD), handler(false) comes a tenth of a second later at most. A key that is down already when this is called
     // counts from its next press. Several features can hold the same key.
     [[nodiscard]] virtual Listening Hold(uint32_t key, std::function<void(bool down)> handler) = 0;
 
-    // These keys are Mixbar's: Windows and the programs get neither their presses nor their repeats nor their releases.
+    // These keys are SoundHUD's: Windows and the programs get neither their presses nor their repeats nor their releases.
     // The handler gets each press, and with `repeat` each repeat while the key is held, whatever modifiers are held; ask
     // GetAsyncKeyState if they matter. Not for modifiers themselves, which are left alone. The wheel's keys, the hotkeys
     // and the Esc of the overlay come before this.
     //
     // A press from before belongs to whoever had it, up to its release. One that is going on when this ends is nobody's
-    // any more, up to its release. After that the keys are Windows' again. They are by themselves when Mixbar ends, however
+    // any more, up to its release. After that the keys are Windows' again. They are by themselves when SoundHUD ends, however
     // it ends, when it has not got round to the last press for half a second, when Windows drops the hook, and while a
-    // window with more rights than Mixbar is in front. A key that is taken twice is the last one's, until that ends.
+    // window with more rights than SoundHUD is in front. A key that is taken twice is the last one's, until that ends.
     [[nodiscard]] virtual Listening Take(std::vector<uint32_t> keys, std::function<void(uint32_t key, bool repeat)> handler) = 0;
 
     // "Press a key": the next key that goes down is the answer, and does nothing else, whatever it is: no hotkey, no Start
@@ -147,7 +147,7 @@ public:
 class Actions {
 public:
     void Add(std::wstring id, std::unique_ptr<SectorAction> action) { actions_[std::move(id)] = std::move(action); }
-    // For ids that come and go while Mixbar runs, such as one for each scene. Asked each time for an id that nobody has
+    // For ids that come and go while SoundHUD runs, such as one for each scene. Asked each time for an id that nobody has
     // added: null for one that there is not at the moment. What it gives has to stay for as long as the finder does.
     using Finder = std::function<SectorAction*(const std::wstring& id)>;
     void AddFinder(Finder finder) { finders_.push_back(std::move(finder)); }
@@ -163,4 +163,4 @@ private:
     std::vector<Finder> finders_;
 };
 
-}  // namespace mixbar
+}  // namespace soundhud

@@ -2,7 +2,7 @@
 #include "features/scenes.h"
 #include "scenes_bench.h"
 
-using namespace mixbar;
+using namespace soundhud;
 using Moment = ScenesAt::Moment;
 
 namespace {
@@ -13,7 +13,7 @@ struct Keeping : Bench {
         at.rules->KeepAppVolumes(true);
         at.Run(10);
     }
-    void SetVolumeInMixbar(DWORD pid, float volume) {
+    void SetVolumeInSoundHUD(DWORD pid, float volume) {
         at.rules->ByHand()->Apply({{Of(pid).instance, {}, volume}});
         at.Run();
     }
@@ -140,7 +140,7 @@ TEST(ASceneChangesTheDeviceWhileVolumesAreKept) {
     // On the headphones the music is kept at 70 %.
     b.at.SwitchOutput(L"headphones");
     b.at.Run(10);
-    b.SetVolumeInMixbar(2, 0.7f);
+    b.SetVolumeInSoundHUD(2, 0.7f);
     b.at.SwitchOutput(L"speakers");
     b.at.Run(10);
     const Moment before = b.at.Now();
@@ -166,7 +166,7 @@ TEST(WhatIsKeptOnTheOtherDeviceComesBackThere) {
     Keeping b;
     b.at.SwitchOutput(L"headphones");
     b.at.Run(10);
-    b.SetVolumeInMixbar(2, 0.7f);
+    b.SetVolumeInSoundHUD(2, 0.7f);
     b.at.SwitchOutput(L"speakers");
     b.at.Run(10);
     std::erase_if(b.at.sessions->world, [](const auto& s) { return s.device == L"headphones"; });
@@ -180,11 +180,11 @@ TEST(WhatIsKeptOnTheOtherDeviceComesBackThere) {
 
 // What somebody changes while a scene is on is his, for the scene and for the rule.
 TEST(WhatSomebodyChangesUnderASceneIsKept) {
-    for (const bool inMixbar : {true, false}) {
+    for (const bool inSoundHUD : {true, false}) {
         Keeping b;
         b.Go(L"quiet");
         b.at.Run(10);
-        if (inMixbar) b.SetVolumeInMixbar(2, 0.6f);
+        if (inSoundHUD) b.SetVolumeInSoundHUD(2, 0.6f);
         else b.SetVolume(2, 0.6f);
         b.at.Run(5);
         b.Off();
@@ -202,7 +202,7 @@ TEST(AfterAnUpdateWhatWasBeforeTheSceneIsKeptAgain) {
             Keeping b;
             b.Go(L"quiet");
             b.at.Run(10);
-            b.SetVolumeInMixbar(2, 0.6f);
+            b.SetVolumeInSoundHUD(2, 0.6f);
             b.at.Run(5);
             b.scenes().Update(L"quiet");
             b.at.Run();
@@ -226,7 +226,7 @@ TEST(AfterAnUpdateWhatWasBeforeTheSceneIsKeptAgain) {
     }
 }
 
-// Whatever moment Mixbar is killed at, no volume of a scene is kept as if somebody had wanted it.
+// Whatever moment SoundHUD is killed at, no volume of a scene is kept as if somebody had wanted it.
 TEST(KilledUnderASceneNothingOfItIsKept) {
     std::vector<Moment> moments;
     {

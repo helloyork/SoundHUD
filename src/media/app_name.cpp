@@ -7,7 +7,7 @@
 
 #include "core/start.h"
 
-namespace mixbar::media {
+namespace soundhud::media {
 
 namespace {
 
@@ -71,4 +71,4 @@ std::wstring AppPath(const std::wstring& id) {
     return id.empty() ? std::wstring() : start::kApps + id;
 }
 
-}  // namespace mixbar::media
+}  // namespace soundhud::media

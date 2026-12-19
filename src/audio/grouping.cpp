@@ -4,7 +4,7 @@
 #include "audio/sessions.h"
 #include "core/tr.h"
 
-namespace mixbar::audio {
+namespace soundhud::audio {
 
 DWORD ProcessOf(const Listing& list, const std::wstring& program, DWORD exited) {
     DWORD any = 0;
@@ -68,4 +68,4 @@ bool BelongsTo(const Target& target, const Session& s) {
            std::find(s.helperOf.begin(), s.helperOf.end(), target.pid) != s.helperOf.end();
 }
 
-}  // namespace mixbar::audio
+}  // namespace soundhud::audio

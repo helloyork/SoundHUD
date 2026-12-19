@@ -7,7 +7,7 @@
 
 #include "core/json.h"
 
-namespace mixbar::rules {
+namespace soundhud::rules {
 
 class KeptVolumes {
 public:
@@ -33,7 +33,7 @@ private:
 };
 
 // The programs that have been set to a volume for now, and what each had before: until that is given back, or somebody
-// wants something else. They outlive Mixbar as whoever has set them does.
+// wants something else. They outlive SoundHUD as whoever has set them does.
 class ForNowVolumes {
 public:
     static constexpr size_t kMost = KeptVolumes::kMost;
@@ -54,4 +54,4 @@ private:
     std::list<Entry> all_;  // the last one set first
 };
 
-}  // namespace mixbar::rules
+}  // namespace soundhud::rules

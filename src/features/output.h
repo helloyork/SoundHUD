@@ -1,4 +1,4 @@
-// The playback devices as Mixbar switches between them, for the `output` sector and the panel alike. The recording
+// The playback devices as SoundHUD switches between them, for the `output` sector and the panel alike. The recording
 // devices are switched between in the same way: see Inputs in microphone.h.
 //
 // The sector: releasing on it makes the next playback device the default one; the mouse wheel goes through
@@ -19,7 +19,7 @@
 #include "core/tr.h"
 #include "features/feature.h"
 
-namespace mixbar {
+namespace soundhud {
 
 // What is different between playback and recording devices here: words, and where settings.json has those to skip.
 struct DeviceWords {
@@ -101,7 +101,7 @@ public:
 };
 std::shared_ptr<OutputSystem> WindowsOutputs();
 
-// The one way Mixbar switches the output device, with what it says about it, and the devices it skips.
+// The one way SoundHUD switches the output device, with what it says about it, and the devices it skips.
 // Shared by the sector and the panel. UI thread only.
 class Outputs {
 public:
@@ -145,4 +145,4 @@ private:
 std::unique_ptr<SectorAction> MakeSwitchSector(Services& services, std::shared_ptr<Outputs> devices);
 void RegisterOutput(Services& services, Actions& actions, std::shared_ptr<Outputs> outputs);
 
-}  // namespace mixbar
+}  // namespace soundhud

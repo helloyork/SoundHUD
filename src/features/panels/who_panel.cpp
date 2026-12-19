@@ -7,7 +7,7 @@
 
 #include "features/panels/panel_parts.h"
 
-namespace mixbar {
+namespace soundhud {
 
 using namespace ui;
 
@@ -433,4 +433,4 @@ void RegisterWho(Services& services, Actions& actions, Panels& panels, std::shar
     panels.Add(MakeWhoPanel(services, std::move(listening)));
 }
 
-}  // namespace mixbar
+}  // namespace soundhud

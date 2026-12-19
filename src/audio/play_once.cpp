@@ -11,7 +11,7 @@
 #include "core/log.h"
 #include "core/ui_thread.h"
 
-namespace mixbar::audio {
+namespace soundhud::audio {
 
 using Microsoft::WRL::ComPtr;
 
@@ -106,7 +106,7 @@ PlayOnce::PlayOnce(std::vector<Frame> sound, std::function<void(HRESULT)> ended,
             if (const auto call = std::exchange(engine->ended, nullptr)) call(hr);
         });
     };
-    if (!StartSoundThread(L"Mixbar playing", true, [engine = engine_, tell] { tell(engine, engine->Run()); }))
+    if (!StartSoundThread(L"SoundHUD playing", true, [engine = engine_, tell] { tell(engine, engine->Run()); }))
         tell(engine_, HRESULT_FROM_WIN32(GetLastError()));
 }
 
@@ -118,4 +118,4 @@ PlayOnce::~PlayOnce() {
 
 double PlayOnce::Position() const { return static_cast<double>(engine_->heard) / kRate; }
 
-}  // namespace mixbar::audio
+}  // namespace soundhud::audio

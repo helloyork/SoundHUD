@@ -1,4 +1,4 @@
-// Everything Mixbar says to the user, in English and in Simplified Chinese, looked up by an identifier in the language
+// Everything SoundHUD says to the user, in English and in Simplified Chinese, looked up by an identifier in the language
 // of the moment (core/language.h). Both texts of every string are on one line of core/strings.inc, English first.
 //
 //   Tr(Str::NothingPlaying)               "Nothing playing"                       「无媒体播放」
@@ -17,12 +17,12 @@
 
 #include "core/language.h"
 
-namespace mixbar {
+namespace soundhud {
 
 enum class Str : unsigned short {
-#define MIXBAR_STR(id, english, chinese) id,
+#define SOUNDHUD_STR(id, english, chinese) id,
 #include "core/strings.inc"
-#undef MIXBAR_STR
+#undef SOUNDHUD_STR
     Count
 };
 
@@ -62,4 +62,4 @@ std::wstring TrIn(Language language, Str id, const Pieces&... pieces) {
     return Fill(TrIn(language, id), {tr_detail::Piece(pieces)...}, language);
 }
 
-}  // namespace mixbar
+}  // namespace soundhud

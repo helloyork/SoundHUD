@@ -6,8 +6,8 @@
 #include "core/ui_thread.h"
 
 struct UiThread {
-    UiThread() { mixbar::ui_thread::Init(); }
-    ~UiThread() { mixbar::ui_thread::Shutdown(); }
+    UiThread() { soundhud::ui_thread::Init(); }
+    ~UiThread() { soundhud::ui_thread::Shutdown(); }
 };
 
 // Handles what is posted to this thread until `done`. Returns false if nothing more comes for 5 s.
@@ -36,6 +36,6 @@ bool LookUntil(F done) {
 // Everything posted before this has been handled once it returns.
 inline void HandlePosted() {
     bool reached = false;
-    mixbar::ui_thread::Post([&] { reached = true; });
+    soundhud::ui_thread::Post([&] { reached = true; });
     HandleUntil([&] { return reached; });
 }

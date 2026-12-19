@@ -22,7 +22,7 @@
 #include "ui/pixels.h"
 #include "ui/theme.h"
 
-namespace mixbar::ui {
+namespace soundhud::ui {
 
 using Microsoft::WRL::ComPtr;
 
@@ -102,4 +102,4 @@ private:
     std::map<std::tuple<int, float, int, int, int>, Tile> shadows_;
 };
 
-}  // namespace mixbar::ui
+}  // namespace soundhud::ui

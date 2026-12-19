@@ -17,8 +17,8 @@
 #include "widgets/wave_view.h"
 #include "widgets/waveform.h"
 
-using namespace mixbar;
-using namespace mixbar::widgets;
+using namespace soundhud;
+using namespace soundhud::widgets;
 using audio::CaptureSource;
 using audio::CaptureState;
 
@@ -197,7 +197,7 @@ TEST(WaveformIsSetUpOnItsCard) {
     room.sessions->Play(L"a", 1);
     room.sessions->PlaySystemSounds();
     json::Value settings = room.type->Complete(json::Value::Object());
-    settings.Set(L"later", 5);  // of a Mixbar to come
+    settings.Set(L"later", 5);  // of a SoundHUD to come
     json::Value last;
     bool done = false;
     int told = 0;

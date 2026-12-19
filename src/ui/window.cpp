@@ -10,11 +10,11 @@
 #include "core/log.h"
 #include "ui/canvas.h"
 
-namespace mixbar::ui {
+namespace soundhud::ui {
 
 namespace {
 
-constexpr wchar_t kClassName[] = L"Mixbar.Ui";
+constexpr wchar_t kClassName[] = L"SoundHUD.Ui";
 constexpr UINT kMsgUpdate = WM_APP + 1;  // the scene changed outside of input
 constexpr UINT kMsgFrame = WM_APP + 2;   // DWM has begun a new frame
 constexpr UINT_PTR kTimer = 1;
@@ -686,4 +686,4 @@ void Window::SetMouseThrough(bool through) {
     if (w.hwnd) w.ApplyMouseThrough();
 }
 
-}  // namespace mixbar::ui
+}  // namespace soundhud::ui

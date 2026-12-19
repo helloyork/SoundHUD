@@ -12,7 +12,7 @@
 #include "ui_stage.h"
 #include "widgets/widget.h"
 
-namespace mixbar {
+namespace soundhud {
 
 inline constexpr audio::Ticks kRoomStart = 1'000'000'000;
 
@@ -89,4 +89,4 @@ std::vector<T*> All(ui::View& in) {
     return all;
 }
 
-}  // namespace mixbar
+}  // namespace soundhud

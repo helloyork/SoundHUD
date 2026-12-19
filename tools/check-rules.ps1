@@ -1,10 +1,10 @@
 # Checks the rules on the real sound stack, with programs of its own, and how long each takes.
 #
-#   tools\check-rules.ps1 -Work D:\tmp\mixbar-rules [-Language en|zh-CN]
+#   tools\check-rules.ps1 -Work D:\tmp\soundhud-rules [-Language en|zh-CN]
 #
-# The programs are copies of tone.exe under different names, 70 dB below full scale. Mixbar runs on a hidden desktop with
+# The programs are copies of tone.exe under different names, 70 dB below full scale. SoundHUD runs on a hidden desktop with
 # data of its own and sees no programs but these (--sessions-under); it may touch neither the output device nor the master
-# volume (src\core\reach.h). What happens to the programs is written down by rules.exe, with no code of Mixbar's, and when
+# volume (src\core\reach.h). What happens to the programs is written down by rules.exe, with no code of SoundHUD's, and when
 # a tone came out of the device is said by tone.exe, on the same clock.
 #
 # "Pause when headphones are unplugged" runs in rules.exe, over output devices that it makes up and players that play
@@ -20,7 +20,7 @@
 param(
     [Parameter(Mandatory)][string]$Work,
     [string]$Bin = '',  # build\x64\bin\Release of this checkout
-    [ValidateSet('en', 'zh-CN')][string]$Language = 'en',  # what Mixbar speaks: written into its settings.json
+    [ValidateSet('en', 'zh-CN')][string]$Language = 'en',  # what SoundHUD speaks: written into its settings.json
     [switch]$Inner
 )
 $ErrorActionPreference = 'Stop'
@@ -33,7 +33,7 @@ $data = "$Work\data"
 $result = "$Work\result.txt"
 . "$PSScriptRoot\sound-watch.ps1"
 . "$PSScriptRoot\rail.ps1"
-$heard = Get-Sound  # both here and on the hidden desktop: what Mixbar must leave alone
+$heard = Get-Sound  # both here and on the hidden desktop: what SoundHUD must leave alone
 
 $script:wrong = 0
 function Say([string]$line) { Add-Content -LiteralPath $result -Value $line -Encoding utf8 }
@@ -61,10 +61,10 @@ function Test-Unplugged {
     $players = @()
     try {
         foreach ($name in 'A', 'B', 'C') {
-            Copy-Item "$Bin\player.exe" "$Work\Mixbar.Test.$name.exe" -Force
+            Copy-Item "$Bin\player.exe" "$Work\SoundHUD.Test.$name.exe" -Force
             if (Test-Path "$Work\player-$name.log") { Remove-Item "$Work\player-$name.log" }
             $how = if ($name -eq 'C') { '--paused' } else { '' }
-            $players += Start-Process "$Work\Mixbar.Test.$name.exe" "--id Mixbar.Test.$name.exe --log `"$Work\player-$name.log`" --seconds 40 $how" -PassThru -WindowStyle Hidden
+            $players += Start-Process "$Work\SoundHUD.Test.$name.exe" "--id SoundHUD.Test.$name.exe --log `"$Work\player-$name.log`" --seconds 40 $how" -PassThru -WindowStyle Hidden
             $null = Wait-For { (Read-Shared "$Work\player-$name.log") -match 'ready' }
         }
         $said = (& "$Bin\rules.exe" --unplug 2) -join "`n"
@@ -80,7 +80,7 @@ function Test-Unplugged {
 }
 
 if (-not $Inner) {
-    foreach ($old in 'result.txt', 'trace.txt', 'data\settings.json', 'data\state.json', 'data\mixbar.log') { if (Test-Path "$Work\$old") { Remove-Item "$Work\$old" } }
+    foreach ($old in 'result.txt', 'trace.txt', 'data\settings.json', 'data\state.json', 'data\soundhud.log') { if (Test-Path "$Work\$old") { Remove-Item "$Work\$old" } }
     Get-ChildItem $Work -Filter *.png | Remove-Item
     Get-ChildItem $tones -Filter new-*.exe | Remove-Item
     $stamp = Get-Date -Format 'MMddHHmmss'
@@ -229,22 +229,22 @@ function Reset-Tones([string[]]$names) {
 }
 function Volumes([string[]]$names) { ($names | ForEach-Object { $last = @(Trace $_ | Where-Object { $_.what -in 'new', 'volume' })[-1]; if ($last) { '{0:0.00}' -f $last.volume } else { 'none' } }) -join ' ' }
 
-# ---- Mixbar
+# ---- SoundHUD
 
-function Start-Mixbar {
+function Start-SoundHUD {
     Assert-Sound $heard
-    $script:mixbar = Start-Guarded "$Bin\mixbar.exe" "--data `"$data`" --sessions-under `"$tones`" --screen 1920x1080@96" "$data\mixbar.log"
-    $found = Wait-For { $script:main = [Win]::Find($script:mixbar.Id, 'Mixbar.Host', 0); $script:main -ne [IntPtr]::Zero } 10000
-    if (-not $found) { throw 'Mixbar did not start' }
+    $script:soundhud = Start-Guarded "$Bin\soundhud.exe" "--data `"$data`" --sessions-under `"$tones`" --screen 1920x1080@96" "$data\soundhud.log"
+    $found = Wait-For { $script:main = [Win]::Find($script:soundhud.Id, 'SoundHUD.Host', 0); $script:main -ne [IntPtr]::Zero } 10000
+    if (-not $found) { throw 'SoundHUD did not start' }
     Start-Sleep -Milliseconds 1500
 }
-function Stop-Mixbar {
+function Stop-SoundHUD {
     [void][Win]::SendMessageW($script:main, 0x10, [IntPtr]::Zero, [IntPtr]::Zero)
-    $script:mixbar.WaitForExit(8000) | Out-Null
+    $script:soundhud.WaitForExit(8000) | Out-Null
 }
 # What the keyboard hook sends (kMsgHook in src\app\main.cpp, wheel::Event): 5 the overlay's hotkey.
 function Switch-Overlay { [void][Win]::SendMessageW($script:main, 0x8000 + 10, [IntPtr]5, [IntPtr]::Zero); Start-Sleep -Milliseconds 900 }
-function Overlay { [Win]::Find($script:mixbar.Id, 'Mixbar.Ui', 1080) }
+function Overlay { [Win]::Find($script:soundhud.Id, 'SoundHUD.Ui', 1080) }
 function Settings { Start-Sleep -Milliseconds 900; (Read-Shared "$data\settings.json") | ConvertFrom-Json }
 function State { Start-Sleep -Milliseconds 900; (Read-Shared "$data\state.json") | ConvertFrom-Json }
 # The lines of the panel, from the top: 0 Volume limit, 1 Volume key notice, 2 Keep app volumes, 3 New app volume,
@@ -256,14 +256,14 @@ function Switch-Rules([int[]]$lines) {
 function Rules { $r = (Settings).rules; "keys $($r.volumeKeys), keep $($r.keepAppVolumes), new $($r.newAppVolume), unplug $($r.pauseOnUnplug)" }
 
 $perMs = [Win]::CyclesPerMs()
-function Cpu { [Win]::Cycles($script:mixbar.Handle) / $perMs }
+function Cpu { [Win]::Cycles($script:soundhud.Handle) / $perMs }
 # What it holds, and what it uses while nobody does anything. Whoever starts or stops to play on this computer meanwhile
 # wakes everybody who listens to sessions, so this goes on until there are ten seconds without any of that, up to twelve times.
 function Get-Rest([string]$what) {
     Start-Sleep -Seconds 3
     $used = @()
     do { $from = Cpu; Start-Sleep -Seconds 10; $used += (Cpu) - $from } while ($used[-1] -ge 0.1 -and $used.Count -lt 12)
-    $p = $script:mixbar; $p.Refresh()
+    $p = $script:soundhud; $p.Refresh()
     Say ("      {0,-34} {1,5:0.0} MB | {2,3} threads | {3,4} handles | ms of CPU in 10 s: {4}" -f $what, ($p.PrivateMemorySize64 / 1MB), $p.Threads.Count, $p.HandleCount, (($used | ForEach-Object { $_.ToString('0.00') }) -join ', '))
     $used[-1]
 }
@@ -288,7 +288,7 @@ try {
     Set-Content -LiteralPath "$data\state.json" -Value '{ "overlay": { "rail": ["rules"] } }' -Encoding ascii
 
     Say 'Everything off'
-    Start-Mixbar
+    Start-SoundHUD
     $null = Get-Rest 'at rest'
     Get-Busy 'ten programs start and stop'
     Check 'their volume stays as it was' ((Volumes (1..10 | ForEach-Object { "many$_" })) -eq ((1..10 | ForEach-Object { '1.00' }) -join ' ')) (Volumes (1..10 | ForEach-Object { "many$_" }))
@@ -298,14 +298,14 @@ try {
     Say 'The panel'
     Start-Tone alone 12
     Switch-Overlay
-    $x, $y = Get-RailButton "$data\mixbar.log" rules
+    $x, $y = Get-RailButton "$data\soundhud.log" rules
     [Win]::Click((Overlay), $x, $y); Start-Sleep -Milliseconds 600
     Switch-Rules 1, 2, 3, 4
     Check 'four rules are on in settings.json' ((Rules) -eq 'keys True, keep True, new 50, unplug True') (Rules)
     [Win]::Shot((Overlay), "$Work\rules-on.png")
     Switch-Overlay
-    $known = Wait-For { (Read-Shared "$data\mixbar.log") -match 'Windows has heard \d+ programs' } 5000
-    Check 'and the programs are known that Windows has heard' $known ([regex]::Match((Read-Shared "$data\mixbar.log"), 'Windows has heard \d+ programs').Value)
+    $known = Wait-For { (Read-Shared "$data\soundhud.log") -match 'Windows has heard \d+ programs' } 5000
+    Check 'and the programs are known that Windows has heard' $known ([regex]::Match((Read-Shared "$data\soundhud.log"), 'Windows has heard \d+ programs').Value)
     Wait-Tone alone
     Check 'one that was playing is left alone' ((Volumes alone) -eq '1.00') (Volumes alone)
 
@@ -326,17 +326,17 @@ try {
     foreach ($name in $kept) { Wait-Tone $name }
     $entries = @((State).rules.volumes | Where-Object { $_.app -match '\\kept\d\.exe' -and [Math]::Abs($_.volume - 0.3) -lt 0.005 }).Count
     Check 'five programs set to 30 % by hand are in state.json' ($entries -eq 5) "$entries"
-    Stop-Process -Id $mixbar.Id -Force; $mixbar.WaitForExit()
+    Stop-Process -Id $soundhud.Id -Force; $soundhud.WaitForExit()
     Reset-Tones $kept
-    Check 'Mixbar is killed: Windows has them at 100 % again' ((Volumes $kept) -eq '1.00 1.00 1.00 1.00 1.00') (Volumes $kept)
+    Check 'SoundHUD is killed: Windows has them at 100 % again' ((Volumes $kept) -eq '1.00 1.00 1.00 1.00 1.00') (Volumes $kept)
     # From here on there is a limit for the current device as well, for what it costs. Nothing comes of it: it is nearly all
-    # there is, and this Mixbar may not change the volume.
+    # there is, and this SoundHUD may not change the volume.
     $settings = (Read-Shared "$data\settings.json") | ConvertFrom-Json
     $settings.rules | Add-Member volumeLimits ([pscustomobject]@{ [SoundWatch]::DefaultId(0) = 99 })
     [IO.File]::WriteAllText("$data\settings.json", ($settings | ConvertTo-Json -Depth 8))
-    Start-Mixbar
+    Start-SoundHUD
     Play-Each $kept
-    Say-Late 'with Mixbar, each is at 30 % when it starts' $kept 0.3
+    Say-Late 'with SoundHUD, each is at 30 % when it starts' $kept 0.3
 
     Say 'A program that sets its own volume'
     Start-Tone insists 10; Start-Sleep -Milliseconds 6000; Set-Tone insists 0.3; Wait-Tone insists
@@ -372,12 +372,12 @@ try {
     Start-Tone $kept[0] 1.5; Start-Sleep -Milliseconds 700; Set-Tone $kept[0] 1; Wait-Tone $kept[0]
     Start-Tone $kept[0] 2; Wait-Tone $kept[0]
     Check 'nobody is turned down any more' ((Volumes $kept[0]) -eq '1.00') (Volumes $kept[0])
-    Stop-Mixbar
-    Check 'Mixbar ends' $mixbar.HasExited
+    Stop-SoundHUD
+    Check 'SoundHUD ends' $soundhud.HasExited
 } catch {
     $script:wrong++
     Say "WRONG $_ ($($_.InvocationInfo.ScriptLineNumber))"
 } finally {
-    foreach ($p in @($started.Values) + $mixbar + $trace) { if ($p -and -not $p.HasExited) { Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue } }
+    foreach ($p in @($started.Values) + $soundhud + $trace) { if ($p -and -not $p.HasExited) { Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue } }
     Say "$wrong wrong"
 }

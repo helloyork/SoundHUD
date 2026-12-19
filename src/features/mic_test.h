@@ -16,7 +16,7 @@
 #include "features/hearing.h"
 #include "features/microphone.h"
 
-namespace mixbar {
+namespace soundhud {
 
 // What a recording of somebody who speaks says about the microphone.
 struct VoiceReport {
@@ -104,4 +104,4 @@ std::shared_ptr<MicTest> RegisterMicTest(Services& services, Actions& actions, s
 
 inline constexpr wchar_t kMicPanel[] = L"mic";
 
-}  // namespace mixbar
+}  // namespace soundhud

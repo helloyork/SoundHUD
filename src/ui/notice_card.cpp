@@ -9,7 +9,7 @@
 #include "core/log.h"
 #include "ui/canvas.h"
 
-namespace mixbar::ui {
+namespace soundhud::ui {
 
 namespace {
 
@@ -204,7 +204,7 @@ bool NoticeCard::Place(HMONITOR monitor) {
 void NoticeCard::Display(const Notice& n) {
     if (!window_) {
         window_ = std::make_unique<Window>();
-        if (!window_->Create({.mouseThrough = true, .title = L"Mixbar notice"})) {
+        if (!window_->Create({.mouseThrough = true, .title = L"SoundHUD notice"})) {
             window_.reset();
             return;
         }
@@ -335,7 +335,7 @@ void NoticeCard::Stay(const std::optional<Ongoing>& ongoing, Going line) {
     }
     if (!low_) {
         low_ = std::make_unique<Window>();
-        if (!low_->Create({.mouseThrough = true, .title = L"Mixbar recording"})) {
+        if (!low_->Create({.mouseThrough = true, .title = L"SoundHUD recording"})) {
             low_.reset();
             return;
         }
@@ -394,4 +394,4 @@ void NoticeCard::Tick() {
     lowTimer_ = scene.After(next + 0.01, [this] { Tick(); });
 }
 
-}  // namespace mixbar::ui
+}  // namespace soundhud::ui

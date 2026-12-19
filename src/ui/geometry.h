@@ -5,7 +5,7 @@
 #include <algorithm>
 #include <cmath>
 
-namespace mixbar::ui {
+namespace soundhud::ui {
 
 // "As much as you like", for measuring without a limit in one direction.
 inline constexpr float kUnbounded = 1e6f;
@@ -81,4 +81,4 @@ inline Rect SnapToPixel(const Rect& r, float scale) {
     return {x, y, SnapToPixel(r.Right(), scale) - x, SnapToPixel(r.Bottom(), scale) - y};
 }
 
-}  // namespace mixbar::ui
+}  // namespace soundhud::ui

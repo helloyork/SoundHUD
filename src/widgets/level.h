@@ -5,7 +5,7 @@
 
 #include "audio/ring.h"
 
-namespace mixbar::widgets {
+namespace soundhud::widgets {
 
 // Anything below this level is silence: -70 dBFS. Some programs play nothing all day, with the faint noise of
 // 16-bit sound in it, which stays below -84.
@@ -24,4 +24,4 @@ float HeightOf(float level);
 // level: sums of energy come as squares.
 float PlaceOf(float square);
 
-}  // namespace mixbar::widgets
+}  // namespace soundhud::widgets

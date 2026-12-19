@@ -11,7 +11,7 @@
 #include "overlay/geometry.h"
 #include "ui/scene.h"
 
-namespace mixbar::overlay {
+namespace soundhud::overlay {
 
 class Dragger {
 public:
@@ -50,4 +50,4 @@ private:
     std::vector<ui::Layer*> guides_;
 };
 
-}  // namespace mixbar::overlay
+}  // namespace soundhud::overlay

@@ -3,7 +3,7 @@
 #include <algorithm>
 #include <cmath>
 
-namespace mixbar::widgets {
+namespace soundhud::widgets {
 
 float LevelOf(const audio::Frame* frames, size_t count) {
     if (!count) return 0;
@@ -25,4 +25,4 @@ float PlaceOf(float square) {
     return std::clamp(1 - 10 * std::log10(square) / kSilenceDb, 0.0f, 1.0f);
 }
 
-}  // namespace mixbar::widgets
+}  // namespace soundhud::widgets

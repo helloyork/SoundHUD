@@ -1,4 +1,4 @@
-// record: Mixbar's recording and its replay buffer from the command line, and what is in the files it makes.
+// record: SoundHUD's recording and its replay buffer from the command line, and what is in the files it makes.
 //
 // <source> is `default` for everything that plays, `output:<part of its id>` for one device, or `pid:<n>` for a
 // program. What comes out of the first two is the sound of whoever uses the computer: delete it. `input:<id>` is a
@@ -27,7 +27,7 @@
 //   record file <source> <seconds> <path>
 //        records straight into this file. Says how long it is twice a second
 //   record beside <recording device> <seconds> <path>
-//        the same, with a reader beside it that has none of Mixbar's code. The device has to carry a steady 1000 Hz tone.
+//        the same, with a reader beside it that has none of SoundHUD's code. The device has to carry a steady 1000 Hz tone.
 //        Virtual cables skip a part of a millisecond now and then; such a place may be in the file only if it is in what
 //        the other reader got as well
 //   record listen <recording device> <part of an output's id> <seconds>
@@ -44,7 +44,7 @@
 //   record exclusive <part of its id> <seconds>
 //        takes a device for itself and plays silence, as some players do. Refuses the default device
 //
-// Files are read without any of Mixbar's code.
+// Files are read without any of SoundHUD's code.
 
 #include <windows.h>
 
@@ -84,7 +84,7 @@
 #include "../virtual_machine.h"
 
 using Microsoft::WRL::ComPtr;
-using namespace mixbar;
+using namespace soundhud;
 
 namespace {
 
@@ -251,7 +251,7 @@ Usage Measure() {
     return u;
 }
 
-// The threads called "Mixbar capture".
+// The threads called "SoundHUD capture".
 int CaptureThreads() {
     int n = 0;
     const HANDLE all = CreateToolhelp32Snapshot(TH32CS_SNAPTHREAD, 0);
@@ -260,7 +260,7 @@ int CaptureThreads() {
         if (t.th32OwnerProcessID != GetCurrentProcessId()) continue;
         const HANDLE thread = OpenThread(THREAD_QUERY_LIMITED_INFORMATION, FALSE, t.th32ThreadID);
         PWSTR name = nullptr;
-        if (thread && SUCCEEDED(GetThreadDescription(thread, &name))) n += wcscmp(name, L"Mixbar capture") == 0;
+        if (thread && SUCCEEDED(GetThreadDescription(thread, &name))) n += wcscmp(name, L"SoundHUD capture") == 0;
         LocalFree(name);
         if (thread) CloseHandle(thread);
     }

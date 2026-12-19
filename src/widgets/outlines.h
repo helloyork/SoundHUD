@@ -11,7 +11,7 @@
 #include "ui/view.h"
 #include "widgets/inks.h"
 
-namespace mixbar::widgets {
+namespace soundhud::widgets {
 
 // How high capitals and digits are, in parts of the type size. The middle of a Chinese character is close to half of it.
 inline constexpr float kCap = 0.7f;
@@ -68,4 +68,4 @@ private:
     bool halo_ = false;
 };
 
-}  // namespace mixbar::widgets
+}  // namespace soundhud::widgets

@@ -18,7 +18,7 @@
 #include "features/output.h"
 #include "overlay/panel.h"
 
-namespace mixbar {
+namespace soundhud {
 
 // What it watches and changes, so that a test can make it up.
 struct PathsParts {
@@ -31,4 +31,4 @@ struct PathsParts {
 };
 std::unique_ptr<Panel> MakePathsPanel(Services& services, PathsParts parts);
 
-}  // namespace mixbar
+}  // namespace soundhud

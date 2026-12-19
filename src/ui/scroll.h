@@ -9,7 +9,7 @@
 #include "ui/layout.h"
 #include "ui/motion.h"
 
-namespace mixbar::ui {
+namespace soundhud::ui {
 
 // What the two below share: content that is moved by the mouse wheel, a touchpad, or the thin bar at the far edge, which
 // is drawn over the content while the pointer is here. One at the lower edge is there before that too, fainter: that a
@@ -168,4 +168,4 @@ private:
     bool down_ = false;  // pressed, and the pointer still on it
 };
 
-}  // namespace mixbar::ui
+}  // namespace soundhud::ui

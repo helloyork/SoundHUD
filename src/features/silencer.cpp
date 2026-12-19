@@ -6,7 +6,7 @@
 #include "core/log.h"
 #include "core/tr.h"
 
-namespace mixbar {
+namespace soundhud {
 
 namespace {
 
@@ -336,7 +336,7 @@ void Silencer::NobodyLeft() {
 
 void Silencer::Tell() {
     // Windows ends programs one after the other when it logs off, and the sound of one that has ended cannot be given
-    // back: it would be silent in the next session. So as long as others are muted, Mixbar's turn comes before theirs.
+    // back: it would be silent in the next session. So as long as others are muted, SoundHUD's turn comes before theirs.
     // Not otherwise, because who comes first is gone already when somebody else stops the log-off.
     constexpr DWORD kFirst = 0x3FF, kAsUsual = 0x280;
     SetProcessShutdownParameters(rules_.On() || rules_.Active() ? kFirst : kAsUsual, 0);
@@ -360,7 +360,7 @@ bool Silencer::Act(const audio::Listing& l, const std::function<void()>& refuse)
         changes = rules_.Step(l.sessions, asked_);
         stored = Store();
     }
-    // The disk has become full since. Whoever starts to play now is heard: better than silent for good, should Mixbar not
+    // The disk has become full since. Whoever starts to play now is heard: better than silent for good, should SoundHUD not
     // get to give the sound back.
     if (!stored) rules_.TakeBack(&changes);
     if (&l != &last_ && rules_.Active()) last_ = l;
@@ -457,4 +457,4 @@ std::shared_ptr<audio::Sessions> Underneath(const std::shared_ptr<Silencer>& sil
     return std::make_shared<UnderneathAb>(silencer, std::move(sessions));
 }
 
-}  // namespace mixbar
+}  // namespace soundhud

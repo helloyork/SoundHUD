@@ -8,7 +8,7 @@
 #include "features/mic_test.h"
 #include "ui/notice_card.h"
 
-namespace mixbar {
+namespace soundhud {
 
 namespace {
 
@@ -90,7 +90,7 @@ namespace {
 class RecordMemo : public SectorAction {
 public:
     explicit RecordMemo(std::shared_ptr<Memo> memo) : memo_(std::move(memo)) {}
-    ~RecordMemo() override { memo_->Close(); }  // Mixbar exits
+    ~RecordMemo() override { memo_->Close(); }  // SoundHUD exits
 
     wheel::Item Describe(HWND) override {
         if (!memo_->Recording()) return {.label = Tr(Str::VoiceMemo), .glyph = kMemo};
@@ -115,4 +115,4 @@ std::shared_ptr<Memo> RegisterMemo(Services& services, Actions& actions, std::sh
                         {MemoToFile(), WindowsAfter(), [] { return static_cast<double>(audio::Now()) / audio::kSecond; }});
 }
 
-}  // namespace mixbar
+}  // namespace soundhud

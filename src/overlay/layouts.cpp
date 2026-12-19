@@ -5,7 +5,7 @@
 
 #include "ui/panel_frame.h"
 
-namespace mixbar::overlay {
+namespace soundhud::overlay {
 
 namespace {
 
@@ -128,4 +128,4 @@ void SavePlaces(json::Value& overlay, const Screen& screen, const std::vector<Pl
     overlay.Set(kScreens, std::move(screens));
 }
 
-}  // namespace mixbar::overlay
+}  // namespace soundhud::overlay

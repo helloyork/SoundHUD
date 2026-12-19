@@ -6,7 +6,7 @@
 #include "core/tr.h"
 #include "features/silencer.h"
 
-namespace mixbar {
+namespace soundhud {
 
 std::shared_ptr<void> AbStatus::Watch(std::function<void()> changed) {
     auto watcher = std::make_shared<std::function<void()>>(std::move(changed));
@@ -162,4 +162,4 @@ std::shared_ptr<AbStatus> RegisterAb(Services& services, Actions& actions, std::
     return status;
 }
 
-}  // namespace mixbar
+}  // namespace soundhud

@@ -15,7 +15,7 @@
 #include "ui/controls.h"
 #include "ui/scene.h"
 
-namespace mixbar::ui {
+namespace soundhud::ui {
 
 // What people call a key, in the language of the moment: "Right Ctrl", 「右 Ctrl」. Empty for 0.
 std::wstring KeyText(uint32_t key);
@@ -64,4 +64,4 @@ private:
     bool endsAsking_ = false;  // the press that is going on was made while it asked
 };
 
-}  // namespace mixbar::ui
+}  // namespace soundhud::ui

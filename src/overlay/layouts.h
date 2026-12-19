@@ -16,10 +16,10 @@
 //
 // Panels are listed from back to front, in pixels of that screen from its top left, unfolded even when they are
 // folded up. Closed ones are kept too, so that they open where they were, and so are those of panels this
-// Mixbar does not have.
+// SoundHUD does not have.
 //
 // What is on the rail is one answer for all screens too, from the top. None of it there is not the same as no list: that is
-// a user who has changed nothing, and has what Mixbar puts there.
+// a user who has changed nothing, and has what SoundHUD puts there.
 #pragma once
 
 #include <optional>
@@ -29,7 +29,7 @@
 #include "core/json.h"
 #include "overlay/geometry.h"
 
-namespace mixbar::overlay {
+namespace soundhud::overlay {
 
 // A kind of screen: size in pixels, and scaling.
 struct Screen {
@@ -57,8 +57,8 @@ std::vector<Placed> LoadPlaces(const json::Value& overlay, const Screen& screen)
 // Writes these, and leaves what is there of other panels behind them.
 void SavePlaces(json::Value& overlay, const Screen& screen, const std::vector<Placed>& places);
 
-// The panels on the rail, each id once, also those this Mixbar does not know; none when the user has not changed them.
+// The panels on the rail, each id once, also those this SoundHUD does not know; none when the user has not changed them.
 std::optional<std::vector<std::wstring>> LoadRail(const json::Value& overlay);
 void SaveRail(json::Value& overlay, const std::vector<std::wstring>& panels);
 
-}  // namespace mixbar::overlay
+}  // namespace soundhud::overlay

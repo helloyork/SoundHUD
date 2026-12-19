@@ -9,9 +9,9 @@
 // that plays, and puts the volume back to what it was. If a program without a player is still playing then, the device
 // is muted as well, until somebody unmutes it. Turning the volume up while it falls ends the timer.
 //
-// What a device has to get back is in state.json before it is taken, and is given back when the timer ends, when Mixbar
+// What a device has to get back is in state.json before it is taken, and is given back when the timer ends, when SoundHUD
 // exits or Windows signs off, when a device that was away is back, and at the next start after a crash. The mute ends
-// with Mixbar; a sleep timer that still has time left goes on when Mixbar is back.
+// with SoundHUD; a sleep timer that still has time left goes on when SoundHUD is back.
 //
 // The time goes by the clock on the wall, also while the computer sleeps. Each timer waits with one timer of the system,
 // and nothing else happens until then unless somebody looks (Watch).
@@ -30,7 +30,7 @@
 #include "features/media.h"
 #include "features/timers_system.h"
 
-namespace mixbar {
+namespace soundhud {
 
 enum class TimerKind { Mute, Sleep };
 
@@ -103,7 +103,7 @@ public:
     // that empties with it has moved. For as long as the result is kept; with nobody there, no time passes here.
     [[nodiscard]] std::shared_ptr<void> Watch(std::function<void()> changed);
 
-    // Mixbar exits: gives everything back, waiting for it, and does nothing from then on. The services may go afterwards.
+    // SoundHUD exits: gives everything back, waiting for it, and does nothing from then on. The services may go afterwards.
     void Close();
 
 private:
@@ -224,4 +224,4 @@ std::shared_ptr<Timers> RegisterTimers(Services& services, Actions& actions, Tim
 // Those that RegisterTimers has put there.
 std::shared_ptr<Timers> TimersOf(const Actions& actions);
 
-}  // namespace mixbar
+}  // namespace soundhud

@@ -5,7 +5,7 @@
 #include <string>
 #include <vector>
 
-namespace mixbar::measure {
+namespace soundhud::measure {
 
 double Milliseconds();     // of a clock that runs on, to take differences
 double CpuMilliseconds();  // that this process has used until now
@@ -24,4 +24,4 @@ Held Now();
 void LogHeld(const wchar_t* when);
 void LogTimes(const std::wstring& what, std::vector<double> milliseconds);  // median, 95 % and worst
 
-}  // namespace mixbar::measure
+}  // namespace soundhud::measure

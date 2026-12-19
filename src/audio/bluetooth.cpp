@@ -18,7 +18,7 @@
 #include "core/log.h"
 #include "core/ui_thread.h"
 
-namespace mixbar::audio {
+namespace soundhud::audio {
 
 using Microsoft::WRL::ComPtr;
 
@@ -263,4 +263,4 @@ std::shared_ptr<Headsets> WindowsHeadsets() {
     return std::make_shared<HeadsetsOfWindows>();
 }
 
-}  // namespace mixbar::audio
+}  // namespace soundhud::audio

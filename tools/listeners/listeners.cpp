@@ -68,7 +68,7 @@
 #include "ui/scroll.h"
 #include "ui/window.h"
 
-using namespace mixbar;
+using namespace soundhud;
 
 namespace {
 
@@ -393,7 +393,7 @@ private:
             };
         };
         const SavedReplay saved{SavedReplay::Outcome::Done, Sample(L"D:\\Replay.wav", L"D:\\回放.wav"), L"D:\\", 30};
-        const SavedReplay full{SavedReplay::Outcome::Failed, {}, L"C:\\Users\\someone\\Music\\Mixbar", 0, false, ERROR_DISK_FULL};
+        const SavedReplay full{SavedReplay::Outcome::Failed, {}, L"C:\\Users\\someone\\Music\\SoundHUD", 0, false, ERROR_DISK_FULL};
         const std::wstring longName = Sample(L"A Game with a Very Long Name: Ultimate Deluxe Edition of the Year", L"名字很长的一个游戏：终极豪华年度完整版 (Ultimate Edition)");
         const std::wstring gone = Sample(L"Racing Game", L"没在运行的游戏");
         for (const Named& size : {usual, least, large}) {

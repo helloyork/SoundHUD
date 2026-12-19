@@ -4,7 +4,7 @@
 #include <tuple>
 #include <utility>
 
-namespace mixbar {
+namespace soundhud {
 
 using audio::Change;
 using audio::Session;
@@ -12,7 +12,7 @@ using audio::Session;
 namespace {
 
 // A session that will not be changed must not keep us asking for ever. The record stays, and the next
-// start of Mixbar tries again.
+// start of SoundHUD tries again.
 constexpr int kTries = 3;
 
 }  // namespace
@@ -393,7 +393,7 @@ json::Value SoloRules::Save() const {
         if (recorded.count(identifier)) leave(instance, identifier);
     for (const Record& r : records_)
         if (r.byHand && recorded.count(r.identifier)) leave(r.instance, r.identifier);
-    // A Mixbar from before A/B knows the first and the last one only.
+    // A SoundHUD from before A/B knows the first and the last one only.
     out.Set(L"muted", std::move(muted));
     if (!unmuted.Items().empty()) out.Set(L"unmuted", std::move(unmuted));
     if (!left.Items().empty()) out.Set(L"left", std::move(left));
@@ -417,4 +417,4 @@ void SoloRules::Load(const json::Value& saved, const std::function<bool(const st
     for (const json::Value& v : saved[L"left"].Items()) theirs_[v[L"instance"].AsString()] = v[L"session"].AsString();
 }
 
-}  // namespace mixbar
+}  // namespace soundhud

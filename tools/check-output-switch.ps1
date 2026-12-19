@@ -1,14 +1,14 @@
-# Checks that Mixbar can make another playback device the default, and what it does when it cannot. The
+# Checks that SoundHUD can make another playback device the default, and what it does when it cannot. The
 # interface behind that is not documented, so this is to be run once on each version of Windows.
 #
 #   powershell -NoProfile -ExecutionPolicy Bypass -File tools\check-output-switch.ps1
 #       Safe anywhere: makes the devices that are the default the default again, and reads them back.
 #
 #   powershell -NoProfile -ExecutionPolicy Bypass -File tools\check-output-switch.ps1 -ChangeDefault
-#       For a virtual machine. CHANGES the default device over and over and the volume once, runs Mixbar
+#       For a virtual machine. CHANGES the default device over and over and the volume once, runs SoundHUD
 #       on the desktop in use, and puts everything back at the end. Needs two active outputs or more.
 #
-# Copy mixbar.exe, probe.exe and this script to the machine, all in one folder, or give -Bin. Nothing
+# Copy soundhud.exe, probe.exe and this script to the machine, all in one folder, or give -Bin. Nothing
 # needs installing. Every reading is made twice, by probe.exe and by the code in this script.
 #
 # What it should print on a machine with two outputs, A (the default) and B, in the order of the list:
@@ -21,8 +21,8 @@
 #   ok    an id that does not exist is a failure, and nothing changes
 #   ok    a watcher was told of the changes
 #   ok    the master volume is followed when somebody else changes it
-#   ok    Mixbar's sector goes to the next device: A
-#   ok    Mixbar's sector goes to the next device: B
+#   ok    SoundHUD's sector goes to the next device: A
+#   ok    SoundHUD's sector goes to the next device: B
 #   ok    everything is as it was
 #   all ok
 #
@@ -90,9 +90,9 @@ public static class Audio {
     [DllImport("user32", CharSet = CharSet.Unicode)] static extern IntPtr FindWindowExW(IntPtr parent, IntPtr after, string cls, string title);
     [DllImport("user32")] static extern uint GetWindowThreadProcessId(IntPtr window, out uint pid);
     [DllImport("user32")] static extern bool PostMessageW(IntPtr window, uint message, IntPtr wp, IntPtr lp);
-    // Mixbar's host window, and what its keyboard hook would post to it.
+    // SoundHUD's host window, and what its keyboard hook would post to it.
     public static IntPtr Host(int pid) {
-        for (IntPtr w = IntPtr.Zero; (w = FindWindowExW(IntPtr.Zero, w, "Mixbar.Host", null)) != IntPtr.Zero;) {
+        for (IntPtr w = IntPtr.Zero; (w = FindWindowExW(IntPtr.Zero, w, "SoundHUD.Host", null)) != IntPtr.Zero;) {
             uint owner;
             GetWindowThreadProcessId(w, out owner);
             if (owner == pid) return w;
@@ -139,11 +139,11 @@ if ($outputs.Count -lt 2) {
     exit 3
 }
 
-$data = Join-Path $env:TEMP 'mixbar-output-check'
+$data = Join-Path $env:TEMP 'soundhud-output-check'
 New-Item -ItemType Directory -Force $data | Out-Null
 Remove-Item "$data\*" -ErrorAction SilentlyContinue
 $volume = [Audio]::GetVolume()
-$mixbar = $null
+$soundhud = $null
 try {
     $watch = Start-Process "$Bin\probe.exe" 'outputs watch 600' -RedirectStandardOutput "$data\watch.txt" -NoNewWindow -PassThru
     Start-Sleep -Milliseconds 500
@@ -173,11 +173,11 @@ try {
     $text = (Get-Content "$data\volume.txt" -Encoding utf8) -join "`n"
     Test-Step 'the master volume is followed when somebody else changes it' ($text -match " $([int][Math]::Round($other * 100))%") $text
 
-    # Mixbar itself, told what its hook would tell it: open, up (where the sector is), release.
+    # SoundHUD itself, told what its hook would tell it: open, up (where the sector is), release.
     # With --data alone it would refuse to switch (src\core\reach.h).
-    $mixbar = Start-Process "$Bin\mixbar.exe" "--data `"$data`" --change-sound" -PassThru
+    $soundhud = Start-Process "$Bin\soundhud.exe" "--data `"$data`" --change-sound" -PassThru
     $window = [IntPtr]::Zero
-    for ($i = 0; $i -lt 100 -and $window -eq [IntPtr]::Zero; $i++) { Start-Sleep -Milliseconds 50; $window = [Audio]::Host($mixbar.Id) }
+    for ($i = 0; $i -lt 100 -and $window -eq [IntPtr]::Zero; $i++) { Start-Sleep -Milliseconds 50; $window = [Audio]::Host($soundhud.Id) }
     Start-Sleep -Milliseconds 500
     foreach ($o in $outputs) {  # from the last, the next is the first
         [Audio]::Post($window, 0x800A, 1, 0)
@@ -186,11 +186,11 @@ try {
         Start-Sleep -Milliseconds 100
         [Audio]::Post($window, 0x800A, 3, 0)
         $ok = Wait-Defaults "$($o.Id) $($o.Id) $($o.Id)"
-        Test-Step "Mixbar's sector goes to the next device: $($o.Name)" $ok "$(Get-Defaults) / $((Get-Content "$data\mixbar.log" -Encoding utf8 | Select-Object -Last 3) -join ' / ')"
+        Test-Step "SoundHUD's sector goes to the next device: $($o.Name)" $ok "$(Get-Defaults) / $((Get-Content "$data\soundhud.log" -Encoding utf8 | Select-Object -Last 3) -join ' / ')"
         Start-Sleep -Milliseconds 300
     }
 } finally {
-    if ($mixbar -and -not $mixbar.HasExited) { [Audio]::Post([Audio]::Host($mixbar.Id), 0x10, 0, 0); if (-not $mixbar.WaitForExit(5000)) { $mixbar.Kill() } }
+    if ($soundhud -and -not $soundhud.HasExited) { [Audio]::Post([Audio]::Host($soundhud.Id), 0x10, 0, 0); if (-not $soundhud.WaitForExit(5000)) { $soundhud.Kill() } }
     if ($watch -and -not $watch.HasExited) { $watch.Kill() }
     $roles = 'console', 'multimedia', 'communications'
     for ($i = 0; $i -lt 3; $i++) { if ($before[$i]) { $null = Invoke-Probe @('outputs', 'switch', $before[$i], $roles[$i]) } }

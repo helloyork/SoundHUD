@@ -1,4 +1,4 @@
-// The panel Settings (`settings`): how Mixbar itself is set up, one line for each thing. The gear at the bottom of the rail
+// The panel Settings (`settings`): how SoundHUD itself is set up, one line for each thing. The gear at the bottom of the rail
 // opens it. The first line, Wheel, has a button that opens the panel in which the wheel is arranged (wheel_panel.h). The
 // others are kept in settings.json:
 //   Overlay background      Dim or Blur (overlay/background.h)
@@ -24,7 +24,7 @@
 #include "overlay/background.h"
 #include "overlay/panel.h"
 
-namespace mixbar {
+namespace soundhud {
 
 // What the panel asks of Windows, for tests to answer instead. Empty ones ask Windows.
 struct SettingsOutside {
@@ -37,4 +37,4 @@ struct SettingsOutside {
 std::unique_ptr<Panel> MakeSettingsPanel(Services& services, overlay::BackgroundChoice& background, std::shared_ptr<Replay> replay,
                                          std::shared_ptr<Microphone> microphone, SettingsOutside outside = {});
 
-}  // namespace mixbar
+}  // namespace soundhud

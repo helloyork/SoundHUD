@@ -18,7 +18,7 @@
 #include "core/reach.h"
 #include "core/ui_thread.h"
 
-namespace mixbar::audio {
+namespace soundhud::audio {
 
 using Microsoft::WRL::ComPtr;
 using Microsoft::WRL::Wrappers::HString;
@@ -68,7 +68,7 @@ constexpr wchar_t kBefore[] = LR"(\\?\SWD#MMDEVAPI#)";
 constexpr wchar_t kAfter[] = L"#{e6327cad-dcec-4949-ae8a-991e976a79d2}";  // DEVINTERFACE_AUDIO_RENDER
 
 // Nobody promised anything about this interface. If a call runs into memory that is not there, the feature is missing
-// and Mixbar goes on. Apart from its callers because a function with __try cannot hold objects that need destroying.
+// and SoundHUD goes on. Apart from its callers because a function with __try cannot hold objects that need destroying.
 template <typename F>
 HRESULT Guarded(const F& call) {
     __try {
@@ -244,4 +244,4 @@ std::shared_ptr<AppRoutes> WindowsRoutes() {
     return std::make_shared<RoutesOfWindows>();
 }
 
-}  // namespace mixbar::audio
+}  // namespace soundhud::audio

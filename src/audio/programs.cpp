@@ -7,7 +7,7 @@
 #include "core/start.h"
 #include "core/tr.h"
 
-namespace mixbar::audio {
+namespace soundhud::audio {
 
 namespace {
 
@@ -225,4 +225,4 @@ DWORD OwnerOf(ProcessFacts& processes, DWORD pid) {
     return owner;
 }
 
-}  // namespace mixbar::audio
+}  // namespace soundhud::audio

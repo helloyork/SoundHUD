@@ -1,4 +1,4 @@
-// Writes Mixbar's icons into res/. The mark is five capsule bars of a waveform, symmetric about the middle row, with
+// Writes SoundHUD's icons into res/. The mark is five capsule bars of a waveform, symmetric about the middle row, with
 // the middle and tallest one lit (tools/mark.h, which the banner's logo is drawn from too). In colour the lit bar is in
 // the accent and the others are grey; in one colour the lit bar is solid and the others are at 42 % opacity. There is no
 // plate: the background is transparent. The colours are fixed, so the mark does not follow the user's Windows accent
@@ -10,7 +10,7 @@
 //
 //   icon.exe <res folder>
 //
-//   mixbar.ico      the program icon, in colour, 16 to 256 px: the exe in Explorer, Start, Settings > Apps, the setup
+//   soundhud.ico      the program icon, in colour, 16 to 256 px: the exe in Explorer, Start, Settings > Apps, the setup
 //   tray-white.ico  one colour, white, for a dark taskbar   } 16, 20, 24, 28 and 32 px: the notification area at
 //   tray-black.ico  one colour, black, for a light taskbar  } 100 %, 125 %, 150 %, 175 % and 200 %
 #include <windows.h>
@@ -230,7 +230,7 @@ int wmain(int argc, wchar_t** argv) {
     const std::vector<int> program = {16, 20, 24, 32, 40, 48, 64, 96, 128, 256};
     // The notification area's icon at 100 %, 125 %, 150 %, 175 % and 200 %.
     const std::vector<int> tray = {16, 20, 24, 28, 32};
-    int failed = WriteIcon(wic.Get(), d2d.Get(), folder + L"mixbar.ico", program, kColour);
+    int failed = WriteIcon(wic.Get(), d2d.Get(), folder + L"soundhud.ico", program, kColour);
     if (!failed) failed = WriteIcon(wic.Get(), d2d.Get(), folder + L"tray-white.ico", tray, kWhite);
     if (!failed) failed = WriteIcon(wic.Get(), d2d.Get(), folder + L"tray-black.ico", tray, kBlack);
     return failed;

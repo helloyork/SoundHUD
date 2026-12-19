@@ -4,7 +4,7 @@
 #include <cmath>
 #include <numbers>
 
-namespace mixbar::audio {
+namespace soundhud::audio {
 
 namespace {
 
@@ -196,4 +196,4 @@ void Bridge::Read(Ticks now, size_t queued, Frame* out, size_t count) {
     last_ = out[count - 1];
 }
 
-}  // namespace mixbar::audio
+}  // namespace soundhud::audio

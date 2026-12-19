@@ -10,7 +10,7 @@
 #include "ui/controls.h"
 #include "ui/layout.h"
 
-namespace mixbar::widgets {
+namespace soundhud::widgets {
 
 // The name, and room for something else that fills the rest of the line.
 ui::Row& AddLine(ui::Column& to, std::wstring name);
@@ -57,4 +57,4 @@ private:
 };
 void AddInks(ui::Column& to, std::wstring name, const std::vector<Ink>& inks, size_t chosen, std::function<void(size_t chosen)> changed);
 
-}  // namespace mixbar::widgets
+}  // namespace soundhud::widgets

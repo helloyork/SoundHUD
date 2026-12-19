@@ -1,4 +1,4 @@
-// How Mixbar looks: one dark set of colours, sizes and timings. Flat near-black bodies with a hairline
+// How SoundHUD looks: one dark set of colours, sizes and timings. Flat near-black bodies with a hairline
 // round them. Colour is a message and never decoration: the system accent for sound itself, for what is
 // on, and for the one thing a panel is for; a warning for what has been silenced; grey for the rest.
 //
@@ -9,7 +9,7 @@
 
 #include "ui/geometry.h"
 
-namespace mixbar::ui {
+namespace soundhud::ui {
 
 // Straight (not premultiplied) sRGB.
 struct Color {
@@ -105,4 +105,4 @@ void SetAnimations(bool on);    // the same for animations: previews and tests d
 
 }  // namespace theme
 
-}  // namespace mixbar::ui
+}  // namespace soundhud::ui

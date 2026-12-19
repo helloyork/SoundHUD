@@ -5,7 +5,7 @@
 
 #include "widgets/level.h"
 
-namespace mixbar::widgets {
+namespace soundhud::widgets {
 
 namespace {
 
@@ -127,4 +127,4 @@ float Scope::Nearest(double place) const {
     return gain_ * sound_[static_cast<size_t>(std::clamp(at, 0.0, static_cast<double>(sound_.size() - 1)))];
 }
 
-}  // namespace mixbar::widgets
+}  // namespace soundhud::widgets

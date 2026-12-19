@@ -4,7 +4,7 @@
 #include "core/language.h"
 #include "fake_sessions.h"
 
-using namespace mixbar;
+using namespace soundhud;
 using audio::Device;
 using audio::DeviceList;
 

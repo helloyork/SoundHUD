@@ -4,7 +4,7 @@
 #include <cstdint>
 #include <vector>
 
-namespace mixbar::ui {
+namespace soundhud::ui {
 
 // Premultiplied, 0xAARRGGBB, rows from the top without gaps. Kept in ordinary memory, so it outlives
 // any graphics device; a device makes its own copy the first time it draws one (Canvas::Image).
@@ -26,4 +26,4 @@ int BestIconSize(const std::vector<int>& sizes, int wanted);
 // standard deviation.
 float BoxShadow(float x, float y, float halfWidth, float halfHeight, float radius, float sigma);
 
-}  // namespace mixbar::ui
+}  // namespace soundhud::ui

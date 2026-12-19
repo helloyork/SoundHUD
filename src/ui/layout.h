@@ -6,7 +6,7 @@
 #include "ui/theme.h"
 #include "ui/view.h"
 
-namespace mixbar::ui {
+namespace soundhud::ui {
 
 class Label;
 
@@ -106,4 +106,4 @@ private:
     Shadow shadow_;
 };
 
-}  // namespace mixbar::ui
+}  // namespace soundhud::ui

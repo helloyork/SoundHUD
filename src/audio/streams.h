@@ -6,7 +6,7 @@
 
 #include <functional>
 
-namespace mixbar::audio {
+namespace soundhud::audio {
 
 // Runs `work` on a thread of its own, with this name and with COM ready for use, and lets go of it there. `urgent`: the
 // thread comes before everything but other sound. False if there can be no thread. They are counted: the way out of the
@@ -20,7 +20,7 @@ WAVEFORMATEX FrameFormat();
 // The build of Windows this really is.
 DWORD WindowsBuild();
 
-// A function of a system DLL that is loaded when it is first needed: most of the time Mixbar opens no stream,
+// A function of a system DLL that is loaded when it is first needed: most of the time SoundHUD opens no stream,
 // and then does without these. The DLL stays loaded. Null if there is no such function.
 template <typename Function>
 Function* FromSystem(const wchar_t* dll, const char* name) {
@@ -28,4 +28,4 @@ Function* FromSystem(const wchar_t* dll, const char* name) {
     return module ? reinterpret_cast<Function*>(reinterpret_cast<void*>(GetProcAddress(module, name))) : nullptr;
 }
 
-}  // namespace mixbar::audio
+}  // namespace soundhud::audio

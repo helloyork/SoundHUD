@@ -2,7 +2,7 @@
 
 #include "check.h"
 
-using namespace mixbar::audio;
+using namespace soundhud::audio;
 
 namespace {
 
@@ -14,7 +14,7 @@ Device Make(const wchar_t* id, const wchar_t* bus, DeviceForm form, unsigned rol
     return d;
 }
 // A headset with one output, and what that is mixed in. Windows has a Headset for everybody as well.
-mixbar::audio::Headset Worn(MixFormat mix) { return {{{L"out", mix}}, {L"in"}}; }
+soundhud::audio::Headset Worn(MixFormat mix) { return {{{L"out", mix}}, {L"in"}}; }
 Recorder Records(const wchar_t* key, const wchar_t* device) { return {key, key, key, 1, {device}}; }
 
 const Device kOwn = Make(L"in", L"BTHENUM", DeviceForm::Headset, kAllRoles);
@@ -79,7 +79,7 @@ TEST(WhenTheAppHasGoneTheHeadsetIsStillInACallUntilItsFormatComesBack) {
 }
 
 TEST(WindowsTenHasTwoOutputsAndOnlyTheOneForCallsIsInACall) {
-    const mixbar::audio::Headset two{{{L"out", {48000, 2}}, {L"call", {16000, 1}}}, {L"in"}};
+    const soundhud::audio::Headset two{{{L"out", {48000, 2}}, {L"call", {16000, 1}}}, {L"in"}};
     const auto calls = CallQualityAmong({two}, {kOwn, kBuiltIn}, {Records(L"chat", L"in")}, {L"out", L"call"});
     CHECK(calls.size() == 1 && calls[0].output == L"call" && calls[0].holders.size() == 1);
 }

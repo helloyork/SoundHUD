@@ -9,7 +9,7 @@
 #include "core/store.h"
 #include "posted.h"
 
-using namespace mixbar;
+using namespace soundhud;
 
 TEST(JsonReadsWhatItWrites) {
     json::Value v = json::Value::Object();
@@ -81,7 +81,7 @@ namespace {
 std::wstring TempFile(const wchar_t* name) {
     wchar_t dir[MAX_PATH];
     GetTempPathW(MAX_PATH, dir);
-    return std::wstring(dir) + L"mixbar-tests-" + std::to_wstring(GetCurrentProcessId()) + L"-" + name;
+    return std::wstring(dir) + L"soundhud-tests-" + std::to_wstring(GetCurrentProcessId()) + L"-" + name;
 }
 
 bool Exists(const std::wstring& path) {
@@ -157,7 +157,7 @@ TEST(StoreUsesABrokenFileAsFarAsItGoesAndKeepsIt) {
     for (const wchar_t* end : {L"", L".bak", L".bak2"}) DeleteFileW((path + end).c_str());
 }
 
-// Somebody opens settings.json in an editor while Mixbar runs, and then flips a switch in a panel.
+// Somebody opens settings.json in an editor while SoundHUD runs, and then flips a switch in a panel.
 TEST(StoreDoesNotDestroyWhatWasEditedMeanwhile) {
     const std::wstring path = TempFile(L"edited.json");
     Store s;

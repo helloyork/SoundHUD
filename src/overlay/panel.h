@@ -1,9 +1,9 @@
 // What a panel of the overlay is, for those who write one.
 //
 // A panel is a feature with a face. It is open or closed, and open means that the feature runs: Start is
-// called when the user opens the panel, and again each time Mixbar starts for as long as it stays open, which
+// called when the user opens the panel, and again each time SoundHUD starts for as long as it stays open, which
 // may be hours before anybody looks at it. Putting the overlay away closes no panel. Stop is called when the
-// user closes the panel, and when Mixbar exits.
+// user closes the panel, and when SoundHUD exits.
 //
 // The view is there only while it can be seen: CreateView is called when the overlay comes up and when the
 // panel is opened or unfolded, DestroyView when it is out of sight again. So the calls come in this order,
@@ -51,7 +51,7 @@
 #include "ui/geometry.h"
 #include "ui/view.h"
 
-namespace mixbar {
+namespace soundhud {
 
 // What the user is after. The list of all panels groups them by it, in this order, and so does the rail at the edge of the
 // overlay until the user arranges it.
@@ -60,7 +60,7 @@ enum class Intent {
     Diagnose,  // to find out who it is, or why
     Capture,   // to keep a piece of sound
     Watch,     // to have something in sight all the time
-    Settings,  // to set up Mixbar itself
+    Settings,  // to set up SoundHUD itself
 };
 
 // The id of the panel behind the gear, which is always at the bottom of the rail.
@@ -157,4 +157,4 @@ private:
     overlay::BackgroundChoice background_;
 };
 
-}  // namespace mixbar
+}  // namespace soundhud

@@ -13,7 +13,7 @@
 #include "ui/theme.h"
 #include "ui/view.h"
 
-namespace mixbar::ui {
+namespace soundhud::ui {
 
 // ---- Text and icons
 
@@ -428,4 +428,4 @@ private:
     bool open_ = false;
 };
 
-}  // namespace mixbar::ui
+}  // namespace soundhud::ui

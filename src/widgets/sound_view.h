@@ -17,7 +17,7 @@
 #include "widgets/playhead.h"
 #include "widgets/sound_settings.h"
 
-namespace mixbar::widgets {
+namespace soundhud::widgets {
 
 // Lets through as many of the compositor's frames as make `rate` a second, as evenly as they allow. A monitor with
 // this rate keeps all of them, also when some come late.
@@ -146,4 +146,4 @@ private:
     Microsoft::WRL::ComPtr<ID2D1Bitmap1> bitmap_;
 };
 
-}  // namespace mixbar::widgets
+}  // namespace soundhud::widgets

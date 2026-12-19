@@ -11,10 +11,10 @@
 #include "features/media.h"
 #include "overlay/panel.h"
 
-namespace mixbar {
+namespace soundhud {
 
 // `clock` is what positions are reckoned by; tests give their own.
 std::unique_ptr<Panel> MakeMediaPanel(Services& services, std::shared_ptr<PlayerControl> players,
                                       std::function<media::Clock::time_point()> clock = media::Clock::now);
 
-}  // namespace mixbar
+}  // namespace soundhud

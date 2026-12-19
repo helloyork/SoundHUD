@@ -1,12 +1,12 @@
-// Installing, updating and removing Mixbar: what goes where, in which order, and what is never touched.
+// Installing, updating and removing SoundHUD: what goes where, in which order, and what is never touched.
 //
-// MixbarSetup.exe runs in two parts. The window runs as the user who started it, without elevation. Its main button
+// SoundHUDSetup.exe runs in two parts. The window runs as the user who started it, without elevation. Its main button
 // starts the program again elevated (UAC), with a Request on the command line that names that user by SID: the
 // task is theirs even when somebody else's credentials were typed into the prompt. The elevated part does the work
-// below and ends; its exit code is the Outcome. The window shows it and starts Mixbar afterwards, as the user.
+// below and ends; its exit code is the Outcome. The window shows it and starts SoundHUD afterwards, as the user.
 //
-// Files go to %ProgramFiles%\Mixbar and nowhere the user can write: the task runs mixbar.exe with administrator
-// rights, so whoever can replace that file has them. %LOCALAPPDATA%\Mixbar (settings, layout, log) is the user's
+// Files go to %ProgramFiles%\SoundHUD and nowhere the user can write: the task runs soundhud.exe with administrator
+// rights, so whoever can replace that file has them. %LOCALAPPDATA%\SoundHUD (settings, layout, log) is the user's
 // and only the user's own process removes it, when asked to on uninstalling. Saved replays are never touched.
 //
 // Everything that changes the computer is behind Machine and logon_task::Scheduler, so the tests give fakes.
@@ -21,15 +21,15 @@
 
 #include "core/logon_task.h"
 
-namespace mixbar::setup {
+namespace soundhud::setup {
 
 // Where everything goes. A place is empty when Windows does not say where it is, as for the Start menu after the user has
 // pointed the variable ProgramData to a folder that is not there.
 struct Places {
-    std::wstring folder;    // %ProgramFiles%\Mixbar
+    std::wstring folder;    // %ProgramFiles%\SoundHUD
     std::wstring shortcut;  // the Start menu entry, for all users
-    std::wstring Exe() const { return folder + L"\\mixbar.exe"; }
-    std::wstring Setup() const { return folder + L"\\MixbarSetup.exe"; }  // the uninstaller
+    std::wstring Exe() const { return folder + L"\\soundhud.exe"; }
+    std::wstring Setup() const { return folder + L"\\SoundHUDSetup.exe"; }  // the uninstaller
 };
 Places RealPlaces();
 
@@ -41,8 +41,8 @@ struct AppsEntry {
 
 // The two files an install puts down.
 enum class Payload {
-    Mixbar,  // mixbar.exe, which MixbarSetup.exe carries inside
-    Setup,   // MixbarSetup.exe itself, which stays as the uninstaller
+    SoundHUD,  // soundhud.exe, which SoundHUDSetup.exe carries inside
+    Setup,   // SoundHUDSetup.exe itself, which stays as the uninstaller
 };
 
 // Everything an install changes on the computer.
@@ -63,9 +63,9 @@ public:
     virtual HRESULT WriteEntry(const AppsEntry& entry) = 0;
     virtual HRESULT RemoveEntry() = 0;  // S_OK when there was none
 
-    // Ends every Mixbar that runs from `exe`, or anywhere in this session, as --quit does, and waits for them.
+    // Ends every SoundHUD that runs from `exe`, or anywhere in this session, as --quit does, and waits for them.
     // `ended`: one was running. False when one would not end.
-    virtual bool EndMixbar(const std::wstring& exe, bool* ended) = 0;
+    virtual bool EndSoundHUD(const std::wstring& exe, bool* ended) = 0;
 };
 
 // What the window asks of the elevated part.
@@ -73,7 +73,7 @@ struct Request {
     enum class What { Install, Uninstall };
     What what = What::Install;
     std::wstring user;     // SID of the user who started the window
-    bool atLogon = true;   // install: whether signing in starts Mixbar
+    bool atLogon = true;   // install: whether signing in starts SoundHUD
     bool operator==(const Request&) const = default;
 };
 // The arguments that carry it, and back. Nothing when they are not one, or the user is not a SID.
@@ -84,7 +84,7 @@ std::optional<Request> ParseRequest(const std::vector<std::wstring>& args);
 struct Outcome {
     enum class Step {
         None,       // it worked
-        EndMixbar,  // a running Mixbar would not end
+        EndSoundHUD,  // a running SoundHUD would not end
         Folder,     // the install folder could not be made
         Files,
         Task,
@@ -96,21 +96,21 @@ struct Outcome {
     };
     Step failed = Step::None;
     HRESULT error = S_OK;
-    bool wasRunning = false;  // a Mixbar was ended, and is to be started again
+    bool wasRunning = false;  // a SoundHUD was ended, and is to be started again
     bool Ok() const { return failed == Step::None; }
 };
 // As the elevated part's exit code, which never reads as STILL_ACTIVE; and back.
 DWORD ExitCode(const Outcome& outcome);
 Outcome FromExitCode(DWORD code);
 
-// Puts Mixbar in place, or over what is there. A fresh install that fails takes back what it did; an update that
+// Puts SoundHUD in place, or over what is there. A fresh install that fails takes back what it did; an update that
 // fails leaves what was there, file by file.
 Outcome Install(Machine& machine, logon_task::Scheduler& tasks, const Places& places, const Request& request,
                 const std::wstring& version);
 // Takes away everything Install put down, and goes on after a failure to take away the rest; the first failure is
 // the one reported.
 Outcome Uninstall(Machine& machine, logon_task::Scheduler& tasks, const Places& places);
-// The user's settings, layout and log, %LOCALAPPDATA%\Mixbar. Only for the user's own process.
+// The user's settings, layout and log, %LOCALAPPDATA%\SoundHUD. Only for the user's own process.
 HRESULT RemoveUserData(Machine& machine, const std::wstring& localAppData);
 
 // What is there before anything is done, for the window.
@@ -120,4 +120,4 @@ struct Present {
 };
 Present Look(Machine& machine, logon_task::Scheduler& tasks, const std::wstring& user);
 
-}  // namespace mixbar::setup
+}  // namespace soundhud::setup

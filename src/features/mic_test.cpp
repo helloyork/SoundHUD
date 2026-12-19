@@ -8,7 +8,7 @@
 #include "audio/play_once.h"
 #include "core/log.h"
 
-namespace mixbar {
+namespace soundhud {
 
 using audio::Frame;
 using audio::kRate;
@@ -247,4 +247,4 @@ std::shared_ptr<MicTest> RegisterMicTest(Services& services, Actions& actions, s
     return RegisterMicTest(services, actions, std::move(microphone), {Hearing::Real(MicTest::kSeconds + 2), PlayOnTheDefaultOutput(), WindowsAfter()});
 }
 
-}  // namespace mixbar
+}  // namespace soundhud

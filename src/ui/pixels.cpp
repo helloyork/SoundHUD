@@ -3,7 +3,7 @@
 #include <algorithm>
 #include <cmath>
 
-namespace mixbar::ui {
+namespace soundhud::ui {
 
 namespace {
 
@@ -69,4 +69,4 @@ float BoxShadow(float x, float y, float halfWidth, float halfHeight, float radiu
     return std::clamp(sum, 0.0f, 1.0f);
 }
 
-}  // namespace mixbar::ui
+}  // namespace soundhud::ui

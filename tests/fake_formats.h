@@ -10,10 +10,10 @@
 
 #include "audio/device_format.h"
 
-class FakeFormats : public mixbar::audio::DeviceFormats {
+class FakeFormats : public soundhud::audio::DeviceFormats {
 public:
-    using Format = mixbar::audio::SampleFormat;
-    using Settings = mixbar::audio::DeviceSettings;
+    using Format = soundhud::audio::SampleFormat;
+    using Settings = soundhud::audio::DeviceSettings;
 
     std::map<std::wstring, Settings> devices;
     std::map<std::wstring, std::vector<Format>> offers;

@@ -12,8 +12,8 @@
 #include "ui/notice.h"
 #include "ui_stage.h"
 
-using namespace mixbar;
-using namespace mixbar::overlay;
+using namespace soundhud;
+using namespace soundhud::overlay;
 using ui::Layer;
 using ui::PanelFrame;
 using ui::Stage;
@@ -91,7 +91,7 @@ struct DeskStage {
         return p;
     }
 
-    // Mixbar ends and starts again: what is left is what was written.
+    // SoundHUD ends and starts again: what is left is what was written.
     void Restart() {
         desk.reset();
         stage = std::make_unique<Stage>(1.0f, ui::Size{1920, 1080});
@@ -367,7 +367,7 @@ TEST(DeskPanelsRunFromTheStartToTheEndWhetherSeenOrNot) {
     CHECK((s.Open() == Ids{L"a", L"c"}));
     s.desk.reset();
     CHECK(!s.a->running && !s.c->running);
-    CHECK((s.Open() == Ids{L"a", L"c"}));  // Mixbar's end closes no panel
+    CHECK((s.Open() == Ids{L"a", L"c"}));  // SoundHUD's end closes no panel
 }
 
 TEST(DeskDraggingIsFollowedAndRememberedWhenItEnds) {
@@ -968,7 +968,7 @@ TEST(DeskTheListClosesWhenTheScreenOrTheLanguageChanges) {
     }
 }
 
-// Panels this Mixbar does not have are not shown and not forgotten.
+// Panels this SoundHUD does not have are not shown and not forgotten.
 TEST(DeskTheRailOfAnotherVersionKeepsItsPanels) {
     DeskStage s;
     overlay::SaveRail(s.state.Section(L"overlay"), {L"later", L"c", L"a", L"settings"});

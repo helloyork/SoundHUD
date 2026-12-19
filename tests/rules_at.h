@@ -22,11 +22,11 @@
 
 class RulesAt {
 public:
-    using Rules = mixbar::rules::Rules;
-    using Device = mixbar::audio::OutputDevice;
+    using Rules = soundhud::rules::Rules;
+    using Device = soundhud::audio::OutputDevice;
 
     // `services` is read when the rules start, so whatever its files are to say has to be in them by then.
-    explicit RulesAt(mixbar::Services& services, std::shared_ptr<FakeTimersSystem> clock = std::make_shared<FakeTimersSystem>())
+    explicit RulesAt(soundhud::Services& services, std::shared_ptr<FakeTimersSystem> clock = std::make_shared<FakeTimersSystem>())
         : system(std::move(clock)), services_(services) {}
 
     std::shared_ptr<FakeTimersSystem> system;  // the clock, and the volumes of the devices
@@ -34,8 +34,8 @@ public:
     std::shared_ptr<FakePlayers> players = std::make_shared<FakePlayers>();
     std::shared_ptr<FakeOutputs> outputs = std::make_shared<FakeOutputs>();
     Microsoft::WRL::ComPtr<FakeVolume> volume = Microsoft::WRL::Make<FakeVolume>();  // of the current device
-    mixbar::audio::VolumeEndpoint endpoint{volume, L"Speakers (Realtek(R) Audio)", mixbar::audio::DeviceForm::Speakers, L"Realtek(R) Audio", L"speakers"};  // until Start
-    std::vector<mixbar::rules::AppSound> sounds;
+    soundhud::audio::VolumeEndpoint endpoint{volume, L"Speakers (Realtek(R) Audio)", soundhud::audio::DeviceForm::Speakers, L"Realtek(R) Audio", L"speakers"};  // until Start
+    std::vector<soundhud::rules::AppSound> sounds;
     std::vector<std::pair<std::wstring, bool>> switched;  // by the first id
     bool refusesSounds = false;
     std::vector<std::wstring> heard;  // what Windows' list of programs has
@@ -71,5 +71,5 @@ public:
     }
 
 private:
-    mixbar::Services& services_;
+    soundhud::Services& services_;
 };

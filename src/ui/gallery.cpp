@@ -16,7 +16,7 @@
 #include "ui/picture.h"
 #include "ui/scroll.h"
 
-namespace mixbar::ui {
+namespace soundhud::ui {
 
 namespace {
 
@@ -474,4 +474,4 @@ bool RenderGallery(const std::wstring& folder, int dpi) {
     return ok;
 }
 
-}  // namespace mixbar::ui
+}  // namespace soundhud::ui

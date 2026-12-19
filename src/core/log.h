@@ -1,11 +1,11 @@
-// Logging and the places Mixbar keeps its files.
+// Logging and the places SoundHUD keeps its files.
 #pragma once
 
 #include <string>
 
-namespace mixbar {
+namespace soundhud {
 
-// %LOCALAPPDATA%\Mixbar, created on first use. Everything Mixbar writes for itself lives here. It is the user's: what is in
+// %LOCALAPPDATA%\SoundHUD, created on first use. Everything SoundHUD writes for itself lives here. It is the user's: what is in
 // it is only touched in an as_user::Scope (core/as_user.h).
 std::wstring DataDir();
 // Uses another directory instead, so a test run has files of its own. Call before DataDir.
@@ -25,4 +25,4 @@ std::wstring Fmt(const wchar_t* fmt, ...);
 // "[class "title" pid 1234 C:\path\app.exe]", for logs.
 std::wstring DescribeWindow(void* hwnd);
 
-}  // namespace mixbar
+}  // namespace soundhud

@@ -3,7 +3,7 @@
 #
 #   powershell -NoProfile -ExecutionPolicy Bypass -File admin.ps1
 #
-# Requests are files in C:\Users\Public\mixbar-ask (see Ask-Admin in desk.ps1). It knows these and nothing else:
+# Requests are files in C:\Users\Public\soundhud-ask (see Ask-Admin in desk.ps1). It knows these and nothing else:
 #   off <endpoint id>        disables an output, as the sound settings do; whoever plays or records there loses it
 #   on <endpoint id>         enables it again
 #   form <endpoint id> <n>   says that it is another kind of output: 1 speakers, 3 headphones
@@ -15,7 +15,7 @@
 $ErrorActionPreference = 'Continue'
 if ((Get-CimInstance Win32_ComputerSystem).Model -notmatch 'Virtual|VMware|KVM|QEMU') { throw 'this is not a virtual machine' }
 Add-Type -ReferencedAssemblies System.Drawing -TypeDefinition ([IO.File]::ReadAllText("$PSScriptRoot\desk.cs"))
-$ask = 'C:\Users\Public\mixbar-ask'
+$ask = 'C:\Users\Public\soundhud-ask'
 $null = New-Item -ItemType Directory -Force $ask
 $null = icacls $ask /grant '*S-1-5-32-545:(OI)(CI)M'
 [IO.File]::WriteAllText("$ask\ready.txt", "$PID")

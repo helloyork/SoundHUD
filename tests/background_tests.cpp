@@ -7,7 +7,7 @@
 #include "audio/background.h"
 #include "check.h"
 
-using namespace mixbar;
+using namespace soundhud;
 
 // A thread that has not initialised COM is in the multithreaded apartment exactly while there is one.
 TEST(ComObjectsOutliveTheBackgroundWorkThatMadeThem) {

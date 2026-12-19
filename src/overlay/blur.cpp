@@ -2,7 +2,7 @@
 
 #include "core/log.h"
 
-namespace mixbar::overlay {
+namespace soundhud::overlay {
 
 namespace {
 
@@ -58,4 +58,4 @@ bool SetBlurBehind(HWND window, bool on, std::wstring* why) {
     return true;
 }
 
-}  // namespace mixbar::overlay
+}  // namespace soundhud::overlay

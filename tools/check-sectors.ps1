@@ -1,11 +1,11 @@
-# Checks the panel in which the wheel is arranged, in a real Mixbar: from the settings into the panel, another function, a
+# Checks the panel in which the wheel is arranged, in a real SoundHUD: from the settings into the panel, another function, a
 # swap through the card and one by dragging, Esc in the middle of it, removing, adding, Reset and Undo. After each step the
 # wheel opens and says in the log what it has. Then a sector that was not there before runs, and all of it holds after a
 # restart.
 #
-#   tools\check-sectors.ps1 -Work D:\tmp\mixbar-sectors [-Language en|zh-CN]
+#   tools\check-sectors.ps1 -Work D:\tmp\soundhud-sectors [-Language en|zh-CN]
 #
-# Mixbar runs on a hidden desktop with data of its own, and its windows get the messages that the keyboard hook and the mouse
+# SoundHUD runs on a hidden desktop with data of its own, and its windows get the messages that the keyboard hook and the mouse
 # would send. Nothing plays: it sees no programs at all (--sessions-under an empty folder). Two sectors run, Sound history
 # and a scene that has nothing in it but the volume of an app that is not there.
 #
@@ -28,7 +28,7 @@ $data = "$Work\data"
 $heard = Get-Sound
 
 if (-not $Inner) {
-    foreach ($old in 'result.txt', 'data\state.json', 'data\settings.json', 'data\mixbar.log') { if (Test-Path "$Work\$old") { Remove-Item "$Work\$old" } }
+    foreach ($old in 'result.txt', 'data\state.json', 'data\settings.json', 'data\soundhud.log') { if (Test-Path "$Work\$old") { Remove-Item "$Work\$old" } }
     Get-ChildItem $Work -Filter *.png | Remove-Item
     & "$PSScriptRoot\run-hidden.ps1" -Exe powershell.exe -Seconds 240 -WorkingDirectory $Work `
         -Arguments "-NoProfile -ExecutionPolicy Bypass -File `"$PSCommandPath`" -Work `"$Work`" -Bin `"$Bin`" -Language $Language -Inner"
@@ -103,32 +103,32 @@ function Check([string]$what, $ok, [string]$saw = '') {
 }
 # The new lines of the log.
 function LogSince {
-    $lines = @((Get-RailLog "$data\mixbar.log") -split "`r?`n" | Where-Object { $_ })
+    $lines = @((Get-RailLog "$data\soundhud.log") -split "`r?`n" | Where-Object { $_ })
     $new = @($lines | Select-Object -Skip $script:read)
     $script:read = $lines.Count
     $new -join "`n"
 }
 
-# ---- Mixbar
+# ---- SoundHUD
 
-function Start-Mixbar([string]$screen) {
+function Start-SoundHUD([string]$screen) {
     $script:height = [int]($screen -split '[x@]')[1]
-    $script:mixbar = Start-Guarded "$Bin\mixbar.exe" "--data `"$data`" --sessions-under `"$Work\none`" --screen $screen" "$data\mixbar.log"
-    for ($i = 0; $i -lt 400 -and -not $script:mixbar.HasExited; ++$i) {
-        $script:main = [Win]::Find($script:mixbar.Id, 'Mixbar.Host', 0)
+    $script:soundhud = Start-Guarded "$Bin\soundhud.exe" "--data `"$data`" --sessions-under `"$Work\none`" --screen $screen" "$data\soundhud.log"
+    for ($i = 0; $i -lt 400 -and -not $script:soundhud.HasExited; ++$i) {
+        $script:main = [Win]::Find($script:soundhud.Id, 'SoundHUD.Host', 0)
         if ($script:main -ne [IntPtr]::Zero) { Start-Sleep -Milliseconds 1000; return }
         Start-Sleep -Milliseconds 25
     }
-    throw 'Mixbar did not start'
+    throw 'SoundHUD did not start'
 }
-function Stop-Mixbar {
+function Stop-SoundHUD {
     [void][Win]::SendMessageW($script:main, 0x10, [IntPtr]::Zero, [IntPtr]::Zero)
-    $script:mixbar.WaitForExit(8000)
+    $script:soundhud.WaitForExit(8000)
 }
 # What the keyboard hook sends (kMsgHook in src\app\main.cpp, wheel::Event): 1 the wheel opens, 2 a direction, 3 it is let go
 # of, 4 it is cancelled, 5 the overlay's hotkey, 6 Esc.
 function Hook([int]$event, [int]$with = 0) { [void][Win]::SendMessageW($script:main, 0x8000 + 10, [IntPtr]$event, [IntPtr]$with); Start-Sleep -Milliseconds 300 }
-function Overlay { [Win]::Find($script:mixbar.Id, 'Mixbar.Ui', $script:height) }
+function Overlay { [Win]::Find($script:soundhud.Id, 'SoundHUD.Ui', $script:height) }
 function Seen { $h = Overlay; $h -ne [IntPtr]::Zero -and [Win]::IsWindowVisible($h) }
 function Picture([string]$name) { [Win]::Move((Overlay), 4, ($script:height - 4), $false); Start-Sleep -Milliseconds 300; [Win]::Shot((Overlay), "$Work\$name.png") }
 # What is in the file once the last change is in it; none while the wheel is the default one.
@@ -140,7 +140,7 @@ function Kept {
 # What the wheel has when it opens. It says so in the log when that is something else than the last time.
 function Opened {
     Hook 1; Hook 4
-    $lines = [regex]::Matches((Get-RailLog "$data\mixbar.log"), '(?m)\bsectors: ([^\r\n]+)')
+    $lines = [regex]::Matches((Get-RailLog "$data\soundhud.log"), '(?m)\bsectors: ([^\r\n]+)')
     $lines[$lines.Count - 1].Groups[1].Value -replace ', ', ' '
 }
 function Check-Wheel([string]$what, [string]$expected, [string]$file = $expected) {
@@ -162,7 +162,7 @@ function Click-Sector([int]$i, [int]$n) { $x, $y = Sector $i $n; Click $x $y }
 function Click-Plus { $x, $y = Sector 0 8 0; Click $x $y }
 # The lines of the card that has been opened last: "wheel card: output 512,300; ...".
 function Card {
-    $lines = [regex]::Matches((Get-RailLog "$data\mixbar.log"), '(?m)\bwheel card: ([^\r\n]+)')
+    $lines = [regex]::Matches((Get-RailLog "$data\soundhud.log"), '(?m)\bwheel card: ([^\r\n]+)')
     $card = [ordered]@{}
     foreach ($line in $lines[$lines.Count - 1].Groups[1].Value -split '; ') { $id, $at = $line -split ' '; $card[$id] = [int[]]($at -split ',') }
     $card
@@ -184,7 +184,7 @@ $functions = 'output input mute.foreground solo ab mute.timed sleep.timer scene 
 
 function Test-Arranging {
     Say '-- the wheel as it comes, 1366x768'
-    Start-Mixbar '1366x768@96'
+    Start-SoundHUD '1366x768@96'
     Check-Wheel 'it has the eight' $default 'none'
     Hook 5
     Click-Button 'settings'
@@ -228,7 +228,7 @@ function Test-Arranging {
     Hook 1
     Click-Sector 1 8
     Choose 'memo'
-    $open = [regex]::Matches((Get-RailLog "$data\mixbar.log"), '(?m)\bsectors: ([^\r\n]+)')
+    $open = [regex]::Matches((Get-RailLog "$data\soundhud.log"), '(?m)\bsectors: ([^\r\n]+)')
     Check 'it keeps what it was opened with' (($open[$open.Count - 1].Groups[1].Value -replace ', ', ' ') -eq $now)
     Hook 4
     $now = $now -replace 'media.play_pause', 'memo'
@@ -283,13 +283,13 @@ function Test-Arranging {
 
 function Test-Again {
     Say '-- the next time, 960x540'
-    Check 'Mixbar ends' (Stop-Mixbar)
+    Check 'SoundHUD ends' (Stop-SoundHUD)
     [IO.File]::WriteAllText("$data\state.json", '{ "overlay": { "open": [] } }')
-    Start-Mixbar '960x540@96'
+    Start-SoundHUD '960x540@96'
     Check-Wheel 'the wheel is as it was left' $script:last
     Hook 5
     Click-Button 'all'
-    $x, $y, $star = (Get-RailList "$data\mixbar.log")['wheel']
+    $x, $y, $star = (Get-RailList "$data\soundhud.log")['wheel']
     Click $x $y
     $p = Panel 'wheel'
     Check 'the list of all panels opens the panel, as large as the whole ring' ($p.w -eq 328 -and $p.h -eq 354) "$($p.w)x$($p.h)"
@@ -300,27 +300,27 @@ function Test-Again {
     Hook 6
 
     Say '-- what it costs'
-    $hold = { $script:mixbar.Refresh(); $script:mixbar.HandleCount }
+    $hold = { $script:soundhud.Refresh(); $script:soundhud.HandleCount }
     foreach ($i in 1..5) { Click-Sector 0 8; Hook 6 }
     $before = & $hold
     foreach ($i in 1..20) { Click-Sector 0 8; Hook 6 }
     $after = & $hold
     Check 'the card leaves nothing behind' ($after -le $before + 4) "$before handles, $after after 20 more"
-    $rest = { param($seconds) $script:mixbar.Refresh(); $cpu = $script:mixbar.TotalProcessorTime.TotalMilliseconds; Start-Sleep -Seconds $seconds; $script:mixbar.Refresh(); $script:mixbar.TotalProcessorTime.TotalMilliseconds - $cpu }
+    $rest = { param($seconds) $script:soundhud.Refresh(); $cpu = $script:soundhud.TotalProcessorTime.TotalMilliseconds; Start-Sleep -Seconds $seconds; $script:soundhud.Refresh(); $script:soundhud.TotalProcessorTime.TotalMilliseconds - $cpu }
     Start-Sleep -Seconds 2
     Say ("      the panel in sight and nobody there: {0:0.0} ms of CPU in 10 s" -f (& $rest 10))
     Hook 6
     Start-Sleep -Seconds 2
     $cpu = & $rest 10
     Check 'nothing runs once the overlay is away' ($cpu -lt 16) ("{0:0.0} ms of CPU in 10 s, with the panel Wheel open" -f $cpu)
-    Check 'and ends' (Stop-Mixbar)
-    $complaints = @((Get-RailLog "$data\mixbar.log") -split "`r?`n" | Where-Object { $_ -match 'could not|failed|refused|no such' })
+    Check 'and ends' (Stop-SoundHUD)
+    $complaints = @((Get-RailLog "$data\soundhud.log") -split "`r?`n" | Where-Object { $_ -match 'could not|failed|refused|no such' })
     Check 'nothing in the log is a complaint' ($complaints.Count -eq 0) (($complaints | Select-Object -First 3) -join ' / ')
 }
 
-function Click-Button([string]$id) { $x, $y = Get-RailButton "$data\mixbar.log" $id; Click $x $y }
+function Click-Button([string]$id) { $x, $y = Get-RailButton "$data\soundhud.log" $id; Click $x $y }
 
-$script:mixbar = $null
+$script:soundhud = $null
 try {
     $scene = '{ "id": "late", "icon": "night", "apps": [ { "name": "none", "path": "C:\\none\\none.exe", "volume": 50 } ] }'
     [IO.File]::WriteAllText("$data\settings.json", "{ `"language`": `"$Language`", `"scenes`": [ $scene ] }")
@@ -331,6 +331,6 @@ try {
     $script:wrong++
     Say "WRONG $_ at line $($_.InvocationInfo.ScriptLineNumber)"
 } finally {
-    if ($script:mixbar -and -not $script:mixbar.HasExited) { [void](Stop-Mixbar); if (-not $script:mixbar.HasExited) { $script:mixbar.Kill() } }
+    if ($script:soundhud -and -not $script:soundhud.HasExited) { [void](Stop-SoundHUD); if (-not $script:soundhud.HasExited) { $script:soundhud.Kill() } }
     Say "$script:wrong wrong"
 }

@@ -1,6 +1,6 @@
 # Timed mute and the sleep timer, with real devices: what is muted and how loud it is at each moment, and that all of
 # it is given back at every end there is. For a virtual machine with two outputs or more (see desk.ps1), and with admin.ps1
-# running there. Mute and volume are read from Core Audio by desk.cs, which has none of Mixbar's code.
+# running there. Mute and volume are read from Core Audio by desk.cs, which has none of SoundHUD's code.
 #
 #   check-timers.ps1 -Bin <programs> -Out <folder>                    six minutes; results in <folder>\result.txt
 #   check-timers.ps1 -Bin <programs> -Out <folder> -Step sleep        starts both timers; then let the machine sleep for
@@ -10,7 +10,7 @@
 #                                                                     -Restart it restarts the machine
 #   check-timers.ps1 -Bin <programs> -Out <folder> -Step signed-on    in the next session: Windows gave it all back
 #
-# Mixbar runs with --short-minutes, so a minute of a timer takes a second; the volume falls for half a minute as ever. And
+# SoundHUD runs with --short-minutes, so a minute of a timer takes a second; the volume falls for half a minute as ever. And
 # with --change-sound, or it would refuse to touch a device (src\core\reach.h).
 # ASCII only: Windows PowerShell reads a file without a byte order mark in the code page of the machine.
 param(
@@ -22,23 +22,23 @@ param(
 . "$PSScriptRoot\desk.ps1" -Bin $Bin -Out $Out
 $mute = 0; $sleep = 1  # the sectors: at the top, and to the right of it
 
-function Start-Timed { Start-Mixbar '--change-sound --short-minutes' }
+function Start-Timed { Start-SoundHUD '--change-sound --short-minutes' }
 # Minutes as they are last chosen, and the panel and the countdown where they can be seen.
 function Set-Up([int]$muteMinutes, [int]$sleepMinutes) {
-    $null = New-Item -ItemType Directory -Force $MixbarData
-    [IO.File]::WriteAllText("$MixbarData\settings.json", '{ "wheel": { "sectors": ["mute.timed", "sleep.timer", "output", "overlay"] } }')
-    [IO.File]::WriteAllText("$MixbarData\state.json", ('{ "overlay": { "open": ["timers"], "places": [ { "width": 1920, "height": 1080, "dpi": 96, "panels": [ { "id": "timers", "x": 100, "y": 60, "w": 360, "h": 268, "collapsed": false } ] } ] },' +
+    $null = New-Item -ItemType Directory -Force $SoundHUDData
+    [IO.File]::WriteAllText("$SoundHUDData\settings.json", '{ "wheel": { "sectors": ["mute.timed", "sleep.timer", "output", "overlay"] } }')
+    [IO.File]::WriteAllText("$SoundHUDData\state.json", ('{ "overlay": { "open": ["timers"], "places": [ { "width": 1920, "height": 1080, "dpi": 96, "panels": [ { "id": "timers", "x": 100, "y": 60, "w": 360, "h": 268, "collapsed": false } ] } ] },' +
         " `"timers`": { `"mute`": { `"minutes`": $muteMinutes }, `"sleep`": { `"minutes`": $sleepMinutes } }," +
         ' "widgets": { "hidden": false, "all": [ { "id": 1, "type": "countdown", "settings": {} } ], "arrangements": [ { "monitors": [ { "x": 0, "y": 0, "width": 1920, "height": 1080, "dpi": 96 } ],' +
         ' "places": [ { "id": 1, "monitor": 0, "x": 1300, "y": 80, "w": 432, "h": 144 } ] } ] } }'))
     $script:logRead = 0
-    Remove-Item "$MixbarData\mixbar.log" -ErrorAction SilentlyContinue
+    Remove-Item "$SoundHUDData\soundhud.log" -ErrorAction SilentlyContinue
 }
 # "0.60" or "0.60 MUTED".
 function Get-Level([string]$id) { ('{0:0.00}' -f [Sound]::Volume($id)) + $(if ([Sound]::Muted($id)) { ' MUTED' }) }
 function Get-Levels { "$(Get-Level $here); $(Get-Level $there)" }
 function Wait-Levels([string]$wanted, [string]$what, [int]$ms = 3000) { $null = Wait-For { (Get-Levels) -eq $wanted } $ms; $now = Get-Levels; Check $what ($now -eq $wanted) $now }
-function Get-Owed { Start-Sleep -Milliseconds 700; $t = (Read-Shared "$MixbarData\state.json" | ConvertFrom-Json).timers; if ($t.owed) { ConvertTo-Json @($t.owed) -Compress -Depth 5 } else { '' } }
+function Get-Owed { Start-Sleep -Milliseconds 700; $t = (Read-Shared "$SoundHUDData\state.json" | ConvertFrom-Json).timers; if ($t.owed) { ConvertTo-Json @($t.owed) -Compress -Depth 5 } else { '' } }
 function Check-Nothing { $owed = Get-Owed; Check 'state.json owes no device anything' (-not $owed) $owed }
 function Reset-Levels {
     [Sound]::SetDefault($here)
@@ -91,16 +91,16 @@ function Test-Mute {
     Wait-Levels $quiet 'the sector takes it back'
     Use-Sector $mute
     Wait-Levels '0.60 MUTED; 0.50' 'muted'
-    Check 'Mixbar ends' (Stop-Mixbar)
+    Check 'SoundHUD ends' (Stop-SoundHUD)
     Wait-Levels $quiet 'and leaves nothing muted'
     Check-Nothing
 
     Start-Timed
     Use-Sector $mute
     Wait-Levels '0.60 MUTED; 0.50' 'muted'
-    Stop-Process -Id $mixbar.Id -Force
+    Stop-Process -Id $soundhud.Id -Force
     Start-Sleep -Milliseconds 800
-    Check 'Mixbar is killed: the device is muted still, and state.json knows' ((Get-Levels) -eq '0.60 MUTED; 0.50' -and (Get-Owed)) (Get-Levels)
+    Check 'SoundHUD is killed: the device is muted still, and state.json knows' ((Get-Levels) -eq '0.60 MUTED; 0.50' -and (Get-Owed)) (Get-Levels)
     Start-Timed
     Wait-Levels $quiet 'the next start unmutes it'
     Check-Nothing
@@ -123,7 +123,7 @@ function Test-Mute {
     Wait-Levels '0.60 MUTED; 0.50' 'the audio service has been restarted: it is muted as before'
     Wait-Levels $quiet 'and can be heard when the time is up' 17000
     Check-Nothing
-    Check 'Mixbar ends' (Stop-Mixbar)
+    Check 'SoundHUD ends' (Stop-SoundHUD)
 }
 
 # Up to the moment in which the volume falls: five seconds, and then some.
@@ -132,7 +132,7 @@ function Test-Sleep {
     Say '-- the sleep timer'
     Set-Up 15 5; Reset-Levels
     Start-Timed
-    $player = Start-Process "$Bin\player.exe" "--id Mixbar.Test.Sleep --seconds 240 --log `"$Out\player.log`"" -PassThru -WindowStyle Hidden
+    $player = Start-Process "$Bin\player.exe" "--id SoundHUD.Test.Sleep --seconds 240 --log `"$Out\player.log`"" -PassThru -WindowStyle Hidden
     $null = Wait-For { (Read-Shared "$Out\player.log") -match 'ready' } 8000
     Use-Sector $sleep
     $seen = @(); $clock = [Diagnostics.Stopwatch]::StartNew()
@@ -172,13 +172,13 @@ function Test-Sleep {
     Start-Fade; Use-Sector $sleep
     Wait-Levels $quiet 'cancelled'
     Start-Fade
-    Check 'Mixbar ends' (Stop-Mixbar)
+    Check 'SoundHUD ends' (Stop-SoundHUD)
     Wait-Levels $quiet 'and puts the volume back'
     Check-Nothing
     Start-Timed; Start-Fade
-    Stop-Process -Id $mixbar.Id -Force
+    Stop-Process -Id $soundhud.Id -Force
     Start-Sleep -Milliseconds 500
-    Check 'Mixbar is killed: the volume stays low' ([Sound]::Volume($here) -lt 0.55) (Get-Levels)
+    Check 'SoundHUD is killed: the volume stays low' ([Sound]::Volume($here) -lt 0.55) (Get-Levels)
     Start-Timed
     Wait-Levels $quiet 'the next start puts it back'
     Check-Nothing
@@ -191,7 +191,7 @@ function Test-Sleep {
     Use-Sector $sleep
     Wait-Levels $quiet 'and back, cancelled: both are as they were'
     Stop-Process -Id $game.Id, $player.Id -Force -ErrorAction SilentlyContinue
-    Check 'Mixbar ends' (Stop-Mixbar)
+    Check 'SoundHUD ends' (Stop-SoundHUD)
     Check-Nothing
 }
 
@@ -202,24 +202,24 @@ try {
     $here = $devices[0]; $there = $devices[1]
     Note "$([Environment]::OSVersion.Version), $env:USERNAME, step $Step"
     switch ($Step) {
-        'all' { $null = Stop-Mixbar; Test-Mute; Test-Sleep }
+        'all' { $null = Stop-SoundHUD; Test-Mute; Test-Sleep }
         'sleep' {
-            $null = Stop-Mixbar
+            $null = Stop-SoundHUD
             Set-Up 60 120; Reset-Levels
             Start-Timed
             Use-Sector $mute; Use-Sector $sleep
             Wait-Levels '0.60 MUTED; 0.50' 'muted for a minute, and the sleep timer has two'
         }
         'woken' {
-            Check 'Mixbar is still there' (Find-Mixbar)
+            Check 'SoundHUD is still there' (Find-SoundHUD)
             Wait-Levels $quiet 'the mute ran out while the machine slept: it can be heard' 5000
             Start-Sleep -Seconds 5
             Check 'the sleep timer is over, and takes nothing down' ((Get-Levels) -eq $quiet -and (Get-NewLog) -match 'without a word') (Get-Levels)
             Check-Nothing
-            Check 'Mixbar ends' (Stop-Mixbar)
+            Check 'SoundHUD ends' (Stop-SoundHUD)
         }
         'signoff' {
-            $null = Stop-Mixbar
+            $null = Stop-SoundHUD
             Set-Up 120 5; Reset-Levels
             Start-Timed
             Start-Fade; Use-Sector $mute
@@ -229,17 +229,17 @@ try {
             Leave-Session -Restart:$Restart
         }
         'signed-on' {
-            Check 'Mixbar does not run yet' (-not (Get-Process mixbar -ErrorAction SilentlyContinue)) ''
+            Check 'SoundHUD does not run yet' (-not (Get-Process soundhud -ErrorAction SilentlyContinue)) ''
             Check 'nothing is muted, and the volume is what it was' ((Get-Levels) -eq $quiet) (Get-Levels)
             Check-Nothing
         }
     }
-    $log = Read-Shared "$MixbarData\mixbar.log"
+    $log = Read-Shared "$SoundHUDData\soundhud.log"
     Check 'nothing in the log is a failure' ($log -notmatch 'could not|refused|0x8') (($log -split "`n" | Where-Object { $_ -match 'could not|refused|0x8' }) -join ' / ')
 } catch {
     Check "the script came to its end: $_ at line $($_.InvocationInfo.ScriptLineNumber)" $false ''
 } finally {
     if ($Step -ne 'sleep') { Stop-Tones; Get-Process player -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq "$Bin\player.exe" } | Stop-Process -Force }
-    [IO.File]::WriteAllText("$Out\log.txt", (Read-Shared "$MixbarData\mixbar.log"))
+    [IO.File]::WriteAllText("$Out\log.txt", (Read-Shared "$SoundHUDData\soundhud.log"))
     Say "$script:wrong wrong"
 }

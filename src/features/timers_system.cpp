@@ -21,7 +21,7 @@
 #include "core/reach.h"
 #include "core/ui_thread.h"
 
-namespace mixbar {
+namespace soundhud {
 
 namespace {
 
@@ -333,4 +333,4 @@ std::shared_ptr<TimersSystem> WindowsTimersSystem() {
     return std::make_shared<Windows>();
 }
 
-}  // namespace mixbar
+}  // namespace soundhud

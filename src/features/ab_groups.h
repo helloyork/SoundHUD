@@ -13,7 +13,7 @@
 #include "audio/sessions.h"
 #include "core/json.h"
 
-namespace mixbar {
+namespace soundhud {
 
 enum class AbGroup { A, B };
 
@@ -55,4 +55,4 @@ private:
 AbApp AppOf(const audio::Program& program);
 bool CanBeInAGroup(const AbApp& app);
 
-}  // namespace mixbar
+}  // namespace soundhud

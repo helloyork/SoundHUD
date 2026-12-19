@@ -3,7 +3,7 @@
 #include <algorithm>
 #include <cmath>
 
-namespace mixbar::audio {
+namespace soundhud::audio {
 
 namespace {
 
@@ -228,4 +228,4 @@ ActivitySnapshot Activity::Look() const {
     return state_->record ? state_->record->Look(MeterClock()) : ActivitySnapshot{};
 }
 
-}  // namespace mixbar::audio
+}  // namespace soundhud::audio

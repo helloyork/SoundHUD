@@ -5,7 +5,7 @@
 #include "core/log.h"
 #include "rules/program_id.h"
 
-namespace mixbar::rules {
+namespace soundhud::rules {
 
 namespace {
 
@@ -71,4 +71,4 @@ std::vector<std::wstring> ProgramsWindowsHasHeard(HKEY user) {
     return found;
 }
 
-}  // namespace mixbar::rules
+}  // namespace soundhud::rules

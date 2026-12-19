@@ -12,7 +12,7 @@
 
 #include "core/json.h"
 
-namespace mixbar::overlay {
+namespace soundhud::overlay {
 
 enum class Background {
     Dim,   // a dark veil: one colour, which DWM stretches over the screen, so there is nothing to draw. The default
@@ -39,7 +39,7 @@ inline const wchar_t* NameOf(Background background) {
     return background == Background::Blur ? L"blur" : L"dim";
 }
 
-// From the root of settings.json. Missing, not a string, or a name this Mixbar does not know (a newer one wrote it):
+// From the root of settings.json. Missing, not a string, or a name this SoundHUD does not know (a newer one wrote it):
 // Dim. What is in the file stays as it is until the user chooses something else.
 inline Background ReadBackground(const json::Value& settings) {
     return settings[L"overlay"][L"background"].AsString() == NameOf(Background::Blur) ? Background::Blur : Background::Dim;
@@ -71,4 +71,4 @@ private:
     Background chosen_ = Background::Dim;
 };
 
-}  // namespace mixbar::overlay
+}  // namespace soundhud::overlay

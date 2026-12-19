@@ -1,10 +1,10 @@
-// What the volume keys do while they are Mixbar's.
+// What the volume keys do while they are SoundHUD's.
 #include <windows.h>
 
 #include "check.h"
 #include "rules/volume_keys.h"
 
-using namespace mixbar::rules;
+using namespace soundhud::rules;
 
 namespace {
 

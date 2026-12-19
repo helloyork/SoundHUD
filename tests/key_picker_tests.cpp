@@ -12,8 +12,8 @@
 #include "ui/key_picker.h"
 #include "ui_stage.h"
 
-using namespace mixbar;
-using namespace mixbar::ui;
+using namespace soundhud;
+using namespace soundhud::ui;
 
 namespace {
 

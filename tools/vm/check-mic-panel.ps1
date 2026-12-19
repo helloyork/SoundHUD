@@ -1,6 +1,6 @@
 # Push to talk with a real key, the mute from the real wheel, and the microphone panel, its widget and the voice memo on a
 # composed screen. For a virtual machine with Steam's two virtual devices, with admin.ps1 running there and somebody outside
-# (prepare.ps1 does all of that). Mute and sound are read from Core Audio by desk.cs, which has none of Mixbar's code.
+# (prepare.ps1 does all of that). Mute and sound are read from Core Audio by desk.cs, which has none of SoundHUD's code.
 #
 #   check-mic-panel.ps1 -Bin <programs> -Out <folder>                 seven minutes; results in <folder>\result.txt
 #   check-mic-panel.ps1 -Bin <programs> -Out <folder> -Step talk      one part of it: wheel, talk, secure, gone, killed, first, key
@@ -10,7 +10,7 @@
 #   check-mic-panel.ps1 -Bin <programs> -Out <folder> -Step signed-on in the next session: the microphone is open
 #
 # The machine may have NO OTHER recording device: its own can be somebody's real microphone, by way of the host. Disable it
-# first ("off <id>" for admin.ps1). While there is one, this refuses to begin. Mixbar runs as a user starts it, without
+# first ("off <id>" for admin.ps1). While there is one, this refuses to begin. SoundHUD runs as a user starts it, without
 # arguments: with any, it would know no microphone at all.
 #
 # The pictures (look) are for somebody who looks at them: above all the glyphs of the microphone, which Windows 10 has in
@@ -42,14 +42,14 @@ $panel = 100, 60, 340, 232
 $screen = 60, 40, 1800, 420  # the panel and the widget
 
 function Set-Up([string]$key = '', [string]$open = '"mic"') {
-    $null = New-Item -ItemType Directory -Force $MixbarData
-    [IO.File]::WriteAllText("$MixbarData\settings.json", '{ "wheel": { "sectors": ["mic.mute", "memo", "mic.test", "input", "overlay"] }, "mic": { "pushToTalk": "' + $key + '" },' +
+    $null = New-Item -ItemType Directory -Force $SoundHUDData
+    [IO.File]::WriteAllText("$SoundHUDData\settings.json", '{ "wheel": { "sectors": ["mic.mute", "memo", "mic.test", "input", "overlay"] }, "mic": { "pushToTalk": "' + $key + '" },' +
         ' "replay": { "folder": "' + "$Out\memos".Replace('\', '\\') + '" } }')
-    [IO.File]::WriteAllText("$MixbarData\state.json", ('{ "overlay": { "open": [' + $open + '], "places": [ { "width": 1920, "height": 1080, "dpi": 96, "panels": [ { "id": "mic", "x": 100, "y": 60, "w": 340, "h": 232, "collapsed": false } ] } ] },' +
+    [IO.File]::WriteAllText("$SoundHUDData\state.json", ('{ "overlay": { "open": [' + $open + '], "places": [ { "width": 1920, "height": 1080, "dpi": 96, "panels": [ { "id": "mic", "x": 100, "y": 60, "w": 340, "h": 232, "collapsed": false } ] } ] },' +
         ' "widgets": { "hidden": false, "all": [ { "id": 1, "type": "microphone", "settings": { "show": "always" } } ], "arrangements": [ { "monitors": [ { "x": 0, "y": 0, "width": 1920, "height": 1080, "dpi": 96 } ],' +
         ' "places": [ { "id": 1, "monitor": 0, "x": 1500, "y": 80, "w": 136, "h": 48 } ] } ] } }'))
     $script:logRead = 0
-    Remove-Item "$MixbarData\mixbar.log" -ErrorAction SilentlyContinue
+    Remove-Item "$SoundHUDData\soundhud.log" -ErrorAction SilentlyContinue
 }
 function Is-Muted { [Sound]::Muted($microphone) }
 function Wait-Muted([bool]$muted, [string]$what, [int]$ms = 3000) { Check $what (Wait-For { (Is-Muted) -eq $muted } $ms) }
@@ -66,7 +66,7 @@ function Press-Talk([int]$times) {
     }
     @($all | Sort-Object)
 }
-function Start-Here { Start-Mixbar }
+function Start-Here { Start-SoundHUD }
 function Start-Voice { $null = Start-Tone 'voice' "--device $into --exclusive 44100x1 --seconds 600 --hz 1000 --db -50" }
 
 function Test-Wheel-And-Panel {
@@ -101,7 +101,7 @@ function Test-Wheel-And-Panel {
     Use-Sector 0
     Use-Sector 1
     Check 'saved' (Wait-For { @(Get-ChildItem "$Out\memos" -Filter *.wav -ErrorAction SilentlyContinue).Count -eq 1 } 4000)
-    $null = Stop-Mixbar
+    $null = Stop-SoundHUD
 }
 
 function Test-Talk {
@@ -141,7 +141,7 @@ function Test-Talk {
     Check 'what is said 100 ms after the key is heard, each time' ($a[0] -gt -1 -and $a[19] -lt 100) ('from the key to the first sound in the recording {0:0} ms in the middle, {1:0} at least, {2:0} at most; until a program has it {3:0} and {4:0} at most' -f $a[10], $a[0], $a[19], $b[10], $b[19])
     Check 'it is open for a moment after letting go, and silent after half a second at most' ($c[0] -gt 100 -and $c[19] -lt 500) ('{0:0} ms in the middle, {1:0} at least, {2:0} at most' -f $c[10], $c[0], $c[19])
     [Sound+Ear]::Close()
-    $null = Stop-Mixbar
+    $null = Stop-SoundHUD
 
     Say '-- push to talk with a key that types'
     Set-Up 'v'
@@ -157,8 +157,8 @@ function Test-Talk {
     foreach ($k in 0x41, 0x42) { [Desk]::Tap($k) }
     Check 'other keys type as ever' ((Get-Typed 'editor') -eq 'vvvvab' -and (Is-Muted)) (Get-Typed 'editor')
     Stop-Process -Id $editor.Id -ErrorAction SilentlyContinue
-    $null = Stop-Mixbar
-    Wait-Muted $false 'Mixbar has ended: it is open'
+    $null = Stop-SoundHUD
+    Wait-Muted $false 'SoundHUD has ended: it is open'
 }
 
 # Where the hook sees nothing: on the desktops of the prompt and of the lock screen. The key is let go of there.
@@ -178,7 +178,7 @@ function Test-Secure {
         [Desk]::Down($F13); Wait-Muted $false 'the key works again'
         [Desk]::Up($F13); Wait-Muted $true 'and muted when it is let go of'
     }
-    $null = Stop-Mixbar
+    $null = Stop-SoundHUD
 }
 
 function Test-Gone {
@@ -199,16 +199,16 @@ function Test-Gone {
     Check 'the audio service has been restarted: still muted' (Is-Muted)
     [Desk]::Down($F13); Wait-Muted $false 'the key opens it' 5000
     [Desk]::Up($F13); Wait-Muted $true 'and lets it go'
-    $null = Stop-Mixbar
-    Wait-Muted $false 'Mixbar has ended: it is open'
+    $null = Stop-SoundHUD
+    Wait-Muted $false 'SoundHUD has ended: it is open'
 }
 
 function Test-Killed {
-    Say '-- Mixbar is killed'
+    Say '-- SoundHUD is killed'
     Set-Up 'f13'
     Start-Here
     Wait-Muted $true 'muted until the key is held'
-    Stop-Process -Id $script:mixbar.Id -Force
+    Stop-Process -Id $script:soundhud.Id -Force
     Start-Sleep -Milliseconds 800
     Check 'killed while it waits: muted still' (Is-Muted)
     Start-Here
@@ -216,36 +216,36 @@ function Test-Killed {
     # Killed while the key is held: open, until the next start.
     [Desk]::Down($F13)
     Wait-Muted $false 'held'
-    Stop-Process -Id $script:mixbar.Id -Force
+    Stop-Process -Id $script:soundhud.Id -Force
     Start-Sleep -Milliseconds 800
     [Desk]::Up($F13)
     Check 'killed while the key is held: the microphone stays open' (-not (Is-Muted))
     Start-Here
     Wait-Muted $true 'the next start mutes it again'
-    Check 'Mixbar ends' (Stop-Mixbar)
+    Check 'SoundHUD ends' (Stop-SoundHUD)
     Wait-Muted $false 'and gives the microphone back'
 
-    # The same with a microphone that was muted before push to talk, which has been switched off when Mixbar starts again.
+    # The same with a microphone that was muted before push to talk, which has been switched off when SoundHUD starts again.
     [Sound]::SetMuted($microphone, $true)
     Start-Here
     Start-Sleep -Milliseconds 800
     [Desk]::Down($F13)
     Wait-Muted $false 'muted before push to talk: the key opens it'
-    Stop-Process -Id $script:mixbar.Id -Force
+    Stop-Process -Id $script:soundhud.Id -Force
     Start-Sleep -Milliseconds 800
     [Desk]::Up($F13)
-    $text = [IO.File]::ReadAllText("$MixbarData\settings.json")
-    [IO.File]::WriteAllText("$MixbarData\settings.json", $text.Replace('"pushToTalk": "f13"', '"pushToTalk": ""'))
+    $text = [IO.File]::ReadAllText("$SoundHUDData\settings.json")
+    [IO.File]::WriteAllText("$SoundHUDData\settings.json", $text.Replace('"pushToTalk": "f13"', '"pushToTalk": ""'))
     Start-Here
     Wait-Muted $true 'the next start, without a key, makes it what it was: muted'
     Look-WhenSaid 'mic-after-kill' 'Microphone: Muted' 'a notice: Microphone, Muted'
-    Check 'Mixbar ends again' (Stop-Mixbar)
+    Check 'SoundHUD ends again' (Stop-SoundHUD)
     Check 'and it stays what it was' (Is-Muted)
     [Sound]::SetMuted($microphone, $false)
 }
 
-# The key is down while Mixbar starts, and again as a keyboard repeats it; then somebody lets go of it, early or late. Whatever
-# Mixbar has heard of that, the microphone must not stay open, and the next press has to work.
+# The key is down while SoundHUD starts, and again as a keyboard repeats it; then somebody lets go of it, early or late. Whatever
+# SoundHUD has heard of that, the microphone must not stay open, and the next press has to work.
 function Test-First {
     Say '-- the key in the first second'
     Set-Up 'f13'
@@ -254,7 +254,7 @@ function Test-First {
         $was = Is-Muted
         $said = @()
         [Desk]::Down($F13)
-        Start-Process "$Bin\mixbar.exe" -WorkingDirectory $env:USERPROFILE
+        Start-Process "$Bin\soundhud.exe" -WorkingDirectory $env:USERPROFILE
         $started = $clock.ElapsedMilliseconds
         $next = 500
         $down = $true
@@ -267,13 +267,13 @@ function Test-First {
             Start-Sleep -Milliseconds 2
         }
         Check "held from before the start, let go of after $letGo ms: muted" (Is-Muted) "ms after the start: $($said -join ', ')"
-        $null = Find-Mixbar
+        $null = Find-SoundHUD
         [Desk]::Down($F13)
         Wait-Muted $false 'the next press opens it'
         [Desk]::Up($F13)
         Wait-Muted $true 'and letting go mutes it'
-        $null = Stop-Mixbar
-        Wait-Muted $false 'Mixbar has ended: it is open'
+        $null = Stop-SoundHUD
+        Wait-Muted $false 'SoundHUD has ended: it is open'
     }
 }
 
@@ -294,7 +294,7 @@ function Test-Key {
         Start-Sleep -Milliseconds 900
         Look "mic-key-$name" "the button says $name" @(80, 40, 460, 340)
     }
-    function Get-Key { ((Read-Shared "$MixbarData\settings.json") | ConvertFrom-Json).mic.pushToTalk }
+    function Get-Key { ((Read-Shared "$SoundHUDData\settings.json") | ConvertFrom-Json).mic.pushToTalk }
     Choose 0xA3 'rctrl'
     Check 'right Ctrl is chosen' ((Get-Key) -eq 'rctrl') (Get-Key)
     Wait-Muted $true 'and the microphone muted at once'
@@ -309,7 +309,7 @@ function Test-Key {
     [Desk]::Down(0x14); Wait-Muted $false 'held, it opens the microphone'
     [Desk]::Up(0x14); Wait-Muted $true 'and lets it go'
     if ([Console]::CapsLock) { [Desk]::Tap(0x14); Start-Sleep -Milliseconds 400 }
-    Check 'Mixbar ends' (Stop-Mixbar)
+    Check 'SoundHUD ends' (Stop-SoundHUD)
     Wait-Muted $false 'and gives the microphone back'
 }
 
@@ -345,11 +345,11 @@ function Test-Privacy {
         Set-Access $false
         $null = Show-Overlay
         Start-Sleep -Milliseconds 1500
-        Look 'privacy-again' 'taken away from a Mixbar that runs: the panel says so' $screen
+        Look 'privacy-again' 'taken away from a SoundHUD that runs: the panel says so' $screen
         $null = Hide-Overlay
         foreach ($l in (Get-NewLog) -split "`n") { if ($l -match 'permission|capture|memo|listen|0x8') { Say "             log  $l" } }
     } finally { Set-Access $true }
-    $null = Stop-Mixbar
+    $null = Stop-SoundHUD
 }
 
 foreach ($id in $all) { [Sound]::SetMuted($id, $false) }
@@ -358,8 +358,8 @@ try {
     Note "$([Environment]::OSVersion.Version), $env:USERNAME, $([Desk]::Elevation($PID)), step $Step, $($all.Count) recording devices"
     switch ($Step) {
         'signed-on' {
-            Check 'Mixbar does not run yet' (-not (Get-Process mixbar -ErrorAction SilentlyContinue))
-            foreach ($id in $all) { Check 'nothing is muted after signing in, without Mixbar' (-not [Sound]::Muted($id)) $id }
+            Check 'SoundHUD does not run yet' (-not (Get-Process soundhud -ErrorAction SilentlyContinue))
+            foreach ($id in $all) { Check 'nothing is muted after signing in, without SoundHUD' (-not [Sound]::Muted($id)) $id }
             return
         }
         'signoff' {
@@ -379,17 +379,17 @@ try {
     if ($Step -in 'all', 'first') { Test-First }
     if ($Step -in 'all', 'key') { Test-Key }
     if ($Step -in 'all', 'privacy') { Test-Privacy }
-    $log = Read-Shared "$MixbarData\mixbar.log"
+    $log = Read-Shared "$SoundHUDData\soundhud.log"
     Check 'nothing in the last log is a failure' ($Step -in 'all', 'privacy' -or $log -notmatch 'could not|refused|0x8') (($log -split "`n" | Where-Object { $_ -match 'could not|refused|0x8' }) -join ' / ')
 } catch {
     Check "it stopped here: $_ at line $($_.InvocationInfo.ScriptLineNumber)" $false
 } finally {
     if ($Step -notin 'signoff', 'signed-on') {
         [Desk]::Up($F13)
-        $null = Stop-Mixbar
+        $null = Stop-SoundHUD
         Stop-Tones
         if (Is-Muted) { [Sound]::SetMuted($microphone, $false); Check 'the microphone was still muted at the end' $false }
     }
-    [IO.File]::WriteAllText("$Out\log.txt", (Read-Shared "$MixbarData\mixbar.log"))
+    [IO.File]::WriteAllText("$Out\log.txt", (Read-Shared "$SoundHUDData\soundhud.log"))
     Say "$script:wrong wrong"
 }

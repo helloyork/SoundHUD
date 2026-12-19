@@ -6,7 +6,7 @@
 #include "core/log.h"
 #include "core/tr.h"
 
-namespace mixbar {
+namespace soundhud {
 
 namespace {
 
@@ -80,4 +80,4 @@ SYSTEMTIME ClockAt(double seconds) {
     return Local(static_cast<ULONGLONG>((std::max(0.0, seconds) + kFrom1601) * 1e7));
 }
 
-}  // namespace mixbar
+}  // namespace soundhud

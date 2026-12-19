@@ -15,7 +15,7 @@
 #include "features/microphone.h"
 #include "overlay/panel.h"
 
-namespace mixbar {
+namespace soundhud {
 
 // What it hears, changes and shows besides the Microphone itself, so that a test can make it up.
 struct MicPanelOutside {
@@ -30,4 +30,4 @@ struct MicPanelOutside {
 std::unique_ptr<Panel> MakeMicPanel(Services& services, MicrophoneParts microphone, std::shared_ptr<MicTest> test,
                                     MicPanelOutside outside = MicPanelOutside::Real());
 
-}  // namespace mixbar
+}  // namespace soundhud

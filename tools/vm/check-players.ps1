@@ -1,4 +1,4 @@
-# A real player under Mixbar's control: title, cover, pause, play, next. For a virtual machine (see desk.ps1). What the
+# A real player under SoundHUD's control: title, cover, pause, play, next. For a virtual machine (see desk.ps1). What the
 # player does is read from Windows' list of players by PowerShell.
 #
 #   check-players.ps1 -Bin <programs> -Out <folder> -Files a.mp3,b.mp3 [-Page player.html]
@@ -9,10 +9,10 @@ param([Parameter(Mandatory)][string]$Bin, [Parameter(Mandatory)][string]$Out, [P
 . "$PSScriptRoot\desk.ps1" -Bin $Bin -Out $Out
 try {
     $songs = @($Files -split ',')
-    $null = Stop-Mixbar
+    $null = Stop-SoundHUD
     Set-Panels @('volume', 'media') @{ volume = 100, 60, 575, 430; media = 700, 60, 380, 199 }
-    Remove-Item "$MixbarData\mixbar.log" -ErrorAction SilentlyContinue
-    Start-Mixbar
+    Remove-Item "$SoundHUDData\soundhud.log" -ErrorAction SilentlyContinue
+    Start-SoundHUD
     Note "players before: $(Get-Media)"
 
     $app = 'the Media Player of Windows'
@@ -99,6 +99,6 @@ try {
     Stop-Tones
     Get-Process Music.UI, Microsoft.Media.Player -ErrorAction SilentlyContinue | Stop-Process -Force
     Get-Process msedge -ErrorAction SilentlyContinue | Stop-Process -Force
-    [IO.File]::WriteAllText("$Out\log.txt", (Read-Shared "$MixbarData\mixbar.log"))
+    [IO.File]::WriteAllText("$Out\log.txt", (Read-Shared "$SoundHUDData\soundhud.log"))
     Say "$script:wrong wrong"
 }

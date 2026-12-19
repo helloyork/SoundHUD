@@ -6,13 +6,13 @@
 
 #include "core/utf8.h"
 
-namespace mixbar::widgets {
+namespace soundhud::widgets {
 
 namespace {
 
-constexpr std::wstring_view kBeginning = L"mixbar-widget:";
+constexpr std::wstring_view kBeginning = L"soundhud-widget:";
 constexpr double kFormat = 1;
-// A style has two levels and some twenty values. The rest is for what a later Mixbar may add, which is passed over here.
+// A style has two levels and some twenty values. The rest is for what a later SoundHUD may add, which is passed over here.
 constexpr json::Limits kLimits{.depth = 4, .values = 128};
 
 bool Has(const std::vector<std::wstring>& all, const std::wstring& one) { return std::ranges::find(all, one) != all.end(); }
@@ -89,4 +89,4 @@ std::optional<WidgetStyle> ReadStyleText(std::wstring_view text, const WidgetTyp
     return v ? LoadStyle(*v, types) : std::nullopt;
 }
 
-}  // namespace mixbar::widgets
+}  // namespace soundhud::widgets

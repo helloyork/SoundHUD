@@ -13,11 +13,11 @@
 #include "audio/sessions.h"
 #include "features/feature.h"
 
-class FakeSessions : public mixbar::audio::Sessions {
+class FakeSessions : public soundhud::audio::Sessions {
 public:
-    using Session = mixbar::audio::Session;
-    using Listing = mixbar::audio::Listing;
-    using Change = mixbar::audio::Change;
+    using Session = soundhud::audio::Session;
+    using Listing = soundhud::audio::Listing;
+    using Change = soundhud::audio::Change;
 
     // ---- the world, as tests set it up
 
@@ -74,8 +74,8 @@ public:
     std::vector<Session> world;
     std::map<std::wstring, bool> remembered;  // by identifier
     std::map<std::wstring, float> volumes;    // the same
-    mixbar::audio::Target front;              // the program behind whatever window is asked about,
-    std::map<HWND, mixbar::audio::Target> fronts;  // unless the window is here
+    soundhud::audio::Target front;              // the program behind whatever window is asked about,
+    std::map<HWND, soundhud::audio::Target> fronts;  // unless the window is here
     std::function<void(const std::vector<Change>&)> beforeApply;
     int reads = 0, applies = 0;
     size_t Subscribers() const { return subscribers_.size(); }
@@ -101,7 +101,7 @@ public:
     Listing List() const {
         Listing l;
         l.sessions = world;
-        l.programs = mixbar::audio::GroupByProgram(world);
+        l.programs = soundhud::audio::GroupByProgram(world);
         l.front = front;
         l.applied = applied_;
         return l;
@@ -134,21 +134,21 @@ public:
         Carry(now);
         return List();
     }
-    std::unique_ptr<mixbar::audio::Subscription> Subscribe(Handler changed) override {
+    std::unique_ptr<soundhud::audio::Subscription> Subscribe(Handler changed) override {
         subscribers_.push_back(std::make_shared<Handler>(std::move(changed)));
         return std::make_unique<Watch>(*this, subscribers_.back());
     }
-    std::unique_ptr<mixbar::audio::Subscription> SubscribeLevels(std::function<void(const mixbar::audio::Levels&)> heard) override {
+    std::unique_ptr<soundhud::audio::Subscription> SubscribeLevels(std::function<void(const soundhud::audio::Levels&)> heard) override {
         levelSubscribers_.push_back(std::make_shared<LevelHandler>(std::move(heard)));
         return std::make_unique<LevelWatch>(*this, levelSubscribers_.back());
     }
     // The meters have shown this.
-    void Hear(const mixbar::audio::Levels& levels) {
+    void Hear(const soundhud::audio::Levels& levels) {
         const auto all = levelSubscribers_;
         for (const auto& s : all) (*s)(levels);
     }
     size_t LevelSubscribers() const { return levelSubscribers_.size(); }
-    std::unique_ptr<mixbar::audio::Subscription> WhenProcessEnds(DWORD pid, std::function<void()> ended) override {
+    std::unique_ptr<soundhud::audio::Subscription> WhenProcessEnds(DWORD pid, std::function<void()> ended) override {
         ends[pid] = std::make_shared<std::function<void()>>(std::move(ended));
         return std::make_unique<End>(*this, pid);
     }
@@ -163,7 +163,7 @@ private:
         Handler done;
         HWND window = nullptr;
     };
-    struct Watch : mixbar::audio::Subscription {
+    struct Watch : soundhud::audio::Subscription {
         Watch(FakeSessions& f, std::shared_ptr<Handler> h) : fake(f), handler(std::move(h)) {}
         ~Watch() override {
             auto& all = fake.subscribers_;
@@ -172,8 +172,8 @@ private:
         FakeSessions& fake;
         std::shared_ptr<Handler> handler;
     };
-    using LevelHandler = std::function<void(const mixbar::audio::Levels&)>;
-    struct LevelWatch : mixbar::audio::Subscription {
+    using LevelHandler = std::function<void(const soundhud::audio::Levels&)>;
+    struct LevelWatch : soundhud::audio::Subscription {
         LevelWatch(FakeSessions& f, std::shared_ptr<LevelHandler> h) : fake(f), handler(std::move(h)) {}
         ~LevelWatch() override {
             auto& all = fake.levelSubscribers_;
@@ -182,7 +182,7 @@ private:
         FakeSessions& fake;
         std::shared_ptr<LevelHandler> handler;
     };
-    struct End : mixbar::audio::Subscription {
+    struct End : soundhud::audio::Subscription {
         End(FakeSessions& f, DWORD p) : fake(f), pid(p) {}
         ~End() override { fake.ends.erase(pid); }
         FakeSessions& fake;
@@ -211,17 +211,17 @@ private:
     uint64_t tickets_ = 0, applied_ = 0;
 };
 
-class FakeNotices : public mixbar::ui::Notices {
+class FakeNotices : public soundhud::ui::Notices {
 public:
-    void Show(const mixbar::ui::Notice& n) override { shown.push_back(n); }
-    void Stay(const std::optional<mixbar::ui::Ongoing>& o, mixbar::ui::Going line) override {
-        (line == mixbar::ui::Going::App ? ongoingApp : ongoing) = o;
+    void Show(const soundhud::ui::Notice& n) override { shown.push_back(n); }
+    void Stay(const std::optional<soundhud::ui::Ongoing>& o, soundhud::ui::Going line) override {
+        (line == soundhud::ui::Going::App ? ongoingApp : ongoing) = o;
     }
-    std::vector<mixbar::ui::Notice> shown;
-    std::optional<mixbar::ui::Ongoing> ongoing, ongoingApp;  // what stays at the moment
+    std::vector<soundhud::ui::Notice> shown;
+    std::optional<soundhud::ui::Ongoing> ongoing, ongoingApp;  // what stays at the moment
 };
 
-class FakeShell : public mixbar::Shell {
+class FakeShell : public soundhud::Shell {
 public:
     void ToggleOverlay() override {}
     void ShowPanel(const std::wstring&) override {}

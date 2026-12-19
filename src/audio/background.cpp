@@ -5,7 +5,7 @@
 
 #include <memory>
 
-namespace mixbar::audio {
+namespace soundhud::audio {
 
 namespace {
 
@@ -46,4 +46,4 @@ void RunInBackground(std::function<void()> work) {
     Run(std::move(owned));  // no memory for a work item: late is better than never
 }
 
-}  // namespace mixbar::audio
+}  // namespace soundhud::audio

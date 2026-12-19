@@ -4,7 +4,7 @@
 #include <cmath>
 #include <numbers>
 
-namespace mixbar::ui {
+namespace soundhud::ui {
 
 using Microsoft::WRL::ComPtr;
 
@@ -30,4 +30,4 @@ void PaintRing(Canvas& canvas, Point center, float radius, float width, float le
     dc->DrawGeometry(path.Get(), canvas.Brush(color), width, round.Get());
 }
 
-}  // namespace mixbar::ui
+}  // namespace soundhud::ui

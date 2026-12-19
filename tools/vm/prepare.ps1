@@ -31,16 +31,16 @@ function Start-Always([string]$name, [string]$command) {
     Start-ScheduledTask -TaskName $name
 }
 # Requests that were left when the machine restarted are not carried out then.
-$null = New-Item -ItemType Directory -Force 'C:\Users\Public\mixbar-ask'
-Start-Always 'MixbarCheckAdmin' "Remove-Item C:\Users\Public\mixbar-ask\* -Force; & '$PSScriptRoot\admin.ps1'"
+$null = New-Item -ItemType Directory -Force 'C:\Users\Public\soundhud-ask'
+Start-Always 'SoundHUDCheckAdmin' "Remove-Item C:\Users\Public\soundhud-ask\* -Force; & '$PSScriptRoot\admin.ps1'"
 if ($Results) {
     $null = New-Item -ItemType Directory -Force $Results
     $null = icacls $Results /grant '*S-1-5-32-545:(OI)(CI)M'
-    Start-Always 'MixbarCheckOutside' "& '$PSScriptRoot\outside.ps1' -Results '$Results'"
+    Start-Always 'SoundHUDCheckOutside' "& '$PSScriptRoot\outside.ps1' -Results '$Results'"
 }
-for ($i = 0; $i -lt 100 -and -not (Test-Path 'C:\Users\Public\mixbar-ask\ready.txt'); $i++) { Start-Sleep -Milliseconds 100 }
+for ($i = 0; $i -lt 100 -and -not (Test-Path 'C:\Users\Public\soundhud-ask\ready.txt'); $i++) { Start-Sleep -Milliseconds 100 }
 
 foreach ($d in [Sound]::Outputs()) { "output $d, $([Sound]::Format(($d -split '\|')[0]))" }
 foreach ($d in [Sound]::Inputs()) { "input  $d, $([Sound]::Format(($d -split '\|')[0]))" }
-if ((Get-Real) -or @([Sound]::Inputs()).Count -lt $Microphones -or -not (Test-Path 'C:\Users\Public\mixbar-ask\ready.txt')) { throw 'not ready' }
+if ((Get-Real) -or @([Sound]::Inputs()).Count -lt $Microphones -or -not (Test-Path 'C:\Users\Public\soundhud-ask\ready.txt')) { throw 'not ready' }
 'ready'

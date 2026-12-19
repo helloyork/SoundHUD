@@ -1,15 +1,15 @@
 # Checks scenes on the real sound stack, with programs of its own: what a scene sets, what it gives back, what becomes of it
-# when Mixbar is killed on the way, and what it costs.
+# when SoundHUD is killed on the way, and what it costs.
 #
-#   tools\check-scenes.ps1 -Work D:\tmp\mixbar-scenes [-Language en|zh-CN]
+#   tools\check-scenes.ps1 -Work D:\tmp\soundhud-scenes [-Language en|zh-CN]
 #
-# The programs are copies of tone.exe under different names, 70 dB below full scale. Mixbar runs on a hidden desktop with
+# The programs are copies of tone.exe under different names, 70 dB below full scale. SoundHUD runs on a hidden desktop with
 # data of its own and sees no programs but these (--sessions-under). It may touch neither the output device nor the master
 # volume (src\core\reach.h), so scenes that change those are for tools\vm\check-scenes.ps1; here they are made, and asked
 # for a device that is not there. How loud the programs are is read and written down by sessions.exe and rules.exe, with no
-# code of Mixbar's.
+# code of SoundHUD's.
 #
-# The only microphone that Mixbar knows is the virtual one of Steam, "Steam Streaming Microphone" (--microphone). It is muted
+# The only microphone that SoundHUD knows is the virtual one of Steam, "Steam Streaming Microphone" (--microphone). It is muted
 # and opened; nothing is recorded, and no other recording device is changed. Where it is not there, or somebody uses it,
 # those steps are left out, and a line says so.
 #
@@ -18,7 +18,7 @@
 param(
     [Parameter(Mandatory)][string]$Work,
     [string]$Bin = '',  # build\x64\bin\Release of this checkout
-    [ValidateSet('en', 'zh-CN')][string]$Language = 'en',  # what Mixbar speaks: written into its settings.json
+    [ValidateSet('en', 'zh-CN')][string]$Language = 'en',  # what SoundHUD speaks: written into its settings.json
     [string]$Microphone = '',  # found by itself
     [switch]$Inner
 )
@@ -39,7 +39,7 @@ function Get-Sound {
     if (-not $ids[0]) { return 'none' }
     "$($ids -join ' '); master volume: $('{0:0.0}' -f ([Sound]::Volume($ids[0]) * 100))%$(if ([Sound]::Muted($ids[0])) { ' muted' })"
 }
-$heard = Get-Sound  # both here and on the hidden desktop: what Mixbar must leave alone
+$heard = Get-Sound  # both here and on the hidden desktop: what SoundHUD must leave alone
 
 $script:wrong = 0
 function Say([string]$line) { Add-Content -LiteralPath $result -Value $line -Encoding utf8 }
@@ -61,7 +61,7 @@ function Wait-For([scriptblock]$condition, [int]$ms = 3000) {
 }
 
 if (-not $Inner) {
-    foreach ($old in 'result.txt', 'trace.txt', 'data\settings.json', 'data\state.json', 'data\mixbar.log') { if (Test-Path "$Work\$old") { Remove-Item "$Work\$old" } }
+    foreach ($old in 'result.txt', 'trace.txt', 'data\settings.json', 'data\state.json', 'data\soundhud.log') { if (Test-Path "$Work\$old") { Remove-Item "$Work\$old" } }
     Get-ChildItem $Work -Filter *.png | Remove-Item
     foreach ($name in 'music', 'game', 'chat', 'later') { Copy-Item "$Bin\tone.exe" "$tones\$name.exe" -Force }
     foreach ($i in 1..10) { Copy-Item "$Bin\tone.exe" "$tones\many$i.exe" -Force }
@@ -138,7 +138,7 @@ public static class Win {
     }
     static IntPtr At(int x, int y) { return (IntPtr)((y << 16) | (x & 0xFFFF)); }
     public static void Move(IntPtr h, int x, int y) { SendMessageW(h, 0x200, IntPtr.Zero, At(x, y)); }
-    // Returns at once, and not when Mixbar has looked at it.
+    // Returns at once, and not when SoundHUD has looked at it.
     public static double Click(IntPtr h, int x, int y) {
         PostMessageW(h, 0x200, IntPtr.Zero, At(x, y));
         PostMessageW(h, 0x201, (IntPtr)1, At(x, y));
@@ -196,22 +196,22 @@ function Trace([string]$name, [double]$from = 0) {
 function Changes([double]$from) { @('music', 'game', 'chat' | ForEach-Object { Trace $_ $from } | Where-Object { $_.what -eq 'volume' } | Sort-Object at) }
 function Say-Changes($all, [double]$from) { ($all | ForEach-Object { '{0} {1:0.00}{2} {3:0.0} ms' -f $_.name, $_.volume, $(if ($_.muted) { ' muted' }), ($_.at - $from) }) -join ', ' }
 
-# ---- Mixbar
+# ---- SoundHUD
 
-function Start-Mixbar {
+function Start-SoundHUD {
     Assert-Sound $heard
-    $script:mixbar = Start-Guarded "$Bin\mixbar.exe" "--data `"$data`" --sessions-under `"$tones`" --screen 1920x1080@96$(if ($Microphone) { " --microphone $Microphone" })" "$data\mixbar.log"
-    $found = Wait-For { $script:main = [Win]::Find($script:mixbar.Id, 'Mixbar.Host', 0); $script:main -ne [IntPtr]::Zero } 10000
-    if (-not $found) { throw 'Mixbar did not start' }
+    $script:soundhud = Start-Guarded "$Bin\soundhud.exe" "--data `"$data`" --sessions-under `"$tones`" --screen 1920x1080@96$(if ($Microphone) { " --microphone $Microphone" })" "$data\soundhud.log"
+    $found = Wait-For { $script:main = [Win]::Find($script:soundhud.Id, 'SoundHUD.Host', 0); $script:main -ne [IntPtr]::Zero } 10000
+    if (-not $found) { throw 'SoundHUD did not start' }
     Start-Sleep -Milliseconds 1000
 }
-function Stop-Mixbar {
+function Stop-SoundHUD {
     [void][Win]::SendMessageW($script:main, 0x10, [IntPtr]::Zero, [IntPtr]::Zero)
-    $script:mixbar.WaitForExit(8000) | Out-Null
+    $script:soundhud.WaitForExit(8000) | Out-Null
 }
 # What the keyboard hook sends (kMsgHook in src\app\main.cpp, wheel::Event): 5 the overlay's hotkey.
 function Switch-Overlay { [void][Win]::SendMessageW($script:main, 0x8000 + 10, [IntPtr]5, [IntPtr]::Zero); Start-Sleep -Milliseconds 900 }
-function Overlay { [Win]::Find($script:mixbar.Id, 'Mixbar.Ui', 1080) }
+function Overlay { [Win]::Find($script:soundhud.Id, 'SoundHUD.Ui', 1080) }
 function Click([int[]]$at) { [Win]::Click((Overlay), 100 + $at[0], 60 + $at[1]) }  # from the corner of the panel
 $tile = @((64, 74), (172, 74), (280, 74), (64, 150), (172, 150), (280, 150))  # in lines of three
 $way = 260, 20                                                             # the pencil, or the arrow back
@@ -223,14 +223,14 @@ function Scene-On { (Scenes-State).on.id }
 function Owed { $s = Scenes-State; if ($s.apps -or $s.on -or $s.turning) { "owes $(@($s.apps).Count), on $($s.on.id), turning $($s.turning)" } else { '' } }
 
 $perMs = [Win]::CyclesPerMs()
-function Cpu { [Win]::Cycles($script:mixbar.Handle) / $perMs }
+function Cpu { [Win]::Cycles($script:soundhud.Handle) / $perMs }
 # What it holds, and what it uses while nobody does anything. Whoever starts or stops to play on this computer meanwhile
 # wakes everybody who listens to sessions, so this goes on until there are ten seconds without any of that, up to twelve times.
 function Get-Rest([string]$what) {
     Start-Sleep -Seconds 4
     $used = @()
     do { $from = Cpu; Start-Sleep -Seconds 10; $used += (Cpu) - $from } while ($used[-1] -ge 0.1 -and $used.Count -lt 12)
-    $p = $script:mixbar; $p.Refresh()
+    $p = $script:soundhud; $p.Refresh()
     Check "at rest, $what" ($used[-1] -lt 0.1) ("{0:0.0} MB, {1} threads, {2} handles; ms of CPU in 10 s: {3}" -f ($p.PrivateMemorySize64 / 1MB), $p.Threads.Count, $p.HandleCount, (($used | ForEach-Object { $_.ToString('0.00') }) -join ', '))
 }
 # Ten programs start one after the other and stop again.
@@ -268,11 +268,11 @@ try {
     if ((Tones) -ne $before) { throw "the programs are not as they are to be: $(Tones)" }
 
     Say 'No scene on'
-    Start-Mixbar
+    Start-SoundHUD
     Get-Rest 'no scene on'
     Get-Busy 'no scene on'
     Switch-Overlay
-    $x, $y = Get-RailButton "$data\mixbar.log" scenes
+    $x, $y = Get-RailButton "$data\soundhud.log" scenes
     Check 'the rail has the panel' ($x -gt 0) "$x,$y"
     [Win]::Shot((Overlay), "$Work\scenes-off.png")
     Get-Rest 'the panel is seen'
@@ -348,11 +348,11 @@ try {
         By-Hand $true
         $null = Click $tile[4]; Start-Sleep -Milliseconds 800
         Wait-Muted $true 'muted by hand meanwhile, it stays muted'
-        $null = Click $tile[4]; Wait-Muted $false 'open, and Mixbar is killed'
+        $null = Click $tile[4]; Wait-Muted $false 'open, and SoundHUD is killed'
         Start-Sleep -Milliseconds 500
         By-Hand $true
-        Stop-Process -Id $mixbar.Id -Force; $mixbar.WaitForExit()
-        Start-Mixbar
+        Stop-Process -Id $soundhud.Id -Force; $soundhud.WaitForExit()
+        Start-SoundHUD
         Start-Sleep -Milliseconds 1500
         Wait-Muted $true 'muted by hand before that, it is not opened by the next start'
         Switch-Overlay
@@ -388,13 +388,13 @@ try {
     Check 'nothing is owed any more' (-not (Owed)) (Owed)
     Set-Tone game 0.6
 
-    Say 'Mixbar ends and comes back'
+    Say 'SoundHUD ends and comes back'
     $null = Click $tile[1]
     Wait-Tones $loud 'Game'
-    Stop-Mixbar
-    Check 'the scene stays when Mixbar exits' ((Tones) -eq $loud) (Tones)
+    Stop-SoundHUD
+    Check 'the scene stays when SoundHUD exits' ((Tones) -eq $loud) (Tones)
     Stop-Tone chat; Start-Tone chat 600; Start-Sleep -Milliseconds 500
-    Start-Mixbar
+    Start-SoundHUD
     Switch-Overlay
     Check 'and is on when it is back' ((Scene-On) -eq 'game') (Scene-On)
     $null = Click $tile[1]
@@ -405,9 +405,9 @@ try {
     foreach ($ms in 0, 10, 16, 20, 23, 26, 29, 32, 35, 38, 41, 44, 47, 50, 60, 100) {
         $at = Click $tile[0]
         while ([Win]::Now() - $at -lt $ms) { }
-        Stop-Process -Id $mixbar.Id -Force; $mixbar.WaitForExit()
+        Stop-Process -Id $soundhud.Id -Force; $soundhud.WaitForExit()
         $left = Tones
-        Start-Mixbar
+        Start-SoundHUD
         $on = Scene-On
         Switch-Overlay
         if ($on) { $null = Click $tile[0] }
@@ -422,12 +422,12 @@ try {
     Switch-Overlay
     Get-Rest 'no scene on'
     Get-Busy 'no scene on'
-    Stop-Mixbar
-    Check 'Mixbar ends' $mixbar.HasExited
+    Stop-SoundHUD
+    Check 'SoundHUD ends' $soundhud.HasExited
 } catch {
     $script:wrong++
     Say "WRONG $_ ($($_.InvocationInfo.ScriptLineNumber))"
 } finally {
-    foreach ($p in @($started.Values) + $mixbar + $trace) { if ($p -and -not $p.HasExited) { Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue } }
+    foreach ($p in @($started.Values) + $soundhud + $trace) { if ($p -and -not $p.HasExited) { Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue } }
     Say "$wrong wrong"
 }

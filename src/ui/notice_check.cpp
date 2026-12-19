@@ -14,7 +14,7 @@
 #include "ui/device.h"
 #include "ui/offscreen.h"
 
-namespace mixbar::ui {
+namespace soundhud::ui {
 
 namespace {
 
@@ -240,4 +240,4 @@ void StartNoticeCheck(NoticeCard& card, int count) {
     In(1000);
 }
 
-}  // namespace mixbar::ui
+}  // namespace soundhud::ui

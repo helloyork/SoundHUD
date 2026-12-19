@@ -11,7 +11,7 @@
 #include "posted.h"
 #include "rules_at.h"
 
-using namespace mixbar;
+using namespace soundhud;
 using rules::AppVolumes;
 using rules::VolumeLimit;
 

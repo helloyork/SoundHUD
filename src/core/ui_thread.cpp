@@ -5,11 +5,11 @@
 #include <mutex>
 #include <vector>
 
-namespace mixbar::ui_thread {
+namespace soundhud::ui_thread {
 
 namespace {
 
-constexpr wchar_t kClass[] = L"Mixbar.UiThread";
+constexpr wchar_t kClass[] = L"SoundHUD.UiThread";
 constexpr UINT kMsgRun = WM_APP + 1;
 
 std::mutex g_lock;
@@ -66,4 +66,4 @@ bool IsCurrent() {
     return GetCurrentThreadId() == g_thread;
 }
 
-}  // namespace mixbar::ui_thread
+}  // namespace soundhud::ui_thread
