@@ -6,7 +6,7 @@
 
 A Game Bar for sound on Windows. Hold a hotkey to bring up the wheel, point in a direction and let go: switch the output device, mute the app in front, hear only that app, or save the last 30 seconds of sound. The overlay has the finer controls, and a waveform, what is playing or a countdown can stay on the screen. Idle, it uses no processor time.
 
-For 64-bit Windows 11 and Windows 10 version 2004 or later, x64 and ARM64. In English or Simplified Chinese: the language Windows is displayed in, or the one chosen in Settings. Not released yet: [build it yourself](#build).
+For 64-bit Windows 11 and Windows 10 version 2004 or later, x64 and ARM64. In English or Simplified Chinese: the language Windows is displayed in, or the one chosen in Settings. [Download](https://github.com/helloyork/mixbar/releases/latest)
 
 ## Features
 
@@ -25,11 +25,12 @@ How to use it: [the wheel and the hotkeys](docs/wheel.md), [the overlay, panels 
 
 ## Install
 
-Run `MixbarSetup.exe`, select **Install**, answer **Yes** when Windows asks for administrator permission, then select **Start Mixbar**. Mixbar has no main window, only an icon in the notification area at the right of the taskbar. To exit, right-click the icon and select **Exit**.
+Download `Mixbar-Setup-…-x64.exe` from [Releases](https://github.com/helloyork/mixbar/releases/latest), or `Mixbar-Setup-…-arm64.exe` for a PC with an ARM processor. Run it, select **Install**, answer **Yes** when Windows asks for administrator permission, then select **Start Mixbar**. Mixbar has no main window, only an icon in the notification area at the right of the taskbar. To exit, right-click the icon and select **Exit**.
 
+- The installer isn't signed yet, so Windows may say **Windows protected your PC**: select **More info**, then **Run anyway**. The administrator prompt shows an unknown publisher for the same reason.
 - The files go to `%ProgramFiles%\Mixbar`; Mixbar appears in the Start menu and in Settings > Apps.
 - Once installed, Mixbar starts at sign-in with administrator rights and without a prompt, so its hotkeys work while an app that runs as administrator is in front. To keep it from starting with Windows, clear **Start at sign-in** in the tray icon's menu.
-- Update: run `MixbarSetup.exe` of the new version and select **Update**. Settings and layouts stay as they are.
+- Update: run the installer of the new version and select **Update**. Settings and layouts stay as they are.
 - Uninstall: in Settings > Apps. `%LOCALAPPDATA%\Mixbar` is removed only with **Also remove settings and layouts** selected; saved replays are never removed.
 
 `mixbar.exe` also runs without being installed, but then without administrator rights and without starting with Windows.
