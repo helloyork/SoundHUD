@@ -33,6 +33,12 @@
       "configurePreset": "x64",
       "configuration": "Release",
       "output": { "outputOnFailure": true }
+    },
+    {
+      "name": "arm64-release",
+      "configurePreset": "arm64",
+      "configuration": "Release",
+      "output": { "outputOnFailure": true }
     }
   ]
 }

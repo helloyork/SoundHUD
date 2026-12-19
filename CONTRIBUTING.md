@@ -11,7 +11,7 @@ build\x64\bin\Release\mixbar_tests.exe
 ```
 
 - While Mixbar runs, its exe is locked: exit it with `mixbar.exe --quit` before building.
-- For ARM64, `cmake --preset arm64`. CI (`.github/workflows/build.yml`) builds x64 and ARM64 and runs the x64 tests.
+- For ARM64, `cmake --preset arm64`. CI (`.github/workflows/build.yml`) builds x64 and ARM64 and runs the x64 tests; the tests for ARM64 run when a release is made.
 - The unit tests are in `tests/`; a new `tests/<name>_tests.cpp` is picked up by itself. Tests need no sound card, no desktop and no network, and don't wait.
 - One of them, in `tests/together_tests.cpp`, turns everything that changes the sound on and off in any order and looks at what is left. Let it run longer after changing how any of these put things back: set `MIXBAR_TOGETHER=1-5000` and run `mixbar_tests.exe Together`.
 - `mixbar.exe --render-wheel out.png --dpi 144 --select 2` paints the wheel into a PNG without showing a window; `--render-ui <folder>` and `--render-overlay <folder>` paint the controls, the notices and the overlay. All of them are in English unless given `--lang zh-CN`. Look at these after changing how anything looks, in both languages.
@@ -66,3 +66,10 @@ Text takes room: English is often longer than the Chinese. A new string is looke
 
 - The subject is a plain English sentence saying what now happens, such as `Open the overlay with Win+Shift+X, the wheel or the tray icon`. No attribution lines.
 - Small commits, each of which builds. Before committing, the build has no warnings and `mixbar_tests.exe` passes.
+
+## Releases
+
+1. In `CHANGELOG.md`, move what is under "Unreleased" to a section `## X.Y.Z - YYYY-MM-DD`. The version is the one in `CMakeLists.txt`; every other build has `-dev` after it.
+2. With that on master, run `gh workflow run release.yml`. It builds x64 and ARM64, runs the tests, installs and uninstalls on both, and makes a draft release with the two installers and the section of the changelog.
+3. Try the installers of the draft, edit its text, and publish it: `gh release edit vX.Y.Z --draft=false`. Publishing makes the tag.
+4. Raise the version in `CMakeLists.txt` to the next one.
