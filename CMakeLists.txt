@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.25)
 
-project(SoundHUD VERSION 0.1.0 LANGUAGES CXX RC)
+project(SoundHUD VERSION 0.2.0 LANGUAGES CXX RC)
 
 if(NOT MSVC)
     message(FATAL_ERROR "SoundHUD builds with MSVC.")
