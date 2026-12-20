@@ -143,7 +143,7 @@ for (;;) {
                 }
             }
             '^look (\S+)$' { Say "picture: $([Input]::Shot("$($file.DirectoryName)\$($Matches[1]).png"))" }
-            '^start soundhud$' { Say "Start: $([Input]::Press('5B'))"; Start-Sleep -Milliseconds 2500; Say "$([Input]::Press('4D 49 58 42 41 52'))"; Start-Sleep -Milliseconds 4000; Say "$([Input]::Press('0D'))" }
+            '^start soundhud$' { Say "Start: $([Input]::Press('5B'))"; Start-Sleep -Milliseconds 2500; Say "$([Input]::Press('53 4F 55 4E 44 48 55 44'))"; Start-Sleep -Milliseconds 4000; Say "$([Input]::Press('0D'))" }
             default { Say "I do not know '$wish'" }
         }
         Remove-Item -LiteralPath $file.FullName -Force -ErrorAction SilentlyContinue

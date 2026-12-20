@@ -221,7 +221,7 @@ function Open-Apps {
     Note "the search box: $($box.Current.Name) | $($box.Current.AutomationId)"
     Click-Ui $box
     [Desk]::Down($VK.Ctrl); [Desk]::Tap(0x41); [Desk]::Up($VK.Ctrl)  # what is in it already goes
-    foreach ($k in 0x4D, 0x49, 0x58, 0x42, 0x41, 0x52) { [Desk]::Tap($k) }  # soundhud
+    foreach ($k in 0x53, 0x4F, 0x55, 0x4E, 0x44, 0x48, 0x55, 0x44) { [Desk]::Tap($k) }  # soundhud
     Start-Sleep -Seconds 3
     $script:app = Find-Ui $script:settings { param($e) $e.Current.Name -match '^SoundHUD' -and $e.Current.ControlType -ne [Windows.Automation.ControlType]::Edit } 15000
     if (-not $script:app) { Dump-Ui $script:settings 'apps-list'; throw 'SoundHUD is not in the list of apps' }
