@@ -504,3 +504,14 @@ SOUNDHUD_STR(RemoveSector, L"Remove", L"移除")
 // Back to the wheel that SoundHUD comes with; and after that, back to what there was.
 SOUNDHUD_STR(ResetWheel, L"Reset", L"恢复默认")
 SOUNDHUD_STR(UndoReset, L"Undo", L"撤销")
+
+// ---- The styles of the spectrum, beside Bars, Line and Ring
+
+// Bars with a mark above each that shows how high it was a moment ago.
+SOUNDHUD_STR(PeaksStyle, L"Peaks", L"峰值线")
+// Cells like the lights of an amplifier.
+SOUNDHUD_STR(SegmentsStyle, L"Segments", L"分段")
+SOUNDHUD_STR(DotsStyle, L"Dots", L"点阵")
+SOUNDHUD_STR(ReflectionStyle, L"Reflection", L"倒影")
+// A soft shape round a circle.
+SOUNDHUD_STR(HaloStyle, L"Halo", L"光环")

@@ -4,6 +4,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## Unreleased
 
+### Widgets
+
+- Spectrum has five more styles. Peaks: bars with a mark above each, which shows for half a second how high the bar was and then falls. Segments: cells like the lights of an amplifier. Dots: round points in a square grid. Reflection: bars above their own reflection. Halo: a soft shape round a circle, with the bass at the top and the treble at the bottom.
+- The line of the spectrum glows, and what is under it fades out downwards.
+
 ## 0.1.0 - 2026-12-18
 
 The first release; everything below is new.

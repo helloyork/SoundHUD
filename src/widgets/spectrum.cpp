@@ -164,4 +164,22 @@ void Spectrum::Follow(const audio::Ring& ring, int64_t end, double passed, bool 
     }
 }
 
+// ---------------------------------------------------------------- the marks above it
+
+// Where a mark is follows from when it was let go, and not from where it was in the last picture: so it falls alike however
+// often somebody looks.
+void SpectrumMarks::Follow(const std::vector<float>& heights, double passed) {
+    if (marks_.size() != heights.size()) marks_.assign(heights.size(), {});
+    places_.resize(heights.size());
+    landed_ = true;
+    for (size_t i = 0; i < heights.size(); ++i) {
+        Mark& mark = marks_[i];
+        mark.age += static_cast<float>(passed);
+        const float falls = std::max(0.0f, mark.age - kRest), place = mark.from - kPull / 2 * falls * falls;
+        if (place <= heights[i]) mark = {.from = heights[i]};
+        places_[i] = std::max(place, heights[i]);
+        landed_ &= places_[i] == 0;
+    }
+}
+
 }  // namespace soundhud::widgets

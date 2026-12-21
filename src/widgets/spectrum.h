@@ -81,4 +81,27 @@ private:
     bool flat_ = true;
 };
 
+// The highest that each band has been of late. It rests there for a moment, and then falls like a stone, faster and faster,
+// until it meets the band again. By the clock, like the bands.
+class SpectrumMarks {
+public:
+    static constexpr float kRest = 0.5f;   // seconds
+    static constexpr float kPull = 1.9f;   // of the whole height, in a second, faster with each second
+
+    void Restart() { marks_.clear(); }  // the bands are others, or the sound is
+    // The bands are this high, `passed` seconds after the last time.
+    void Follow(const std::vector<float>& heights, double passed);
+    const std::vector<float>& Places() const { return places_; }  // 0 to 1, like the heights
+    bool Landed() const { return landed_; }                       // all of them are at 0
+
+private:
+    struct Mark {
+        float from = 0;  // where it rested last
+        float age = 0;   // seconds since then
+    };
+    std::vector<Mark> marks_;
+    std::vector<float> places_;
+    bool landed_ = true;
+};
+
 }  // namespace soundhud::widgets

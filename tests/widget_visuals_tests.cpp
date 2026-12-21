@@ -1,7 +1,9 @@
 // The spectrum, the oscilloscope and the level meter as widgets: that each listens, draws while there is something to see and
 // rests otherwise, and has on its card what it can be set to and nothing else. What all of them have in common is in
 // widget_waveform_tests.cpp.
+#include <iterator>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "check.h"
@@ -137,14 +139,25 @@ TEST(VisualsHaveOnTheirCardsWhatAppliesToThem) {
     json::Value settings = room.type->Complete(json::Value::Object());
     settings.Set(L"later", 5);
     Card card(room, settings);
-    const std::wstring bars = L"来源 颜色 渐变 柱数 平滑 频率轴 镜像 无声时淡出 ", line = L"来源 颜色 渐变 粗细 平滑 频率轴 镜像 无声时淡出 ";
+    const std::wstring bars = L"来源 颜色 渐变 柱数 平滑 频率轴 镜像 无声时淡出 ", line = L"来源 颜色 渐变 粗细 平滑 频率轴 镜像 无声时淡出 ",
+                       halo = L"来源 颜色 渐变 平滑 频率轴 镜像 无声时淡出 ";
+    const std::pair<const wchar_t*, SpectrumStyle> all[] = {{L"柱状", SpectrumStyle::Bars}, {L"峰值线", SpectrumStyle::Peaks}, {L"分段", SpectrumStyle::Segments},
+                                                            {L"点阵", SpectrumStyle::Dots}, {L"倒影", SpectrumStyle::Reflection}, {L"线条", SpectrumStyle::Line},
+                                                            {L"圆环", SpectrumStyle::Ring}, {L"光环", SpectrumStyle::Halo}};
     const auto styles = All<ui::Tile>(*card.look);
-    CHECK(styles.size() == 3 && styles[0]->Tip() == L"柱状" && styles[1]->Tip() == L"线条" && styles[2]->Tip() == L"圆环");
-    CHECK(card.Lines() == bars && styles[0]->GetMark() == ui::Tile::Mark::Selected);
-    card.Click(*styles[1]);
-    CHECK(LoadSpectrum(card.last).style == SpectrumStyle::Line && card.Lines() == line && card.last[L"later"].AsInt() == 5);
-    card.Click(*styles[2]);
-    CHECK(LoadSpectrum(card.last).style == SpectrumStyle::Ring && card.Lines() == bars && styles[2]->GetMark() == ui::Tile::Mark::Selected);
+    CHECK(styles.size() == std::size(all) && card.Lines() == bars && styles[0]->GetMark() == ui::Tile::Mark::Selected);
+    ui::Toggle& mirror = *All<ui::Toggle>(*card.features).front();
+    ui::Call(mirror.onChange, true);
+    for (size_t i = styles.size(); i-- > 0;) {
+        card.Click(*styles[i]);
+        const SpectrumSettings now = LoadSpectrum(card.last);
+        CHECK(styles[i]->Tip() == all[i].first && now.style == all[i].second && styles[i]->GetMark() == ui::Tile::Mark::Selected);
+        CHECK(card.Lines() == (HasBars(now.style) ? bars : HasLine(now.style) ? line : halo));
+        // Where it has no meaning it is off and grey, and comes back with the next style.
+        CHECK(now.mirrored && mirror.On() == CanMirror(now.style) && mirror.Enabled() == CanMirror(now.style));
+    }
+    ui::Call(mirror.onChange, false);
+    CHECK(!mirror.On() && !LoadSpectrum(card.last).mirrored && card.last[L"later"].AsInt() == 5);
     const auto sliders = All<ui::Slider>(*card.look);
     CHECK(sliders.size() == 3 && sliders[0]->Tip() == L"48");
     ui::Call(sliders[0]->onChange, 0.0f);
@@ -166,7 +179,8 @@ TEST(VisualsCanBeSetUpWhileTheyRun) {
             json::Value now = json::Value::Object();
             now.Set(L"bars", 8 + i);
             now.Set(L"duration", 10 + i % 41);
-            now.Set(L"style", i % 3 == 0 ? L"bars" : i % 3 == 1 ? L"line" : L"ring");
+            constexpr const wchar_t* kStyles[] = {L"bars", L"line", L"ring", L"peaks", L"segments", L"halo", L"dots", L"reflection"};
+            now.Set(L"style", kStyles[i % std::size(kStyles)]);
             now.Set(L"axis", i % 2 ? L"linear" : L"logarithmic");
             now.Set(L"smoothing", i / 60.0);
             now.Set(L"gradient", i % 5 ? L"green" : L"none");

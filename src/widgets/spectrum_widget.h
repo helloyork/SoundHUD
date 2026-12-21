@@ -1,4 +1,4 @@
-// Spectrum: how much there is of each frequency in a sound, as bars, as a line or as a ring.
+// Spectrum: how much there is of each frequency in a sound, drawn in one of several styles.
 #pragma once
 
 #include <memory>
@@ -11,6 +11,9 @@ namespace soundhud::widgets {
 // As it stands in state.json, with what is in sound_settings.h:
 //
 //   { "style": "bars", "bars": 48, "axis": "logarithmic", "lineWidth": 2.5, "smoothing": 0.4, "mirrored": false }
+//
+// "style" is "bars", "peaks", "segments", "dots", "reflection", "line", "ring" or "halo". What a style has no use for
+// (HasBars and the others in spectrum_picture.h) is kept for the others.
 struct SpectrumSettings {
     static constexpr int kLeastBars = 8, kMostBars = 96;
     static constexpr float kLeastLine = 1, kMostLine = 8;  // DIPs
@@ -34,11 +37,23 @@ class SpectrumSound : public MomentFollower {
 public:
     using MomentFollower::MomentFollower;
     Spectrum spectrum;
+    SpectrumMarks marks;
+
+    // Of how many bands it is made from now on, and how they are spread.
+    void SetBands(int count, FrequencyAxis axis) {
+        if (!spectrum.SetBands(count, axis)) return;
+        marks.Restart();
+        TakeAgain();
+    }
 
 protected:
-    void Forget() override { spectrum.Restart(); }
+    void Forget() override {
+        spectrum.Restart();
+        marks.Restart();
+    }
     void Take(int64_t end, double passed, double quiet) override {
         spectrum.Follow(*ring, end, passed, quiet * audio::kRate < Spectrum::kLook);
+        marks.Follow(spectrum.Heights(), passed);
     }
 };
 
@@ -49,7 +64,7 @@ public:
     void SetLook(const SpectrumLook& look, FrequencyAxis axis);
 
 protected:
-    bool Rests() const override { return sound_->spectrum.Flat(); }
+    bool Rests() const override { return sound_->spectrum.Flat() && (look_.style != SpectrumStyle::Peaks || sound_->marks.Landed()); }
     void Render(float scale, const Shade& shade, ui::Pixels& out) override;
 
 private:

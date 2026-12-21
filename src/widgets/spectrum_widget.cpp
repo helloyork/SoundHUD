@@ -17,7 +17,8 @@ namespace {
 constexpr wchar_t kGlyph = 0xE908;  // a row of bars
 
 constexpr std::pair<SpectrumStyle, const wchar_t*> kStyles[] = {
-    {SpectrumStyle::Bars, L"bars"}, {SpectrumStyle::Line, L"line"}, {SpectrumStyle::Ring, L"ring"}};
+    {SpectrumStyle::Bars, L"bars"},             {SpectrumStyle::Peaks, L"peaks"}, {SpectrumStyle::Segments, L"segments"}, {SpectrumStyle::Dots, L"dots"},
+    {SpectrumStyle::Reflection, L"reflection"}, {SpectrumStyle::Line, L"line"},   {SpectrumStyle::Ring, L"ring"},         {SpectrumStyle::Halo, L"halo"}};
 
 SpectrumLook LookOf(const SpectrumSettings& s) {
     return {.style = s.style, .bars = s.bars, .lineWidth = s.lineWidth, .mirrored = s.mirrored};
@@ -61,8 +62,8 @@ void SpectrumView::SetLook(const SpectrumLook& look, FrequencyAxis axis) {
 // How many bands there are depends on how large the picture is, which is known here.
 void SpectrumView::Render(float scale, const Shade& shade, ui::Pixels& out) {
     look_.ink = shade;
-    if (sound_->spectrum.SetBands(SpectrumPicture::BandsIn(look_, scale, out.width, out.height), axis_)) sound_->TakeAgain();
-    picture_.Paint(sound_->spectrum.Heights(), look_, scale, out);
+    sound_->SetBands(SpectrumPicture::BandsIn(look_, scale, out.width, out.height), axis_);
+    picture_.Paint(sound_->spectrum.Heights(), sound_->marks.Places(), look_, scale, out);
 }
 
 namespace {
@@ -112,13 +113,17 @@ private:
         SpectrumLook look = LookOf(settings_);
         look.ink = shade;
         look.seam = 0;
-        std::vector<float> heights(static_cast<size_t>(SpectrumPicture::BandsIn(look, scale, out.width, out.height)));
+        std::vector<float> heights(static_cast<size_t>(SpectrumPicture::BandsIn(look, scale, out.width, out.height))), marks(heights.size());
         // Like music: a lot of bass, less and less towards the top, and a few tones that stand out.
         for (size_t i = 0; i < heights.size(); ++i) {
             const float at = (i + 0.5f) / heights.size(), turns = 2 * std::numbers::pi_v<float> * at;
             heights[i] = std::clamp((0.86f - 0.55f * at) * (0.74f + 0.3f * std::sin(2.6f * turns + 0.4f) * std::cos(4.3f * turns)), 0.05f, 1.0f);
+            // Of so few heights as a small halo has, that would be a plain ring. This has three waves.
+            if (look.style == SpectrumStyle::Halo) heights[i] = (1 - 0.3f * at) * (0.55f + 0.45f * std::cos(1.5f * turns));
+            // On the bars that rise, and above those that fall.
+            marks[i] = std::min(1.0f, heights[i] + 0.04f + 0.13f * std::fabs(std::sin(1.7f * static_cast<float>(i) + 0.6f)));
         }
-        SpectrumPicture().Paint(heights, look, scale, out);
+        SpectrumPicture().Paint(heights, marks, look, scale, out);
     }
 
     SpectrumSettings settings_;
@@ -138,10 +143,15 @@ public:
     }
 
 protected:
-    std::vector<Style> Styles() const override { return {{L"bars", Str::Bars}, {L"line", Str::Line}, {L"ring", Str::CircleStyle}}; }
-    // So few bars that they can be told from each other on a tile.
+    std::vector<Style> Styles() const override {
+        return {{L"bars", Str::Bars}, {L"peaks", Str::PeaksStyle}, {L"segments", Str::SegmentsStyle}, {L"dots", Str::DotsStyle},
+                {L"reflection", Str::ReflectionStyle}, {L"line", Str::Line}, {L"ring", Str::CircleStyle}, {L"halo", Str::HaloStyle}};
+    }
+    // So few bars that what is special about each style can be seen on a tile.
     void Plain(json::Value* settings) const override {
-        settings->Set(L"bars", 16);
+        const SpectrumStyle style = LoadSpectrum(*settings).style;
+        const bool cells = style == SpectrumStyle::Segments || style == SpectrumStyle::Dots;
+        settings->Set(L"bars", cells ? 7 : style == SpectrumStyle::Peaks ? 9 : style == SpectrumStyle::Reflection ? 12 : 16);
         settings->Set(L"lineWidth", 2);
     }
     void AddLines(const CardParts& to, const std::shared_ptr<CardSettings>& now) const override {
@@ -152,11 +162,11 @@ protected:
                                          [now](float v, bool done) { now->Set(L"bars", static_cast<int>(std::lround(v)), done); }).Parent();
         ui::View* const line = AddThickness(to.look, spectrum.lineWidth, {SpectrumSettings::kLeastLine, SpectrumSettings::kMostLine, 0.5f},
                                             [now](float v, bool done) { now->Set(L"lineWidth", Rounded(v), done); }).Parent();
-        // One or the other, in the same place.
+        // One or the other, in the same place, or neither.
         now->Follow([bars, line](const json::Value& all) {
-            const bool lined = LoadSpectrum(all).style == SpectrumStyle::Line;
-            bars->SetVisible(!lined);
-            line->SetVisible(lined);
+            const SpectrumStyle style = LoadSpectrum(all).style;
+            bars->SetVisible(HasBars(style));
+            line->SetVisible(HasLine(style));
         });
         AddSmoothing(to.look, spectrum.smoothing, [now](float v, bool done) { now->Set(L"smoothing", Rounded(v), done); });
         auto& axis = AddLine(to.look, Tr(Str::Frequency)).Add<ui::DropDown>(std::vector<ui::Choice>{{Tr(Str::Logarithmic)}, {Tr(Str::Linear)}},
@@ -166,7 +176,13 @@ protected:
             axis.SetSelected(i);
             now->Set(L"axis", i ? L"linear" : L"logarithmic");
         };
-        AddSwitch(to.features, Tr(Str::Mirror), spectrum.mirrored, [now](bool on) { now->Set(L"mirrored", on); });
+        // Off and grey where it has no meaning, and as it was with the next style that has two ways.
+        ui::Toggle& mirror = AddSwitch(to.features, Tr(Str::Mirror), spectrum.mirrored, [now](bool on) { now->Set(L"mirrored", on); });
+        now->Follow([&mirror](const json::Value& all) {
+            const SpectrumSettings its = LoadSpectrum(all);
+            mirror.SetOn(its.mirrored && CanMirror(its.style));
+            mirror.SetEnabled(CanMirror(its.style));
+        });
     }
 };
 
