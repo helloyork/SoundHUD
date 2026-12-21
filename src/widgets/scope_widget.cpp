@@ -92,6 +92,12 @@ public:
     json::Value Complete(const json::Value& settings) const override {
         return SaveScope(LoadScope(settings), settings.IsObject() ? settings : json::Value::Object());
     }
+    std::vector<ReadyMade> ReadyMades() const override {
+        return {{},
+                {R"({ "colour": "green", "lineWidth": 2 })", {.background = true, .corners = 10}},
+                {R"({ "colour": "violet", "gradient": "amber", "lineWidth": 3.5 })"},
+                {R"({ "colour": "white", "lineWidth": 1.5, "duration": 50 })", {.background = true, .corners = 48}}};
+    }
     std::unique_ptr<Miniature> CreateMiniature() const override { return std::make_unique<ScopeMiniature>(); }
     std::unique_ptr<Widget> Start(const json::Value& settings, bool onBackground) override {
         return std::make_unique<ScopeWidget>(Parts(), std::make_shared<ScopeSound>(Parts().hearing.now), settings, onBackground);
@@ -100,8 +106,8 @@ public:
 protected:
     void AddLines(const CardParts& to, const std::shared_ptr<CardSettings>& now) const override {
         const ScopeSettings scope = LoadScope(now->All());
-        AddThickness(to.look, scope.lineWidth, {ScopeSettings::kLeastLine, ScopeSettings::kMostLine, 0.5f}, [now](float v, bool done) { now->Set(L"lineWidth", Rounded(v), done); });
-        AddSlider(to.look, Tr(Str::Duration),
+        AddThickness(to.style, scope.lineWidth, {ScopeSettings::kLeastLine, ScopeSettings::kMostLine, 0.5f}, [now](float v, bool done) { now->Set(L"lineWidth", Rounded(v), done); });
+        AddSlider(to.style, Tr(Str::Duration),
                   {Scope::kLeastLength, Scope::kMostLength, 1, [](float v) { return Tr(Str::Milliseconds, Fmt(L"%d", static_cast<int>(std::lround(v)))); }},
                   scope.duration, [now](float v, bool done) { now->Set(L"duration", Rounded(v), done); });
     }

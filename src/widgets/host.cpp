@@ -356,6 +356,8 @@ void Host::OpenCard() {
     card_->SetStatus(item.widget->GetStatus());
     cardOpen_ = std::make_shared<int>();
     card_->SetPresets(presets_.Of(*item.type));
+    card_->SetPage(page_);
+    card_->onPage = [this](Page page) { page_ = page; };
     card_->onChange = [this, &item](const WidgetLook& look, const json::Value& settings, bool done) { Change(item, look, settings, done); };
     card_->onUse = [this, &item](const WidgetStyle& preset) { PutOn(item, preset); };
     card_->onKeep = [this, &item] {
@@ -391,6 +393,19 @@ void Host::PlaceCard() {
     cardLayer_->SetBounds(SnapToPixel(PlaceBeside(size, Find(selected_)->place.bounds, room), screen_.Scale()));
 }
 
+// The card stays where it is while it is in use, and so it was placed as high as its highest page. In another style of the
+// widget there can be a line more: then it becomes higher, downwards if there is room.
+void Host::GrowCard() {
+    if (!card_) return;
+    ui::Rect at = cardLayer_->Bounds();
+    const float wanted = std::ceil(cardLayer_->Measure({SettingsCard::kWidth, ui::kUnbounded}).h);
+    if (wanted <= at.h) return;
+    const ui::Rect room = overlay::RoomOn(screen_.InDips());
+    at.h = std::min(wanted, room.h);
+    at.y = std::min(at.y, room.Bottom() - at.h);
+    cardLayer_->SetBounds(SnapToPixel(at, screen_.Scale()));
+}
+
 // ---------------------------------------------------------------- how the one that is selected looks
 
 void Host::Change(Item& item, const WidgetLook& look, const json::Value& settings, bool done) {
@@ -400,6 +415,7 @@ void Host::Change(Item& item, const WidgetLook& look, const json::Value& setting
     ShowLook(item);
     if (look.hideOverFullScreen != minded) Update();
     else Tell();
+    GrowCard();
 }
 
 void Host::PutOn(Item& item, const WidgetStyle& style) {
@@ -407,12 +423,13 @@ void Host::PutOn(Item& item, const WidgetStyle& style) {
     const WidgetLook look = InStyle(style, LookOf(item));
     Change(item, look, settings, true);
     if (card_) card_->Show(look, settings);
+    GrowCard();
 }
 
 void Host::CopyStyle() {
     if (!outside_.clipboard) return;
     outside_.clipboard->Put(StyleText(card_->Style()), [this, open = std::weak_ptr<int>(cardOpen_)](bool put) {
-        if (!open.expired()) card_->Say(Tr(put ? Str::StyleCopied : Str::CouldNotCopy));
+        if (!open.expired()) card_->SayOfCopy(Tr(put ? Str::StyleCopied : Str::CouldNotCopy));
     });
 }
 
@@ -426,7 +443,7 @@ void Host::PasteStyle() {
         const bool fits = style && style->type == item.type->Info().id;
         Log(L"widget %d: %ls", item.id, fits ? L"a style was pasted" : L"what was to be pasted is no style for it");
         if (fits) PutOn(item, *style);
-        else card_->Say(Tr(Str::NotAWidgetStyle));
+        else card_->SayOfPaste(Tr(Str::NotAWidgetStyle));
     });
 }
 
@@ -437,6 +454,12 @@ void Host::SetShown(bool shown) {
     Log(shown ? L"widgets shown" : L"widgets hidden");
     kept_.SetHidden(!shown);
     Update();
+}
+
+std::vector<WidgetStyle> Host::PresetsOf(const WidgetType& type) const {
+    std::vector<WidgetStyle> all = ReadyMade(type);
+    for (WidgetStyle& kept : presets_.Of(type)) all.push_back(std::move(kept));
+    return all;
 }
 
 std::vector<Host::Entry> Host::Entries() const {

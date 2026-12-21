@@ -56,6 +56,12 @@ public:
     json::Value Complete(const json::Value& settings) const override {
         return SaveWave(LoadWave(settings), settings.IsObject() ? settings : json::Value::Object());
     }
+    std::vector<ReadyMade> ReadyMades() const override {
+        return {{},
+                {R"({ "style": "filled", "colour": "violet", "gradient": "amber" })"},
+                {R"({ "style": "line", "lineWidth": 3.5, "colour": "green" })", {.background = true, .corners = 24}},
+                {R"({ "mirrored": false, "lineWidth": 4, "colour": "amber" })", {.background = true, .corners = 48}}};
+    }
     std::unique_ptr<Miniature> CreateMiniature() const override { return std::make_unique<WaveMiniature>(); }
     std::unique_ptr<Widget> Start(const json::Value& settings, bool onBackground) override {
         return std::make_unique<Waveform>(Parts(), std::make_shared<WaveSound>(Parts().hearing.now), settings, onBackground);
@@ -70,9 +76,9 @@ protected:
     }
     void AddLines(const CardParts& to, const std::shared_ptr<CardSettings>& now) const override {
         const WaveSettings wave = LoadWave(now->All());
-        AddThickness(to.look, wave.lineWidth, {WaveSettings::kLeastLine, WaveSettings::kMostLine, 0.5f}, [now](float v, bool done) { now->Set(L"lineWidth", Rounded(v), done); });
-        AddSmoothing(to.look, wave.smoothing, [now](float v, bool done) { now->Set(L"smoothing", Rounded(v), done); });
-        AddSwitch(to.features, Tr(Str::Mirror), wave.mirrored, [now](bool on) { now->Set(L"mirrored", on); });
+        AddThickness(to.style, wave.lineWidth, {WaveSettings::kLeastLine, WaveSettings::kMostLine, 0.5f}, [now](float v, bool done) { now->Set(L"lineWidth", Rounded(v), done); });
+        AddSmoothing(to.style, wave.smoothing, [now](float v, bool done) { now->Set(L"smoothing", Rounded(v), done); });
+        AddSwitch(to.style, Tr(Str::Mirror), wave.mirrored, [now](bool on) { now->Set(L"mirrored", on); });
     }
 };
 

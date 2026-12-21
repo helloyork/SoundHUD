@@ -1,5 +1,9 @@
 #include "ui/controls.h"
 
+#include <algorithm>
+#include <cmath>
+#include <numeric>
+
 #include <d2d1_1.h>
 #include <wrl/client.h>
 
@@ -14,10 +18,10 @@ namespace {
 // Glyphs: Segoe Fluent Icons code points, all of them in Segoe MDL2 Assets too.
 constexpr wchar_t kChevronDown = 0xE70D;
 constexpr wchar_t kCheckMark = 0xE73E;
-constexpr wchar_t kPlus = 0xE710;
 
 constexpr float kTextPadding = 14;  // from a button's edge to its text
 constexpr float kMainIcon = 20;
+constexpr float kSegmentRim = 12;  // the least there is beside the words of a segment, both sides together
 constexpr float kCompactHeight = 26, kCompactLeft = 9, kCompactRight = 24;
 
 // Sliders.
@@ -323,7 +327,7 @@ void Tile::Paint(Canvas& canvas) {
     }
 }
 
-void PaintPlace(Canvas& canvas, const Rect& r, float light, bool down, Color fill, float plus) {
+void PaintPlace(Canvas& canvas, const Rect& r, float light, bool down, Color fill, float size, wchar_t sign) {
     canvas.Fill(r, theme::kRadiusControl, fill);
     const float line = canvas.Hairline(), radius = theme::kRadiusControl - line / 2, dashes[] = {4 / line, 4 / line};
     const Rect path = r.Inset(line / 2);
@@ -336,7 +340,7 @@ void PaintPlace(Canvas& canvas, const Rect& r, float light, bool down, Color fil
     if (ID2D1SolidColorBrush* brush = canvas.Brush(Mix(White(0.28f), White(0.5f), light)))
         canvas.D2D()->DrawRoundedRectangle({{path.x, path.y, path.Right(), path.Bottom()}, radius, radius}, brush, line, dashed.Get());
     const Color ink = Mix(theme::kTextDim, theme::kText, light);
-    canvas.Glyph(kPlus, r, plus, down ? ink.Alpha(ink.a * 0.7f) : ink);
+    canvas.Glyph(sign, r, size, down ? ink.Alpha(ink.a * 0.7f) : ink);
 }
 
 // ---- Toggle
@@ -616,7 +620,11 @@ void Segmented::SetChoices(std::vector<Choice> choices) {
     if (choices == choices_) return;
     choices_ = std::move(choices);
     texts_.clear();
-    for (const Choice& c : choices_) texts_.emplace_back(c.text, TextStyle::Body);
+    needs_.clear();
+    for (const Choice& c : choices_) {
+        const float icon = c.glyph ? theme::kIcon + (c.text.empty() ? 0 : 6) : 0;
+        needs_.push_back(std::ceil(texts_.emplace_back(c.text, TextStyle::Body).Measure(kUnbounded).w) + icon);
+    }
     hot_ = -1;
     Invalidate();
     InvalidateLayout();
@@ -629,23 +637,30 @@ void Segmented::SetSelected(int selected) {
 }
 
 Size Segmented::OnMeasure(Size) {
-    float widest = 0;
-    for (size_t i = 0; i < choices_.size(); ++i) {
-        const float icon = choices_[i].glyph ? theme::kIcon + (choices_[i].text.empty() ? 0 : 6) : 0;
-        widest = std::max(widest, texts_[i].Measure(kUnbounded).w + icon);
-    }
+    const float widest = needs_.empty() ? 0 : *std::ranges::max_element(needs_);
     return {(widest + 2 * kTextPadding) * choices_.size() + 4, theme::kControlHeight};
 }
 
-Rect Segmented::Segment(float index) const {
+std::vector<Rect> Segmented::Segments() const {
+    if (needs_.empty()) return {};
     const Rect inner = LocalBounds().Inset(2);
-    const float w = inner.w / std::max<size_t>(1, choices_.size());
-    return {inner.x + index * w, inner.y, w, inner.h};
+    const float each = inner.w / needs_.size(), all = std::accumulate(needs_.begin(), needs_.end(), 0.0f);
+    const bool alike = *std::ranges::max_element(needs_) + kSegmentRim <= each;
+    const float round = (inner.w - all) / needs_.size();
+    std::vector<Rect> segments;
+    float x = inner.x;
+    for (const float need : needs_) {
+        const float w = alike ? each : std::max(0.0f, need + round);
+        segments.push_back({x, inner.y, w, inner.h});
+        x += w;
+    }
+    return segments;
 }
 
 int Segmented::At(Point p) const {
-    for (int i = 0; i < static_cast<int>(choices_.size()); ++i)
-        if (p.x < Segment(static_cast<float>(i)).Right() || i + 1 == static_cast<int>(choices_.size())) return i;
+    const std::vector<Rect> all = Segments();
+    for (int i = 0; i < static_cast<int>(all.size()); ++i)
+        if (p.x < all[i].Right() || i + 1 == static_cast<int>(all.size())) return i;
     return -1;
 }
 
@@ -676,16 +691,20 @@ void Segmented::OnFrame(double now) {
 void Segmented::Paint(Canvas& canvas) {
     const Rect r = LocalBounds();
     canvas.Fill(r, theme::kRadiusControl, White(0.06f));
-    if (selected_ >= 0 && selected_ < static_cast<int>(choices_.size())) {
-        const Rect pill = canvas.Snap(Segment(pill_.At(Now())));
-        canvas.Fill(pill, theme::kRadiusControl - 2, White(0.15f));
+    const std::vector<Rect> all = Segments();
+    if (selected_ >= 0 && selected_ < static_cast<int>(all.size())) {
+        // On its way from one to another it goes over from the place and width of the one to those of the other.
+        const float at = std::clamp(pill_.At(Now()), 0.0f, static_cast<float>(all.size() - 1)), part = at - std::floor(at);
+        const Rect &from = all[static_cast<size_t>(at)], &to = all[static_cast<size_t>(std::ceil(at))];
+        const Rect pill{from.x + (to.x - from.x) * part, from.y, from.w + (to.w - from.w) * part, from.h};
+        canvas.Fill(canvas.Snap(pill), theme::kRadiusControl - 2, White(0.15f));
     }
     for (int i = 0; i < static_cast<int>(choices_.size()); ++i) {
-        const Rect s = Segment(static_cast<float>(i));
+        const Rect& s = all[i];
         const Color ink = i == selected_ ? theme::kText : i == hot_ ? White(0.85f) : theme::kTextDim;
         const wchar_t glyph = choices_[i].glyph;
         const float iconRoom = glyph ? theme::kIcon + (choices_[i].text.empty() ? 0 : 6) : 0;
-        const float w = std::min(texts_[i].Measure(kUnbounded).w, std::max(0.0f, s.w - 12 - iconRoom));
+        const float w = std::min(texts_[i].Measure(kUnbounded).w, std::max(0.0f, s.w - kSegmentRim - iconRoom));
         const float x = canvas.Snap(s.x + (s.w - w - iconRoom) / 2);
         canvas.Glyph(glyph, {x, 0, theme::kIcon, r.h}, theme::kIcon, ink);
         canvas.Text(texts_[i], {x + iconRoom, (r.h - LineHeight(TextStyle::Body)) / 2}, w, ink);

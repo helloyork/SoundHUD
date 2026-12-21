@@ -137,6 +137,12 @@ public:
     json::Value Complete(const json::Value& settings) const override {
         return SaveSpectrum(LoadSpectrum(settings), settings.IsObject() ? settings : json::Value::Object());
     }
+    std::vector<ReadyMade> ReadyMades() const override {
+        return {{},
+                {R"({ "bars": 16, "colour": "amber", "gradient": "violet" })", {.background = true, .corners = 24}},
+                {R"({ "style": "line", "colour": "green" })"},
+                {R"({ "style": "ring", "bars": 64, "mirrored": true, "colour": "violet", "gradient": "amber" })"}};
+    }
     std::unique_ptr<Miniature> CreateMiniature() const override { return std::make_unique<SpectrumMiniature>(); }
     std::unique_ptr<Widget> Start(const json::Value& settings, bool onBackground) override {
         return std::make_unique<SpectrumWidget>(Parts(), std::make_shared<SpectrumSound>(Parts().hearing.now), settings, onBackground);
@@ -156,11 +162,11 @@ protected:
     }
     void AddLines(const CardParts& to, const std::shared_ptr<CardSettings>& now) const override {
         const SpectrumSettings spectrum = LoadSpectrum(now->All());
-        ui::View* const bars = AddSlider(to.look, Tr(Str::BarCount),
+        ui::View* const bars = AddSlider(to.style, Tr(Str::BarCount),
                                          {SpectrumSettings::kLeastBars, SpectrumSettings::kMostBars, 4, [](float v) { return Fmt(L"%d", static_cast<int>(std::lround(v))); }},
                                          static_cast<float>(spectrum.bars),
                                          [now](float v, bool done) { now->Set(L"bars", static_cast<int>(std::lround(v)), done); }).Parent();
-        ui::View* const line = AddThickness(to.look, spectrum.lineWidth, {SpectrumSettings::kLeastLine, SpectrumSettings::kMostLine, 0.5f},
+        ui::View* const line = AddThickness(to.style, spectrum.lineWidth, {SpectrumSettings::kLeastLine, SpectrumSettings::kMostLine, 0.5f},
                                             [now](float v, bool done) { now->Set(L"lineWidth", Rounded(v), done); }).Parent();
         // One or the other, in the same place, or neither.
         now->Follow([bars, line](const json::Value& all) {
@@ -168,8 +174,8 @@ protected:
             bars->SetVisible(HasBars(style));
             line->SetVisible(HasLine(style));
         });
-        AddSmoothing(to.look, spectrum.smoothing, [now](float v, bool done) { now->Set(L"smoothing", Rounded(v), done); });
-        auto& axis = AddLine(to.look, Tr(Str::Frequency)).Add<ui::DropDown>(std::vector<ui::Choice>{{Tr(Str::Logarithmic)}, {Tr(Str::Linear)}},
+        AddSmoothing(to.style, spectrum.smoothing, [now](float v, bool done) { now->Set(L"smoothing", Rounded(v), done); });
+        auto& axis = AddLine(to.style, Tr(Str::Frequency)).Add<ui::DropDown>(std::vector<ui::Choice>{{Tr(Str::Logarithmic)}, {Tr(Str::Linear)}},
                                                                             spectrum.axis == FrequencyAxis::Linear ? 1 : 0);
         axis.SetGrow(1);
         axis.onSelect = [now, &axis](int i) {
@@ -177,7 +183,7 @@ protected:
             now->Set(L"axis", i ? L"linear" : L"logarithmic");
         };
         // Off and grey where it has no meaning, and as it was with the next style that has two ways.
-        ui::Toggle& mirror = AddSwitch(to.features, Tr(Str::Mirror), spectrum.mirrored, [now](bool on) { now->Set(L"mirrored", on); });
+        ui::Toggle& mirror = AddSwitch(to.style, Tr(Str::Mirror), spectrum.mirrored, [now](bool on) { now->Set(L"mirrored", on); });
         now->Follow([&mirror](const json::Value& all) {
             const SpectrumSettings its = LoadSpectrum(all);
             mirror.SetOn(its.mirrored && CanMirror(its.style));

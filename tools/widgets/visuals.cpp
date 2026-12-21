@@ -219,10 +219,9 @@ bool Spectra(Ground ground, float scale, const std::wstring& path) {
     return sheet.Save(path);
 }
 
-// The tiles that the styles are chosen by, as large as they are where four stand side by side: standing and mirrored, in one
-// colour and in two.
+// The tiles that the styles are chosen by, as they are on the settings card: standing and mirrored, in one colour and in two.
 bool Tiles(float scale, const std::wstring& path) {
-    constexpr float kTile = 66, kHigh = 56, kWide = 8 * kTile + 7 * ui::theme::kGap;
+    constexpr float kWide = 288, kHigh = 2 * 48 + ui::theme::kGap;
     static const char* const kLooks[] = {"{}", R"({"style": "dots", "colour": "green", "gradient": "amber"})", R"({"style": "line", "colour": "white", "mirrored": true})"};
     const ui::Size size{kWide + 2 * kAround, std::size(kLooks) * (kHigh + kAround) + kAround};
     ui::Offscreen sheet(size, scale);
@@ -237,8 +236,8 @@ bool Tiles(float scale, const std::wstring& path) {
         ui::Layer& layer = scene.AddLayer();
         layer.SetBounds({kAround, y, kWide, kHigh});  // nothing but the tiles, which come first
         auto& all = layer.SetRoot<ui::Column>();
-        auto &first = all.Add<ui::Column>(), &second = all.Add<ui::Column>(), &third = all.Add<ui::Column>();
-        type->AddControls({first, second, third}, type->Complete(json::Parse(look).value_or(json::Value::Object())), [](const json::Value&, bool) {});
+        auto &style = all.Add<ui::Column>(), &color = all.Add<ui::Column>(), &background = all.Add<ui::Column>(), &behavior = all.Add<ui::Column>();
+        type->AddControls({all.Add<ui::Row>(), style, color, background, behavior}, type->Complete(json::Parse(look).value_or(json::Value::Object())), [](const json::Value&, bool) {});
         scene.Layout();
         sheet.Draw(scene, {0, 0});
         y += kHigh + kAround;

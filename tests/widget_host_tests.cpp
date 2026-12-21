@@ -4,6 +4,7 @@
 #include <windows.h>
 
 #include <algorithm>
+#include <functional>
 #include <memory>
 #include <optional>
 #include <string>
@@ -25,6 +26,7 @@
 #include "widgets/panel.h"
 #include "widgets/preset_line.h"
 #include "widgets/presets.h"
+#include "widgets/setting_lines.h"
 #include "widgets/style.h"
 #include "widgets/wave_settings.h"
 #include "widgets/waveform.h"
@@ -87,8 +89,16 @@ struct DotType : WidgetType {
     std::wstring Summary(const json::Value& settings) const override { return Complete(settings)[L"colour"].AsString(); }
     std::unique_ptr<Widget> Start(const json::Value& settings, bool) override { return std::make_unique<Dot>(*this, settings); }
     std::unique_ptr<Miniature> CreateMiniature() const override { return std::make_unique<Small>(); }
-    void AddControls(const CardParts&, const json::Value&, Changed) override {}
+    std::vector<ReadyMade> ReadyMades() const override { return ready; }
+    // One line under Color, if it is to have that page, and under Style as many as it says for these settings.
+    void AddControls(const CardParts& to, const json::Value& settings, Changed) override {
+        for (int i = 0; lines && i < lines(settings); ++i) AddLine(to.style, L"line");
+        if (colours) AddLine(to.color, L"line");
+    }
 
+    std::vector<ReadyMade> ready;
+    std::function<int(const json::Value& settings)> lines;
+    bool colours = false;
     std::vector<Dot*> running;
     std::string log;
     std::string Since() { return std::exchange(log, {}); }
@@ -771,92 +781,311 @@ TEST(WidgetsPanelBringsOneFromAnotherMonitor) {
     CHECK(bring().empty());
 }
 
+// ---------------------------------------------------------------- the settings card by itself
+
+namespace {
+
+constexpr Page kEveryPage[] = {Page::Style, Page::Color, Page::Background, Page::Behavior};
+
+// As high as it wants to be, with all the presets there can be.
+struct CardAlone {
+    ui::Stage stage;
+    ui::Layer& layer;
+    SettingsCard& card;
+
+    explicit CardAlone(WidgetType& type, float scale = 1, const WidgetLook& look = {}, const json::Value& settings = json::Value::Object())
+        : stage(scale, {800, 800}), layer(stage.scene.AddLayer()), card(layer.SetRoot<SettingsCard>(type, look, type.Complete(settings))) {
+        card.SetPresets(std::vector<WidgetStyle>(Presets::kMost, card.Style()));
+        layer.SetBounds({0, 0, SettingsCard::kWidth, Height()});
+        stage.scene.Layout();
+    }
+    float Height() const { return layer.Measure({SettingsCard::kWidth, ui::kUnbounded}).h; }
+    template <class T>
+    std::vector<T*> All() const {
+        std::vector<T*> all;
+        PanelOnItsOwn::Collect<T>(card, nullptr, &all);
+        return all;
+    }
+    // That of the page: the presets scroll to the side.
+    ui::ScrollView& Scroll() const {
+        const auto all = All<ui::ScrollView>();
+        CHECK(all.size() == 1);
+        return *all.at(0);
+    }
+    void Click(const ui::View& v) {
+        stage.Run(1);
+        stage.Click(v.WindowBounds().Center());
+        stage.scene.Layout();
+    }
+};
+
+// The names of the pages, in a line.
+void ClickPage(ui::Stage& stage, SettingsCard& card, Page page) {
+    std::vector<ui::Segmented*> names;
+    PanelOnItsOwn::Collect<ui::Segmented>(card, nullptr, &names);
+    int at = 0, count = 0;
+    for (const Page one : kEveryPage) {
+        if (one == page) at = count;
+        count += card.HasPage(one);
+    }
+    const Rect r = names.at(0)->WindowBounds();
+    stage.time += 1;
+    stage.Click({r.x + r.w * (at + 0.5f) / count, r.Center().y});
+    stage.scene.Layout();
+}
+
+}  // namespace
+
 // The smallest screen has 768 lines, 48 of them under the taskbar, and the card keeps 12 from everything.
 TEST(WidgetCardFitsASmallScreen) {
     PanelWorld world;
     const EveryWidget every(world.services);
-    for (const auto& type : every.types.All()) {
-        for (const float scale : {1.0f, 1.5f, 2.0f}) {
-            for (const bool background : {false, true}) {
-                ui::Stage s(scale, {600, 800});
-                ui::Layer& layer = s.scene.AddLayer();
-                auto& card = layer.SetRoot<SettingsCard>(*type, WidgetLook{.background = background}, type->Complete(json::Value::Object()));
-                card.SetPresets(std::vector<WidgetStyle>(12, card.Style()));
-                const ui::Size size = layer.Measure({SettingsCard::kWidth, ui::kUnbounded});
-                CHECK(size.w == 320 && size.h <= 768 - 48 - 2 * 12);
-                if (size.h > 768 - 48 - 2 * 12) std::printf("  %ls: %.0f\n", type->Info().id.c_str(), size.h);
+    EightStyles eight;
+    std::vector<WidgetType*> types{&eight};
+    for (const auto& type : every.types.All()) types.push_back(type.get());
+    for (const Language language : {Language::English, Language::Chinese}) {
+        const SpeakingIn speaking(language);
+        for (WidgetType* type : types) {
+            for (const float scale : {1.0f, 1.5f, 2.0f}) {
+                CardAlone c(*type, scale, {.background = true});
+                const float height = c.Height();
+                CHECK(height <= 768 - 48 - 2 * 12);
+                if (height > 768 - 48 - 2 * 12) std::printf("  %ls: %.0f\n", type->Info().id.c_str(), height);
+                for (const Page page : kEveryPage) {
+                    if (!c.card.HasPage(page)) continue;
+                    c.card.SetPage(page);
+                    c.stage.scene.Layout();
+                    // The host does not place it again for another page, and nothing on it has to be scrolled to.
+                    CHECK(c.Height() == height && c.Scroll().MaxOffset() == 0);
+                    int lines = 0;
+                    for (const auto& line : c.Scroll().Content().Children()) {
+                        std::vector<ui::Tile*> tiles;
+                        PanelOnItsOwn::Collect<ui::Tile>(*line, nullptr, &tiles);
+                        lines += line->Visible() && tiles.empty();
+                    }
+                    CHECK(lines >= 1 && lines <= 5);
+                }
             }
         }
     }
-    const auto type = MakeWaveform(std::make_shared<FakeSessions>(), {});
-    for (const float scale : {1.0f, 1.5f, 2.0f}) {
-        ui::Stage s(scale, {600, 800});
-        ui::Layer& layer = s.scene.AddLayer();
-        layer.SetRoot<SettingsCard>(*type, WidgetLook{}, SaveWave({}));
-        // With less it scrolls.
-        layer.SetBounds({0, 0, SettingsCard::kWidth, 300});
-        s.scene.Layout();
-        std::vector<ui::ScrollView*> scrolls;  // beside that of the presets, which scroll to the side
-        PanelOnItsOwn::Collect<ui::ScrollView>(layer.Root(), nullptr, &scrolls);
-        CHECK(scrolls.size() == 1 && scrolls[0]->Bounds().Bottom() <= 300 && scrolls[0]->Content().GetSize().h > scrolls[0]->GetSize().h);
+    // With less room the page scrolls, and what is above and below it stays.
+    CardAlone c(eight);
+    c.layer.SetBounds({0, 0, SettingsCard::kWidth, 300});
+    c.stage.scene.Layout();
+    const Rect page = c.Scroll().WindowBounds();
+    CHECK(c.Scroll().MaxOffset() > 0 && page.h > 100);
+    const auto words = c.All<WordButton>();
+    CHECK(words.size() == 3 && c.All<ui::Segmented>().at(0)->WindowBounds().Bottom() <= page.y);
+    for (const WordButton* w : words) CHECK(w->WindowBounds().y >= page.Bottom() && w->WindowBounds().Bottom() <= 300);
+}
+
+TEST(WidgetCardHasThePagesThatHaveSomethingOnThem) {
+    PanelWorld world;
+    const EveryWidget every(world.services);
+    const auto pages = [](WidgetType& type) {
+        CardAlone c(type);
+        std::string all;
+        for (const Page page : kEveryPage) all += c.card.HasPage(page) ? "SCBH"[static_cast<int>(page)] : '.';
+        // It opens with the first of them.
+        CHECK(static_cast<size_t>(c.card.GetPage()) == all.find_first_not_of('.'));
+        return all;
+    };
+    for (const wchar_t* id : {L"waveform", L"spectrum", L"scope", L"output"}) CHECK(pages(*every.types.Find(id)) == "SCBH");
+    for (const wchar_t* id : {L"meter", L"media"}) CHECK(pages(*every.types.Find(id)) == ".CBH");
+    for (const wchar_t* id : {L"countdown", L"microphone"}) CHECK(pages(*every.types.Find(id)) == "..BH");
+
+    // How opaque it is goes with the colours, or where there are none with the background.
+    const auto sliders = [&](const wchar_t* id, Page page) {
+        CardAlone c(*every.types.Find(id));
+        c.card.SetPage(page);
+        return c.All<ui::Slider>().size();
+    };
+    CHECK(sliders(L"meter", Page::Color) == 1 && sliders(L"meter", Page::Background) == 0);
+    CHECK(sliders(L"microphone", Page::Background) == 1);
+
+    // Nobody has a single page. There would be no line of names then.
+    ui::Stage stage;
+    auto& alone = stage.Add({0, 0, 300, 200}).SetRoot<Pages>();
+    CHECK(!alone.Children()[0]->Visible());
+    AddLine(alone.On(Page::Color), L"line");
+    alone.Fill();
+    stage.scene.Layout();
+    CHECK(alone.Shown() == Page::Color && !alone.Children()[0]->Visible() && alone.On(Page::Color).WindowBounds().y == 0);
+    AddLine(alone.On(Page::Behavior), L"line");
+    alone.Fill();
+    CHECK(alone.Shown() == Page::Color && alone.Children()[0]->Visible());
+}
+
+// The tiles of the styles stand four in a row, all of the same width.
+TEST(WidgetCardHasFourStylesInARow) {
+    EightStyles eight;
+    CardAlone c(eight);
+    std::vector<ui::Tile*> tiles;
+    PanelOnItsOwn::Collect<ui::Tile>(c.Scroll(), nullptr, &tiles);
+    CHECK(tiles.size() == 8);
+    for (size_t i = 0; i < tiles.size(); ++i) {
+        const Rect r = tiles[i]->WindowBounds(), first = tiles[0]->WindowBounds();
+        CHECK(r.w == 66 && r.y == first.y + (i / 4) * (first.h + 8) && r.x == 16 + (i % 4) * 74);
     }
+    c.Click(*tiles[6]);
+    CHECK(tiles[6]->GetMark() == ui::Tile::Mark::Selected && tiles[0]->GetMark() == ui::Tile::Mark::None);
 }
 
 // What every widget has on its card, whatever its type.
 TEST(WidgetCardChangesTheLook) {
     DotType type;
-    ui::Stage s(1, {600, 800});
-    ui::Layer& layer = s.scene.AddLayer();
-    auto& card = layer.SetRoot<SettingsCard>(type, WidgetLook{}, json::Value::Object());
-    layer.SetBounds({0, 0, SettingsCard::kWidth, 700});
-    s.scene.Layout();
+    CardAlone c(type);
     WidgetLook look;
     bool done = false;
     int removed = 0, closed = 0;
-    card.onChange = [&](const WidgetLook& now, const json::Value&, bool complete) { look = now, done = complete; };
-    card.onRemove = [&] { ++removed; };
-    card.onClose = [&] { ++closed; };
+    c.card.onChange = [&](const WidgetLook& now, const json::Value&, bool complete) { look = now, done = complete; };
+    c.card.onRemove = [&] { ++removed; };
+    c.card.onClose = [&] { ++closed; };
 
-    std::vector<ui::Slider*> sliders;
-    std::vector<ui::Toggle*> switches;
-    std::vector<ui::IconButton*> buttons;
-    std::vector<ui::Label*> labels;
-    PanelOnItsOwn::Collect<ui::Slider>(layer.Root(), nullptr, &sliders);
-    PanelOnItsOwn::Collect<ui::Toggle>(layer.Root(), nullptr, &switches);
-    PanelOnItsOwn::Collect<ui::IconButton>(layer.Root(), L"关闭", &buttons);
-    PanelOnItsOwn::Collect<ui::Label>(layer.Root(), nullptr, &labels);
-    CHECK(sliders.size() == 1 && switches.size() == 3 && buttons.size() == 1 && labels.at(0)->Text() == Tr(Str::Waveform));
-    CHECK(sliders[0]->Tip() == L"100%");
+    const auto labels = c.All<ui::Label>();
+    CHECK(labels.at(0)->Text() == Tr(Str::Waveform));
+    const auto sliders = c.All<ui::Slider>();
+    CHECK(sliders.size() == 1 && sliders[0]->Tip() == L"100%");
     ui::Call(sliders[0]->onChange, 0.0f);
     CHECK(ui::Near(look.opacity, 0.1f) && !done && sliders[0]->Tip() == L"10%");  // never out of sight altogether
     ui::Call(sliders[0]->onCommit, 0.5f);
     CHECK(ui::Near(look.opacity, 0.55f) && done && sliders[0]->Tip() == L"55%");
-    const auto flip = [&](size_t i) {
-        s.Run(1);
-        s.Click(switches[i]->WindowBounds().Center());
-    };
-    flip(0);
+    const auto background = c.All<ui::Toggle>();
+    CHECK(background.size() == 1);
+    c.Click(*background[0]);
     CHECK(look.background && !look.hideOverFullScreen && !look.hideFromCapture);
-    flip(1);
-    CHECK(look.background && look.hideOverFullScreen && !look.hideFromCapture);
-    flip(2);
-    flip(0);
-    CHECK(!look.background && look.hideOverFullScreen && look.hideFromCapture && ui::Near(look.opacity, 0.55f));
-    CHECK(switches[2]->Parent()->Tip() == L"叠层打开时不生效");
 
-    card.SetStatus({L"安静", L"很久了"});
-    CHECK(labels[1]->Text() == L"安静" && labels[1]->Tip() == L"很久了");
-    card.SetStatus({});
-    CHECK(labels[1]->Text().empty() && labels[1]->Tip().empty());
-    s.Run(1);
-    s.Click(buttons[0]->WindowBounds().Center());
+    ClickPage(c.stage, c.card, Page::Behavior);
+    CHECK(c.card.GetPage() == Page::Behavior);
+    const auto hiding = c.All<ui::Toggle>();
+    CHECK(hiding.size() == 2);
+    c.Click(*hiding[0]);
+    CHECK(look.background && look.hideOverFullScreen && !look.hideFromCapture);
+    c.Click(*hiding[1]);
+    CHECK(look.background && look.hideOverFullScreen && look.hideFromCapture && ui::Near(look.opacity, 0.55f));
+    CHECK(hiding[1]->Parent()->Tip() == L"叠层打开时不生效");
+
+    std::vector<ui::IconButton*> close;
+    PanelOnItsOwn::Collect<ui::IconButton>(c.card, L"关闭", &close);
+    c.Click(*close.at(0));
     CHECK(closed == 1 && removed == 0);
-    // The last thing on it, as wide as everything above.
-    const ui::View& remove = *switches[2]->Parent()->Parent()->Parent()->Parent()->Children().back();
-    CHECK(remove.GetSize().w == SettingsCard::kWidth - 32);
-    s.Run(1);
-    s.Click(remove.WindowBounds().Center());
+    // The last thing on it. Its words end where the controls above end.
+    const auto words = c.All<WordButton>();
+    CHECK(words.size() == 3 && words[0]->Words() == L"复制样式" && words[1]->Words() == L"粘贴样式" && words[2]->Words() == L"删除");
+    CHECK(words[0]->WindowBounds().x + WordButton::kPadding == 16 && words[2]->WindowBounds().Right() - WordButton::kPadding == SettingsCard::kWidth - 16);
+    c.Click(*words[2]);
     CHECK(removed == 1);
+}
+
+// Why nothing can be shown, beside a long name of an app: whole, or its tip has what was cut short.
+TEST(WidgetCardSaysWhyNothingCanBeShown) {
+    const auto type = MakeWaveform(std::make_shared<FakeSessions>(), {});
+    for (const Language language : {Language::English, Language::Chinese}) {
+        const SpeakingIn speaking(language);
+        json::Value settings = json::Value::Object();
+        settings.Set(L"program", L"c:\\game.exe");
+        settings.Set(L"programName", L"A Game with a Very Long Name: Ultimate Deluxe Edition of the Year");
+        CardAlone c(*type, 1, {}, settings);
+        const auto all = c.All<ui::Label>();
+        const ui::Label& name = *all.at(0);
+        const Rect alone = name.WindowBounds();
+        const ui::View& source = *c.All<ui::DropDown>().at(0);
+        const auto says = [&](const Widget::Status& status) -> const ui::Label& {
+            c.card.SetStatus(status);
+            c.stage.scene.Layout();
+            const auto now = c.All<ui::Label>();
+            CHECK(now.at(1)->Text() == status.text);
+            // Under the name, on the title bar, and nothing lies over anything else.
+            const Rect words = now[1]->WindowBounds(), list = source.WindowBounds();
+            CHECK(words.y >= name.WindowBounds().Bottom() && words.Bottom() <= 40 && words.x == name.WindowBounds().x);
+            CHECK(words.Right() <= list.x && name.WindowBounds().Right() <= list.x && list.w >= 80 && list.Right() < SettingsCard::kWidth - 34);
+            CHECK(!name.Trimmed());
+            return *now[1];
+        };
+        for (const Str reason : {Str::WaitingForPlayback, Str::CouldNotGetAudio, Str::NoOutputDevices, Str::NoMicrophonePermission, Str::DeviceInExclusiveUse,
+                                 Str::MicrophoneInExclusiveUse, Str::CaptureMutedByAnotherApp}) {
+            const ui::Label& words = says({Tr(reason)});
+            CHECK(!words.Trimmed() && words.Tip().empty());
+        }
+        const ui::Label& longest = says({Tr(Str::CannotCaptureOneApp)});
+        CHECK(longest.Tip() == (longest.Trimmed() ? longest.Text() : L""));
+        const std::wstring error = Tr(Str::ErrorNumber, L"0x88890004");
+        CHECK(says({Tr(Str::CouldNotGetAudio), error}).Tip() == error);
+        const std::wstring endless(200, L'w');
+        const ui::Label& cut = says({endless});
+        CHECK(cut.Trimmed() && cut.Tip() == endless);
+        CHECK(says({endless, error}).Tip() == Tr(Str::ProblemBecause, endless, error));
+        CHECK(source.Tip().find(L"Edition of the Year") != std::wstring::npos);
+        // All is well again: the name is where it was.
+        c.card.SetStatus({});
+        c.stage.scene.Layout();
+        CHECK(name.WindowBounds() == alone && c.All<ui::Label>().size() == all.size());
+    }
+}
+
+TEST(WidgetCardStaysOnItsPage) {
+    Desktop d;
+    d.dots.colours = true;
+    d.dots.lines = [](const json::Value&) { return 2; };
+    DotType* plain = nullptr;
+    {
+        auto type = std::make_unique<DotType>(L"plain");
+        plain = type.get();
+        d.host.reset();
+        d.types.Add(std::move(type));
+        d.Begin();
+    }
+    d.Come();
+    d.host->Add(d.dots);
+    d.host->Add(d.dots);
+    d.host->Add(*plain);
+    d.Run();
+    const auto select = [&](int i) {
+        d.host->Select(d.host->Entries().at(i).id);
+        d.Run();
+        return d.Card()->GetPage();
+    };
+    CHECK(select(0) == Page::Style);
+    ClickPage(d.stage, *d.Card(), Page::Color);
+    CHECK(d.Card()->GetPage() == Page::Color);
+    // Another style is put on, the widget is moved, another one is selected.
+    const WidgetStyle blue = StyleOf(d.dots, {.background = true}, *json::Parse(R"({ "colour": "blue" })"));
+    ui::Call(d.Card()->onUse, blue);
+    d.Run();
+    CHECK(d.host->Entries()[0].summary == L"blue" && d.Card()->GetPage() == Page::Color);
+    const Rect at = d.FrameBounds();
+    d.Drag(at.Center(), {at.Center().x + 40, at.Center().y - 200});
+    CHECK(d.Card()->GetPage() == Page::Color && select(1) == Page::Color);
+    // One that does not have that page shows its first; the others are on it all the same.
+    CHECK(select(2) == Page::Background && select(0) == Page::Color);
+    CHECK(select(2) == Page::Background);
+    ClickPage(d.stage, *d.Card(), Page::Behavior);
+    CHECK(select(0) == Page::Behavior);
+    d.Go();
+}
+
+// A style with a line more than there were when the card came: nothing on it has to be scrolled to, and it moves only where
+// there is no room below it.
+TEST(WidgetCardGrowsWithTheStyle) {
+    Desktop d;
+    d.dots.lines = [](const json::Value& settings) { return settings[L"colour"].AsString() == L"blue" ? 6 : 1; };
+    d.Come();
+    d.host->Add(d.dots);
+    d.Run();
+    const Rect widget = d.FrameBounds();
+    for (const bool low : {false, true}) {
+        d.Drag(d.FrameBounds().Center(), {widget.Center().x, low ? 1000.0f : 400.0f});
+        const Rect before = d.Card()->GetLayer()->Bounds();
+        ui::Call(d.Card()->onUse, StyleOf(d.dots, {}, *json::Parse(R"({ "colour": "blue" })")));
+        d.Run();
+        const Rect after = d.Card()->GetLayer()->Bounds();
+        CHECK(after.h > before.h + 100 && after.x == before.x && (low ? after.Bottom() == 1068 : after.y == before.y));
+        // Back again it stays as it is.
+        ui::Call(d.Card()->onUse, StyleOf(d.dots, {}, *json::Parse(R"({ "colour": "red" })")));
+        d.Run();
+        CHECK(d.Card()->GetLayer()->Bounds() == after);
+    }
+    d.Go();
 }
 
 // ---------------------------------------------------------------- presets, copying and pasting
@@ -870,10 +1099,10 @@ struct Line {
         PanelOnItsOwn::Collect<PresetLine>(card, nullptr, &lines);
         line = lines.at(0);
         PanelOnItsOwn::Collect<PresetTile>(*line, nullptr, &tiles);
-        const auto& first = line->Children()[0]->Children();
-        name = dynamic_cast<ui::Label*>(first.at(0).get());
-        remove = first.at(1).get(), copy = first.at(2).get(), paste = first.at(3).get();
-        for (const Str tip : {Str::KeepAsPreset, Str::AlreadyAPreset, Str::PresetsAtMost}) {
+        std::vector<WordButton*> words;
+        PanelOnItsOwn::Collect<WordButton>(card, nullptr, &words);
+        copy = words.at(0), paste = words.at(1);
+        for (const Str tip : {Str::KeepAsPreset, Str::AlreadyAPreset, Str::PresetsAtMost, Str::RemovePreset}) {
             std::vector<ui::View*> views;
             PanelOnItsOwn::Collect<ui::View>(*line, tip == Str::PresetsAtMost ? Tr(tip, 12).c_str() : Tr(tip).c_str(), &views);
             if (!views.empty()) plus = views[0], why = tip;
@@ -885,9 +1114,9 @@ struct Line {
     SettingsCard& card;
     PresetLine* line;
     std::vector<PresetTile*> tiles;
-    ui::Label* name;
-    ui::View *remove, *copy, *paste, *plus = nullptr;
-    Str why{};  // what the plus says
+    WordButton *copy, *paste;
+    ui::View* plus = nullptr;  // or the minus that takes its place
+    Str why{};                 // what it says
 };
 
 // A text with something else in place of a part of it, which has to be there.
@@ -913,13 +1142,13 @@ TEST(WidgetCardKeepsAStyleAndUsesItAgain) {
     d.Come();
     d.host->Add(d.dots);
     d.Run();
-    CHECK(Line(d).tiles.empty() && Line(d).why == Str::KeepAsPreset && Line(d).PlusIsOn() && !Line(d).remove->Visible());
+    CHECK(Line(d).tiles.empty() && Line(d).why == Str::KeepAsPreset && Line(d).PlusIsOn());
     const float height = d.Card()->GetLayer()->Bounds().h;
     d.Card()->onChange({.background = true, .corners = 30}, Coloured(L"blue", L"mine"), true);
     d.Card()->Show({.background = true, .corners = 30}, Coloured(L"blue", L"mine"));
     Click(d, *Line(d).plus);
-    CHECK(Line(d).tiles.size() == 1 && Line(d).Marked(0) && Line(d).remove->Visible());
-    CHECK(Line(d).why == Str::AlreadyAPreset && !Line(d).PlusIsOn());
+    CHECK(Line(d).tiles.size() == 1 && Line(d).Marked(0));
+    CHECK(Line(d).why == Str::RemovePreset && Line(d).PlusIsOn());
     CHECK(d.Card()->GetLayer()->Bounds().h == height);
     CHECK(json::Dump(d.settings.Root()).find("mine") == std::string::npos);
 
@@ -927,7 +1156,7 @@ TEST(WidgetCardKeepsAStyleAndUsesItAgain) {
     d.dots.Since();
     d.Card()->onChange({}, Coloured(L"green", L"other"), true);
     d.Card()->Show({}, Coloured(L"green", L"other"));
-    CHECK(!Line(d).Marked(0) && Line(d).PlusIsOn());
+    CHECK(!Line(d).Marked(0) && Line(d).why == Str::KeepAsPreset && Line(d).PlusIsOn());
     Click(d, *Line(d).tiles[0]);
     CHECK(d.dots.Since() == "AA" && d.dots.running[0]->onBackground && d.dots.running[0]->settings[L"colour"].AsString() == L"blue");
     CHECK(d.dots.running[0]->settings[L"whose"].AsString() == L"other" && Line(d).Marked(0));
@@ -941,9 +1170,12 @@ TEST(WidgetCardKeepsAStyleAndUsesItAgain) {
     CHECK(Line(d).tiles.size() == 1 && !Line(d).Marked(0));
     Click(d, *Line(d).tiles[0]);
     CHECK(d.host->Entries()[1].summary == L"blue" && Line(d).Marked(0));
-    Click(d, *Line(d).remove);
+    Click(d, *Line(d).plus);
     CHECK(Line(d).tiles.empty() && Line(d).why == Str::KeepAsPreset && d.host->Entries()[1].summary == L"blue");
     CHECK(d.host->PresetsOf(d.dots).empty());
+    // A click more and it is there again.
+    Click(d, *Line(d).plus);
+    CHECK(Line(d).tiles.size() == 1 && Line(d).Marked(0) && d.host->PresetsOf(d.dots).size() == 1);
     d.Go();
 }
 
@@ -974,7 +1206,7 @@ TEST(WidgetHidesAsItDidInAnotherStyle) {
     d.clipboard->text = Styled(*d.clipboard->text, L"\"look\":{", L"\"look\":{\"hideOverFullScreen\":true,\"hideFromCapture\":true,");
     Click(d, *Line(d).paste);
     d.clipboard->Answer();
-    CHECK(Line(d).name->Text() == Tr(Str::Presets) && look(1) == WidgetLook{});
+    CHECK(Line(d).paste->Words() == Tr(Str::PasteStyle) && look(1) == WidgetLook{});
 
     // The first one has other colours, and then that style again: with both on all the time, also on its card.
     d.host->Select(d.host->Entries()[0].id);
@@ -987,9 +1219,10 @@ TEST(WidgetHidesAsItDidInAnotherStyle) {
     Click(d, *Line(d).paste);
     d.clipboard->Answer();
     CHECK(look(0) == hides);
+    d.Card()->SetPage(Page::Behavior);
     std::vector<ui::Toggle*> switches;
     PanelOnItsOwn::Collect<ui::Toggle>(*d.Card(), nullptr, &switches);
-    CHECK(switches.size() == 3 && !switches[0]->On() && switches[1]->On() && switches[2]->On());
+    CHECK(switches.size() == 2 && switches[0]->On() && switches[1]->On());
     CHECK(d.watch);
     d.Go();
     CHECK(d.windows[0]->secret && !d.windows[1]->secret);
@@ -1012,8 +1245,8 @@ TEST(WidgetCardHasRoomForTwelvePresets) {
         CHECK(now.tiles.size() == static_cast<size_t>(i) + 1 && tile.x >= line.x && tile.Right() <= plus.x && plus.Right() <= line.Right());
         CHECK(plus.y == plusBefore.y);
     }
-    CHECK(Line(d).why == Str::AlreadyAPreset);
-    // The card opens with the one that the widget looks like in sight: the bin is for that one.
+    CHECK(Line(d).why == Str::RemovePreset);
+    // The card opens with the one that the widget looks like in sight: the minus is for that one.
     d.host->Select(0);
     d.Run();
     d.host->Select(d.host->Entries()[0].id);
@@ -1028,6 +1261,59 @@ TEST(WidgetCardHasRoomForTwelvePresets) {
     d.Go();
 }
 
+// Where the presets scroll, the minus comes under the pointer that has just pressed the plus.
+TEST(WidgetCardKeepsAStyleWhenThePlusIsClickedTwice) {
+    Desktop d;
+    for (int i = 0; i < 6; ++i) CHECK(Presets(d.settings, d.types).Keep(StyleOf(d.dots, {.opacity = 0.2f + 0.05f * i}, Coloured(L"red"))));
+    d.Come();
+    d.host->Add(d.dots);
+    d.Run();
+    const Rect plus = Line(d).plus->WindowBounds();
+    d.stage.time += 1;
+    d.stage.scene.PointerMove(plus.Center());
+    d.stage.Click(plus.Center());
+    d.stage.Click(plus.Center());
+    d.Run();
+    CHECK(Line(d).tiles.size() == 7 && Line(d).Marked(6) && Line(d).why == Str::RemovePreset && Line(d).plus->WindowBounds() == plus);
+    Click(d, *Line(d).plus);
+    CHECK(Line(d).tiles.size() == 6 && Line(d).why == Str::KeepAsPreset);
+    d.Go();
+}
+
+// The ones that SoundHUD brings come first. They are used like the others, and are nobody's to keep or to remove.
+TEST(WidgetCardOffersTheReadyMadeLooksFirst) {
+    Desktop d;
+    d.dots.ready = {{}, {R"({ "colour": "blue" })", {.background = true, .corners = 30}}, {R"({ "colour": "green" })"}};
+    CHECK(Presets(d.settings, d.types).Keep(StyleOf(d.dots, {.opacity = 0.5f}, Coloured(L"red"))));
+    const std::string file = json::Dump(d.settings.Root());
+    d.Come();
+    d.host->Add(d.dots);
+    d.Run();
+    CHECK(Line(d).tiles.size() == 4 && Line(d).Marked(0) && Line(d).why == Str::AlreadyAPreset && !Line(d).PlusIsOn());
+    // All of them and the plus are in sight without scrolling.
+    CHECK(Line(d).tiles[3]->WindowBounds().Right() <= Line(d).plus->WindowBounds().x && Line(d).plus->WindowBounds().Right() == Line(d).line->WindowBounds().Right());
+    Click(d, *Line(d).tiles[1]);
+    CHECK(d.host->Entries()[0].summary == L"blue" && d.dots.running[0]->onBackground && Line(d).Marked(1) && !Line(d).PlusIsOn());
+    Click(d, *Line(d).plus);
+    CHECK(Line(d).tiles.size() == 4 && json::Dump(d.settings.Root()) == file);
+    Click(d, *Line(d).tiles[3]);
+    CHECK(Line(d).Marked(3) && Line(d).why == Str::RemovePreset);
+    Click(d, *Line(d).plus);
+    CHECK(Line(d).tiles.size() == 3 && Line(d).why == Str::KeepAsPreset && d.host->PresetsOf(d.dots).size() == 3);
+
+    // Beside the type in the list as well, and the user's after them.
+    Click(d, *Line(d).plus);
+    PanelOnItsOwn p(*d.host);
+    p.Click(p.Plus());
+    std::vector<PresetTile*> tiles;
+    PanelOnItsOwn::Collect<PresetTile>(p.stage.scene.Layers().back()->Root(), nullptr, &tiles);
+    CHECK(tiles.size() == 4 && tiles[1]->Style().settings[L"colour"].AsString() == L"blue" && tiles[3]->Style().look.opacity == 0.5f);
+    p.Click(*tiles[2]);
+    CHECK(d.host->Entries().size() == 2 && d.host->Entries()[1].summary == L"green" && Line(d).Marked(2));
+    p.Away();
+    d.Go();
+}
+
 TEST(WidgetStyleGoesFromOneToAnotherByTheClipboard) {
     Desktop d;
     d.Come();
@@ -1035,14 +1321,16 @@ TEST(WidgetStyleGoesFromOneToAnotherByTheClipboard) {
     d.Card()->onChange({.opacity = 0.5f, .background = true}, Coloured(L"blue", L"mine"), true);
     d.Card()->Show({.opacity = 0.5f, .background = true}, Coloured(L"blue", L"mine"));
     d.Run();
+    const Rect paste = Line(d).paste->WindowBounds();
     Click(d, *Line(d).copy);
-    CHECK(!d.clipboard->text && d.clipboard->Waiting() == 1 && Line(d).name->Text() == Tr(Str::Presets));
+    CHECK(!d.clipboard->text && d.clipboard->Waiting() == 1 && Line(d).copy->Words() == Tr(Str::CopyStyle));
     d.clipboard->Answer();
     CHECK(d.clipboard->text == L"soundhud-widget:{\"format\":1,\"type\":\"dot\",\"look\":{\"opacity\":0.5,\"background\":true,\"corners\":10},"
                                L"\"settings\":{\"colour\":\"blue\"}}");
-    CHECK(Line(d).name->Text() == Tr(Str::StyleCopied));
+    // In place of the words that were pressed, and what is beside them stays where it is.
+    CHECK(Line(d).copy->Words() == Tr(Str::StyleCopied) && Line(d).paste->WindowBounds() == paste);
     d.Run(3);
-    CHECK(Line(d).name->Text() == Tr(Str::Presets) && d.stage.scene.NextTimer() < 0);
+    CHECK(Line(d).copy->Words() == Tr(Str::CopyStyle) && d.stage.scene.NextTimer() < 0);
 
     d.host->Add(d.dots);
     d.Run();
@@ -1051,7 +1339,7 @@ TEST(WidgetStyleGoesFromOneToAnotherByTheClipboard) {
     CHECK(d.dots.Since().empty());
     d.clipboard->Answer();
     CHECK(d.dots.Since() == "A" && d.host->Entries()[1].summary == L"blue" && d.dots.running[1]->onBackground);
-    CHECK(!d.dots.running[1]->settings.Find(L"whose") && Line(d).name->Text() == Tr(Str::Presets));
+    CHECK(!d.dots.running[1]->settings.Find(L"whose") && Line(d).paste->Words() == Tr(Str::PasteStyle));
     d.Go();
     CHECK(d.windows[1]->Opacity() == 0.5f);
     d.Restart();
@@ -1080,19 +1368,19 @@ TEST(WidgetCardSaysWhenWhatIsPastedIsNoStyle) {
         d.clipboard->text = text;
         Click(d, *Line(d).paste);
         d.clipboard->Answer();
-        CHECK(Line(d).name->Text() == Tr(Str::NotAWidgetStyle) && !Line(d).name->Trimmed());
+        CHECK(Line(d).paste->Words() == Tr(Str::NotAWidgetStyle) && Line(d).copy->Words() == Tr(Str::CopyStyle));
         CHECK(d.dots.Since().empty() && json::Dump(d.state.Root()) == before && d.clipboard->text == text);
     }
     // Said again, it stays for as long again; then the line is as it was.
     d.Run(2);
-    CHECK(Line(d).name->Text() == Tr(Str::NotAWidgetStyle));
+    CHECK(Line(d).paste->Words() == Tr(Str::NotAWidgetStyle));
     d.Run(1);
-    CHECK(Line(d).name->Text() == Tr(Str::Presets));
+    CHECK(Line(d).paste->Words() == Tr(Str::PasteStyle));
 
     d.clipboard->refuses = true;
     Click(d, *Line(d).copy);
     d.clipboard->Answer();
-    CHECK(Line(d).name->Text() == Tr(Str::CouldNotCopy) && d.clipboard->text == junk[6]);
+    CHECK(Line(d).copy->Words() == Tr(Str::CouldNotCopy) && d.clipboard->text == junk[6]);
     d.clipboard->refuses = false;
 
     // An answer that comes when that card has gone is for nobody, also when there is another one by then.
@@ -1261,10 +1549,10 @@ TEST(PresetsInTheListLeaveTheWheelToTheListAtTheirEnd) {
     CHECK(l.List().Offset() > 0);
 }
 
-// Wherever the plus is on a screen of 1366x768, with as many presets of each type as there can be.
+// Wherever the plus is on a screen of 1366x768, with as many presets of each type as there can be, and four ready-made ones.
 TEST(PresetsDoNotPushTheTypesOutOfSight) {
     for (float y = 0; y <= 684; y += 38) {
-        ListOfTypes l(std::vector<int>(8, static_cast<int>(Presets::kMost)), {1366, 768}, {600, y, 152, 84});
+        ListOfTypes l(std::vector<int>(8, static_cast<int>(Presets::kMost) + 4), {1366, 768}, {600, y, 152, 84});
         l.Open();
         CHECK(l.List().MaxOffset() == 0);
     }
@@ -1273,26 +1561,15 @@ TEST(PresetsDoNotPushTheTypesOutOfSight) {
 // The slider is on the line of the switch, and only while there is a background.
 TEST(WidgetCardMakesTheBackgroundRounder) {
     DotType type;
-    ui::Stage s(1, {600, 800});
-    ui::Layer& layer = s.scene.AddLayer();
-    auto& card = layer.SetRoot<SettingsCard>(type, WidgetLook{}, json::Value::Object());
-    layer.SetBounds({0, 0, SettingsCard::kWidth, 700});
-    s.scene.Layout();
+    CardAlone c(type);
+    ui::Stage& s = c.stage;
     WidgetLook look;
-    card.onChange = [&](const WidgetLook& now, const json::Value&, bool) { look = now; };
-    const auto sliders = [&] {
-        std::vector<ui::Slider*> all;
-        PanelOnItsOwn::Collect<ui::Slider>(card, nullptr, &all);
-        return all;
-    };
-    const float height = layer.Measure({SettingsCard::kWidth, ui::kUnbounded}).h;
-    CHECK(sliders().size() == 1);
-    std::vector<ui::Toggle*> switches;
-    PanelOnItsOwn::Collect<ui::Toggle>(card, nullptr, &switches);
-    s.Click(switches.at(0)->WindowBounds().Center());
-    s.scene.Layout();
-    CHECK(look.background && look.corners == 10 && sliders().size() == 2 && layer.Measure({SettingsCard::kWidth, ui::kUnbounded}).h == height);
-    ui::Slider& corners = *sliders()[1];
+    c.card.onChange = [&](const WidgetLook& now, const json::Value&, bool) { look = now; };
+    const float height = c.Height();
+    CHECK(c.card.GetPage() == Page::Background && c.All<ui::Slider>().size() == 1);
+    c.Click(*c.All<ui::Toggle>().at(0));
+    CHECK(look.background && look.corners == 10 && c.All<ui::Slider>().size() == 2 && c.Height() == height);
+    ui::Slider& corners = *c.All<ui::Slider>()[0];
     CHECK(corners.Tip() == Tr(Str::Corners, 10));
     const Rect at = corners.WindowBounds();
     s.Click({at.Right() - 1, at.Center().y});

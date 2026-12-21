@@ -79,7 +79,7 @@ A part that isn't understood is left out, and stays in the file as it is.
 }
 ```
 
-It is the same as the text of Copy style without `soundhud-widget:` in front. `look` holds the opacity, whether there is a background, and its corners; whether a widget hides in full screen or from screen capture is not part of a preset. What is missing is as in a new widget, and `settings` are those of the type. The first 12 of a type are shown. A preset that isn't understood isn't shown, and stays in the file as it is.
+It is the same as the text of Copy style without `soundhud-widget:` in front. `look` holds the opacity, whether there is a background, and its corners; whether a widget hides in full screen or from screen capture is not part of a preset. What is missing is as in a new widget, and `settings` are those of the type. The first 12 of a type are shown. The looks that come with SoundHUD are not in the file, and a preset that is the same as one of them is not shown a second time. A preset that isn't understood isn't shown, and stays in the file as it is.
 
 ## Other files
 

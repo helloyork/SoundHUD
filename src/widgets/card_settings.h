@@ -37,8 +37,8 @@ struct Style {
     const wchar_t* id;
     Str name;
 };
-// The styles side by side, shown by drawing them: miniatures of `type` with the settings there are. `plain` takes out of
-// those whatever would make two of them look alike.
+// The styles, four in a row, shown by drawing them: miniatures of `type` with the settings there are. Fewer than four share
+// the row. `plain` takes out of the settings whatever would make two of them look alike.
 void AddStyles(ui::Column& to, const WidgetType& type, const std::shared_ptr<CardSettings>& now, const std::vector<Style>& styles,
                std::function<void(json::Value*)> plain = {});
 // The colours in inks.h.

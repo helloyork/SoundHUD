@@ -378,15 +378,21 @@ public:
         return all;
     }
     std::wstring Summary(const json::Value&) const override { return Tr(Str::OutputDevice); }
+    std::vector<ReadyMade> ReadyMades() const override {
+        return {{},
+                {R"({ "style": "ring" })"},
+                {R"({ "always": true, "colour": "violet", "gradient": "amber" })", {.background = true, .corners = 14}},
+                {R"({ "style": "ring", "always": true, "colour": "green", "gradient": "amber" })", {.background = true, .corners = 48}}};
+    }
     std::unique_ptr<Miniature> CreateMiniature() const override { return std::make_unique<OutputMiniature>(); }
     std::unique_ptr<Widget> Start(const json::Value& settings, bool onBackground) override {
         return std::make_unique<OutputWidget>(watch_, settings, onBackground);
     }
     void AddControls(const CardParts& to, const json::Value& settings, Changed changed) override {
         const auto now = std::make_shared<CardSettings>(settings, std::move(changed));
-        AddStyles(to.look, *this, now, {{L"bar", Str::VolumeBar}, {L"ring", Str::CircleStyle}});
-        AddInkLines(to.look, now);
-        AddSwitch(to.features, Tr(Str::VolumeAlways), LookOf(settings).always, [now](bool on) { now->Set(L"always", on); });
+        AddStyles(to.style, *this, now, {{L"bar", Str::VolumeBar}, {L"ring", Str::CircleStyle}});
+        AddInkLines(to.color, now);
+        AddSwitch(to.style, Tr(Str::VolumeAlways), LookOf(settings).always, [now](bool on) { now->Set(L"always", on); });
     }
 
 private:

@@ -43,11 +43,15 @@ private:
 
 void AddStyles(ui::Column& to, const WidgetType& type, const std::shared_ptr<CardSettings>& now, const std::vector<Style>& styles,
                std::function<void(json::Value*)> plain) {
-    auto& row = to.Add<ui::Row>(ui::theme::kGap);
-    row.SetMargin({0, 0, 0, 4});
-    for (const Style& style : styles) {
-        auto& tile = row.Add<StyleTile>(type.CreateMiniature());
-        tile.SetHeight(56);
+    constexpr size_t kInARow = 4;
+    auto& rows = to.Add<ui::Column>(ui::theme::kGap);
+    rows.SetMargin({0, 0, 0, 4});
+    ui::Row* row = nullptr;
+    for (size_t i = 0; i < styles.size(); ++i) {
+        const Style& style = styles[i];
+        if (i % kInARow == 0) row = &rows.Add<ui::Row>(ui::theme::kGap);
+        auto& tile = row->Add<StyleTile>(type.CreateMiniature());
+        tile.SetHeight(48);
         tile.SetGrow(1);
         tile.SetTip(Tr(style.name));
         now->Follow([&tile, plain, id = style.id](const json::Value& all) {
@@ -59,6 +63,8 @@ void AddStyles(ui::Column& to, const WidgetType& type, const std::shared_ptr<Car
         });
         tile.onClick = [now, id = style.id] { now->Set(L"style", id); };
     }
+    // Those in the last of several rows are as wide as the ones above them.
+    for (size_t i = styles.size(); i > kInARow && i % kInARow; ++i) row->Add<ui::Spacer>();
 }
 
 // The same colours under each other, so that the two of a gradient are in sight together.

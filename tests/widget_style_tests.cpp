@@ -176,6 +176,71 @@ TEST(StyleValuesOfStrangersAreBroughtIntoTheirLimits) {
 
 // ---------------------------------------------------------------- presets
 
+// Each is a style that the type could have written itself, with what is written in it and nothing misspelt.
+TEST(ReadyMadeLooksAreCompleteStylesOfTheirType) {
+    Styles s;
+    for (const auto& type : s.types.All()) {
+        const auto given = type->ReadyMades();
+        const std::vector<WidgetStyle> all = ReadyMade(*type);
+        const bool plain = type->Info().id == L"countdown" || type->Info().id == L"microphone";  // no styles, no colours
+        CHECK(all.size() == given.size() && (plain ? all.size() == 2 : all.size() >= 3 && all.size() <= 4));
+        CHECK(!all.empty() && all[0] == StyleOf(*type, {}, json::Value::Object()));  // that of a new widget
+        for (size_t i = 0; i < all.size(); ++i) {
+            CHECK(StyleOf(*type, all[i].look, all[i].settings) == all[i] && s.Read(StyleText(all[i])) == all[i]);
+            CHECK(all[i].look == given[i].look);
+            const auto settings = json::Parse(given[i].settings);
+            CHECK(settings && settings->IsObject());
+            if (!settings) continue;
+            for (const auto& [key, value] : settings->Members()) CHECK(Line(all[i].settings[key]) == Line(value));
+            for (size_t k = 0; k < i; ++k) CHECK(!(all[i] == all[k]));
+        }
+    }
+}
+
+TEST(ReadyMadeLooksAreNotAmongThePresetsOfTheUser) {
+    Styles s;
+    Presets presets(s.settings, s.types);
+    for (const auto& type : s.types.All()) {
+        for (const WidgetStyle& ready : ReadyMade(*type)) {
+            CHECK(presets.Keep(ready));
+            presets.Remove(ready);
+        }
+        CHECK(presets.Of(*type).empty());
+    }
+    CHECK(!s.settings.Root().Find(L"widgets"));
+    // Nor do they count.
+    const WidgetType& wave = s.Type(L"waveform");
+    for (int i = 0; i < 12; ++i) CHECK(presets.Keep(StyleOf(wave, {.opacity = 0.5f + 0.01f * i}, json::Value::Object())));
+    CHECK(presets.Of(wave).size() == 12 && !presets.Keep(StyleOf(wave, {.opacity = 0.9f}, json::Value::Object())) && presets.Keep(ReadyMade(wave)[1]));
+}
+
+// Twelve presets as SoundHUD 0.1.0 has written them, the first of them the look of a new widget, which is ready-made now.
+TEST(PresetsOfTheFirstReleaseAreAllThere) {
+    Styles s;
+    std::string file = R"({ "language": "auto", "widgets": { "presets": [
+      { "format": 1, "type": "waveform", "look": { "opacity": 1, "background": false, "corners": 10 },
+        "settings": { "colour": "accent", "gradient": "none", "fade": true, "style": "bars", "lineWidth": 2.5, "smoothing": 0.4, "mirrored": true } })";
+    for (int i = 1; i < 12; ++i)
+        file += R"(, { "format": 1, "type": "waveform", "look": { "opacity": 0.8, "background": true, "corners": )" + std::to_string(2 * i) +
+                R"( }, "settings": { "colour": "violet", "gradient": "amber", "fade": false, "style": "filled", "lineWidth": 3, "smoothing": 0.25, "mirrored": false } })";
+    file += "] } }";
+    s.settings.Section(L"widgets") = (*json::Parse(file))[L"widgets"];
+    const std::string before = json::Dump(s.settings.Root());
+    Presets presets(s.settings, s.types);
+    const WidgetType& wave = s.Type(L"waveform");
+    const auto kept = presets.Of(wave);
+    CHECK(kept.size() == 11);
+    for (size_t i = 0; i < kept.size(); ++i) {
+        CHECK(kept[i].look == (WidgetLook{.opacity = 0.8f, .background = true, .corners = 2.0f * (i + 1)}));
+        CHECK(kept[i].settings[L"style"].AsString() == L"filled" && kept[i].settings[L"smoothing"].AsNumber() == 0.25 && !kept[i].settings[L"fade"].AsBool(true));
+    }
+    // The first one is offered too, once. There is room for one more, and nothing in the file has changed until then.
+    CHECK(ReadyMade(wave)[0] == *LoadStyle(s.settings.Root()[L"widgets"][L"presets"].Items()[0], s.types));
+    CHECK(json::Dump(s.settings.Root()) == before);
+    CHECK(presets.Keep(StyleOf(wave, {.opacity = 0.3f}, json::Value::Object())) && !presets.Keep(StyleOf(wave, {.opacity = 0.4f}, json::Value::Object())));
+    CHECK(s.settings.Root()[L"widgets"][L"presets"].Items().size() == 13 && presets.Of(wave).size() == 12);
+}
+
 TEST(PresetsAreKeptOnceAndUpToTwelveOfEachType) {
     Styles s;
     Presets presets(s.settings, s.types);
@@ -206,18 +271,18 @@ TEST(PresetsWrittenByHandAreReadAsFarAsTheyMakeSense) {
     s.settings.Section(L"widgets") = Json(R"({
       "mine": 3,
       "presets": [
-        { "format": 1, "type": "waveform" },
+        { "format": 1, "type": "waveform", "settings": { "mirrored": false } },
         { "format": 1, "type": "waveform", "name": "thick", "settings": { "lineWidth": 99, "style": "line", "program": "a.exe" }, "look": { "opacity": 0 } },
         { "format": 2, "type": "waveform", "settings": { "style": "cloud" } },
         { "format": 1, "type": "comet", "settings": { "tail": 3 } },
         "a note", 7, null, [ 1 ], { "type": "waveform" },
-        { "format": 1, "type": "waveform", "settings": { "style": "bars" } }
+        { "format": 1, "type": "waveform", "settings": { "style": "bars", "mirrored": false } }
       ] })");
     Presets presets(s.settings, s.types);
     const WidgetType& wave = s.Type(L"waveform");
     const auto all = presets.Of(wave);
     CHECK(all.size() == 2);  // the last one is the first again
-    CHECK(all[0] == StyleOf(wave, {}, json::Value::Object()));
+    CHECK(all[0] == StyleOf(wave, {}, Json(R"({ "mirrored": false })")));
     CHECK(all[1].look.opacity == 0.1f && all[1].settings[L"lineWidth"].AsNumber() == 8 && !all[1].settings.Find(L"program"));
 
     // Keeping one and removing one leaves everything else as it was written.
@@ -242,6 +307,6 @@ TEST(PresetsWrittenByHandAreReadAsFarAsTheyMakeSense) {
     json::Value many = json::Value::Array();
     for (int i = 0; i < 15; ++i) many.Append(SaveStyle(StyleOf(wave, {.opacity = 0.5f + 0.01f * i}, json::Value::Object())));
     s.settings.Section(L"widgets").Set(L"presets", many);
-    CHECK(presets.Of(wave).size() == 12 && !presets.Keep(StyleOf(wave, {}, json::Value::Object())));
+    CHECK(presets.Of(wave).size() == 12 && !presets.Keep(StyleOf(wave, {.opacity = 0.9f}, json::Value::Object())));
     CHECK(s.settings.Root()[L"widgets"][L"presets"].Items().size() == 15);
 }

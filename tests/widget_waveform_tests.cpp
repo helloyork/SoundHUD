@@ -203,8 +203,9 @@ TEST(WaveformIsSetUpOnItsCard) {
     int told = 0;
     ui::Layer& layer = room.stage.Add({0, 0, 320, 600});
     auto& card = layer.SetRoot<ui::Column>();
-    ui::Column &look = card.Add<ui::Column>(), &features = card.Add<ui::Column>(), &hiding = card.Add<ui::Column>();
-    room.type->AddControls({look, features, hiding}, settings, [&](const json::Value& now, bool complete) {
+    auto& bar = card.Add<ui::Row>();
+    ui::Column &style = card.Add<ui::Column>(), &color = card.Add<ui::Column>(), &background = card.Add<ui::Column>(), &behavior = card.Add<ui::Column>();
+    room.type->AddControls({bar, style, color, background, behavior}, settings, [&](const json::Value& now, bool complete) {
         last = now;
         done = complete;
         ++told;
@@ -218,8 +219,8 @@ TEST(WaveformIsSetUpOnItsCard) {
     };
 
     // The three styles as they would look, in the colour and the way up that are chosen.
-    const auto styles = All<ui::Tile>(look);
-    const auto pictures = All<WaveMiniature>(look);
+    const auto styles = All<ui::Tile>(style);
+    const auto pictures = All<WaveMiniature>(style);
     CHECK(styles.size() == 3 && pictures.size() == 3);
     const auto marked = [&] {
         std::string marks;
@@ -232,7 +233,7 @@ TEST(WaveformIsSetUpOnItsCard) {
     click(*styles[0]);
     CHECK(LoadWave(last).style == WaveStyle::Line && done && marked() == "x.." && last[L"later"].AsInt() == 5);
 
-    const auto inks = All<InkSpot>(look);
+    const auto inks = All<InkSpot>(color);
     CHECK(inks.size() == 11 && inks[0]->Chosen() && inks[0]->Tip() == L"强调色" && inks[1]->Tip() == L"白色");
     CHECK(inks[5]->Tip() == L"强调色" && inks[7]->Tip() == L"琥珀色" && inks[10]->Tip() == L"无" && inks[10]->Chosen());
     click(*inks[1]);
@@ -240,14 +241,14 @@ TEST(WaveformIsSetUpOnItsCard) {
     click(*inks[7]);
     CHECK((LoadWave(last).sound.inks == Inks{Spot::White, Spot::Amber}) && inks[7]->Chosen() && !inks[10]->Chosen() && inks[1]->Chosen());
 
-    const auto mirrored = All<ui::Toggle>(features), fade = All<ui::Toggle>(hiding);
-    CHECK(mirrored.size() == 1 && fade.size() == 1);
+    const auto mirrored = All<ui::Toggle>(style), fade = All<ui::Toggle>(behavior);
+    CHECK(mirrored.size() == 1 && fade.size() == 1 && background.Children().empty());
     click(*mirrored[0]);
     CHECK(!LoadWave(last).mirrored && LoadWave(last).sound.fade && !pictures[1]->Shown().mirrored);
     click(*fade[0]);
     CHECK(!LoadWave(last).sound.fade);
 
-    const auto sliders = All<ui::Slider>(look);
+    const auto sliders = All<ui::Slider>(style);
     CHECK(sliders.size() == 2);
     ui::Call(sliders[1]->onCommit, 0.9f);
     CHECK(ui::Near(LoadWave(last).smoothing, 0.9f) && sliders[1]->Tip() == L"90%");
@@ -260,7 +261,7 @@ TEST(WaveformIsSetUpOnItsCard) {
     CHECK(now.style == WaveStyle::Line && now.sound.inks.ink == Spot::White && !now.mirrored && !now.sound.fade && now.lineWidth == 8 && ui::Near(now.smoothing, 0.9f));
 
     // Everything, the microphone, a and b: the system sounds are no program that could be listened to.
-    auto sources = All<ui::DropDown>(look);
+    auto sources = All<ui::DropDown>(bar);
     CHECK(sources.size() == 1 && sources[0]->Selected() == 0);
     ui::Call(sources[0]->onSelect, 3);
     CHECK(LoadWave(last).sound.program == L"b" && LoadWave(last).sound.programName == L"b" && room.type->Summary(last) == L"b");

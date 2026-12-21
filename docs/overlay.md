@@ -33,7 +33,7 @@ What is on the rail, and in which order, is the same on every screen and kept ac
 | Audio paths | A line from each app to the output device it plays on, and below them one from each microphone to the app that records from it. Lines that sound are in the accent color; a gray one is an app that has the device open and is silent or muted. Select an app to give it an output device of its own, as in App volume. It also shows [why a Bluetooth headset sounds like a telephone](#a-bluetooth-headset-at-call-quality) |
 | Replay buffer | Keeps the last stretch of sound, and writes a WAV file only when you select Save; while it records, the line through the waveform has the accent color. The source (System audio or one app) is chosen on the title bar, the length in the Settings panel. The line under the button has the latest outcome: why saving failed, the sound from before the source changed (which can still be saved for a minute) or the file saved last (a click selects it in File Explorer). It records only while the panel is open, and closing the panel clears it |
 | App recorder | Records one app and nothing else into a WAV file, from Record until Stop; see [App recorder](#app-recorder) |
-| Widgets | Select + to add a waveform, a spectrum, an oscilloscope, a level meter, a countdown, the microphone, what is playing or the output device, or one of their presets, and a tile to open its settings; the switch on the title bar shows or hides all widgets |
+| Widgets | Select + to add a waveform, a spectrum, an oscilloscope, a level meter, a countdown, the microphone, what is playing or the output device, or one of the looks beside each, and a tile to open its settings; the switch on the title bar shows or hides all widgets |
 | Rules | What SoundHUD does by itself, such as keeping an output device below a volume; see [Rules](#rules) |
 | Wheel | The wheel itself, to be arranged: select a sector to give it another function, drag it onto another one to swap them; see [Arranging the wheel](wheel.md#arranging-the-wheel) |
 | Settings | The gear at the bottom of the rail. Wheel: Edit opens the Wheel panel. Overlay background: Dim or Blur; blur keeps the GPU busy while the overlay is shown, and without a discrete GPU you are asked first. Replay buffer length: 15 seconds to 2 minutes, at once while it records. Push to talk: the key that opens the microphone, or None. Language / 语言: Auto (the Windows display language), English or 中文, at once |
@@ -85,6 +85,8 @@ The rules are off at first, and can be switched on and off at any time; what one
 
 ## Widgets
 
+Select a widget to open its settings card. At the top are looks to put on with one click: the ones that come with SoundHUD, and after them your own presets. Below them everything can be set, on up to four pages: **Style**, **Color** (with Opacity), **Background** and **Behavior** (when the widget fades out or hides). A widget has only the pages that apply to it. At the foot are Copy style, Paste style and Remove. When a widget can't show anything, the reason is under its name on the title bar.
+
 Four widgets show a sound. What they show is never kept, and they fade out in silence:
 
 - **Waveform**: the last seconds, moving past; the style is Line, Filled or Bars. Thickness and Smoothing change the shape, Mirror draws it up and down from the middle.
@@ -92,7 +94,7 @@ Four widgets show a sound. What they show is never kept, and they fade out in si
 - **Oscilloscope**: the last 10 to 50 milliseconds as one curve, which stands still while the sound is steady. Duration sets how much.
 - **Level meter**: how loud the left channel (above) and the right one are, in dB below full scale; the mark is the peak of the last moments. Make it higher than it is wide and it stands, with the left channel at the left. The scale appears when there is room for it.
 
-The Source of each is System audio, one app, or the default microphone. With the microphone as the source, Windows shows that SoundHUD is using it for as long as the widget is on the screen, and the widget doesn't fade out; hidden, it doesn't listen, and neither does it while the screen is locked: no widget runs then, and they come back when you sign in again. While the microphone is muted the widget shows silence. Color is the accent color or one of four others, and Gradient adds a second one: it goes up with the height, along a level meter, and round a ring or a halo.
+The source of each, on the title bar of its settings card, is System audio, one app, or the default microphone. With the microphone as the source, Windows shows that SoundHUD is using it for as long as the widget is on the screen, and the widget doesn't fade out; hidden, it doesn't listen, and neither does it while the screen is locked: no widget runs then, and they come back when you sign in again. While the microphone is muted the widget shows silence. Color is the accent color or one of four others, and Gradient adds a second one: it goes up with the height, along a level meter, and round a ring or a halo.
 
 **Countdown** shows how long the device stays muted, and how long it is to the end of the sleep timer. It is there while a timer runs; while the overlay is open it shows an example, so it can be moved. Make it larger to read it from further away.
 
@@ -106,7 +108,7 @@ Both have the colors and gradients of the widgets above, for the progress and fo
 
 Every widget can have a background; the slider beside the switch makes its corners rounder.
 
-**Presets** keep the style of a widget: everything on its settings card but the Source, Hide in full screen and Hide from screen capture. Select + in the line of the presets to keep the present style, and a preset to use it; the one the widget looks like is outlined, and the bin beside Presets removes it. There can be 12 for each type of widget. In the list for adding a widget they are beside the name of their type.
+**Presets** keep the style of a widget: everything on its settings card but the source, Hide in full screen and Hide from screen capture. Select + after the looks to keep the present style, and any of them to use it; the one the widget looks like is outlined. While that is one of your own, a − takes the place of the +, and removes it. The looks that come with SoundHUD can't be removed. There can be 12 presets of your own for each type of widget. In the list for adding a widget all of them are beside the name of their type.
 
 Copy style puts the style on the clipboard as one line of text that begins with `soundhud-widget:`, to be pasted on another widget of that type or sent to somebody else, and Paste style uses the one on the clipboard. The line doesn't say what the widget shows, and pasting one changes neither that nor when the widget hides; a line from somebody else can't make a widget listen to another app or to the microphone, or show up in a screen recording.
 

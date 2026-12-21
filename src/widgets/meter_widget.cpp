@@ -58,6 +58,12 @@ public:
         SaveSound(LoadSound(settings), &all);
         return all;
     }
+    std::vector<ReadyMade> ReadyMades() const override {
+        return {{},
+                {R"({ "colour": "green", "gradient": "amber" })"},
+                {R"({ "colour": "violet", "gradient": "amber" })", {.background = true, .corners = 14}},
+                {R"({ "colour": "white" })", {.background = true, .corners = 48}}};
+    }
     std::unique_ptr<Miniature> CreateMiniature() const override { return std::make_unique<MeterMiniature>(); }
     std::unique_ptr<Widget> Start(const json::Value& settings, bool onBackground) override {
         return std::make_unique<MeterWidget>(Parts(), std::make_shared<MeterSound>(Parts().hearing.now), settings, onBackground);

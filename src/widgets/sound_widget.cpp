@@ -120,6 +120,7 @@ namespace {
 class SourceList : public ui::DropDown {
 public:
     SourceList(audio::Sessions& sessions, const SoundSettings& now) : chosen_{now.program, now.programName, now.microphone} {
+        SetCompact(true);
         Show();
         listing_ = sessions.Subscribe([this](const audio::Listing& list) {
             list_ = list;
@@ -156,6 +157,7 @@ private:
         for (const Source& s : sources) choices.push_back({s.microphone ? Tr(Str::Microphone) : s.key.empty() ? Tr(Str::SystemAudio) : s.name});
         const int selected = static_cast<int>(at - sources.begin());
         sources_ = std::move(sources);
+        SetTip(Tr(Str::SourceIs, choices[static_cast<size_t>(selected)].text));  // a long name is cut short
         SetChoices(std::move(choices));
         SetSelected(selected);
     }
@@ -180,18 +182,16 @@ void SoundType::AddControls(const CardParts& to, const json::Value& settings, Ch
     const auto now = std::make_shared<CardSettings>(settings, std::move(changed));
     const SoundSettings sound = LoadSound(settings);
 
-    if (const std::vector<Style> styles = Styles(); !styles.empty()) AddStyles(to.look, *this, now, styles, [this](json::Value* its) { Plain(its); });
-
-    auto& source = AddLine(to.look, Tr(Str::Source)).Add<SourceList>(*parts_.sessions, sound);
-    source.SetGrow(1);
+    auto& source = to.bar.Add<SourceList>(*parts_.sessions, sound);
     source.onSource = [now](const std::wstring& program, const std::wstring& name, bool microphone) {
         now->Set({{L"program", program}, {L"programName", name}, {L"microphone", microphone}});
     };
 
-    AddInkLines(to.look, now);
+    if (const std::vector<Style> styles = Styles(); !styles.empty()) AddStyles(to.style, *this, now, styles, [this](json::Value* its) { Plain(its); });
+    AddInkLines(to.color, now);
     AddLines(to, now);
 
-    auto& fade = AddSwitch(to.hiding, Tr(Str::FadeWhenSilent), sound.fade, [now](bool on) { now->Set(L"fade", on); });
+    auto& fade = AddSwitch(to.behavior, Tr(Str::FadeWhenSilent), sound.fade, [now](bool on) { now->Set(L"fade", on); });
     now->Follow([&fade](const json::Value& all) { fade.SetEnabled(!LoadSound(all).microphone); });
 }
 

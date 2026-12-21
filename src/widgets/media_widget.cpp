@@ -489,14 +489,19 @@ public:
         return all;
     }
     std::wstring Summary(const json::Value&) const override { return Tr(Str::NowPlaying); }
+    std::vector<ReadyMade> ReadyMades() const override {
+        return {{},
+                {.look = {.background = true, .corners = 14}},
+                {R"({ "colour": "violet", "gradient": "amber" })", {.background = true, .corners = 48}}};
+    }
     std::unique_ptr<Miniature> CreateMiniature() const override { return std::make_unique<MediaMiniature>(); }
     std::unique_ptr<Widget> Start(const json::Value& settings, bool onBackground) override {
         return std::make_unique<MediaWidget>(players_, clock_, settings, onBackground);
     }
     void AddControls(const CardParts& to, const json::Value& settings, Changed changed) override {
         const auto now = std::make_shared<CardSettings>(settings, std::move(changed));
-        AddInkLines(to.look, now);
-        AddSwitch(to.hiding, Tr(Str::FadeWhenPaused), Fades(settings), [now](bool on) { now->Set(L"fade", on); });
+        AddInkLines(to.color, now);
+        AddSwitch(to.behavior, Tr(Str::FadeWhenPaused), Fades(settings), [now](bool on) { now->Set(L"fade", on); });
     }
 
 private:
