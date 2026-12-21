@@ -139,9 +139,9 @@ public:
     }
     std::vector<ReadyMade> ReadyMades() const override {
         return {{},
-                {R"({ "bars": 16, "colour": "amber", "gradient": "violet" })", {.background = true, .corners = 24}},
-                {R"({ "style": "line", "colour": "green" })"},
-                {R"({ "style": "ring", "bars": 64, "mirrored": true, "colour": "violet", "gradient": "amber" })"}};
+                {R"({ "style": "segments", "bars": 32, "colour": "green", "gradient": "amber" })"},
+                {R"({ "style": "line", "colour": "violet", "gradient": "accent" })", {.background = true, .corners = 24}},
+                {R"({ "style": "halo", "colour": "amber", "gradient": "violet" })"}};
     }
     std::unique_ptr<Miniature> CreateMiniature() const override { return std::make_unique<SpectrumMiniature>(); }
     std::unique_ptr<Widget> Start(const json::Value& settings, bool onBackground) override {
