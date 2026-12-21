@@ -4,6 +4,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## Unreleased
 
+### Widgets
+
+- Each type of widget comes with ready-made looks, at the top of its settings card and beside its name in the list for adding a widget: one click puts one on. Your own presets follow them.
+- The settings of a widget are on pages, Style, Color, Background and Behavior, so the card takes up much less of the screen and nothing on it has to be scrolled to. It stays on the page you chose when you select another widget.
+- The source of a widget is on the title bar of its settings card. The reason why a widget can't show anything is under its name, in full also beside an app with a long name.
+- Copy style, Paste style and Remove are at the foot of the settings card, and what came of copying or pasting is said there.
+- A preset is removed with the − that takes the place of the + while the widget looks like it.
+
 ## 0.1.0 - 2026-12-18
 
 The first release; everything below is new.
