@@ -119,7 +119,7 @@ private:
             const float at = (i + 0.5f) / heights.size(), turns = 2 * std::numbers::pi_v<float> * at;
             heights[i] = std::clamp((0.86f - 0.55f * at) * (0.74f + 0.3f * std::sin(2.6f * turns + 0.4f) * std::cos(4.3f * turns)), 0.05f, 1.0f);
             // Of so few heights as a small halo has, that would be a plain ring. This has three waves.
-            if (look.style == SpectrumStyle::Halo) heights[i] = (1 - 0.3f * at) * (0.55f + 0.45f * std::cos(1.5f * turns));
+            if (look.style == SpectrumStyle::Halo) heights[i] = (1 - 0.2f * at) * (0.6f + 0.12f * std::cos(1.5f * turns));
             // On the bars that rise, and above those that fall.
             marks[i] = std::min(1.0f, heights[i] + 0.04f + 0.13f * std::fabs(std::sin(1.7f * static_cast<float>(i) + 0.6f)));
         }

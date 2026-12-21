@@ -405,6 +405,32 @@ TEST(SpectrumHaloIsClosedAndTheSameOnBothSides) {
     }
 }
 
+// Heights that are nearly alike make a shape all the same, and equal ones a round one.
+TEST(SpectrumHaloShowsSmallDifferences) {
+    const SpectrumLook look{.style = SpectrumStyle::Halo};
+    const int bands = SpectrumPicture::BandsIn(look, 1, 200, 200);
+    // How far it goes from the middle to the right, where the middle one of the heights is.
+    const auto reach = [&](float others, float middle) {
+        std::vector<float> heights(static_cast<size_t>(bands), others);
+        for (int i = bands / 2 - 1; i <= bands / 2 + bands % 2; ++i) heights[static_cast<size_t>(i)] = middle;
+        ui::Pixels out = Canvas(200, 200);
+        SpectrumPicture().Paint(heights, look, 1, out);
+        const auto away = [&](int dx, int dy) {
+            int last = 0;
+            for (int i = 0; i < 100; ++i)
+                if (AlphaAt(out, 100 + dx * i, 100 + dy * i) > 20) last = i;
+            return last;
+        };
+        return std::pair{away(1, 0), away(0, -1)};
+    };
+    const auto [round, up] = reach(0.6f, 0.6f);
+    CHECK(std::abs(round - up) <= 1 && round > 60 && round < 90);
+    const auto [high, besideHigh] = reach(0.6f, 0.7f);
+    const auto [low, besideLow] = reach(0.6f, 0.5f);
+    CHECK(high - low >= 14 && besideHigh == up && besideLow == up);  // the heights alone would make it 10
+    CHECK(reach(1, 1).first >= 98 && reach(0, 0).first < 55);
+}
+
 // What has been let go is still falling when the last bar is down.
 TEST(SpectrumWithMarksIsDrawnUntilTheLastHasLanded) {
     const auto rests = [](SpectrumStyle style) {

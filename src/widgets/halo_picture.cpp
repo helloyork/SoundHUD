@@ -17,10 +17,14 @@ constexpr float kLeastBand = 0.05f, kLeastDips = 1.25f;  // how wide it is in si
 constexpr float kReach[] = {1, 0.74f, 0.48f};         // of the layers, in parts of the height
 constexpr float kStrength[] = {0.22f, 0.36f, 1};  // each over the one before
 constexpr float kHeightEvery = 11;                    // DIPs along the outside
-constexpr int kLeastHeights = 6, kMostHeights = 20;
+constexpr int kLeastHeights = 7, kMostHeights = 13;
 constexpr float kDirectionsOfPixel = 3;               // so many to a pixel along the outside
+constexpr float kRelief = 1.3f, kCurve = 1.4f;        // see Raise
 
 float Covered(float inside) { return std::clamp(inside + 0.5f, 0.0f, 1.0f); }
+
+// At the top and at the bottom the heights go on with those of the other side, which are the same backwards.
+size_t Beyond(int i, int count) { return static_cast<size_t>(std::clamp(i < 0 ? -1 - i : i >= count ? 2 * count - 1 - i : i, 0, count - 1)); }
 
 }  // namespace
 
@@ -52,13 +56,25 @@ void HaloPicture::Measure(float scale, float seam, int width, int height) {
         }
 }
 
+// Music has something of everything at any time, so its heights are much alike, and round a circle they would be a plain ring.
+// Here what is higher than those beside it stands out more, and what is lower falls back; none and all of it stay as they are.
+void HaloPicture::Raise(const std::vector<float>& heights) {
+    const int count = static_cast<int>(heights.size());
+    raised_.resize(heights.size());
+    for (int i = 0; i < count; ++i) {
+        const auto height = [&](int k) { return heights[Beyond(k, count)]; };
+        const float beside = (height(i - 2) + height(i - 1) + height(i + 1) + height(i + 2)) / 4;
+        raised_[i] = std::pow(std::clamp(heights[i] + (heights[i] - beside) * kRelief, 0.0f, 1.0f), kCurve);
+    }
+}
+
 void HaloPicture::Paint(const std::vector<float>& heights, const Shade& ink, float seam, float scale, ui::Pixels& out) {
     if (width_ != out.width || height_ != out.height || scale_ != scale || seam_ != seam) Measure(scale, seam, out.width, out.height);
+    Raise(heights);
 
-    // A curve that goes near the heights and not through them has no corner anywhere, and never reaches beyond them. At the top
-    // and at the bottom it goes on with the other side, which is the same backwards.
-    const int count = static_cast<int>(heights.size()), directions = static_cast<int>(directions_.size());
-    const auto height = [&](int i) { return heights[std::clamp(i < 0 ? -1 - i : i >= count ? 2 * count - 1 - i : i, 0, count - 1)]; };
+    // A curve that goes near the heights and not through them has no corner anywhere, and never reaches beyond them.
+    const int count = static_cast<int>(raised_.size()), directions = static_cast<int>(directions_.size());
+    const auto height = [&](int i) { return raised_[Beyond(i, count)]; };
     for (int i = 0; i <= directions; ++i) {
         const float at = static_cast<float>(i) / directions * count - 0.5f, whole = std::floor(at), t = at - whole, u = 1 - t;
         const int k = static_cast<int>(whole);

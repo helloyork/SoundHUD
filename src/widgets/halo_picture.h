@@ -23,6 +23,7 @@ private:
     static constexpr int kLayers = 3;
 
     void Measure(float scale, float seam, int width, int height);
+    void Raise(const std::vector<float>& heights);
 
     // Both sides are the same, so there is one of these for each pixel on the right half and its twin on the left.
     struct Place {
@@ -44,7 +45,7 @@ private:
         float r, g, b, a;
     };
     std::vector<Direction> directions_;
-    std::vector<float> reach_;  // the heights in between
+    std::vector<float> raised_, reach_;  // the heights as they are drawn, and what is in between
 };
 
 }  // namespace soundhud::widgets
