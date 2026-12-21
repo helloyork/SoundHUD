@@ -53,6 +53,8 @@ Frame Tone(int64_t i) {
     const float v = 0.2f * SineAt(i, 440);
     return {v, 0.5f * v};
 }
+// A chord that ends after a second.
+Frame Ended(int64_t i) { return i < kRate ? Song(i) : Frame{}; }
 Frame Noise(int64_t i) { return {0.15f * NoiseAt(i), 0.15f * NoiseAt(i, 1)}; }
 
 struct OneEar : Ear {
@@ -95,6 +97,13 @@ struct Band {
                 return view;
             }());
         }
+    }
+    // Once out of sight, and then for so long: with the first picture they know how large they are, and of how many bands that
+    // makes them, so what they show at the end has a past.
+    void Begin(ui::Offscreen& sheet, double seconds) {
+        Play(0.1);
+        sheet.Draw(scene, {-10000, -10000});
+        Play(seconds);
     }
     void Play(double seconds, int rate = 60) {
         for (int i = 0; i < static_cast<int>(std::lround(seconds * rate)); ++i) {
@@ -157,17 +166,103 @@ bool Sheet(Frame (*sound)(int64_t), float scale, const std::wstring& path) {
             y += below + kAround;
         }
     }
-    band.Play(kSeconds);
+    band.Begin(sheet, kSeconds);
     sheet.Draw(band.scene, {0, 0});
     return sheet.Save(path);
 }
 
-// Under each other, a sixtieth of a second apart: what stands still shows as straight edges from one to the next.
-bool Frames(Frame (*sound)(int64_t), const std::wstring& path) {
+// What there is behind the spectra.
+enum class Ground { Black, White, Page };
+
+// The spectrum in every style, one to a row: in the sizes it has on people's desktops, the least there is among them, in one
+// colour and in two, mirrored, and on a background.
+bool Spectra(Ground ground, float scale, const std::wstring& path) {
+    static const char* const kStyles[] = {"bars", "peaks", "segments", "dots", "reflection", "line", "ring", "halo"};
+    struct Way {
+        ui::Size size;
+        const char* settings;
+        bool background = false;
+    };
+    static const Way kWays[] = {{{320, 120}, ""},
+                                {{240, 120}, R"(, "gradient": "amber")", true},
+                                {{200, 120}, R"(, "colour": "green", "gradient": "violet", "bars": 24, "mirrored": true)"},
+                                {{160, 64}, R"(, "colour": "white")"},
+                                {{120, 64}, R"(, "colour": "white", "bars": 24)", true},
+                                {{96, 40}, R"(, "colour": "violet", "gradient": "amber")"},
+                                {{48, 32}, ""}};
+    constexpr float kHigh = 120;
+    float width = kAround;
+    for (const Way& way : kWays) width += way.size.w + kAround;
+    const ui::Size size{width, std::size(kStyles) * (kHigh + kAround) + kAround};
+    ui::Offscreen sheet(size, scale);
+    if (!sheet.Ok()) return false;
+    ui::Canvas& canvas = sheet.GetCanvas();
+    canvas.Fill({0, 0, size.w, size.h}, 0, ground == Ground::Black ? ui::Rgb(0x000000) : ui::Rgb(0xFFFFFF));
+    if (ground == Ground::Page)
+        for (float y = 0; y < size.h; y += 9)
+            for (float x = 0; x < size.w; x += 7) canvas.Fill({x, y, 5 - std::fmod(x * 0.37f + y, 4.0f), 6}, 0, ui::Rgb(0x202020));
+    Band band(Song, size, scale);
+    float y = kAround;
+    for (const char* style : kStyles) {
+        float x = kAround;
+        for (const Way& way : kWays) {
+            const ui::Rect at{x, y, way.size.w, way.size.h};
+            if (way.background) canvas.Fill(at, 12, ui::Rgb(0x1B1E24, 0.8f));
+            band.Put(L"spectrum", std::string(R"({"style": ")") + style + '"' + way.settings + "}",
+                     way.background ? ui::Rect{at.x + 12, at.y + 8, at.w - 24, at.h - 16} : at, way.background);
+            x += way.size.w + kAround;
+        }
+        y += kHigh + kAround;
+    }
+    band.Begin(sheet, kSeconds);
+    sheet.Draw(band.scene, {0, 0});
+    return sheet.Save(path);
+}
+
+// The tiles that the styles are chosen by, as large as they are where four stand side by side: standing and mirrored, in one
+// colour and in two.
+bool Tiles(float scale, const std::wstring& path) {
+    constexpr float kTile = 66, kHigh = 56, kWide = 8 * kTile + 7 * ui::theme::kGap;
+    static const char* const kLooks[] = {"{}", R"({"style": "dots", "colour": "green", "gradient": "amber"})", R"({"style": "line", "colour": "white", "mirrored": true})"};
+    const ui::Size size{kWide + 2 * kAround, std::size(kLooks) * (kHigh + kAround) + kAround};
+    ui::Offscreen sheet(size, scale);
+    if (!sheet.Ok()) return false;
+    sheet.GetCanvas().Fill({0, 0, size.w, size.h}, 0, ui::theme::kBody);
+    const auto sessions = std::make_shared<FakeSessions>();
+    const auto type = MakeSpectrum(sessions);
+    float y = kAround;
+    for (const char* look : kLooks) {
+        ui::Scene scene;
+        scene.Resize(size, scale);
+        ui::Layer& layer = scene.AddLayer();
+        layer.SetBounds({kAround, y, kWide, kHigh});  // nothing but the tiles, which come first
+        auto& all = layer.SetRoot<ui::Column>();
+        auto &first = all.Add<ui::Column>(), &second = all.Add<ui::Column>(), &third = all.Add<ui::Column>();
+        type->AddControls({first, second, third}, type->Complete(json::Parse(look).value_or(json::Value::Object())), [](const json::Value&, bool) {});
+        scene.Layout();
+        sheet.Draw(scene, {0, 0});
+        y += kHigh + kAround;
+    }
+    return sheet.Save(path);
+}
+
+const std::vector<One>& OfEach() {
+    static const std::vector<One> all{{L"spectrum", "{}", {180, 64}}, {L"spectrum", R"({"style": "line"})", {180, 64}}, {L"spectrum", R"({"style": "ring"})", {64, 64}},
+                                      {L"scope", "{}", {180, 64}}, {L"scope", R"({"duration": 50})", {180, 64}}, {L"meter", "{}", {180, 64}}};
+    return all;
+}
+const std::vector<One>& OfTheSpectrum() {
+    static const std::vector<One> all{{L"spectrum", R"({"style": "peaks", "bars": 24})", {180, 64}}, {L"spectrum", R"({"style": "segments", "bars": 20})", {180, 64}},
+                                      {L"spectrum", R"({"style": "dots", "bars": 20})", {180, 64}}, {L"spectrum", R"({"style": "reflection", "bars": 24})", {180, 64}},
+                                      {L"spectrum", R"({"style": "line"})", {180, 64}}, {L"spectrum", R"({"style": "halo"})", {64, 64}}};
+    return all;
+}
+
+// Under each other, a sixtieth of a second apart unless it says otherwise: what stands still shows as straight edges from one
+// to the next.
+bool Frames(Frame (*sound)(int64_t), const std::vector<One>& all, const std::wstring& path, double apart = 1.0 / 60) {
     constexpr int kFrames = 10;
     constexpr float kScale = 1.5f, kHigh = 64;
-    const std::vector<One> all{{L"spectrum", "{}", {180, kHigh}}, {L"spectrum", R"({"style": "line"})", {180, kHigh}}, {L"spectrum", R"({"style": "ring"})", {kHigh, kHigh}},
-                               {L"scope", "{}", {180, kHigh}}, {L"scope", R"({"duration": 50})", {180, kHigh}}, {L"meter", "{}", {180, kHigh}}};
     float width = kAround;
     for (const One& one : all) width += one.size.w + kAround;
     ui::Offscreen sheet({width, kFrames * (kHigh + 4) + 2 * kAround}, kScale);
@@ -179,9 +274,9 @@ bool Frames(Frame (*sound)(int64_t), const std::wstring& path) {
         band.Put(one.type, one.settings, {x, 0, one.size.w, one.size.h}, true);
         x += one.size.w + kAround;
     }
-    band.Play(1);
+    band.Begin(sheet, 0.9);
     for (int i = 0; i < kFrames; ++i) {
-        band.Play(1.0 / 60);
+        band.Play(apart);
         sheet.Draw(band.scene, {0, kAround + i * (kHigh + 4)});
     }
     return sheet.Save(path);
@@ -192,8 +287,15 @@ bool Frames(Frame (*sound)(int64_t), const std::wstring& path) {
 bool DrawVisuals(const std::wstring& folder) {
     bool good = true;
     for (const float scale : {1.0f, 1.5f, 2.0f}) good &= Sheet(Song, scale, folder + Fmt(L"\\visuals-%d.png", static_cast<int>(scale * 96)));
-    good &= Frames(Tone, folder + L"\\visuals-frames-tone.png");
-    good &= Frames(Noise, folder + L"\\visuals-frames-noise.png");
-    good &= Frames(Song, folder + L"\\visuals-frames-song.png");
+    good &= Frames(Tone, OfEach(), folder + L"\\visuals-frames-tone.png");
+    good &= Frames(Noise, OfEach(), folder + L"\\visuals-frames-noise.png");
+    good &= Frames(Song, OfEach(), folder + L"\\visuals-frames-song.png");
+    for (const float scale : {1.0f, 1.5f, 2.0f})
+        for (const auto& [ground, name] : {std::pair{Ground::Black, L"black"}, {Ground::White, L"white"}, {Ground::Page, L"page"}})
+            good &= Spectra(ground, scale, folder + Fmt(L"\\spectra-%s-%d.png", name, static_cast<int>(scale * 96)));
+    for (const float scale : {1.0f, 1.5f, 2.0f}) good &= Tiles(scale, folder + Fmt(L"\\spectra-tiles-%d.png", static_cast<int>(scale * 96)));
+    good &= Frames(Tone, OfTheSpectrum(), folder + L"\\spectra-frames-tone.png");
+    good &= Frames(Song, OfTheSpectrum(), folder + L"\\spectra-frames-song.png");
+    good &= Frames(Ended, OfTheSpectrum(), folder + L"\\spectra-frames-ended.png", 0.15);
     return good;
 }

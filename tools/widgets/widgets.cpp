@@ -6,7 +6,10 @@
 //        what the program with this process id plays during the next seconds (tone.exe, say)
 //   widgets visuals <folder>
 //        the spectrum, the oscilloscope and the level meter in every style and several sizes, on dark and on white
-//        (visuals-96.png, ...), and ten pictures in a row of a tone, of noise and of music (visuals-frames-tone.png, ...)
+//        (visuals-96.png, ...), and ten pictures in a row of a tone, of noise and of music (visuals-frames-tone.png, ...);
+//        the spectrum in all of its styles and more sizes, on black, on white and on a page of text (spectra-black-96.png,
+//        ...), the tiles these are chosen by (spectra-tiles-96.png, ...), and ten pictures in a row, also of music that has
+//        just ended (spectra-frames-tone.png, ...)
 //   widgets screens <folder> [--lang en|zh-CN]
 //        whole screens, with made-up music: two waveforms on the overlay with the settings of one, one of them being
 //        dragged, and both after the overlay has gone (card-1920-96.png, drag-, alone-, and on three other screens); the
@@ -289,7 +292,7 @@ void CostOf(const char* name, int width, int height, const std::function<void(Ti
         all += ms;
         most = std::max(most, ms);
     }
-    std::printf("%-16s %dx%d px: %.3f ms a picture, at most %.3f; %.2f %% of one core at 60 a second\n", name, width, height, all / kTimes, most,
+    std::printf("%-19s %dx%d px: %.3f ms a picture, at most %.3f; %.2f %% of one core at 60 a second\n", name, width, height, all / kTimes, most,
                 all / kTimes * 60 / 10);
 }
 
@@ -307,16 +310,22 @@ int Cost() {
             picture.Paint(wave, {.style = style}, scale, out);
         }, from);
     }
-    for (const auto& [name, style] : {std::pair{"spectrum bars", SpectrumStyle::Bars}, {"spectrum line", SpectrumStyle::Line}, {"spectrum ring", SpectrumStyle::Ring}}) {
+    for (const auto& [name, style] : {std::pair{"spectrum bars", SpectrumStyle::Bars}, {"spectrum peaks", SpectrumStyle::Peaks},
+                                      {"spectrum segments", SpectrumStyle::Segments}, {"spectrum dots", SpectrumStyle::Dots},
+                                      {"spectrum reflection", SpectrumStyle::Reflection}, {"spectrum line", SpectrumStyle::Line},
+                                      {"spectrum ring", SpectrumStyle::Ring}, {"spectrum halo", SpectrumStyle::Halo}}) {
         Spectrum spectrum;
+        SpectrumMarks marks;
         SpectrumPicture picture;
         const SpectrumLook look{.style = style};
-        // A ring with as many pixels as the others have, and not the small one that would fit in there.
-        const int side = static_cast<int>(std::sqrt(width * height)), w = style == SpectrumStyle::Ring ? side : width, h = style == SpectrumStyle::Ring ? side : height;
+        // Those that are round with as many pixels as the others have, and not as small as would fit in there.
+        const bool round = style == SpectrumStyle::Ring || style == SpectrumStyle::Halo;
+        const int side = static_cast<int>(std::sqrt(width * height)), w = round ? side : width, h = round ? side : height;
         spectrum.SetBands(SpectrumPicture::BandsIn(look, scale, w, h), FrequencyAxis::Logarithmic);
         CostOf(name, w, h, [&](Ticks now, ui::Pixels& out) {
             spectrum.Follow(*sound.ring, sound.ring->PositionAt(now), 1.0 / 60, true);
-            picture.Paint(spectrum.Heights(), look, scale, out);
+            marks.Follow(spectrum.Heights(), 1.0 / 60);
+            picture.Paint(spectrum.Heights(), marks.Places(), look, scale, out);
         }, from);
     }
     for (const auto& [name, length] : {std::pair{"scope 20 ms", 20.0f}, {"scope 50 ms", 50.0f}}) {
