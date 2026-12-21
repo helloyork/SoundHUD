@@ -618,7 +618,7 @@ bool DrawPages(const std::wstring& folder) {
     const EveryWidget every(services);
     bool good = true;
     for (const float scale : kScales) {
-        constexpr float kAround = 24, kLine = 440;
+        constexpr float kAround = 24, kLine = 464;
         constexpr int kInALine = 13;
         const ui::Size sheet{kAround + kInALine * (SettingsCard::kWidth + kAround), kAround + 4 * kLine};
         ui::Offscreen out(sheet, scale);

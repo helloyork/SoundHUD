@@ -19,7 +19,8 @@
 //        (countdown-96.png, ...); with the others in "screens"
 //   widgets presets <folder> [--lang en|zh-CN]
 //        the presets on settings cards and in the list of the panel, and how round a background can be (presets-96.png, ...);
-//        with the others in "screens"
+//        and every page of the settings card of each type, in both languages (pages-96.png, ...); with the others in
+//        "screens"
 //   widgets microphone <folder> [--lang en|zh-CN]
 //        the same of the microphone (microphone-96.png, ...)
 //   widgets playing <folder> [--lang en|zh-CN]
