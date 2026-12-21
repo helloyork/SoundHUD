@@ -264,6 +264,7 @@ TEST(WheelPanelFollowsTheScenes) {
     CHECK(a.Card() != nullptr);
     a.stage->scene.ClosePopup();
     a.scenes().Add(Icon(L"game"));
+    CHECK(a.at.Until([&] { return a.scenes().Find(L"game").has_value(); }));
     a.at.Run();
     a.Click(1);
     CHECK(a.Offers(L"Game"));
