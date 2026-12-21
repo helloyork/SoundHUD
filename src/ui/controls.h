@@ -306,7 +306,8 @@ struct Choice {
     bool operator==(const Choice&) const = default;
 };
 
-// A few choices side by side, one of them taken. Chooses on the press, not the release.
+// A few choices side by side, one of them taken. Chooses on the press, not the release. All are as wide as each other, unless
+// there is no room for the longest then: each has its words and the same room round them.
 class Segmented : public View {
 public:
     explicit Segmented(std::vector<Choice> choices = {}, int selected = 0);
@@ -326,10 +327,11 @@ protected:
 
 private:
     int At(Point p) const;
-    Rect Segment(float index) const;
+    std::vector<Rect> Segments() const;
 
     std::vector<Choice> choices_;
     std::vector<TextBlock> texts_;
+    std::vector<float> needs_;  // how wide what is on each of them is
     int selected_;
     int hot_ = -1;
     Transition pill_;  // the selected one's index, on its way from the last
@@ -361,8 +363,8 @@ private:
 };
 
 // The place among tiles where the next one will be, for a button of that size: a dashed outline with a plus. `light` as
-// Pressable::Light, `fill` what is behind it all, and `plus` how large the plus is.
-void PaintPlace(Canvas& canvas, const Rect& r, float light, bool down, Color fill, float plus = 24);
+// Pressable::Light, `fill` what is behind it all, and `size` how large the plus is, or whatever sign is there instead.
+void PaintPlace(Canvas& canvas, const Rect& r, float light, bool down, Color fill, float size = 24, wchar_t sign = 0xE710);
 
 // One of many. The list opens in the same window, on the press: the button can be held, dragged to an
 // entry and let go there, or clicked and an entry clicked after it.

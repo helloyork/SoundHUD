@@ -1,5 +1,8 @@
 #include <objbase.h>
 
+#include <cstdlib>
+#include <vector>
+
 #include "check.h"
 #include "ui/controls.h"
 #include "ui/picture.h"
@@ -257,6 +260,26 @@ TEST(UiSegmentedChoosesOnThePress) {
     CHECK((told == std::vector<int>{2, 1, 0}));
     c.SetSelected(1);
     CHECK(told.size() == 3);
+}
+
+// As wide as each other while the longest fits so, and otherwise each as its words need it. Nothing between them is nobody's.
+TEST(UiSegmentedGivesLongWordsMoreRoom) {
+    const auto widths = [](float width) {
+        Stage s;
+        auto& c = s.Add({0, 0, width, 32}).SetRoot<Segmented>(std::vector<Choice>{{L"Style"}, {L"Color"}, {L"Background"}, {L"Behavior"}}, -1);
+        std::vector<int> all(4);
+        for (float x = 0.5f; x < width; ++x) {
+            s.scene.PointerDown({x, 16});
+            s.scene.PointerUp({x, 16});
+            ++all.at(static_cast<size_t>(c.Selected()));
+        }
+        return all;
+    };
+    const std::vector<int> wide = widths(400), narrow = widths(288);
+    for (const int w : wide) CHECK(std::abs(w - 100) <= 2);
+    const auto words = [](const wchar_t* text) { return TextBlock(text, TextStyle::Body).Measure(kUnbounded).w; };
+    CHECK(narrow[2] > narrow[3] && narrow[3] > narrow[0]);
+    CHECK(narrow[0] >= words(L"Style") + 12 && narrow[1] >= words(L"Color") + 12 && narrow[2] >= words(L"Background") + 12 && narrow[3] >= words(L"Behavior") + 12);
 }
 
 namespace {
