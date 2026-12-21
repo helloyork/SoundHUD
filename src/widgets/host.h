@@ -61,7 +61,7 @@ public:
     };
     std::vector<Entry> Entries() const;
     const WidgetTypes& Types() const { return types_; }
-    std::vector<WidgetStyle> PresetsOf(const WidgetType& type) const { return presets_.Of(type); }
+    std::vector<WidgetStyle> PresetsOf(const WidgetType& type) const;  // the ready-made ones, then the user's
     // A new one on the overlay's monitor, selected, in this style if there is one. They are all shown from then on: it is
     // there to be seen.
     void Add(const WidgetType& type, const WidgetStyle* style = nullptr);

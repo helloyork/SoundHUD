@@ -15,7 +15,8 @@
 // had stays on the screen for a moment longer, without it.
 //
 // Everything round the view is the same for all types and not their business: the window, where it is and how
-// large, how opaque, the background, fading, hiding (WidgetLook in kept.h).
+// large, how opaque, the background, fading, hiding (WidgetLook in kept.h). A type only says in which of these looks it
+// is at its best (ReadyMade).
 //
 // UI thread only, and nothing here may wait.
 #pragma once
@@ -31,6 +32,7 @@
 #include "ui/geometry.h"
 #include "ui/layout.h"
 #include "ui/view.h"
+#include "widgets/kept.h"
 
 namespace soundhud::widgets {
 
@@ -101,6 +103,15 @@ public:
     virtual std::unique_ptr<Miniature> CreateMiniature() const = 0;
 
     virtual std::unique_ptr<Widget> Start(const json::Value& settings, bool onBackground) = 0;
+
+    // Looks that SoundHUD brings with it, three or four of them where there are styles or colours: the first thing on the
+    // settings card, and beside the type in the list of those to add (presets.h). The first is that of a new widget. Each
+    // says only what is different about it from that one, and they have to differ at a glance, as small as they are there.
+    struct ReadyMade {
+        const char* settings = "{}";  // as JSON
+        WidgetLook look;              // when it hides is no part of it
+    };
+    virtual std::vector<ReadyMade> ReadyMades() const { return {}; }
 
     // The type's own controls on the settings card, which show these settings (setting_lines.h has the lines to use).
     // They come before those that every widget has in the same part. `changed` takes all settings with each change;

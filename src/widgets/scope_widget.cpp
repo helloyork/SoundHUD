@@ -92,6 +92,12 @@ public:
     json::Value Complete(const json::Value& settings) const override {
         return SaveScope(LoadScope(settings), settings.IsObject() ? settings : json::Value::Object());
     }
+    std::vector<ReadyMade> ReadyMades() const override {
+        return {{},
+                {R"({ "colour": "green", "lineWidth": 2 })", {.background = true, .corners = 10}},
+                {R"({ "colour": "violet", "gradient": "amber", "lineWidth": 3.5 })"},
+                {R"({ "colour": "white", "lineWidth": 1.5, "duration": 50 })", {.background = true, .corners = 48}}};
+    }
     std::unique_ptr<Miniature> CreateMiniature() const override { return std::make_unique<ScopeMiniature>(); }
     std::unique_ptr<Widget> Start(const json::Value& settings, bool onBackground) override {
         return std::make_unique<ScopeWidget>(Parts(), std::make_shared<ScopeSound>(Parts().hearing.now), settings, onBackground);

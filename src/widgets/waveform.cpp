@@ -56,6 +56,12 @@ public:
     json::Value Complete(const json::Value& settings) const override {
         return SaveWave(LoadWave(settings), settings.IsObject() ? settings : json::Value::Object());
     }
+    std::vector<ReadyMade> ReadyMades() const override {
+        return {{},
+                {R"({ "style": "filled", "colour": "violet", "gradient": "amber" })"},
+                {R"({ "style": "line", "lineWidth": 3.5, "colour": "green" })", {.background = true, .corners = 24}},
+                {R"({ "mirrored": false, "lineWidth": 4, "colour": "amber" })", {.background = true, .corners = 48}}};
+    }
     std::unique_ptr<Miniature> CreateMiniature() const override { return std::make_unique<WaveMiniature>(); }
     std::unique_ptr<Widget> Start(const json::Value& settings, bool onBackground) override {
         return std::make_unique<Waveform>(Parts(), std::make_shared<WaveSound>(Parts().hearing.now), settings, onBackground);

@@ -132,6 +132,12 @@ public:
     json::Value Complete(const json::Value& settings) const override {
         return SaveSpectrum(LoadSpectrum(settings), settings.IsObject() ? settings : json::Value::Object());
     }
+    std::vector<ReadyMade> ReadyMades() const override {
+        return {{},
+                {R"({ "bars": 16, "colour": "amber", "gradient": "violet" })", {.background = true, .corners = 24}},
+                {R"({ "style": "line", "colour": "green" })"},
+                {R"({ "style": "ring", "bars": 64, "mirrored": true, "colour": "violet", "gradient": "amber" })"}};
+    }
     std::unique_ptr<Miniature> CreateMiniature() const override { return std::make_unique<SpectrumMiniature>(); }
     std::unique_ptr<Widget> Start(const json::Value& settings, bool onBackground) override {
         return std::make_unique<SpectrumWidget>(Parts(), std::make_shared<SpectrumSound>(Parts().hearing.now), settings, onBackground);

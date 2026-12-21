@@ -1261,10 +1261,10 @@ TEST(PresetsInTheListLeaveTheWheelToTheListAtTheirEnd) {
     CHECK(l.List().Offset() > 0);
 }
 
-// Wherever the plus is on a screen of 1366x768, with as many presets of each type as there can be.
+// Wherever the plus is on a screen of 1366x768, with as many presets of each type as there can be, and four ready-made ones.
 TEST(PresetsDoNotPushTheTypesOutOfSight) {
     for (float y = 0; y <= 684; y += 38) {
-        ListOfTypes l(std::vector<int>(8, static_cast<int>(Presets::kMost)), {1366, 768}, {600, y, 152, 84});
+        ListOfTypes l(std::vector<int>(8, static_cast<int>(Presets::kMost) + 4), {1366, 768}, {600, y, 152, 84});
         l.Open();
         CHECK(l.List().MaxOffset() == 0);
     }

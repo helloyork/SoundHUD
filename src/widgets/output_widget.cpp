@@ -378,6 +378,12 @@ public:
         return all;
     }
     std::wstring Summary(const json::Value&) const override { return Tr(Str::OutputDevice); }
+    std::vector<ReadyMade> ReadyMades() const override {
+        return {{},
+                {R"({ "style": "ring" })"},
+                {R"({ "always": true, "colour": "violet", "gradient": "amber" })", {.background = true, .corners = 14}},
+                {R"({ "style": "ring", "always": true, "colour": "green", "gradient": "amber" })", {.background = true, .corners = 48}}};
+    }
     std::unique_ptr<Miniature> CreateMiniature() const override { return std::make_unique<OutputMiniature>(); }
     std::unique_ptr<Widget> Start(const json::Value& settings, bool onBackground) override {
         return std::make_unique<OutputWidget>(watch_, settings, onBackground);

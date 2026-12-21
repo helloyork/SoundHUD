@@ -439,6 +439,12 @@ void Host::SetShown(bool shown) {
     Update();
 }
 
+std::vector<WidgetStyle> Host::PresetsOf(const WidgetType& type) const {
+    std::vector<WidgetStyle> all = ReadyMade(type);
+    for (WidgetStyle& kept : presets_.Of(type)) all.push_back(std::move(kept));
+    return all;
+}
+
 std::vector<Host::Entry> Host::Entries() const {
     std::vector<Entry> entries;
     for (const auto& item : items_) {

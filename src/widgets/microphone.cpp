@@ -209,6 +209,7 @@ public:
         const When when = WhenOf(settings);
         return when == When::Always ? std::wstring(Tr(Str::Microphone)) : Words(when);
     }
+    std::vector<ReadyMade> ReadyMades() const override { return {{}, {.look = {.background = true, .corners = 48}}}; }
     std::unique_ptr<Miniature> CreateMiniature() const override { return std::make_unique<MicrophoneMiniature>(); }
     std::unique_ptr<Widget> Start(const json::Value& settings, bool onBackground) override {
         return std::make_unique<MicrophoneWidget>(microphone_, recorders_, settings, onBackground);

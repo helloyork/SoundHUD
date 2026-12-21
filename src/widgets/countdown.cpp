@@ -204,6 +204,7 @@ public:
     std::vector<std::wstring> NotStyle() const override { return {}; }
     json::Value Complete(const json::Value& settings) const override { return settings.IsObject() ? settings : json::Value::Object(); }
     std::wstring Summary(const json::Value&) const override { return Tr(Str::Countdown); }
+    std::vector<ReadyMade> ReadyMades() const override { return {{}, {.look = {.background = true, .corners = 48}}}; }
     std::unique_ptr<Miniature> CreateMiniature() const override { return std::make_unique<CountdownMiniature>(); }
     std::unique_ptr<Widget> Start(const json::Value&, bool onBackground) override { return std::make_unique<Countdown>(timers_, onBackground); }
     void AddControls(const CardParts&, const json::Value&, Changed) override {}
