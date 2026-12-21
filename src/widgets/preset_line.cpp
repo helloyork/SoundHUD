@@ -5,6 +5,7 @@
 
 #include "core/tr.h"
 #include "ui/canvas.h"
+#include "ui/scene.h"
 #include "widgets/presets.h"
 
 namespace soundhud::widgets {
@@ -13,37 +14,10 @@ namespace {
 
 using namespace ui;
 
-constexpr wchar_t kRemove = 0xE74D;
-constexpr float kBetween = 6;   // two presets
-constexpr float kBarRoom = 6;   // under them, for the bar that scrolls them
-constexpr double kSaid = 2.5;   // seconds
-
-// A few words that can be pressed: for what is seldom wanted, so there is nothing behind them until the pointer comes.
-class WordButton : public Pressable {
-public:
-    explicit WordButton(std::wstring words) : text_(std::move(words), TextStyle::Caption) {}
-
-protected:
-    Size OnMeasure(Size) override { return {text_.Measure(kUnbounded).w + 2 * kSide, 28}; }
-    void Paint(Canvas& canvas) override {
-        const Rect r = LocalBounds();
-        canvas.Fill(r, theme::kRadiusControl - 2, Surface(White(0), theme::kHover, theme::kPress));
-        canvas.Text(text_, {kSide, (r.h - LineHeight(TextStyle::Caption)) / 2}, r.w - 2 * kSide, Mix(theme::kTextDim, theme::kText, Light()));
-    }
-
-private:
-    static constexpr float kSide = 8;
-    TextBlock text_;
-};
-
-// The place where the next one will be.
-class PlusPlace : public Pressable {
-protected:
-    Size OnMeasure(Size) override { return {PresetTile::kWidth, PresetTile::kHeight}; }
-    void Paint(Canvas& canvas) override {
-        PaintPlace(canvas, LocalBounds(), Light(), Down(), Surface(White(0), theme::kRowHover, theme::kPress), theme::kIcon);
-    }
-};
+constexpr wchar_t kPlus = 0xE710, kMinus = 0xE738;  // Add, Remove
+constexpr Size kInList{44, 32}, kOnCard{52, 40};    // on the card four of them and the plus fill the line
+constexpr float kBetweenInList = 6, kBetweenOnCard = 7;
+constexpr float kBarRoom = 6;  // under them, for the bar that scrolls them
 
 // Takes the pointer for the sake of its tip.
 class Tipped : public View {
@@ -65,10 +39,10 @@ protected:
 
 // ---------------------------------------------------------------- one preset
 
-PresetTile::PresetTile(const WidgetType& type, WidgetStyle style) : style_(std::move(style)), body_(&Add<WidgetBody>()) {
-    SetSize(kWidth, kHeight);
+PresetTile::PresetTile(const WidgetType& type, WidgetStyle style, Size size) : style_(std::move(style)), body_(&Add<WidgetBody>()) {
+    SetSize(size.w, size.h);
     // As round as the background of a widget of the usual height is, in proportion.
-    body_->SetBackground(style_.look.background, style_.look.corners * (kHeight / (2 * WidgetLook::kMostCorners)));
+    body_->SetBackground(style_.look.background, style_.look.corners * (size.h / (2 * WidgetLook::kMostCorners)));
     body_->SetOpacity(style_.look.opacity);
     auto miniature = type.CreateMiniature();
     // The settings are complete but for what it shows, and no miniature says that.
@@ -86,13 +60,13 @@ std::unique_ptr<View> PresetsBeside(const WidgetType& type, const std::vector<Wi
     if (presets.empty()) return nullptr;
     const bool scrolls = presets.size() > kInSight;
     auto line = std::make_unique<LineInList>();
-    line->SetSize(kInSight * PresetTile::kWidth + (kInSight - 1) * kBetween, PresetTile::kHeight + (scrolls ? kBarRoom : 0));
+    line->SetSize(kInSight * kInList.w + (kInSight - 1) * kBetweenInList, kInList.h + (scrolls ? kBarRoom : 0));
     // As high as the choice beside it, but for the bar under the presets; and at the right room for the bar of the list.
     line->SetMargin({0, 1, 12, scrolls ? 0.0f : 1.0f});
     line->SetAlign(Align::Start);
-    line->Content().SetGap(kBetween);
+    line->Content().SetGap(kBetweenInList);
     for (const WidgetStyle& preset : presets) {
-        auto& tile = line->Content().Add<PresetTile>(type, preset);
+        auto& tile = line->Content().Add<PresetTile>(type, preset, kInList);
         tile.SetAlign(Align::Start);
         tile.onClick = [&tile, choose] {
             const WidgetStyle style = tile.Style();
@@ -105,69 +79,62 @@ std::unique_ptr<View> PresetsBeside(const WidgetType& type, const std::vector<Wi
 
 // ---------------------------------------------------------------- on the settings card
 
-// The presets, scrolling where there are many, and right after them the plus, which is always in sight.
-class PresetLine::Strip : public View {
+// The place where the next one will be, or while the present style is one of the user's, what takes that away.
+class PresetLine::Place : public Pressable {
 public:
-    Strip() : list(&Add<SideScrollView>()), plus(&Add<Tipped>()), button(&plus->Add<PlusPlace>()) { list->Content().SetGap(kBetween); }
-
-    SideScrollView* const list;
-    View* const plus;
-    PlusPlace* const button;
-    // One of those in the list, to be brought into sight.
-    void Reveal(const View* preset) {
-        wanted_ = preset;
-        InvalidateLayout();
+    void SetRemoves(bool removes) {
+        if (removes == removes_) return;
+        removes_ = removes;
+        Invalidate();
     }
 
 protected:
-    Size OnMeasure(Size available) override { return {available.w, PresetTile::kHeight + kBarRoom}; }
-    void OnLayout() override {
-        const Size size = GetSize();
-        const float all = list->Content().Children().empty() ? 0 : list->Measure({kUnbounded, size.h}).w + kBetween;
-        const float before = std::min(all, size.w - PresetTile::kWidth);
-        list->Arrange({0, 0, std::max(0.0f, before - kBetween), size.h});
-        plus->Arrange({before, 0, PresetTile::kWidth, PresetTile::kHeight});
-        if (const View* preset = std::exchange(wanted_, nullptr)) list->ScrollIntoView(*preset);
+    // Not the second click of a double one: the first has kept something, and this one would remove it again.
+    void OnPress(const PointerEvent& e) override {
+        if (e.clicks == 1) Pressable::OnPress(e);
+    }
+    void OnRelease(const PointerEvent& e) override {
+        if (e.clicks == 1) Pressable::OnRelease(e);
+    }
+    void Paint(Canvas& canvas) override {
+        PaintPlace(canvas, LocalBounds(), Light(), Down(), Surface(White(0), theme::kRowHover, theme::kPress), theme::kIcon, removes_ ? kMinus : kPlus);
     }
 
 private:
-    const View* wanted_ = nullptr;
+    bool removes_ = false;
 };
 
-PresetLine::PresetLine(const WidgetType& type) : type_(type) {
-    auto& first = Add<Row>();
-    first.SetHeight(theme::kControlHeight);
-    name_ = &first.Add<Label>();
-    name_->SetGrow(1);
-    remove_ = &first.Add<IconButton>(kRemove, 14.0f);
-    remove_->SetSize(28, 28);
-    remove_->SetQuiet(true);
-    remove_->SetTip(Tr(Str::RemovePreset));
-    remove_->onClick = [this] { Call(onRemove, WidgetStyle(now_)); };
-    auto& copy = first.Add<WordButton>(Tr(Str::CopyStyle));
-    copy.onClick = [this] { Call(onCopy); };
-    auto& paste = first.Add<WordButton>(Tr(Str::PasteStyle));
-    paste.SetMargin({0, 0, -8, 0});  // its words end where the controls above end
-    paste.onClick = [this] { Call(onPaste); };
-
-    strip_ = &Add<Strip>();
-    plus_ = strip_->plus;
-    strip_->button->onClick = [this] { Call(onKeep); };
-    ShowName();
+PresetLine::PresetLine(const WidgetType& type)
+    : type_(type), list_(&Add<SideScrollView>()), round_(&Add<Tipped>()), place_(&round_->Add<Place>()) {
+    list_->Content().SetGap(kBetweenOnCard);
+    for (WidgetStyle& style : ReadyMade(type)) AddTile(std::move(style));
+    ready_ = tiles_.size();
     Show();
 }
 
+Size PresetLine::OnMeasure(Size available) { return {available.w, kOnCard.h + kBarRoom}; }
+
+// The plus comes right after the last one, and where they scroll it stays in sight.
+void PresetLine::OnLayout() {
+    const Size size = GetSize();
+    const float all = tiles_.empty() ? 0 : list_->Measure({kUnbounded, size.h}).w + kBetweenOnCard;
+    const float before = std::min(all, size.w - kOnCard.w);
+    list_->Arrange({0, 0, std::max(0.0f, before - kBetweenOnCard), size.h});
+    round_->Arrange({before, 0, kOnCard.w, kOnCard.h});
+    if (const View* preset = std::exchange(wanted_, nullptr)) list_->ScrollIntoView(*preset);
+}
+
+void PresetLine::AddTile(WidgetStyle style) {
+    auto& tile = list_->Content().Add<PresetTile>(type_, std::move(style), kOnCard);
+    tile.SetAlign(Align::Start);
+    tile.onClick = [this, &tile] { Call(onUse, WidgetStyle(tile.Style())); };
+    tiles_.push_back(&tile);
+}
+
 void PresetLine::SetPresets(std::vector<WidgetStyle> presets) {
-    Row& row = strip_->list->Content();
-    strip_->Reveal(nullptr);
-    row.RemoveAll();
-    tiles_.clear();
-    for (WidgetStyle& preset : presets) {
-        auto& tile = row.Add<PresetTile>(type_, std::move(preset));
-        tile.SetAlign(Align::Start);
-        tile.onClick = [this, &tile] { Call(onUse, WidgetStyle(tile.Style())); };
-        tiles_.push_back(&tile);
-    }
+    wanted_ = nullptr;
+    for (; tiles_.size() > ready_; tiles_.pop_back()) list_->Content().Remove(*tiles_.back());
+    for (WidgetStyle& preset : presets) AddTile(std::move(preset));
     Show();
 }
 
@@ -176,43 +143,32 @@ void PresetLine::SetNow(WidgetStyle now) {
     Show();
 }
 
+void PresetLine::Reveal(const View* preset) {
+    wanted_ = preset;
+    InvalidateLayout();
+}
+
 void PresetLine::Show() {
-    bool kept = false;
-    for (PresetTile* tile : tiles_) {
-        const bool its = tile->Style() == now_;
-        if (its && tile->GetMark() == Tile::Mark::None) strip_->Reveal(tile);
-        tile->SetMark(its ? Tile::Mark::Selected : Tile::Mark::None);
-        kept |= its;
+    bool there = false, users = false;
+    for (size_t i = 0; i < tiles_.size(); ++i) {
+        PresetTile& tile = *tiles_[i];
+        const bool its = tile.Style() == now_;
+        if (its && tile.GetMark() == Tile::Mark::None) Reveal(&tile);
+        tile.SetMark(its ? Tile::Mark::Selected : Tile::Mark::None);
+        there |= its;
+        users |= its && i >= ready_;
     }
-    remove_->SetVisible(kept && !saying_);
-    const bool full = tiles_.size() >= Presets::kMost;
-    strip_->button->SetEnabled(!kept && !full);
-    plus_->SetTip(kept ? Tr(Str::AlreadyAPreset) : full ? Tr(Str::PresetsAtMost, static_cast<int>(Presets::kMost)) : Tr(Str::KeepAsPreset));
-}
-
-void PresetLine::ShowName() {
-    name_->SetStyle(TextStyle::Body);
-    name_->SetColor(theme::kTextDim);
-    name_->SetText(Tr(Str::Presets));
-}
-
-void PresetLine::Say(std::wstring words) {
-    Scene* const scene = GetScene();
-    if (!scene) return;
-    scene->Cancel(saying_);
-    name_->SetStyle(TextStyle::Caption);
-    name_->SetColor(theme::kText);
-    name_->SetText(std::move(words));
-    saying_ = scene->After(kSaid, [this] {
-        saying_ = 0;
-        ShowName();
-        Show();
-    });
-    Show();
-}
-
-void PresetLine::OnReset() {
-    if (Scene* scene = GetScene()) scene->Cancel(std::exchange(saying_, 0));
+    const bool full = tiles_.size() - ready_ >= Presets::kMost;
+    place_->SetRemoves(users);
+    place_->SetEnabled(users || (!there && !full));
+    place_->onClick = [this, users] {
+        if (users) Call(onRemove, WidgetStyle(now_));
+        else Call(onKeep);
+    };
+    round_->SetTip(users   ? Tr(Str::RemovePreset)
+                   : there ? Tr(Str::AlreadyAPreset)
+                   : full  ? Tr(Str::PresetsAtMost, static_cast<int>(Presets::kMost))
+                           : Tr(Str::KeepAsPreset));
 }
 
 }  // namespace soundhud::widgets

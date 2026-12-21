@@ -76,9 +76,9 @@ protected:
     }
     void AddLines(const CardParts& to, const std::shared_ptr<CardSettings>& now) const override {
         const WaveSettings wave = LoadWave(now->All());
-        AddThickness(to.look, wave.lineWidth, {WaveSettings::kLeastLine, WaveSettings::kMostLine, 0.5f}, [now](float v, bool done) { now->Set(L"lineWidth", Rounded(v), done); });
-        AddSmoothing(to.look, wave.smoothing, [now](float v, bool done) { now->Set(L"smoothing", Rounded(v), done); });
-        AddSwitch(to.features, Tr(Str::Mirror), wave.mirrored, [now](bool on) { now->Set(L"mirrored", on); });
+        AddThickness(to.style, wave.lineWidth, {WaveSettings::kLeastLine, WaveSettings::kMostLine, 0.5f}, [now](float v, bool done) { now->Set(L"lineWidth", Rounded(v), done); });
+        AddSmoothing(to.style, wave.smoothing, [now](float v, bool done) { now->Set(L"smoothing", Rounded(v), done); });
+        AddSwitch(to.style, Tr(Str::Mirror), wave.mirrored, [now](bool on) { now->Set(L"mirrored", on); });
     }
 };
 

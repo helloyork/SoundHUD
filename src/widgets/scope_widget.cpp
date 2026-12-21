@@ -106,8 +106,8 @@ public:
 protected:
     void AddLines(const CardParts& to, const std::shared_ptr<CardSettings>& now) const override {
         const ScopeSettings scope = LoadScope(now->All());
-        AddThickness(to.look, scope.lineWidth, {ScopeSettings::kLeastLine, ScopeSettings::kMostLine, 0.5f}, [now](float v, bool done) { now->Set(L"lineWidth", Rounded(v), done); });
-        AddSlider(to.look, Tr(Str::Duration),
+        AddThickness(to.style, scope.lineWidth, {ScopeSettings::kLeastLine, ScopeSettings::kMostLine, 0.5f}, [now](float v, bool done) { now->Set(L"lineWidth", Rounded(v), done); });
+        AddSlider(to.style, Tr(Str::Duration),
                   {Scope::kLeastLength, Scope::kMostLength, 1, [](float v) { return Tr(Str::Milliseconds, Fmt(L"%d", static_cast<int>(std::lround(v)))); }},
                   scope.duration, [now](float v, bool done) { now->Set(L"duration", Rounded(v), done); });
     }

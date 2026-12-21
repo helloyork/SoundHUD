@@ -123,6 +123,7 @@ private:
     void OpenCard();
     void CloseCard();
     void PlaceCard();
+    void GrowCard();
     void CopyStyle();
     void PasteStyle();
 
@@ -145,6 +146,7 @@ private:
     int selected_ = 0;
     ui::Layer* cardLayer_ = nullptr;
     SettingsCard* card_ = nullptr;
+    Page page_ = Page::Style;     // of the card, chosen last: the next one has it too
     std::shared_ptr<int> cardOpen_;  // as long as this card is there, for what the clipboard answers later
 };
 

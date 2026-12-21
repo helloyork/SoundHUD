@@ -217,7 +217,7 @@ public:
     void AddControls(const CardParts& to, const json::Value& settings, Changed changed) override {
         std::vector<Choice> choices;
         for (int i = 0; i < 3; ++i) choices.push_back({Words(static_cast<When>(i))});
-        auto& choice = AddLine(to.hiding, Tr(Str::ShowWhen)).Add<DropDown>(std::move(choices), static_cast<int>(WhenOf(settings)));
+        auto& choice = AddLine(to.behavior, Tr(Str::ShowWhen)).Add<DropDown>(std::move(choices), static_cast<int>(WhenOf(settings)));
         choice.SetGrow(1);
         choice.onSelect = [settings = json::Value(settings), changed = std::move(changed)](int i) mutable {
             settings.Set(L"show", kWhen[std::clamp(i, 0, 2)]);

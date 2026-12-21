@@ -89,7 +89,7 @@ protected:
     virtual std::vector<Style> Styles() const { return {}; }
     // Of the settings of a tile that stands for a style: what would make two of them look alike is taken out.
     virtual void Plain(json::Value*) const {}
-    // Lines of its own, after the source and the colours.
+    // Lines of its own, after the styles and the colours.
     virtual void AddLines(const CardParts&, const std::shared_ptr<CardSettings>&) const {}
 
 private:

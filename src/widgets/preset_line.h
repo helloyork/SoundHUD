@@ -8,8 +8,6 @@
 #include <vector>
 
 #include "ui/controls.h"
-#include "ui/layout.h"
-#include "ui/scene.h"
 #include "ui/scroll.h"
 #include "widgets/frame.h"
 #include "widgets/style.h"
@@ -20,9 +18,7 @@ namespace soundhud::widgets {
 // One of them, to press.
 class PresetTile : public ui::Tile {
 public:
-    static constexpr float kWidth = 44, kHeight = 32;
-
-    PresetTile(const WidgetType& type, WidgetStyle style);
+    PresetTile(const WidgetType& type, WidgetStyle style, ui::Size size);
     const WidgetStyle& Style() const { return style_; }
 
 protected:
@@ -40,36 +36,38 @@ private:
 std::unique_ptr<ui::View> PresetsBeside(const WidgetType& type, const std::vector<WidgetStyle>& presets,
                                         std::function<void(const WidgetStyle&)> choose);
 
-// On the settings card. A click on a preset uses it, the plus keeps the present style as one, and the one that the widget
-// looks like now is marked and can be removed. The style can be copied from here and pasted. Its height never changes.
-class PresetLine : public ui::Column {
+// On the settings card: the ready-made ones, those of the user, and a plus. A click on a preset uses it, and the one that the
+// widget looks like now is marked. The plus keeps the present style. While that is kept already there is nothing to add, and
+// there is a minus in the same place, which removes it again: so that only the one that is marked can go, and a click on the
+// plus that comes back then undoes it. Ready-made ones stay. The line scrolls to the side, and its height never changes.
+class PresetLine : public ui::View {
 public:
     explicit PresetLine(const WidgetType& type);
 
     void SetPresets(std::vector<WidgetStyle> presets);  // Presets::Of
     void SetNow(WidgetStyle now);                       // that of the widget
-    // In place of the name of the line, for a moment.
-    void Say(std::wstring words);
 
-    std::function<void()> onKeep, onCopy, onPaste;
+    std::function<void()> onKeep;
     std::function<void(const WidgetStyle& preset)> onUse, onRemove;
 
+protected:
+    ui::Size OnMeasure(ui::Size available) override;
+    void OnLayout() override;
+
 private:
-    class Strip;
+    class Place;
+    void AddTile(WidgetStyle style);
     void Show();
-    void ShowName();
+    void Reveal(const ui::View* preset);  // brings it into sight with the next layout
 
     const WidgetType& type_;
     WidgetStyle now_;
+    ui::SideScrollView* list_;
     std::vector<PresetTile*> tiles_;
-    ui::Label* name_;
-    ui::IconButton* remove_;
-    Strip* strip_;
-    ui::View* plus_;       // what is round the button with the plus: it has the tip also while that is off
-    ui::Scene::Timer saying_ = 0;
-
-protected:
-    void OnReset() override;
+    size_t ready_ = 0;                      // so many of them, from the first one on, are ready-made
+    ui::View* round_;                       // what is round the button at the end: it has the tip also while that is off
+    Place* place_;
+    const ui::View* wanted_ = nullptr;
 };
 
 }  // namespace soundhud::widgets

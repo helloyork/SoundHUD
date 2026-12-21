@@ -60,7 +60,7 @@ public:
 
     // Whether there is nothing to see at the moment and the user wants it to fade away then.
     virtual bool WantsToFade() const { return false; }
-    // For the title bar of its settings card: in a few words, why it cannot show anything. Empty while all is well.
+    // For under its name on its settings card: in a few words, why it cannot show anything. Empty while all is well.
     struct Status {
         std::wstring text;
         std::wstring detail;  // the tip: an error code, for whoever is asked about it
@@ -113,13 +113,16 @@ public:
     };
     virtual std::vector<ReadyMade> ReadyMades() const { return {}; }
 
-    // The type's own controls on the settings card, which show these settings (setting_lines.h has the lines to use).
-    // They come before those that every widget has in the same part. `changed` takes all settings with each change;
-    // `done` is false while a slider is still being dragged, and only what is done is written down.
+    // The type's own controls on the settings card, which show these settings (setting_lines.h has the lines to use). The
+    // card has a page for each of these columns that has something in it, and room for five lines on one, beside the tiles
+    // of the styles. What every widget has comes after them. `changed` takes all settings with each change; `done` is false
+    // while a slider is still being dragged, and only what is done is written down.
     struct CardParts {
-        ui::Column& look;      // choices and sliders
-        ui::Column& features;  // switches for what it has
-        ui::Column& hiding;    // switches for when it is out of sight
+        ui::Row& bar;            // the title bar: what it shows, as one compact choice
+        ui::Column& style;       // the ways to draw it, and the shape of what is drawn
+        ui::Column& color;
+        ui::Column& background;  // what is behind it
+        ui::Column& behavior;    // when it can be seen
     };
     using Changed = std::function<void(const json::Value& settings, bool done)>;
     virtual void AddControls(const CardParts& to, const json::Value& settings, Changed changed) = 0;

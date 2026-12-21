@@ -19,5 +19,5 @@ add_library(soundhud_widgets STATIC
     # What plays, and where it is heard.
     media_widget.cpp output_widget.cpp
     # All of them on the screen: in windows of their own, and on the overlay to be moved and set up.
-    outside.cpp frame.cpp card.cpp host.cpp panel.cpp)
+    outside.cpp frame.cpp pages.cpp card.cpp host.cpp panel.cpp)
 target_link_libraries(soundhud_widgets PUBLIC soundhud_core soundhud_audio soundhud_ui soundhud_overlay soundhud_features)

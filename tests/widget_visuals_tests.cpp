@@ -20,18 +20,20 @@ namespace {
 
 constexpr SoundRoom::Maker* kMakers[] = {MakeSpectrum, MakeScope, MakeMeter};
 
-// Its part of a settings card, and what that has said last.
+// Its parts of a settings card, one below the other, and what they have said last.
 struct Card {
     SoundRoom& room;
     json::Value last;
     bool done = false;
     ui::Layer& layer;
-    ui::Column *look, *features, *hiding;
+    ui::Row* bar;
+    ui::Column *style, *color, *background, *behavior;
 
     Card(SoundRoom& room, const json::Value& settings) : room(room), last(settings), layer(room.stage.Add({0, 0, 320, 600})) {
         auto& all = layer.SetRoot<ui::Column>();
-        look = &all.Add<ui::Column>(), features = &all.Add<ui::Column>(), hiding = &all.Add<ui::Column>();
-        room.type->AddControls({*look, *features, *hiding}, settings, [this](const json::Value& now, bool complete) {
+        bar = &all.Add<ui::Row>();
+        style = &all.Add<ui::Column>(), color = &all.Add<ui::Column>(), background = &all.Add<ui::Column>(), behavior = &all.Add<ui::Column>();
+        room.type->AddControls({*bar, *style, *color, *background, *behavior}, settings, [this](const json::Value& now, bool complete) {
             last = now;
             done = complete;
         });
@@ -42,12 +44,14 @@ struct Card {
         room.stage.Run(1);
         room.stage.Click(v.WindowBounds().Center());
     }
-    // The names of the lines that are there.
+    // The names of the lines that are there, with a stroke after each page.
     std::wstring Lines() const {
         std::wstring names;
-        for (const ui::Column* part : {look, features, hiding})
-            for (const auto& line : part->Children())
+        for (const ui::Column* page : {style, color, background, behavior}) {
+            for (const auto& line : page->Children())
                 if (const auto labels = All<ui::Label>(*line); line->Visible() && !labels.empty()) names += labels.front()->Text() + L" ";
+            names += L"| ";
+        }
         return names;
     }
 };
@@ -99,10 +103,10 @@ TEST(VisualsHaveAMicrophoneOnlyWhenItIsChosen) {
         const json::Value usual = room.type->Complete(json::Value::Object());
         CHECK(!LoadSound(usual).microphone && room.type->Summary(usual) == L"系统音频");
         Card card(room, usual);
-        auto sources = All<ui::DropDown>(*card.look);
-        CHECK(!sources.empty() && sources[0]->Selected() == 0);
+        auto sources = All<ui::DropDown>(*card.bar);
+        CHECK(sources.size() == 1 && sources[0]->Selected() == 0 && sources[0]->Tip() == L"来源：系统音频");
         ui::Call(sources[0]->onSelect, 1);
-        CHECK(LoadSound(card.last).microphone && card.done && room.type->Summary(card.last) == L"麦克风");
+        CHECK(sources[0]->Tip() == L"来源：麦克风" && LoadSound(card.last).microphone && card.done && room.type->Summary(card.last) == L"麦克风");
         auto widget = room.type->Start(card.last, false);
         CHECK(room.ears.size() == 1 && room.ears[0]->source.kind == CaptureSource::Kind::DefaultInput);
         widget.reset();
@@ -115,8 +119,8 @@ TEST(VisualsHaveOnTheirCardsWhatAppliesToThem) {
     {
         SoundRoom room(MakeScope);
         Card card(room, room.type->Complete(json::Value::Object()));
-        CHECK(card.Lines() == L"来源 颜色 渐变 粗细 时长 无声时淡出 ");
-        const auto sliders = All<ui::Slider>(*card.look);
+        CHECK(card.Lines() == L"粗细 时长 | 颜色 渐变 | | 无声时淡出 | ");
+        const auto sliders = All<ui::Slider>(*card.style);
         CHECK(sliders.size() == 2 && sliders[1]->Tip() == L"20 毫秒");
         ui::Call(sliders[1]->onCommit, 1.0f);
         CHECK(LoadScope(card.last).duration == 50 && sliders[1]->Tip() == L"50 毫秒");
@@ -124,8 +128,8 @@ TEST(VisualsHaveOnTheirCardsWhatAppliesToThem) {
     {
         SoundRoom room(MakeMeter);
         Card card(room, room.type->Complete(json::Value::Object()));
-        CHECK(card.Lines() == L"来源 颜色 渐变 无声时淡出 ");
-        const auto inks = All<InkSpot>(*card.look);
+        CHECK(card.Lines() == L"| 颜色 渐变 | | 无声时淡出 | ");
+        const auto inks = All<InkSpot>(*card.color);
         CHECK(inks.size() == 11);
         card.Click(*inks[3]);
         card.Click(*inks[7]);
@@ -137,22 +141,22 @@ TEST(VisualsHaveOnTheirCardsWhatAppliesToThem) {
     json::Value settings = room.type->Complete(json::Value::Object());
     settings.Set(L"later", 5);
     Card card(room, settings);
-    const std::wstring bars = L"来源 颜色 渐变 柱数 平滑 频率轴 镜像 无声时淡出 ", line = L"来源 颜色 渐变 粗细 平滑 频率轴 镜像 无声时淡出 ";
-    const auto styles = All<ui::Tile>(*card.look);
+    const std::wstring bars = L"柱数 平滑 频率轴 镜像 | 颜色 渐变 | | 无声时淡出 | ", line = L"粗细 平滑 频率轴 镜像 | 颜色 渐变 | | 无声时淡出 | ";
+    const auto styles = All<ui::Tile>(*card.style);
     CHECK(styles.size() == 3 && styles[0]->Tip() == L"柱状" && styles[1]->Tip() == L"线条" && styles[2]->Tip() == L"圆环");
     CHECK(card.Lines() == bars && styles[0]->GetMark() == ui::Tile::Mark::Selected);
     card.Click(*styles[1]);
     CHECK(LoadSpectrum(card.last).style == SpectrumStyle::Line && card.Lines() == line && card.last[L"later"].AsInt() == 5);
     card.Click(*styles[2]);
     CHECK(LoadSpectrum(card.last).style == SpectrumStyle::Ring && card.Lines() == bars && styles[2]->GetMark() == ui::Tile::Mark::Selected);
-    const auto sliders = All<ui::Slider>(*card.look);
+    const auto sliders = All<ui::Slider>(*card.style);
     CHECK(sliders.size() == 3 && sliders[0]->Tip() == L"48");
     ui::Call(sliders[0]->onChange, 0.0f);
     CHECK(!card.done && LoadSpectrum(card.last).bars == 8 && sliders[0]->Tip() == L"8");
-    const auto lists = All<ui::DropDown>(*card.look);
-    CHECK(lists.size() == 2 && lists[1]->Selected() == 0);
-    ui::Call(lists[1]->onSelect, 1);
-    CHECK(LoadSpectrum(card.last).axis == FrequencyAxis::Linear && lists[1]->Selected() == 1 && LoadSpectrum(card.last).bars == 8);
+    const auto lists = All<ui::DropDown>(*card.style);
+    CHECK(lists.size() == 1 && lists[0]->Selected() == 0);
+    ui::Call(lists[0]->onSelect, 1);
+    CHECK(LoadSpectrum(card.last).axis == FrequencyAxis::Linear && lists[0]->Selected() == 1 && LoadSpectrum(card.last).bars == 8);
 }
 
 // With each step of a slider being dragged.

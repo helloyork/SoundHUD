@@ -390,9 +390,9 @@ public:
     }
     void AddControls(const CardParts& to, const json::Value& settings, Changed changed) override {
         const auto now = std::make_shared<CardSettings>(settings, std::move(changed));
-        AddStyles(to.look, *this, now, {{L"bar", Str::VolumeBar}, {L"ring", Str::CircleStyle}});
-        AddInkLines(to.look, now);
-        AddSwitch(to.features, Tr(Str::VolumeAlways), LookOf(settings).always, [now](bool on) { now->Set(L"always", on); });
+        AddStyles(to.style, *this, now, {{L"bar", Str::VolumeBar}, {L"ring", Str::CircleStyle}});
+        AddInkLines(to.color, now);
+        AddSwitch(to.style, Tr(Str::VolumeAlways), LookOf(settings).always, [now](bool on) { now->Set(L"always", on); });
     }
 
 private:

@@ -500,8 +500,8 @@ public:
     }
     void AddControls(const CardParts& to, const json::Value& settings, Changed changed) override {
         const auto now = std::make_shared<CardSettings>(settings, std::move(changed));
-        AddInkLines(to.look, now);
-        AddSwitch(to.hiding, Tr(Str::FadeWhenPaused), Fades(settings), [now](bool on) { now->Set(L"fade", on); });
+        AddInkLines(to.color, now);
+        AddSwitch(to.behavior, Tr(Str::FadeWhenPaused), Fades(settings), [now](bool on) { now->Set(L"fade", on); });
     }
 
 private:

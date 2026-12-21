@@ -152,11 +152,11 @@ protected:
     }
     void AddLines(const CardParts& to, const std::shared_ptr<CardSettings>& now) const override {
         const SpectrumSettings spectrum = LoadSpectrum(now->All());
-        ui::View* const bars = AddSlider(to.look, Tr(Str::BarCount),
+        ui::View* const bars = AddSlider(to.style, Tr(Str::BarCount),
                                          {SpectrumSettings::kLeastBars, SpectrumSettings::kMostBars, 4, [](float v) { return Fmt(L"%d", static_cast<int>(std::lround(v))); }},
                                          static_cast<float>(spectrum.bars),
                                          [now](float v, bool done) { now->Set(L"bars", static_cast<int>(std::lround(v)), done); }).Parent();
-        ui::View* const line = AddThickness(to.look, spectrum.lineWidth, {SpectrumSettings::kLeastLine, SpectrumSettings::kMostLine, 0.5f},
+        ui::View* const line = AddThickness(to.style, spectrum.lineWidth, {SpectrumSettings::kLeastLine, SpectrumSettings::kMostLine, 0.5f},
                                             [now](float v, bool done) { now->Set(L"lineWidth", Rounded(v), done); }).Parent();
         // One or the other, in the same place.
         now->Follow([bars, line](const json::Value& all) {
@@ -164,15 +164,15 @@ protected:
             bars->SetVisible(!lined);
             line->SetVisible(lined);
         });
-        AddSmoothing(to.look, spectrum.smoothing, [now](float v, bool done) { now->Set(L"smoothing", Rounded(v), done); });
-        auto& axis = AddLine(to.look, Tr(Str::Frequency)).Add<ui::DropDown>(std::vector<ui::Choice>{{Tr(Str::Logarithmic)}, {Tr(Str::Linear)}},
+        AddSmoothing(to.style, spectrum.smoothing, [now](float v, bool done) { now->Set(L"smoothing", Rounded(v), done); });
+        auto& axis = AddLine(to.style, Tr(Str::Frequency)).Add<ui::DropDown>(std::vector<ui::Choice>{{Tr(Str::Logarithmic)}, {Tr(Str::Linear)}},
                                                                             spectrum.axis == FrequencyAxis::Linear ? 1 : 0);
         axis.SetGrow(1);
         axis.onSelect = [now, &axis](int i) {
             axis.SetSelected(i);
             now->Set(L"axis", i ? L"linear" : L"logarithmic");
         };
-        AddSwitch(to.features, Tr(Str::Mirror), spectrum.mirrored, [now](bool on) { now->Set(L"mirrored", on); });
+        AddSwitch(to.style, Tr(Str::Mirror), spectrum.mirrored, [now](bool on) { now->Set(L"mirrored", on); });
     }
 };
 

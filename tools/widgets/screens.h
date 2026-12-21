@@ -12,7 +12,8 @@ bool DrawScreens(const std::wstring& folder, const std::shared_ptr<const soundhu
 // The panel in all its states on one sheet, and the settings card on another.
 bool DrawPanels(const std::wstring& folder, const std::shared_ptr<const soundhud::audio::Ring>& sound, soundhud::audio::Ticks now);
 bool DrawCards(const std::wstring& folder);
-// The presets wherever they are to be seen, and how round a background can be, on a third.
+// presets-<dpi>.png: the presets wherever they are to be seen, and how round a background can be. pages-<dpi>.png: the card of
+// every type on every one of its pages, first in English and then in Chinese.
 bool DrawPresets(const std::wstring& folder);
 // The countdown in every state it can be in, on a dark picture, a white one, a busy one and the backdrop.
 bool DrawCountdowns(const std::wstring& folder);

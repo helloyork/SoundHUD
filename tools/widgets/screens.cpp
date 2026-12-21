@@ -387,11 +387,7 @@ bool DrawCards(const std::wstring& folder) {
     FakeShell shell;
     Services services{settings, kept, notices, shell};
     TimersAt timers(services, kept);
-    const auto countdown = MakeCountdown(timers.timers);
-    const auto spectrum = MakeSpectrum(std::make_shared<FakeSessions>(), {}), scope = MakeScope(std::make_shared<FakeSessions>(), {}),
-               meter = MakeMeter(std::make_shared<FakeSessions>(), {});
-    const auto microphone = MakeMicrophone(IdleMicrophone(services), std::make_shared<audio::Recorders>(std::make_shared<FakeSessions>()));
-    const auto media = MakeMedia(std::make_shared<PlayerControl>(services, std::make_shared<FakePlayers>()));
+    const auto spectrum = MakeSpectrum(std::make_shared<FakeSessions>(), {}), meter = MakeMeter(std::make_shared<FakeSessions>(), {});
     const auto output = MakeOutput(kNoOutput);
     struct State {
         WaveSettings wave;
@@ -402,34 +398,38 @@ bool DrawCards(const std::wstring& folder) {
         Point pointer{-1, -1};
         WidgetType* other = nullptr;  // not the waveform
         const char* settings = "{}";  // and what is different about it
+        Page page = Page::Style;
     };
+    EightStyles eight;
+    const std::wstring kLongName = Sample(L"A Game with a Very Long Name: Ultimate Edition", L"名字很长的一个游戏：终极豪华年度完整版");
     const std::vector<State> states{
         {{}, {}, {}},
-        {From(L"Spotify", {.sound = {.inks = {Spot::White}, .fade = false}, .style = WaveStyle::Line, .lineWidth = 6, .mirrored = false}),
-         {.opacity = 0.4f, .background = true, .hideOverFullScreen = true, .hideFromCapture = true}, {Tr(Str::WaitingForPlayback)}, 0, 0, {60, 456}},
-        {{.style = WaveStyle::Filled}, {}, {Tr(Str::CannotCaptureOneApp)}, 0xFFB900},
-        {{}, {}, {Tr(Str::NoOutputDevices)}, 0x0B1F5C, 0, {150, 238}},
-        {{}, {}, {Tr(Str::CouldNotGetAudio), Tr(Str::ErrorNumber, L"0x88890004")}, 0x000000, 320, {240, 20}},
-        {.other = spectrum.get()},
-        {.pointer = {220, 216}, .other = spectrum.get(), .settings = R"({"style": "line", "microphone": true, "gradient": "violet", "axis": "linear"})"},
+        {.wave = From(L"Spotify", {.sound = {.inks = {Spot::White}, .fade = false}, .style = WaveStyle::Line, .lineWidth = 6, .mirrored = false}),
+         .look = {.opacity = 0.4f, .background = true, .hideOverFullScreen = true, .hideFromCapture = true},
+         .status = {Tr(Str::WaitingForPlayback)}, .pointer = {220, 157}, .page = Page::Background},
+        {From(kLongName.c_str(), {.style = WaveStyle::Filled}), {}, {Tr(Str::WaitingForPlayback)}, 0xFFB900, 0, {240, 20}},
+        {From(kLongName.c_str(), {.style = WaveStyle::Filled}), {}, {Tr(Str::CannotCaptureOneApp)}},
+        {From(kLongName.c_str(), {}), {}, {Tr(Str::CaptureMutedByAnotherApp)}, 0, 0, {60, 28}},
+        {From(kLongName.c_str(), {}), {}, {}},
+        {.status = {Tr(Str::NoOutputDevices)}, .accent = 0x0B1F5C, .pointer = {180, 160}, .page = Page::Color},
+        {{}, {}, {Tr(Str::CouldNotGetAudio), Tr(Str::ErrorNumber, L"0x88890004")}, 0x000000, 280, {60, 28}},
+        {{}, {}, {Tr(Str::DeviceInExclusiveUse)}, 0, 0, {60, 28}},
+        {.pointer = {180, 106}, .other = &eight},
+        {.status = {Tr(Str::MicrophoneInExclusiveUse)}, .pointer = {260, 380}, .other = spectrum.get(), .settings = R"({"style": "line", "microphone": true, "gradient": "violet", "axis": "linear"})"},
         {.other = spectrum.get(), .settings = R"({"style": "ring", "mirrored": true, "bars": 64, "colour": "violet", "gradient": "amber"})"},
-        {.other = scope.get()},
-        {.status = {Tr(Str::NoMicrophonePermission)}, .other = meter.get(), .settings = R"({"microphone": true, "colour": "green", "gradient": "amber"})"},
-        {.other = countdown.get()},
-        {.other = microphone.get()},
-        {.other = media.get()},
+        {.status = {Tr(Str::NoMicrophonePermission)}, .other = meter.get(), .settings = R"({"microphone": true, "colour": "green", "gradient": "amber"})", .page = Page::Behavior},
         {.other = output.get(), .settings = R"({"style": "ring", "always": true, "gradient": "amber"})"},
     };
     bool good = true;
     for (const float scale : kScales) {
         constexpr float kAround = 24;
-        const ui::Size sheet{kAround + states.size() * (SettingsCard::kWidth + kAround), 680};
+        const ui::Size sheet{kAround + states.size() * (SettingsCard::kWidth + kAround), 520};
         ui::Offscreen out(sheet, scale);
         if (!out.Ok()) return false;
         out.Backdrop();
         float x = kAround;
         for (const State& state : states) {
-            if (state.accent || &state == &states[4]) ui::theme::SetAccent(ui::Rgb(state.accent));
+            if (state.accent || state.height) ui::theme::SetAccent(ui::Rgb(state.accent));
             Clock clock;
             ui::Scene scene;
             scene.clock = [&clock] { return clock.time; };
@@ -438,6 +438,7 @@ bool DrawCards(const std::wstring& folder) {
             auto& card = layer.SetRoot<SettingsCard>(state.other ? *state.other : *type, state.look, state.other ? state.other->Complete(json::Parse(state.settings).value_or(json::Value::Object())) : SaveWave(state.wave));
             layer.SetOutset(card.GetShadow().Extent());
             card.SetStatus(state.status);
+            card.SetPage(state.page);
             const float height = state.height ? state.height : std::ceil(layer.Measure({SettingsCard::kWidth, ui::kUnbounded}).h);
             layer.SetBounds({x, kAround, SettingsCard::kWidth, height});
             scene.Layout();
@@ -606,8 +607,57 @@ bool DrawCountdowns(const std::wstring& folder) {
     return good;
 }
 
-// presets-<dpi>.png: the line of the presets on settings cards, from none to as many as there can be, with what it says; the
-// list of the Widgets panel with the presets in it; and how round a background can be.
+namespace {
+
+// pages-<dpi>.png: a line of cards for each language and half of the types, each type on one page after the other.
+bool DrawPages(const std::wstring& folder) {
+    Store settings, kept;
+    FakeNotices notices;
+    FakeShell shell;
+    Services services{settings, kept, notices, shell};
+    const EveryWidget every(services);
+    bool good = true;
+    for (const float scale : kScales) {
+        constexpr float kAround = 24, kLine = 440;
+        constexpr int kInALine = 13;
+        const ui::Size sheet{kAround + kInALine * (SettingsCard::kWidth + kAround), kAround + 4 * kLine};
+        ui::Offscreen out(sheet, scale);
+        if (!out.Ok()) return false;
+        out.Backdrop();
+        float y = kAround;
+        for (const Language language : {Language::English, Language::Chinese}) {
+            const SpeakingIn speaking(language);
+            int at = 0;
+            for (const auto& type : every.types.All()) {
+                for (const Page page : {Page::Style, Page::Color, Page::Background, Page::Behavior}) {
+                    Clock clock;
+                    ui::Scene scene;
+                    scene.clock = [&clock] { return clock.time; };
+                    scene.Resize(sheet, scale);
+                    ui::Layer& layer = scene.AddLayer();
+                    auto& card = layer.SetRoot<SettingsCard>(*type, WidgetLook{.background = true}, type->Complete(json::Value::Object()));
+                    if (!card.HasPage(page)) continue;
+                    card.SetPage(page);
+                    layer.SetOutset(card.GetShadow().Extent());
+                    layer.SetBounds({kAround + at % kInALine * (SettingsCard::kWidth + kAround), y + at / kInALine * kLine, SettingsCard::kWidth,
+                                     std::ceil(layer.Measure({SettingsCard::kWidth, ui::kUnbounded}).h)});
+                    clock.Wait(1, [&scene] { return std::vector{&scene}; });
+                    out.Draw(scene, {0, 0});
+                    ++at;
+                }
+            }
+            y += 2 * kLine;
+        }
+        good &= out.Save(folder + Fmt(L"\\pages-%d.png", static_cast<int>(scale * 96)));
+    }
+    return good;
+}
+
+}  // namespace
+
+// presets-<dpi>.png: the line of the presets on settings cards, from none of the user's to as many as there can be, and what
+// comes of copying and pasting; the list of the Widgets panel with the presets in it; how round a background can be; and the
+// ready-made looks of each type as large as a new widget is.
 bool DrawPresets(const std::wstring& folder) {
     Store settings, kept;
     FakeNotices notices;
@@ -618,8 +668,8 @@ bool DrawPresets(const std::wstring& folder) {
         const char* settings = "{}";
         WidgetLook look;
     };
-    const std::vector<Preset> waves{{}, {R"({ "style": "filled", "colour": "violet", "gradient": "amber" })"},
-                                    {R"({ "style": "line", "lineWidth": 5, "colour": "green" })", {.background = true, .corners = 30}},
+    const std::vector<Preset> waves{{R"({ "style": "filled", "colour": "green", "gradient": "amber" })"},
+                                    {R"({ "style": "line", "lineWidth": 5, "colour": "white" })", {.background = true, .corners = 30}},
                                     {R"({ "mirrored": false, "colour": "white" })", {.opacity = 0.5f}}};
     std::vector<Preset> spectra{{R"({ "style": "ring", "colour": "violet" })"}, {R"({ "style": "line", "gradient": "green" })", {.background = true}}, {R"({ "bars": 64 })"}};
     for (int i = 0; i < 9; ++i) spectra.push_back({i % 2 ? R"({ "style": "ring", "gradient": "amber" })" : R"({ "colour": "green" })", {.opacity = 0.2f + 0.08f * i}});
@@ -635,26 +685,31 @@ bool DrawPresets(const std::wstring& folder) {
         const wchar_t* type;
         std::vector<WidgetStyle> presets;
         Preset now;
-        std::wstring said;
-        std::function<Point(const Rect& card)> pointer = [](const Rect&) { return Point{-1, -1}; };  // up from the lower edge
+        std::wstring copied, pasted;     // what is said of these
+        Point pointer{-1, -1};           // from the upper left corner of the card
+        bool turned = false;             // the mouse wheel, there
     };
-    const auto up = [](float x, float y) { return [x, y](const Rect& card) { return Point{card.x + x, card.Bottom() - y}; }; };
+    constexpr Point kPlus{278, 62}, kThird{160, 62};
     const std::vector<State> states{
-        {L"waveform", {}, {}, {}, up(38, 86)},
-        {L"waveform", styles(L"waveform", waves), waves[2], {}, up(240, 118)},
-        {L"spectrum", styles(L"spectrum", spectra), {}, {}, up(282, 86)},
-        {L"meter", styles(L"meter", {{}}), {}, Tr(Str::NotAWidgetStyle)},
-        {L"media", styles(L"media", media), media[1], Tr(Str::StyleCopied)},
-        {L"output", styles(L"output", outputs), {"{}", {.background = true, .corners = 48}}, Tr(Str::CouldNotCopy)},
-        {L"microphone", styles(L"microphone", {{}, {"{}", {.background = true}}}), {}},
-        {L"countdown", styles(L"countdown", {{}, {"{}", {.background = true}}}), {"{}", {.background = true, .corners = 0}}},
+        {.type = L"waveform", .pointer = kPlus},
+        {.type = L"waveform", .now = {R"({ "style": "filled", "colour": "violet" })"}, .pointer = kPlus},
+        {.type = L"waveform", .presets = styles(L"waveform", waves), .now = waves[1], .pointer = kPlus},
+        {.type = L"spectrum", .presets = styles(L"spectrum", spectra), .now = {R"({ "bars": 72 })"}, .pointer = kPlus},
+        {.type = L"spectrum", .presets = styles(L"spectrum", spectra), .now = {R"({ "bars": 72 })"}, .pointer = kThird, .turned = true},
+        {.type = L"scope"},
+        {.type = L"meter", .now = {R"({ "colour": "green" })"}, .pasted = Tr(Str::NotAWidgetStyle)},
+        {.type = L"media", .presets = styles(L"media", media), .now = media[1], .copied = Tr(Str::StyleCopied)},
+        {.type = L"output", .presets = styles(L"output", outputs), .copied = Tr(Str::CouldNotCopy)},
+        {.type = L"microphone", .presets = styles(L"microphone", {{"{}", {.background = true}}}), .now = {"{}", {.background = true}}},
+        {.type = L"countdown", .now = {"{}", {.background = true, .corners = 0}}, .pointer = {286, 260}},
     };
     const auto sound = std::make_shared<audio::Ring>(1.0, 0);
 
     bool good = true;
     for (const float scale : kScales) {
         constexpr float kAround = 24;
-        const ui::Size sheet{kAround + states.size() * (SettingsCard::kWidth + kAround), 1190};
+        constexpr float kBelow = 480, kLooks = kBelow + 420;
+        const ui::Size sheet{kAround + states.size() * (SettingsCard::kWidth + kAround), kLooks + 4 * (120 + kAround)};
         ui::Offscreen out(sheet, scale);
         if (!out.Ok()) return false;
         out.Backdrop();
@@ -672,8 +727,10 @@ bool DrawPresets(const std::wstring& folder) {
             const Rect at{x, kAround, SettingsCard::kWidth, std::ceil(layer.Measure({SettingsCard::kWidth, ui::kUnbounded}).h)};
             layer.SetBounds(at);
             scene.Layout();
-            if (!state.said.empty()) card.Say(state.said);
-            if (const Point to = state.pointer(at); to.x >= 0) scene.PointerMove(to);
+            if (!state.copied.empty()) card.SayOfCopy(state.copied);
+            if (!state.pasted.empty()) card.SayOfPaste(state.pasted);
+            if (state.pointer.x >= 0) scene.PointerMove({at.x + state.pointer.x, at.y + state.pointer.y});
+            if (state.turned) scene.PointerWheel({at.x + state.pointer.x, at.y + state.pointer.y}, -1);
             clock.Wait(1, [&scene] { return std::vector{&scene}; });
             out.Draw(scene, {0, 0});
             x += SettingsCard::kWidth + kAround;
@@ -681,7 +738,7 @@ bool DrawPresets(const std::wstring& folder) {
 
         // The list, with the pointer on a preset of the second type; and at the right, after a notch of the mouse wheel there.
         for (const bool turned : {false, true}) {
-            PanelAlone p({{}}, {}, sheet, {turned ? 2280 : kAround, 730}, scale, sound, 0);
+            PanelAlone p({{}}, {}, sheet, {turned ? 2280 : kAround, kBelow}, scale, sound, 0);
             Presets presets(p.settings, p.types);
             for (const auto& [id, all] : {std::pair{L"waveform", waves}, {L"spectrum", spectra}, {L"media", media}, {L"output", outputs}})
                 for (const Preset& one : all) presets.Keep(StyleOf(*p.types.Find(id), one.look, *json::Parse(one.settings)));
@@ -701,7 +758,7 @@ bool DrawPresets(const std::wstring& folder) {
         }
 
         // As round as it can be, and the least of widgets.
-        float y = 730;
+        float y = kBelow;
         x = 700;
         for (const float round : {0.0f, 10.0f, 24.0f, 48.0f}) {
             for (const ui::Size size : {ui::Size{360, 96}, {160, 160}, {80, 32}, {32, 32}}) {
@@ -723,9 +780,29 @@ bool DrawPresets(const std::wstring& folder) {
                 x += size.w + kAround;
             }
             x = round < 10 ? 1500.0f : round < 24 ? 700.0f : 1500.0f;
-            y = round < 10 ? 730.0f : 920.0f;
+            y = round < 10 ? kBelow : kBelow + 190;
+        }
+
+        x = kAround;
+        for (const auto& type : every.types.All()) {
+            y = kLooks;
+            for (const WidgetStyle& look : ReadyMade(*type)) {
+                ui::Scene scene;
+                scene.Resize(sheet, scale);
+                ui::Layer& layer = scene.AddLayer();
+                auto& body = layer.SetRoot<WidgetBody>();
+                body.SetBackground(look.look.background, look.look.corners);
+                auto picture = type->CreateMiniature();
+                picture->Show(type->Complete(look.settings));
+                body.SetContent(std::move(picture));
+                layer.SetBounds({x, y, type->Info().size.w, type->Info().size.h});
+                scene.Layout();
+                out.Draw(scene, {0, 0});
+                y += type->Info().size.h + kAround;
+            }
+            x += 360 + kAround;
         }
         good &= out.Save(folder + Fmt(L"\\presets-%d.png", static_cast<int>(scale * 96)));
     }
-    return good;
+    return DrawPages(folder) && good;
 }

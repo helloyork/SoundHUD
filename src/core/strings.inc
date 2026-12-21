@@ -293,7 +293,6 @@ SOUNDHUD_STR(NoEffectWhileOverlayIsOpen, L"No effect while the overlay is open",
 SOUNDHUD_STR(Line, L"Line", L"线条")
 SOUNDHUD_STR(Filled, L"Filled", L"填充")
 SOUNDHUD_STR(Bars, L"Bars", L"柱状")
-SOUNDHUD_STR(Source, L"Source", L"来源")
 SOUNDHUD_STR(Color, L"Color", L"颜色")
 SOUNDHUD_STR(AccentColor, L"Accent color", L"强调色")
 SOUNDHUD_STR(White, L"White", L"白色")
@@ -302,7 +301,7 @@ SOUNDHUD_STR(Smoothing, L"Smoothing", L"平滑")
 SOUNDHUD_STR(Mirror, L"Mirror", L"镜像")
 SOUNDHUD_STR(FadeWhenSilent, L"Fade out when silent", L"无声时淡出")
 SOUNDHUD_STR(WaitingForPlayback, L"Waiting for playback", L"等待播放")
-// Beside the name of a widget on its card, where there is room for a few words.
+// Under the name of a widget on its card, where there is room for a few words.
 SOUNDHUD_STR(CannotCaptureOneApp, L"Single app not supported", L"此版本 Windows 不支持单个应用")
 SOUNDHUD_STR(CouldNotGetAudio, L"Couldn't get audio", L"无法获取音频")
 SOUNDHUD_STR(CaptureMutedByAnotherApp, L"Capture muted by another app", L"音频采集被其他应用静音")
@@ -467,7 +466,6 @@ SOUNDHUD_STR(VolumeAlways, L"Always show volume", L"始终显示音量")
 
 // ---- The styles of widgets: kept as presets, copied and pasted
 
-SOUNDHUD_STR(Presets, L"Presets", L"预设")
 SOUNDHUD_STR(KeepAsPreset, L"Keep as preset", L"存为预设")
 // Why the plus is off.
 SOUNDHUD_STR(AlreadyAPreset, L"Already a preset", L"已是预设")
@@ -504,3 +502,9 @@ SOUNDHUD_STR(RemoveSector, L"Remove", L"移除")
 // Back to the wheel that SoundHUD comes with; and after that, back to what there was.
 SOUNDHUD_STR(ResetWheel, L"Reset", L"恢复默认")
 SOUNDHUD_STR(UndoReset, L"Undo", L"撤销")
+
+// ---- The pages of a widget's settings card
+
+SOUNDHUD_STR(Style, L"Style", L"样式")
+// Color and Background, the names of the two between them, are above.
+SOUNDHUD_STR(Behavior, L"Behavior", L"行为")
