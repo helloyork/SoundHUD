@@ -36,13 +36,14 @@ public static class Board {
 }
 '@
 
-# Two waveforms, each with its settings card at its right: 320x636, its middle as high as that of the widget, 12 away from
-# the edges of the screen. Seen from the top left of the card: the words Copy style and Paste style, and the switch Mirror.
+# Two waveforms, each with its settings card at its right: 320x350, its middle as high as that of the widget, 12 away from
+# the edges of the screen. Seen from the top left of the card: the words Copy style and Paste style at its foot, and the
+# switch Mirror on the page that it opens with, Style.
 $one = 780, 100; $two = 780, 700
-$on = @{ copy = 208, 522; paste = 278, 522; mirror = 284, 354 }
+$on = @{ copy = 45, 326; paste = 120, 326; mirror = 284, 286 }
 function Select-Widget($w) { Click-At ($w[0] + 180) ($w[1] + 48); Start-Sleep -Milliseconds 500 }
 function Click-Card($w, [string]$what) {
-    $top = [Math]::Max(12, [Math]::Min($w[1] + 48 - 318, 1068 - 636))
+    $top = [Math]::Max(12, [Math]::Min($w[1] + 48 - 175, 1068 - 350))
     Click-At ($w[0] + 372 + $on[$what][0]) ($top + $on[$what][1])
 }
 # When the changes of the last action are in the file.
@@ -66,12 +67,12 @@ try {
     $null = Show-Overlay
 
     Select-Widget $one
-    Look 'presets-card' 'the settings of the upper waveform, at the bottom Presets with a plus, Copy style and Paste style'
+    Look 'presets-card' 'the settings of the upper waveform: four ready-made looks and a plus, the page Style, at the bottom Copy style, Paste style and Remove'
     Click-Card $one 'copy'
     $copied = Wait-For { (Get-Text).StartsWith('soundhud-widget:{"format":1,"type":"waveform"') } 3000
     $text = Get-Text
     Check 'the style is on the clipboard' $copied $text
-    Look 'presets-copied' 'the line of the presets says Copied'
+    Look 'presets-copied' 'the card says Copied where Copy style was'
     Select-Widget $two
     Click-Card $two 'paste'
     $w = Get-Widget 1
@@ -99,7 +100,7 @@ try {
         Click-Card $two 'paste'
         $refused = Wait-Log 'is no style for it'
         # At once: the words are there for two and a half seconds.
-        if ($what -eq 'a text') { Start-Sleep -Milliseconds 250; Look 'presets-no-style' 'the line of the presets says Not a widget style' }
+        if ($what -eq 'a text') { Start-Sleep -Milliseconds 250; Look 'presets-no-style' 'the card says Not a widget style where Paste style was' }
         Check "$what is no style" $refused
     }
     Check 'and none of it has changed the widget' ((Get-Widget 1 | ConvertTo-Json -Compress -Depth 5) -eq $before)
@@ -113,7 +114,7 @@ try {
     [Board]::Hold(1500)
     Click-Card $two 'copy'
     Start-Sleep -Milliseconds 500
-    Look 'presets-not-copied' "the line of the presets says Couldn't copy"
+    Look 'presets-not-copied' "the card says Couldn't copy where Copy style was"
     Start-Sleep -Milliseconds 1500
     Check 'another program keeps it: nothing was copied' ((Get-Text) -ceq $line)
     $null = Get-NewLog

@@ -103,8 +103,9 @@ function Test-One {
     $inside = 790, 500, 340, 80
     $seen = [Desk]::NotWhite($inside[0], $inside[1], $inside[2], $inside[3])
     Check 'a screenshot has it' ($seen -gt 300) "$seen pixels of the white box are not white"
-    $card = 1152, 222; $fullScreen = 450; $capture = 482  # 320x636, and how far down these two switches are
-    function Switch-It([int]$y, [string]$picture = '') { $null = Show-Overlay; Click-At 960 540; Start-Sleep -Milliseconds 600; Click-At ($card[0] + 284) ($card[1] + $y); Start-Sleep -Milliseconds 400; if ($picture) { Look $picture 'the settings, with the last switch on' }; Close-All; Start-Sleep -Milliseconds 3000 }
+    # 320x350, and how far down the name of the page Behavior is, and two switches on it.
+    $card = 1152, 365; $behavior = 268, 110; $fullScreen = 190; $capture = 228
+    function Switch-It([int]$y, [string]$picture = '') { $null = Show-Overlay; Click-At 960 540; Start-Sleep -Milliseconds 600; Click-At ($card[0] + $behavior[0]) ($card[1] + $behavior[1]); Start-Sleep -Milliseconds 300; Click-At ($card[0] + 284) ($card[1] + $y); Start-Sleep -Milliseconds 400; if ($picture) { Look $picture 'the settings, with the last switch on' }; Close-All; Start-Sleep -Milliseconds 3000 }
     Switch-It $capture 'widget-capture-on'
     Check 'it is to be kept out of screenshots' (@((Get-Kept).all)[0].look.hideFromCapture)
     $seen = [Desk]::NotWhite($inside[0], $inside[1], $inside[2], $inside[3])

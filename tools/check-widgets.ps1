@@ -1,8 +1,8 @@
 # Checks the widgets as they are used, in a real SoundHUD: added, moved, set up, hidden, shown, and there again after a
 # restart. Then one each of the spectrum, the oscilloscope and the level meter, with a tone whose place and level are known.
 # Then the countdown, with the timers it shows: their sectors, their panel, and what is kept of them. Then the widgets of
-# what is playing and of the output device. At last presets: kept, used, copied, pasted and removed. A file in <Work>\data
-# takes the place of the clipboard, which is the user's.
+# what is playing and of the output device. At last ready-made looks and presets: used, kept, copied, pasted and removed. A
+# file in <Work>\data takes the place of the clipboard, which is the user's.
 #
 #   tools\check-widgets.ps1 -Work D:\tmp\soundhud-widgets [-Cost | -EachKind | -Presets] [-Language en|zh-CN]
 #                           [-Device <part of an output's id>]
@@ -88,6 +88,7 @@ public static class Win {
     [DllImport("user32")] static extern bool PrintWindow(IntPtr h, IntPtr dc, uint flags);
     [DllImport("user32")] static extern IntPtr SetThreadDpiAwarenessContext(IntPtr c);
     [DllImport("user32")] static extern IntPtr WindowFromPoint(POINT p);
+    [DllImport("user32")] static extern bool ClientToScreen(IntPtr h, ref POINT p);
     [DllImport("user32")] public static extern int GetWindowLongW(IntPtr h, int index);
     [DllImport("user32")] public static extern IntPtr GetForegroundWindow();
     [DllImport("user32")] static extern bool GetWindowDisplayAffinity(IntPtr h, out uint affinity);
@@ -168,6 +169,12 @@ public static class Win {
     public static void Move(IntPtr h, int x, int y, bool held) { SendMessageW(h, 0x200, (IntPtr)(held ? 1 : 0), Pack(x, y)); }
     public static void Down(IntPtr h, int x, int y) { SendMessageW(h, 0x201, (IntPtr)1, Pack(x, y)); }
     public static void Up(IntPtr h, int x, int y) { SendMessageW(h, 0x202, IntPtr.Zero, Pack(x, y)); }
+    public static void Wheel(IntPtr h, int x, int y, int notches) {
+        Aware();
+        var p = new POINT { x = x, y = y };
+        ClientToScreen(h, ref p);
+        SendMessageW(h, 0x20A, (IntPtr)((notches * 120) << 16), Pack(p.x, p.y));
+    }
     public static double FlushMs() {
         DwmFlush();
         double from = Now();
@@ -260,6 +267,7 @@ function Text($p) { "$($p.x),$($p.y) $($p.w)x$($p.h)" }
 # ---- the mouse. The screen is at 96 dpi, so these are pixels and DIPs.
 
 function Click([int]$x, [int]$y) { Assert-Sound $heard; $h = Overlay; [Win]::Move($h, $x, $y, $false); [Win]::Down($h, $x, $y); [Win]::Up($h, $x, $y); Start-Sleep -Milliseconds 500 }
+function Scroll([int]$x, [int]$y, [int]$notches) { Assert-Sound $heard; $h = Overlay; [Win]::Move($h, $x, $y, $false); [Win]::Wheel($h, $x, $y, $notches); Start-Sleep -Milliseconds 400 }
 function Leave { [Win]::Move((Overlay), 1500, 60, $false); Start-Sleep -Milliseconds 400 }
 function Carry([int[]]$from, [int[]]$to) {
     $h = Overlay
@@ -282,12 +290,25 @@ function Add-Widget([int]$after, [int]$type = 0, [string]$name = '') {
     Click ($panel.x + 90 + 160 * ($after % 2)) ($panel.y + 82 + 92 * [Math]::Floor($after / 2) + 69 + 34 * $type)
 }
 function Click-Switch { Click ($panel.x + 250) ($panel.y + 20) }
-# The settings card of a waveform is 320x636, 12 to the right of its widget, and as far up as half of the difference in height, unless
-# the screen ends before that.
-function Card($widget) { @(($widget.x + $widget.w + 12), [int][Math]::Max(12, [Math]::Min($widget.y + $widget.h / 2 - 318, 1068 - 636))) }
-$on = @{ filled = 160, 70; source = 200, 124; fourth = 200, 269; white = 140, 162; background = 284, 386; capture = 284, 482; remove = 160, 602
-    copy = 208, 522; paste = 278, 522; forget = 162, 522; preset = 38, 554; second = 88, 554 }  # the first preset, and what comes after it
-function Click-Card($widget, [string]$what) { $c = Card $widget; Click ($c[0] + $on[$what][0]) ($c[1] + $on[$what][1]) }
+# A settings card is 320 wide and as high as its type needs, 12 to the right of its widget, and as far up as half of the
+# difference in height, unless the screen ends before that.
+$high = @{ waveform = 350; meter = 292 }
+function Card($widget, [string]$type = 'waveform') { @(($widget.x + $widget.w + 12), [int][Math]::Max(12, [Math]::Min($widget.y + $widget.h / 2 - $high[$type] / 2, 1068 - $high[$type]))) }
+# From the upper left corner of that of a waveform, in either language. On the title bar what it shows, and the fourth in the
+# list of that. Below it four ready-made looks fill the line, up to the place with the plus or the minus; with one of the user
+# they scroll, and at their end that one is where the fourth was. Then the names of the pages, and what is on these: the name
+# of its page is the third number. From the bottom up the words at the foot.
+$on = @{ source = 262, 20; fourth = 220, 162; ready = 101, 62; last = 219, 62; place = 278, 62
+    style = 45, 110; color = 109, 110; background = 190, 110; behavior = 268, 110
+    filled = 160, 160, 'style'; white = 143, 152, 'color'; behind = 284, 152, 'background'; capture = 284, 228, 'behavior'
+    copy = 45, -24; paste = 120, -24; remove = 279, -24 }
+function Click-Card($widget, [string]$what, [string]$type = 'waveform') {
+    $c = Card $widget $type
+    $x, $y, $page = $on[$what]
+    if ($page) { Click-Card $widget $page $type }
+    Click ($c[0] + $x) ($c[1] + $y + $(if ($y -lt 0) { $high[$type] } else { 0 }))
+}
+function Scroll-Presets($widget, [int]$notches) { $c = Card $widget; Scroll ($c[0] + $on.last[0]) ($c[1] + $on.last[1]) $notches }
 
 function Start-Tone([string]$name, [string]$arguments) {
     $p = Start-Process "$tones\$name.exe" "$(if ($Device) { "--device $Device " })$arguments" -PassThru -WindowStyle Hidden -RedirectStandardOutput "$Work\$name.out"
@@ -369,7 +390,7 @@ function Test-Widgets {
     [Win]::Shot($h, "$Work\6-alone.png", 0, 0, 0, 0)
     Hook 5
     Click 690 500
-    Click-Card $w 'capture'; Click-Card $w 'background'
+    Click-Card $w 'capture'; Click-Card $w 'behind'
     $look = @((State).widgets.all)[0].look
     Check 'its card keeps it out of them, and gives it a background' ($look.hideFromCapture -and $look.background)
     Leave; Picture '7-background'
@@ -682,25 +703,38 @@ function Test-Presets {
     $file | Add-Member -Force widgets @{ presets = @(@{ format = 1; type = 'comet'; settings = @{ tail = 3 } }) }
     [IO.File]::WriteAllText("$data\settings.json", ($file | ConvertTo-Json -Depth 6))
     $look = '"look": { "background": true, "corners": 30, "opacity": 0.8 }'
-    [IO.File]::WriteAllText("$data\state.json", ('{ "overlay": { "open": ["widgets"], "places": [ { "width": 1920, "height": 1080, "dpi": 96, "panels": [' +
+    $state = ('{ "overlay": { "open": ["widgets"], "places": [ { "width": 1920, "height": 1080, "dpi": 96, "panels": [' +
         ' { "id": "widgets", "x": 100, "y": 12, "w": 340, "h": 231, "collapsed": false } ] } ] }, "widgets": { "hidden": false, "all": [' +
         ' { "id": 1, "type": "waveform", ' + $look + ', "settings": { "program": "c:\\none\\one.exe", "programName": "one", "style": "filled", "colour": "white" } },' +
         ' { "id": 2, "type": "waveform", "look": { "hideFromCapture": true }, "settings": { "program": "c:\\none\\two.exe", "programName": "two" } },' +
         ' { "id": 3, "type": "meter", "settings": { "program": "c:\\none\\two.exe", "programName": "two" } } ],' +
         ' "arrangements": [ { "monitors": [ { "x": 0, "y": 0, "width": 1920, "height": 1080, "dpi": 96 } ], "places": [ { "id": 1, "monitor": 0, "x": 780, "y": 100, "w": 360, "h": 96 },' +
-        ' { "id": 2, "monitor": 0, "x": 780, "y": 700, "w": 360, "h": 96 }, { "id": 3, "monitor": 0, "x": 780, "y": 400, "w": 320, "h": 56 } ] } ] } }'))
+        ' { "id": 2, "monitor": 0, "x": 780, "y": 700, "w": 360, "h": 96 }, { "id": 3, "monitor": 0, "x": 780, "y": 400, "w": 320, "h": 56 } ] } ] } }')
+    [IO.File]::WriteAllText("$data\state.json", $state)
     Start-SoundHUD
     $one = Place 1; $two = Place 2
     Hook 5
-    Click-Tile 1; Click-Card $one 'preset'  # with none, the plus is in its place
+    Click-Tile 1; Click-Card $one 'ready'
+    $w = @((State).widgets.all)[0]
+    Check 'a ready-made look is put on with one click, and the program stays' ($w.settings.colour -eq 'violet' -and $w.settings.gradient -eq 'amber' -and -not $w.look.background -and $w.settings.programName -eq 'one') ($w | ConvertTo-Json -Compress -Depth 5)
+    Click-Card $one 'place'
+    Check 'it is there already: the plus does nothing' ((Presets).Count -eq 1)
+    Leave; Picture '26-ready-made'
+    [void](Stop-SoundHUD)
+    [IO.File]::WriteAllText("$data\state.json", $state)
+    Start-SoundHUD
+    Hook 5
+    Click-Tile 1; Click-Card $one 'place'
     $all = Presets
     Check 'the plus keeps the style, and what cannot be read stays' ($all.Count -eq 2 -and $all[0].type -eq 'comet' -and $all[0].settings.tail -eq 3 -and
         $all[1].type -eq 'waveform' -and $all[1].settings.style -eq 'filled' -and $all[1].look.corners -eq 30) ($all[1] | ConvertTo-Json -Compress -Depth 5)
     Check 'without the program' (($all[1] | ConvertTo-Json -Depth 5) -notmatch 'program|microphone|\.exe')
-    Click-Card $one 'second'
-    Check 'the same style is kept once' ((Presets).Count -eq 2)
     Leave; Picture '26-preset'
-    Click-Tile 2; Click-Card $two 'preset'
+    Click-Card $one 'place'
+    Check 'where the plus was is a minus, which takes it away' ((Presets).Count -eq 1)
+    Click-Card $one 'place'
+    Check 'and then the plus again' ((Presets).Count -eq 2)
+    Click-Tile 2; Scroll-Presets $two -3; Click-Card $two 'last'
     $w = @((State).widgets.all)[1]
     Check 'another widget takes it, and listens to whom it did and hides when it did' ($w.look.hideFromCapture -and $w.settings.style -eq 'filled' -and $w.settings.colour -eq 'white' -and $w.look.background -and $w.look.corners -eq 30 -and
         $w.look.opacity -eq 0.8 -and $w.settings.programName -eq 'two') ($w | ConvertTo-Json -Compress -Depth 5)
@@ -726,13 +760,15 @@ function Test-Presets {
     Leave; Picture '28-no-style'
     [IO.File]::WriteAllText("$data\clipboard.txt", $text)
     Click-Tile 3
-    $meter = Place 3; Click ($meter.x + $meter.w + 12 + 278) ($meter.y + 28 - 231 + 462 - 114)  # its card is 462 high
+    Click-Card (Place 3) 'paste' 'meter'
     Check 'nor is that of a waveform one for a level meter' ((LogSince) -match 'widget 3: what was to be pasted is no style for it')
     Check 'and nothing has changed' (((State).widgets | ConvertTo-Json -Compress -Depth 8) -eq $before)
 
-    # In the list below the plus the presets are beside the name of their type.
+    # In the list below the plus they are beside the name of their type, four of them in sight, and the user's at the end.
     Click-Tile 4; Leave; Picture '29-which'
-    Click ($panel.x + 90 + 160 - 76 + $(if ($Language -eq 'en') { 187 } else { 170 })) ($panel.y + 82 + 92 + 69)
+    $at = ($panel.x + 90 + 160 - 76 + $(if ($Language -eq 'en') { 337 } else { 320 })), ($panel.y + 82 + 92 + 69)
+    Scroll $at[0] $at[1] -3
+    Click $at[0] $at[1]
     $w = @((State).widgets.all)[3]
     Check 'a new widget can begin with it' ((LogSince) -match 'widget 4, waveform, added as a preset' -and $w.settings.style -eq 'filled' -and $w.look.corners -eq 30 -and $w.settings.program -eq '')
     Click-Card (Place 4) 'remove'
@@ -741,7 +777,7 @@ function Test-Presets {
     Start-SoundHUD
     Hook 5
     Click-Tile 2; Leave; Picture '30-again'
-    Click-Card $two 'forget'
+    Click-Card $two 'place'
     $all = Presets
     Check 'after a restart it is there, and can be removed' ($all.Count -eq 1 -and $all[0].type -eq 'comet')
     Check 'the widget keeps the style' (@((State).widgets.all)[1].settings.style -eq 'filled')
