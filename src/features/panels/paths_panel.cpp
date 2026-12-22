@@ -51,7 +51,7 @@ public:
         // As in App volume: nothing to look at while it follows the default.
         own_->SetVisible(face.state != DeviceFace::State::Default);
         own_->SetGlyph(face.glyph);
-        own_->SetColor(face.state == DeviceFace::State::Own ? theme::Accent().bright : theme::kTextDim);
+        own_->SetColor(face.state == DeviceFace::State::Own ? Readable(theme::Accent().bright, theme::Surface().rowHover) : theme::kTextDim);
         ownTip_ = face.state == DeviceFace::State::Default ? std::wstring() : face.tip;
         InvalidateLayout();
         Say();
@@ -107,7 +107,7 @@ public:
         inUse_ = d.device.IsDefault();
         full_ = audio::FullName(d.device);
         icon_->SetGlyph(audio::Glyph(d.device.form));
-        icon_->SetColor(inUse_ ? theme::Accent().bright : theme::kText);
+        icon_->SetColor(inUse_ ? Readable(theme::Accent().bright, theme::Surface().chosen) : theme::kText);
         name_->SetText(d.label.name);
         more_->SetText(d.note.empty() ? d.label.kind : d.note);
         more_->SetColor(d.note.empty() ? theme::kTextDim : theme::kText);
@@ -292,7 +292,7 @@ private:
                 Point from{app.Right() + kOff, down + app.Center().y}, to{device.x - kOff, down + device.Center().y};
                 if (back) std::swap(from, to);
                 Arrow(canvas, factory.Get(), from, to, strength == 2 ? 3.5f : strength == 1 ? 2.0f : 1.5f,
-                      strength ? theme::Accent().bright : Silent());
+                      strength ? Readable(theme::Accent().bright, White(0)) : Silent());
             }
         }
     }

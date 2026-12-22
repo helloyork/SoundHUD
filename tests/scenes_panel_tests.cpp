@@ -62,7 +62,7 @@ TEST(ScenesPanelShowsWhichOneIsOn) {
             const ui::Rect r = p.Tiles()[i]->WindowBounds(), icon{r.x + 12, r.y + 10, 24, 24};
             const ui::Color body = picture.At({r.x - 4, r.Center().y});
             CHECK(picture.Has(r, body, i == 1 ? s.chosen : s.control, i == 1 ? s.chosenEdge : s.controlEdge));
-            const int inked = picture.Count(icon, ui::theme::Accent().bright);
+            const int inked = picture.Count(icon, ui::Readable(ui::theme::Accent().bright, s.chosen));
             CHECK(i == 1 ? inked > 15 : inked == 0);
         }
     });

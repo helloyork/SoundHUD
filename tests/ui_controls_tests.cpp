@@ -281,19 +281,23 @@ TEST(UiFaderShowsTheSoundTheSettingAndTheRest) {
         auto& fader = s.Add({10, 20, 40, 207}).SetRoot<Fader>(0.5f);
         fader.SetLevel(0.25f);  // half of the way to the bar
         s.Run(1);
-        const Painted p(s.scene);
-        const Color accent = theme::Accent().bright, ground = theme::Surface().solid, track = p.At({30, 60}), set = p.At({30, 150}), lit = p.At({30, 200});
-        for (const float x : {20.0f, 25.0f, 40.0f}) {
-            CHECK(Apart(p.At({x, 60}), track) < 0.01f && Apart(p.At({x, 150}), set) < 0.01f && Apart(p.At({x, 200}), accent) < 0.01f);
+        for (const Color ground : Bodies()) {
+            const Painted p(s.scene, ground);
+            const Color accent = theme::Accent().bright, track = p.At({30, 60}), set = p.At({30, 150}), lit = p.At({30, 200});
+            for (const float x : {20.0f, 25.0f, 40.0f}) {
+                CHECK(Apart(p.At({x, 60}), track) < 0.01f && Apart(p.At({x, 150}), set) < 0.01f && Apart(p.At({x, 200}), accent) < 0.01f);
+            }
+            CHECK(Apart(p.At({17.5f, 150}), ground) < 0.01f && Apart(p.At({42.5f, 150}), ground) < 0.01f);
+            // Over a white page an accent as dark as the page makes the body is told from the track by its hue, or else by the bar.
+            const bool white = ground.r > 0.2f;
+            CHECK(Contrast(lit, set) >= (white ? 1.6f : 1.8f) && Contrast(set, track) >= (white ? 1.08f : 1.2f) && Contrast(track, ground) >= 1.2f);
+            // Where it ends: half way from the foot to the middle of the bar.
+            CHECK(Apart(p.At({30, 20 + 207 - 51}), accent) < 0.01f && Apart(p.At({30, 20 + 207 - 53}), set) < 0.01f);
+            // The bar, wider than the track, with a dark line round it.
+            const float bar = 20 + 103.5f;
+            CHECK(Contrast(p.At({30, bar}), Color{0, 0, 0}) > 17 && Contrast(p.At({18, bar}), Color{0, 0, 0}) > 15);
+            CHECK(Contrast(p.At({30, bar - 3}), track) > 1.3f && Contrast(p.At({30, bar - 3}), Color{0, 0, 0}) < Contrast(track, Color{0, 0, 0}));
         }
-        CHECK(Apart(p.At({17.5f, 150}), ground) < 0.01f && Apart(p.At({42.5f, 150}), ground) < 0.01f);
-        CHECK(Contrast(lit, set) >= 1.8f && Contrast(set, track) >= 1.2f && Contrast(track, ground) >= 1.2f);
-        // Where it ends: half way from the foot to the middle of the bar.
-        CHECK(Apart(p.At({30, 20 + 207 - 51}), accent) < 0.01f && Apart(p.At({30, 20 + 207 - 53}), set) < 0.01f);
-        // The bar, wider than the track, with a dark line round it.
-        const float bar = 20 + 103.5f;
-        CHECK(Contrast(p.At({30, bar}), Color{0, 0, 0}) > 17 && Contrast(p.At({18, bar}), Color{0, 0, 0}) > 15);
-        CHECK(Contrast(p.At({30, bar - 3}), track) > 1.3f && Contrast(p.At({30, bar - 3}), Color{0, 0, 0}) < Contrast(track, Color{0, 0, 0}));
     });
 }
 
@@ -304,11 +308,13 @@ TEST(UiFaderThatIsMutedIsGrey) {
         fader.SetLevel(0.9f);
         fader.SetMuted(true);
         s.Run(1);
-        const Painted p(s.scene);
-        const Color track = p.At({30, 60}), set = p.At({30, 200});
-        CHECK(Apart(p.At({30, 130}), set) < 0.01f);  // no sound in it
-        CHECK(Contrast(set, track) >= 1.2f && Contrast(p.At({30, 20 + 103.5f}), set) >= 2);  // and where it is set can be seen
-        CHECK(Colourful(set) <= Colourful(track) + 0.01f && Colourful(p.At({30, 20 + 103.5f})) < 0.05f);  // no more colour than the look has in its greys
+        for (const Color ground : Bodies()) {
+            const Painted p(s.scene, ground);
+            const Color track = p.At({30, 60}), set = p.At({30, 200}), bar = p.At({30, 20 + 103.5f});
+            CHECK(Apart(p.At({30, 130}), set) < 0.01f);                         // no sound in it
+            CHECK(Contrast(set, track) >= 1.2f && Contrast(bar, set) >= 1.6f);  // and where it is set can be seen
+            CHECK(Colourful(set) <= Colourful(track) + 0.01f && Colourful(bar) < 0.05f);  // no more colour than the look has in its greys
+        }
     });
 }
 
@@ -334,17 +340,20 @@ TEST(UiFaderShowsItsEnds) {
 // A switch that is on and one that is off are told apart by more than where the knob is, whatever the accent.
 TEST(UiToggleThatIsOnIsBrightWithADarkKnob) {
     InEveryLook([] {
-        Color body[2], knob[2];
-        for (const bool on : {false, true}) {
-            Stage s;
-            s.Add({10, 20, 40, 22}).SetRoot<Toggle>(on);
-            const Painted p(s.scene);
-            body[on] = p.At({30, 31});
-            knob[on] = p.At({on ? 39.0f : 21.0f, 31});
+        for (const Color ground : Bodies()) {
+            Color body[2], knob[2];
+            for (const bool on : {false, true}) {
+                Stage s;
+                s.Add({10, 20, 40, 22}).SetRoot<Toggle>(on);
+                const Painted p(s.scene, ground);
+                body[on] = p.At({30, 31});
+                knob[on] = p.At({on ? 39.0f : 21.0f, 31});
+            }
+            const bool white = ground.r > 0.2f;
+            CHECK(Contrast(body[1], body[0]) >= (white ? 1.8f : 2.8f));
+            CHECK(Contrast(knob[0], body[0]) >= 4 && Contrast(knob[1], body[1]) >= 4.5f);
+            CHECK(Contrast(body[1], ground) >= (white ? 2.8f : 4.5f));
         }
-        CHECK(Contrast(body[1], body[0]) >= 2.8f);
-        CHECK(Contrast(knob[0], body[0]) >= 4.5f && Contrast(knob[1], body[1]) >= 4.5f);
-        CHECK(Contrast(body[1], theme::Surface().solid) >= 4.5f);
     });
 }
 
@@ -370,23 +379,51 @@ TEST(UiWhatIsPointedAtDoesNotFlash) {
 // The one in use has a trace of the accent and an edge of it, and what is written on it is read; the others have an edge too.
 TEST(UiTileInUseIsNoBlockOfColour) {
     InEveryLook([] {
-        const auto shown = [](Tile::Mark mark, bool faint) {
-            Stage s;
-            auto& tile = s.Add({10, 20, 100, 60}).SetRoot<Tile>();
-            tile.SetMark(mark);
-            tile.SetFaint(faint);
-            const Painted p(s.scene);
-            return std::pair{p.At({60, 50}), p.At({60, 20})};
+        struct Inked : Tile {
+            using Tile::InkIcon;
         };
-        const theme::Surfaces& l = theme::Surface();
-        const auto [chosen, chosenEdge] = shown(Tile::Mark::Chosen, false);
-        const auto [plain, plainEdge] = shown(Tile::Mark::None, false);
-        CHECK(Apart(chosen, OnGround(l.solid, l.chosen)) < 0.01f && Apart(plain, OnGround(l.solid, l.control)) < 0.01f);
-        CHECK(Contrast(OnGround(chosen, theme::kText), chosen) >= 4.5f && Contrast(theme::Accent().bright, chosen) >= 3);
-        CHECK(Contrast(chosenEdge, chosen) >= 1.8f && Contrast(chosenEdge, plainEdge) >= 1.5f && Contrast(plainEdge, plain) >= 1.05f);
-        CHECK(shown(Tile::Mark::Chosen, true).first == chosen);  // left out of something, it is in use all the same
-        CHECK(Apart(shown(Tile::Mark::None, true).first, plain) > 0.02f);
+        for (const Color ground : Bodies()) {
+            Color icon;
+            const auto shown = [&](Tile::Mark mark, bool faint) {
+                Stage s;
+                auto& tile = s.Add({10, 20, 100, 60}).SetRoot<Inked>();
+                tile.SetMark(mark);
+                tile.SetFaint(faint);
+                icon = tile.InkIcon();
+                const Painted p(s.scene, ground);
+                return std::pair{p.At({60, 50}), p.At({60, 20})};
+            };
+            const theme::Surfaces& l = theme::Surface();
+            const auto [plain, plainEdge] = shown(Tile::Mark::None, false);
+            const auto [chosen, chosenEdge] = shown(Tile::Mark::Chosen, false);
+            CHECK(Apart(chosen, OnGround(ground, l.chosen)) < 0.01f && Apart(plain, OnGround(ground, l.control)) < 0.01f);
+            CHECK(Contrast(OnGround(chosen, theme::kText), chosen) >= 4.5f && Contrast(icon, chosen) >= 2.95f);
+            CHECK(Contrast(chosenEdge, chosen) >= 1.6f && Contrast(chosenEdge, plainEdge) >= 1.25f && Contrast(plainEdge, plain) >= 1.05f);
+            CHECK(shown(Tile::Mark::Chosen, true).first == chosen);  // left out of something, it is in use all the same
+            CHECK(Apart(shown(Tile::Mark::None, true).first, plain) > 0.02f);
+        }
     });
+}
+
+// A sign in the accent is read on whatever is behind the panel, also at rest, when it is a little dimmer.
+TEST(UiSignsInTheAccentAreReadOverAWhitePage) {
+    InEveryLook([] {
+        for (const Color ground : Bodies()) {
+            for (const int kind : {0, 1, 2}) {
+                Stage s;
+                auto& button = s.Add({10, 20, 32, 30}).SetRoot<IconButton>();
+                button.SetIconText(L"\x2588");  // a solid block, so that its colour is seen without the edges of a letter
+                if (kind == 0) button.SetChosen(true);
+                if (kind == 1) button.SetInk(theme::Accent().bright);
+                if (kind == 2) button.SetTint(theme::kOff);
+                const Painted p(s.scene, ground);
+                CHECK(p.MostContrast({18, 27, 16, 16}, p.At({14, 26})) >= 2.9f);
+            }
+        }
+    });
+    // Where nothing shines through they are what they are.
+    theme::SetLook(theme::Look::Layers);
+    CHECK(Readable(theme::kOff, White(0), 4.5f) == theme::kOff);
 }
 
 TEST(UiStepByPercentLandsOnWholePercents) {

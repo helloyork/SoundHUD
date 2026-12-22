@@ -116,7 +116,7 @@ TEST(OutputPanelShowsWhichOneIsInUse) {
             b.Open();
             const ui::Painted p(b.stage->scene);
             const ui::theme::Surfaces& s = ui::theme::Surface();
-            const ui::Color accent = ui::theme::Accent().bright;
+            const ui::Color accent = ui::Readable(ui::theme::Accent().bright, s.chosen);
             for (const wchar_t* id : {L"s", L"h", L"m"}) {
                 const ui::Rect r = b.Tile(id).WindowBounds(), icon{r.x + 12, r.y + 12, 24, 24};
                 const ui::Color body = p.At({r.x - 4, r.Center().y});

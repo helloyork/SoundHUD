@@ -67,11 +67,23 @@ Color Between(Color from, Color to, float t) {
 }
 
 // The part of a track below its cap, where nothing is lit: a dim shade of the accent. And of one that is muted: grey. Both lie on
-// what the slider lies on, in place of the track.
-Color DimAccent() { return theme::Accent().bright.Alpha(0.42f); }
-constexpr Color kMutedPart = White(0.21f);
+// what the slider lies on, in place of the track; where something shines through that, there is more of them.
+bool SeenThrough() { return theme::Surface().body.a < 1; }
+Color DimAccent() { return theme::Accent().bright.Alpha(SeenThrough() ? 0.5f : 0.42f); }
+Color MutedPart() { return White(SeenThrough() ? 0.25f : 0.21f); }
 
 }  // namespace
+
+Color Readable(Color ink, Color on, float contrast) {
+    const Color body = theme::Surface().body;
+    if (body.a >= 1) return ink;
+    constexpr Color kWhitePage = Rgb(0xB2B2B2);  // as the veil of the overlay leaves it
+    const auto over = [](Color under, Color top) { return Mix(under, top.Alpha(1), top.a).Alpha(1); };
+    const Color ground = over(over(kWhitePage, body), on);
+    Color c = ink.Alpha(1);
+    for (float by = 0.02f; by < 1 && Contrast(c, ground) < contrast; by += 0.02f) c = Lighten(ink.Alpha(1), by);
+    return c.Alpha(ink.a);
+}
 
 // ---- Label and Icon
 
@@ -269,7 +281,7 @@ void IconButton::Paint(Canvas& canvas) {
     if (chosen_) {
         canvas.Fill(r, radius, Surface(s.chosen, s.chosenHover, s.chosenPress));
         canvas.Border(r, radius, s.chosenEdge);
-        const Color ink = theme::Accent().bright;
+        const Color ink = Readable(theme::Accent().bright, s.chosen);
         PaintIcon(canvas, r, Down() ? ink.Alpha(0.7f) : ink, false);
         return;
     }
@@ -277,8 +289,10 @@ void IconButton::Paint(Canvas& canvas) {
                        : ink_ ? Surface(ink_->Alpha(0), ink_->Alpha(0.16f), ink_->Alpha(0.10f))
                               : Surface(White(0), s.hover, s.press);
     canvas.Fill(r, radius, fill);
-    const Color icon = tint_  ? *tint_
-                       : ink_ ? Mix(ink_->Alpha(0.8f * ink_->a), *ink_, Light())
+    // At rest one with a colour of its own is a little dimmer, and has to be read all the same.
+    const Color ink = ink_ ? Readable(*ink_, White(0), 3.8f) : Color{};
+    const Color icon = tint_  ? Readable(*tint_, tint_->Alpha(0.15f))
+                       : ink_ ? Mix(ink.Alpha(0.8f * ink.a), ink, Light())
                               : Mix(quiet_ ? theme::kTextFaint : White(0.78f), White(1), Light());
     PaintIcon(canvas, r, Down() ? icon.Alpha(icon.a * 0.7f) : icon, false);
 }
@@ -344,7 +358,7 @@ Color Tile::Ink() const { return faint_ && mark_ != Mark::Chosen ? theme::kTextF
 
 Color Tile::InkDim() const { return faint_ && mark_ != Mark::Chosen ? theme::kTextFaint : theme::kTextDim; }
 
-Color Tile::InkIcon() const { return mark_ == Mark::Chosen ? theme::Accent().bright : Ink(); }
+Color Tile::InkIcon() const { return mark_ == Mark::Chosen ? Readable(theme::Accent().bright, theme::Surface().chosen) : Ink(); }
 
 void Tile::Paint(Canvas& canvas) {
     const Rect r = LocalBounds();
@@ -548,7 +562,7 @@ void Slider::Paint(Canvas& canvas) {
     canvas.Fill({restStart, track.y, track.Right() - restStart, track.h}, track.h / 2,
                 Lit(theme::Surface().track, 0.05f * light));
     if (const Rect fill{0, track.y, FillEnd(), track.h}; !fill.Empty()) {
-        if (muted_) canvas.Fill(fill, fill.h / 2, kMutedPart);
+        if (muted_) canvas.Fill(fill, fill.h / 2, MutedPart());
         else PaintFill(canvas, fill);
     }
 
@@ -665,7 +679,7 @@ void Fader::Paint(Canvas& canvas) {
     };
     const float middle = LevelTop(1), level = Muted() ? track.h : metered_ ? LevelTop(Level()) : middle;
     part(0, middle, Lit(theme::Surface().track, 0.05f * light));
-    part(middle, level, Muted() ? kMutedPart : DimAccent());
+    part(middle, level, Muted() ? MutedPart() : DimAccent());
     part(level, track.h, theme::Accent().bright);
 
     // Held, it is a little wider: the finger has it.

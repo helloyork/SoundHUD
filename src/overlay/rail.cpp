@@ -47,7 +47,7 @@ public:
         const theme::Surfaces& s = theme::Surface();
         if (inHand) canvas.Body(r, theme::kRadiusControl - 1, s.raised, theme::kPopupShadow);
         canvas.Fill(r, theme::kRadiusControl - 1, Surface(open_ ? s.rowHover : White(0), s.hover, s.press));
-        Color ink = open_ ? theme::kText : Mix(theme::kTextDim, theme::kText, Light()), icons = open_ ? theme::Accent().bright : ink;
+        Color ink = open_ ? theme::kText : Mix(theme::kTextDim, theme::kText, Light()), icons = open_ ? Readable(theme::Accent().bright, s.rowHover) : ink;
         if (Down() && !inHand) ink.a *= 0.7f, icons.a *= 0.7f;
         const float gap = std::clamp(kGlyphToName - (kHigh - r.h) / 4, kGlyphToNameLeast, kGlyphToName);
         const float icon = canvas.Snap(r.y + (r.h - kGlyph - gap - kName) / 2 + 2);

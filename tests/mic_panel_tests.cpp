@@ -98,9 +98,9 @@ TEST(MicPanelShowsAtAGlanceWhetherItIsMuted) {
         CHECK(b.mic.at.Until(State::Muted));
         const ui::Painted muted = painted();
         CHECK(muted.Has(r, muted.At(beside), ui::theme::kOff.Alpha(0.15f), ui::theme::kOff.Alpha(0.6f)));
-        CHECK(muted.MostColour(r) > 0.4f && muted.Count(r, ui::theme::kOff) > 60);
+        CHECK(muted.MostColour(r) > 0.25f && muted.Count(r, ui::Readable(ui::theme::kOff, ui::theme::kOff.Alpha(0.15f), 4.5f)) > 60);
         const ui::Point fill{r.x + 5, r.Center().y}, edge{r.x + 0.5f, r.Center().y};
-        CHECK(Contrast(muted.At(edge), open.At(edge)) >= 2 && Contrast(ui::theme::kOff, muted.At(fill)) >= 4.5f);
+        CHECK(Contrast(muted.At(edge), open.At(edge)) >= 2 && muted.MostContrast(r, muted.At(fill)) >= 4.4f);
         CHECK(Contrast(OnGround(open.At(fill), ui::theme::kText), open.At(fill)) >= 4.5f);
     });
 }

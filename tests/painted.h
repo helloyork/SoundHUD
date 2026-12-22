@@ -29,6 +29,14 @@ inline float Apart(Color a, Color b) { return std::max({std::fabs(a.r - b.r), st
 // How much colour there is in one: 0 for grey, 1 for pure red.
 inline float Colourful(Color c) { return std::max({c.r, c.g, c.b}) - std::min({c.r, c.g, c.b}); }
 
+// What the body of a panel may look like on the screen: where it lets something through, over a black page and over a white
+// one, as the veil of the overlay leaves them.
+inline std::vector<Color> Bodies() {
+    const Color body = theme::Surface().body;
+    if (body.a >= 1) return {body};
+    return {OnGround(Rgb(0), body), OnGround(Rgb(0xB2B2B2), body)};
+}
+
 class Painted {
 public:
     // All of the scene, on this ground.
@@ -95,6 +103,12 @@ public:
     float MostColour(const Rect& in) const {
         float most = 0;
         Each(in, [&](Color at) { most = std::max(most, Colourful(at)); });
+        return most;
+    }
+    // The most contrast that any of them has with this colour: how well a sign or a word in there is read on it.
+    float MostContrast(const Rect& in, Color with) const {
+        float most = 1;
+        Each(in, [&](Color at) { most = std::max(most, Contrast(at, with)); });
         return most;
     }
     // Whether a thing with this fill and this edge lies there, on a body of that colour. Its left part has to be without a word.

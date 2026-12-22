@@ -62,7 +62,7 @@ protected:
         canvas.Fill(r, theme::kRadiusControl, muted ? Surface(off.Alpha(0.15f), off.Alpha(0.24f), off.Alpha(0.11f)) : Surface(s.control, s.controlHover, s.controlPress));
         canvas.Border(r, theme::kRadiusControl, muted ? off.Alpha(0.6f) : s.controlEdge);
         // Nobody hears it while it waits for the key: it is not as bright then as while somebody talks.
-        Color ink = muted ? off : look_ == Look::Waiting ? theme::kTextDim : theme::kText;
+        Color ink = muted ? Readable(off, off.Alpha(0.15f), 4.5f) : look_ == Look::Waiting ? theme::kTextDim : theme::kText;
         if (Down()) ink.a *= 0.72f;
         constexpr float kGlyph = 20, kGapText = 10;
         const float key = key_.Text().empty() ? 0 : key_.Measure(kUnbounded).w + kGapText;
@@ -109,7 +109,7 @@ protected:
             canvas.Fill(r, theme::kRadiusControl, tint_->Alpha(0.28f));
             canvas.PopClip();
         }
-        Color ink = tint_ ? *tint_ : theme::kText;
+        Color ink = tint_ ? Readable(*tint_, tint_->Alpha(0.15f), 4.5f) : theme::kText;
         if (Down()) ink.a *= 0.72f;
         // The text is what matters: where there is no room for both, the icon gives way.
         const float whole = std::ceil(text_.Measure(kUnbounded).w), room = r.w - 2 * theme::kGap;

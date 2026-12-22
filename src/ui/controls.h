@@ -17,6 +17,10 @@ namespace soundhud::ui {
 
 // ---- Text and icons
 
+// A colour with a meaning, the accent or kOff, for what is read on `on`, which lies on the body of a panel. It is lighter where
+// a white page may shine through the body, by as much as this contrast takes: 3 is enough for an icon, a text wants 4.5.
+Color Readable(Color ink, Color on, float contrast = 3);
+
 // One line, which ends in an ellipsis where it does not fit; or wrapped over as many as it needs. Next
 // to other things in a Row, give it SetGrow(1), so that it is the one that gives way.
 class Label : public View {
