@@ -88,7 +88,7 @@ private:
             SetPadding({6, 0, 8, 0});
             SetCurrent(mark == Mark::Here);
             const Color ink = mark == Mark::Elsewhere ? theme::kTextFaint : theme::kText;
-            auto& icon = Add<Icon>(glyph, theme::kIcon, mark == Mark::Here ? theme::Accent().bright : ink);
+            auto& icon = Add<Icon>(glyph, theme::kIcon, mark == Mark::Here ? LiveColor(BrightAccent) : ink);
             icon.SetIconText(iconText);
             icon.SetWidth(28);  // A/B is that wide
             name_ = &Add<Label>(name);

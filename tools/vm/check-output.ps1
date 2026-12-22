@@ -57,7 +57,7 @@ try {
     # The button in its corner, which is there when the pointer is.
     function Click-Corner([int]$i) { Click-At (700 + 14 + 162 * ($i % 2) + 132) (60 + 40 + 100 * [Math]::Floor($i / 2) + 22) }
     $null = Show-Overlay
-    Look 'output-panel' 'the output panel with all devices, the current one filled; the volume panel beside it'
+    Look 'output-panel' 'the output panel with all devices, the current one outlined in the accent color; the volume panel beside it'
     foreach ($i in 0, 2, 1) {
         Click-Tile $i
         $at = Wait-Place $i
@@ -82,12 +82,12 @@ try {
     Start-Sleep -Milliseconds 1200
     Check 'the same button again takes it out of settings.json' ((Read-Shared "$SoundHUDData\settings.json") -notmatch [regex]::Escape($devices[2].Replace('\', '\\'))) (Read-Shared "$SoundHUDData\settings.json")
 
-    # ---- the master volume at 100,60: the first strip, with a fader of 199 and a cap of 12
+    # ---- the master volume at 100,60: the first strip, with a fader of 199 and a cap of 7
     $id = [Sound]::Defaults()[0]
     [Sound]::SetVolume($id, 0.5)
     Start-Sleep -Milliseconds 500
     $x = 100 + 46
-    $y = { param($v) [int](60 + 315 - 187 * $v) }
+    $y = { param($v) [int](60 + 317.5 - 192 * $v) }
     [Desk]::MoveTo($x, (& $y 0.5)); Start-Sleep -Milliseconds 150
     [Desk]::Button($true); [Desk]::Glide($x, (& $y 0.5), $x, (& $y 0.3), 300); Start-Sleep -Milliseconds 100
     $during = [Sound]::Volume($id)

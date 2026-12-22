@@ -117,8 +117,8 @@ try {
         Start-Sleep -Milliseconds 3000
         Look 'rec-service-open' 'three seconds after the restart: outputs, volume and the rest are all there'
         $id = [Sound]::Defaults()[0]
-        # The fader of the master volume is the first: 199 high with a cap of 12, its lower end 321 below the panel's upper edge.
-        Click-At ($places.volume[0] + 46) ([int]($places.volume[1] + 321 - 6 - 187 * 0.6))
+        # The fader of the master volume is the first: 199 high with a cap of 7, its lower end 321 below the panel's upper edge.
+        Click-At ($places.volume[0] + 46) ([int]($places.volume[1] + 321 - 3.5 - 192 * 0.6))
         Start-Sleep -Milliseconds 400
         Check 'the fader of the master volume works after the restart' ([Math]::Abs([Sound]::Volume($id) - 0.6) -lt 0.03) "$([Sound]::Volume($id))"
         [Sound]::SetVolume($id, 1)

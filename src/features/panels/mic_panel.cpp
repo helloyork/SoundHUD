@@ -35,7 +35,8 @@ constexpr float kIcons = 24;
 // With a real minus.
 std::wstring Decibels(double db) { return (db < -0.5 ? L"\x2212" : L"") + Fmt(L"%.0f", std::fabs(db)); }
 
-// What the panel is for: it says what it would do, and its colour how it is.
+// What the panel is for: it says what it would do, and its colour how it is. On, the microphone is as any other button; only
+// one that is muted has a colour, which no accent can be taken for.
 class MuteMicrophone : public Pressable {
 public:
     enum class Look { Open, Muted, Waiting, Unknown };
@@ -55,15 +56,13 @@ protected:
     Size OnMeasure(Size available) override { return {available.w, theme::kMainHeight}; }
     void Paint(Canvas& canvas) override {
         const Rect r = LocalBounds();
-        const theme::AccentColors& accent = theme::Accent();
-        Color rest = theme::kControl, hover = theme::kControlHover, press = theme::kControlPress, ink = theme::kText;
-        if (look_ == Look::Open || look_ == Look::Muted) {
-            rest = look_ == Look::Open ? accent.fill : theme::kOff;
-            hover = Lighten(rest, 0.05f);
-            press = Mix(rest, Black(1), 0.18f);
-            ink = look_ == Look::Open ? accent.onFill : Rgb(0x35090D);
-        }
-        canvas.Fill(r, theme::kRadiusControl, Surface(rest, hover, press));
+        const theme::Surfaces& s = theme::Surface();
+        const bool muted = look_ == Look::Muted;
+        const Color off = theme::kOff;
+        canvas.Fill(r, theme::kRadiusControl, muted ? Surface(off.Alpha(0.15f), off.Alpha(0.24f), off.Alpha(0.11f)) : Surface(s.control, s.controlHover, s.controlPress));
+        canvas.Border(r, theme::kRadiusControl, muted ? off.Alpha(0.6f) : s.controlEdge);
+        // Nobody hears it while it waits for the key: it is not as bright then as while somebody talks.
+        Color ink = muted ? Readable(off, off.Alpha(0.15f), 4.5f) : look_ == Look::Waiting ? theme::kTextDim : theme::kText;
         if (Down()) ink.a *= 0.72f;
         constexpr float kGlyph = 20, kGapText = 10;
         const float key = key_.Text().empty() ? 0 : key_.Measure(kUnbounded).w + kGapText;
@@ -72,7 +71,7 @@ protected:
         canvas.Glyph(glyph_, {x, 0, kGlyph, r.h}, kGlyph, ink);
         canvas.Text(text_, {x + kGlyph + kGapText, (r.h - LineHeight(TextStyle::Strong)) / 2}, text, ink);
         if (key > 0)
-            canvas.Text(key_, {x + kGlyph + kGapText + text + kGapText, (r.h - LineHeight(TextStyle::Body)) / 2}, key - kGapText, ink.Alpha(ink.a * 0.62f));
+            canvas.Text(key_, {x + kGlyph + kGapText + text + kGapText, (r.h - LineHeight(TextStyle::Body)) / 2}, key - kGapText, look_ == Look::Waiting ? ink : ink.Alpha(ink.a * 0.62f));
     }
 
 private:
@@ -85,7 +84,7 @@ private:
 class StateButton : public Pressable {
 public:
     StateButton(wchar_t glyph, Str text) : glyph_(glyph), text_(Tr(text), TextStyle::Body) { SetHeight(theme::kControlHeight); }
-    void Set(wchar_t glyph, const std::wstring& text, std::optional<Color> tint, float progress = 0) {
+    void Set(wchar_t glyph, const std::wstring& text, std::optional<LiveColor> tint, float progress = 0) {
         const float pixels = std::round(progress * Bounds().w * Scale());
         if (!text_.SetText(text) && glyph == glyph_ && tint == tint_ && pixels == pixels_) return;
         glyph_ = glyph;
@@ -94,21 +93,23 @@ public:
         Invalidate();
     }
     const std::wstring& Text() const { return text_.Text(); }
-    std::optional<Color> Tint() const { return tint_; }
     float Pixels() const { return pixels_; }
 
 protected:
     Size OnMeasure(Size available) override { return {available.w, theme::kControlHeight}; }
     void Paint(Canvas& canvas) override {
         const Rect r = LocalBounds();
-        canvas.Fill(r, theme::kRadiusControl, tint_ && pixels_ == 0 ? Surface(tint_->Alpha(0.15f), tint_->Alpha(0.24f), tint_->Alpha(0.11f))
-                                                               : Surface(theme::kControl, theme::kControlHover, theme::kControlPress));
+        const theme::Surfaces& s = theme::Surface();
+        const bool on = tint_ && pixels_ == 0;
+        const Color tint = tint_ ? tint_->Now() : Color{};
+        canvas.Fill(r, theme::kRadiusControl, on ? Surface(tint.Alpha(0.15f), tint.Alpha(0.24f), tint.Alpha(0.11f)) : Surface(s.control, s.controlHover, s.controlPress));
+        if (on) canvas.Border(r, theme::kRadiusControl, tint.Alpha(s.chosenEdge.a));
         if (pixels_ > 0 && tint_) {
             canvas.PushClip({0, 0, pixels_ * canvas.Pixel(), r.h});
-            canvas.Fill(r, theme::kRadiusControl, tint_->Alpha(0.28f));
+            canvas.Fill(r, theme::kRadiusControl, tint.Alpha(0.28f));
             canvas.PopClip();
         }
-        Color ink = tint_ ? *tint_ : theme::kText;
+        Color ink = tint_ ? Readable(tint, tint.Alpha(0.15f), 4.5f) : theme::kText;
         if (Down()) ink.a *= 0.72f;
         // The text is what matters: where there is no room for both, the icon gives way.
         const float whole = std::ceil(text_.Measure(kUnbounded).w), room = r.w - 2 * theme::kGap;
@@ -122,7 +123,7 @@ protected:
 private:
     wchar_t glyph_;
     TextBlock text_;
-    std::optional<Color> tint_;
+    std::optional<LiveColor> tint_;
     float pixels_ = 0;  // how much of it is filled
 };
 
@@ -418,9 +419,8 @@ private:
 
     void ShowButtons() {
         const bool hears = Usable() && microphone_->Now() != State::Muted;
-        const Color accent = theme::Accent().bright;
         body_->listen->SetEnabled(monitor_.On() || hears);
-        body_->listen->Set(kListenGlyph, Tr(Str::Listen), monitor_.On() ? std::optional(accent) : std::nullopt);
+        body_->listen->Set(kListenGlyph, Tr(Str::Listen), monitor_.On() ? std::optional<LiveColor>(BrightAccent) : std::nullopt);
         StateButton& test = *body_->test;
         test.SetEnabled(test_->Running() || hears);
         std::wstring tip;
@@ -430,7 +430,7 @@ private:
             test.Set(kMicGlyph, Tr(Str::Recording), theme::kOff, std::max(0.001f, static_cast<float>(test_->Progress())));
             break;
         case Stage::Playing:
-            test.Set(0xE768, Tr(Str::PlayingBack), accent, std::max(0.001f, static_cast<float>(test_->Progress())));  // Play
+            test.Set(0xE768, Tr(Str::PlayingBack), LiveColor(BrightAccent), std::max(0.001f, static_cast<float>(test_->Progress())));  // Play
             break;
         case Stage::Done: {
             const bool good = !test_->Trouble() && test_->Report().verdict == Verdict::Good;

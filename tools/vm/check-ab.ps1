@@ -60,7 +60,7 @@ try {
         Click-At (100 + 460) (60 + 20)
         Wait-Both $a 'the letter A on the title bar: music is heard, chat is not'
         [Desk]::MoveTo(900, 900); Start-Sleep -Milliseconds 400
-        Look 'ab-a' 'A is filled on the title bar and in the accent color below music; chat is dim' $part
+        Look 'ab-a' 'A is outlined in the accent color on the title bar and in that color below music; chat is dim' $part
         Click-At (100 + 490) (60 + 20)
         Wait-Both $b 'the letter B: the other way round'
         Click-At (100 + 490) (60 + 20)

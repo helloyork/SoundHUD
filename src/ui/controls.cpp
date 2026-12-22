@@ -26,17 +26,18 @@ constexpr float kCompactHeight = 26, kCompactLeft = 9, kCompactRight = 24;
 
 // Sliders.
 constexpr float kSliderHeight = 28, kSliderWidth = 120;
-constexpr float kTrackHeight = 6;
+constexpr float kTrackHeight = 8;
 constexpr float kCapWidth = 6, kCapHeight = 18;
 constexpr float kCapGap = 3;  // clear space between the cap and the track on either side
 
 // Faders.
 constexpr float kFaderWidth = 40, kFaderLeast = 48;
-constexpr float kFaderTrack = 8;
-constexpr float kFaderCapWidth = 30, kFaderCapHeight = 12;
-constexpr float kFaderLine = 2, kFaderLineInset = 6;  // across the cap, where the value is read
+constexpr float kFaderTrack = 22, kFaderRadius = 7;
+constexpr float kFaderBar = 28, kFaderBarHeight = 5;
+constexpr float kFaderCapHeight = kFaderBarHeight + 2;  // with the dark line round it, for which there is room at both ends
+constexpr float kFaderGrab = 9;  // a thin bar is hard to hit: so far from its middle a press still means it
 // The cap covers the track, so its colours are solid.
-constexpr Color kFaderCap = Rgb(0xE3E4E7), kFaderCapMuted = Rgb(0x8B8C91), kFaderLineColor = Rgb(0x6E7077);
+constexpr Color kFaderCap = Rgb(0xF0F1F3), kFaderCapMuted = Rgb(0x9A9CA2), kFaderCapLine = Black(0.55f);
 
 // Meters, in seconds: how long it takes to cover two thirds of the way.
 constexpr double kRise = 0.015, kFall = 0.16;
@@ -46,7 +47,47 @@ constexpr float kMenuItemHeight = 34;
 constexpr float kMenuPadding = 5;
 constexpr float kMenuMaxHeight = 8 * kMenuItemHeight + 2 * kMenuPadding;
 
+// What is dark on a light accent: the knob of a switch.
+constexpr Color kKnobOnAccent = Rgb(0x15161A);
+
+// A surface with a little light on it, whether it is solid or lets through what is behind it.
+Color Lit(Color surface, float light) {
+    const float a = light + surface.a * (1 - light);
+    if (a <= 0) return surface;
+    const auto part = [&](float v) { return (light + v * surface.a * (1 - light)) / a; };
+    return {part(surface.r), part(surface.g), part(surface.b), a};
+}
+// On the way from one surface to another. A colour that is hardly there hardly counts: from a trace of white to a solid dark
+// grey it does not go through a bright one.
+Color Between(Color from, Color to, float t) {
+    const float a = from.a + (to.a - from.a) * t;
+    if (a <= 0) return to.Alpha(0);
+    const auto part = [&](float x, float y) { return (x * from.a * (1 - t) + y * to.a * t) / a; };
+    return {part(from.r, to.r), part(from.g, to.g), part(from.b, to.b), a};
+}
+
+// The part of a track below its cap, where nothing is lit: a dim shade of the accent. And of one that is muted: grey. Both lie on
+// what the slider lies on, in place of the track; where something shines through that, there is more of them.
+bool SeenThrough() { return theme::Surface().body.a < 1; }
+Color DimAccent() { return theme::Accent().bright.Alpha(SeenThrough() ? 0.5f : 0.42f); }
+Color MutedPart() { return White(SeenThrough() ? 0.25f : 0.21f); }
+
 }  // namespace
+
+Color Readable(Color ink, Color on, float contrast) {
+    const Color body = theme::Surface().body;
+    if (body.a >= 1) return ink;
+    constexpr Color kWhitePage = Rgb(0xB2B2B2);  // as the veil of the overlay leaves it
+    const auto over = [](Color under, Color top) { return Mix(under, top.Alpha(1), top.a).Alpha(1); };
+    const Color ground = over(over(kWhitePage, body), on);
+    Color c = ink.Alpha(1);
+    for (float by = 0.02f; by < 1 && Contrast(c, ground) < contrast; by += 0.02f) c = Lighten(ink.Alpha(1), by);
+    return c.Alpha(ink.a);
+}
+
+Color BrightAccent() { return theme::Accent().bright; }
+
+Color InkOnChosen() { return Readable(theme::Accent().bright, theme::Surface().chosen); }
 
 // ---- Label and Icon
 
@@ -65,7 +106,7 @@ void Label::SetStyle(TextStyle style) {
     InvalidateLayout();
 }
 
-void Label::SetColor(Color color) {
+void Label::SetColor(LiveColor color) {
     if (color_ == color) return;
     color_ = color;
     Invalidate();
@@ -102,10 +143,10 @@ Size Label::OnMeasure(Size available) {
 void Label::Paint(Canvas& canvas) {
     if (maxLines_) text_.SetMaxLines(std::clamp(static_cast<int>((Bounds().h + 0.5f) / LineHeight(text_.Style())), 1, maxLines_));
     canvas.Text(text_, {0, 0}, Bounds().w,
-                color_.value_or(text_.Style() == TextStyle::Caption ? theme::kTextDim : theme::kText));
+                color_ ? color_->Now() : text_.Style() == TextStyle::Caption ? theme::kTextDim : theme::kText);
 }
 
-Icon::Icon(wchar_t glyph, float size, Color color) : glyph_(glyph), size_(size), color_(color) {}
+Icon::Icon(wchar_t glyph, float size, LiveColor color) : glyph_(glyph), size_(size), color_(color) {}
 
 void Icon::SetGlyph(wchar_t glyph) {
     if (glyph == glyph_) return;
@@ -119,15 +160,15 @@ void Icon::SetIconText(std::wstring text) {
     Invalidate();
 }
 
-void Icon::SetColor(Color color) {
+void Icon::SetColor(LiveColor color) {
     if (color == color_) return;
     color_ = color;
     Invalidate();
 }
 
 void Icon::Paint(Canvas& canvas) {
-    if (!text_.empty()) canvas.IconText(text_, LocalBounds(), size_, color_);
-    else canvas.Glyph(glyph_, LocalBounds(), size_, color_);
+    if (!text_.empty()) canvas.IconText(text_, LocalBounds(), size_, color_.Now());
+    else canvas.Glyph(glyph_, LocalBounds(), size_, color_.Now());
 }
 
 // ---- Pressable
@@ -172,7 +213,7 @@ void Pressable::OnFrame(double now) {
 }
 
 Color Pressable::Surface(Color rest, Color hover, Color press) const {
-    return down_ ? press : Mix(rest, hover, Light());
+    return down_ ? press : Between(rest, hover, Light());
 }
 
 // ---- IconButton
@@ -191,7 +232,7 @@ void IconButton::SetIconText(std::wstring text) {
     Invalidate();
 }
 
-void IconButton::SetTint(std::optional<Color> tint) {
+void IconButton::SetTint(std::optional<LiveColor> tint) {
     if (tint == tint_) return;
     tint_ = tint;
     Invalidate();
@@ -203,7 +244,7 @@ void IconButton::SetQuiet(bool quiet) {
     Invalidate();
 }
 
-void IconButton::SetInk(std::optional<Color> ink) {
+void IconButton::SetInk(std::optional<LiveColor> ink) {
     if (ink == ink_) return;
     ink_ = ink;
     Invalidate();
@@ -212,6 +253,12 @@ void IconButton::SetInk(std::optional<Color> ink) {
 void IconButton::SetFilled(bool filled) {
     if (filled == filled_) return;
     filled_ = filled;
+    Invalidate();
+}
+
+void IconButton::SetChosen(bool chosen) {
+    if (chosen == chosen_) return;
+    chosen_ = chosen;
     Invalidate();
 }
 
@@ -234,12 +281,23 @@ void IconButton::Paint(Canvas& canvas) {
         PaintIcon(canvas, r, ink, round_);
         return;
     }
-    const Color fill = tint_  ? Surface(tint_->Alpha(0.15f), tint_->Alpha(0.24f), tint_->Alpha(0.11f))
-                       : ink_ ? Surface(ink_->Alpha(0), ink_->Alpha(0.16f), ink_->Alpha(0.10f))
-                              : Surface(White(0), theme::kHover, theme::kPress);
+    const theme::Surfaces& s = theme::Surface();
+    if (chosen_) {
+        canvas.Fill(r, radius, Surface(s.chosen, s.chosenHover, s.chosenPress));
+        canvas.Border(r, radius, s.chosenEdge);
+        const Color ink = InkOnChosen();
+        PaintIcon(canvas, r, Down() ? ink.Alpha(0.7f) : ink, false);
+        return;
+    }
+    const Color own = tint_ ? tint_->Now() : ink_ ? ink_->Now() : Color{};
+    const Color fill = tint_  ? Surface(own.Alpha(0.15f), own.Alpha(0.24f), own.Alpha(0.11f))
+                       : ink_ ? Surface(own.Alpha(0), own.Alpha(0.16f), own.Alpha(0.10f))
+                              : Surface(White(0), s.hover, s.press);
     canvas.Fill(r, radius, fill);
-    const Color icon = tint_  ? *tint_
-                       : ink_ ? Mix(ink_->Alpha(0.8f * ink_->a), *ink_, Light())
+    // At rest one with a colour of its own is a little dimmer, and has to be read all the same.
+    const Color ink = ink_ ? Readable(own, White(0), 3.8f) : Color{};
+    const Color icon = tint_  ? Readable(own, own.Alpha(0.15f))
+                       : ink_ ? Mix(ink.Alpha(0.8f * ink.a), ink, Light())
                               : Mix(quiet_ ? theme::kTextFaint : White(0.78f), White(1), Light());
     PaintIcon(canvas, r, Down() ? icon.Alpha(icon.a * 0.7f) : icon, false);
 }
@@ -272,9 +330,10 @@ void Button::Paint(Canvas& canvas) {
     // One that cannot be used is grey: a faded accent would still say that this is the thing to press.
     const bool main = kind_ == Kind::Main, lit = main && Enabled();
     const theme::AccentColors& accent = theme::Accent();
+    const theme::Surfaces& s = theme::Surface();
     canvas.Fill(r, theme::kRadiusControl,
                 lit ? Surface(accent.fill, Lighten(accent.fill, 0.05f), Mix(accent.fill, Black(1), 0.18f))
-                    : Surface(theme::kControl, theme::kControlHover, theme::kControlPress));
+                    : Surface(s.control, s.controlHover, s.controlPress));
     Color ink = lit ? accent.onFill : theme::kText;
     if (Down()) ink.a *= 0.72f;
     const float icon = main ? kMainIcon : theme::kIcon, iconRoom = glyph_ ? icon + theme::kGap : 0;
@@ -300,27 +359,24 @@ void Tile::SetFaint(bool faint) {
     OnLook();
 }
 
-Color Tile::Ink() const {
-    if (mark_ == Mark::Chosen) return theme::Accent().onFill;
-    return faint_ ? theme::kTextFaint : theme::kText;
-}
+Color Tile::Ink() const { return faint_ && mark_ != Mark::Chosen ? theme::kTextFaint : theme::kText; }
 
-Color Tile::InkDim() const {
-    if (mark_ == Mark::Chosen) return theme::Accent().onFill.Alpha(0.8f);
-    return faint_ ? theme::kTextFaint : theme::kTextDim;
-}
+Color Tile::InkDim() const { return faint_ && mark_ != Mark::Chosen ? theme::kTextFaint : theme::kTextDim; }
+
+LiveColor Tile::InkIcon() const { return mark_ == Mark::Chosen ? LiveColor(InkOnChosen) : LiveColor(Ink()); }
 
 void Tile::Paint(Canvas& canvas) {
     const Rect r = LocalBounds();
-    const theme::AccentColors& accent = theme::Accent();
+    const theme::Surfaces& s = theme::Surface();
     if (mark_ == Mark::Chosen) {
-        canvas.Fill(r, theme::kRadiusControl, Surface(accent.fill, Lighten(accent.fill, 0.04f), Mix(accent.fill, Black(1), 0.18f)));
+        canvas.Fill(r, theme::kRadiusControl, Surface(s.chosen, s.chosenHover, s.chosenPress));
+        canvas.Border(r, theme::kRadiusControl, s.chosenEdge);
         return;
     }
-    canvas.Fill(r, theme::kRadiusControl, Surface(faint_ ? White(0.03f) : theme::kControl, theme::kControlHover, theme::kControlPress));
-    if (mark_ != Mark::Selected) return;
+    canvas.Fill(r, theme::kRadiusControl, Surface(faint_ ? s.control.Alpha(0.45f * s.control.a) : s.control, s.controlHover, s.controlPress));
+    if (mark_ != Mark::Selected) return canvas.Border(r, theme::kRadiusControl, s.controlEdge);
     constexpr float kLine = 2;
-    if (ID2D1SolidColorBrush* brush = canvas.Brush(accent.bright)) {
+    if (ID2D1SolidColorBrush* brush = canvas.Brush(theme::Accent().bright)) {
         const Rect path = r.Inset(kLine / 2);
         const float radius = theme::kRadiusControl - kLine / 2;
         canvas.D2D()->DrawRoundedRectangle({{path.x, path.y, path.Right(), path.Bottom()}, radius, radius}, brush, kLine);
@@ -372,13 +428,16 @@ void Toggle::OnFrame(double now) {
 void Toggle::Paint(Canvas& canvas) {
     const Rect r = LocalBounds();
     const float at = knob_.At(Now());
+    // On, it is bright with a dark knob, whatever the accent: a dark one with a white knob is hard to tell from a switch that is
+    // off. A yellow is bright as it is, and only pale in its lighter shade.
     const theme::AccentColors& accent = theme::Accent();
-    canvas.Fill(r, r.h / 2, Mix(Mix(White(0.12f), White(0.18f), Light()), Lighten(accent.fill, 0.05f * Light()), at));
+    const Color on = accent.onFill == White(1) ? accent.bright : accent.fill;
+    canvas.Fill(r, r.h / 2, Between(Lit(theme::Surface().track, 0.06f * Light()), Lighten(on, 0.05f * Light()), at));
     if (at < 1) canvas.Border(r, r.h / 2, White(0.20f * (1 - at)));
     // The knob stretches towards the middle while it is pressed, and while it travels.
     const float size = r.h - 8 + 1.5f * Light(), stretch = Down() ? 4.0f : 0.0f;
     const float inset = (r.h - size) / 2, travel = r.w - 2 * inset - size - stretch;
-    canvas.Fill({inset + at * travel, inset, size + stretch, size}, size / 2, Mix(White(0.85f), accent.onFill, at));
+    canvas.Fill({inset + at * travel, inset, size + stretch, size}, size / 2, Between(White(0.85f), kKnobOnAccent, at));
 }
 
 // ---- Slider
@@ -416,7 +475,7 @@ Rect Slider::TrackRect() const {
 }
 
 SliderTrack Slider::Track() const {
-    return {0, Bounds().w, kCapWidth};
+    return {0, Bounds().w, kCapWidth, kCapWidth / 2 + kCapGap};
 }
 
 Point Slider::CapAt(float value) const {
@@ -443,7 +502,7 @@ void Slider::MoveCap(Transition& value, float to, float seconds) {
 void Slider::OnPress(const PointerEvent& e) {
     const float off = Along(e.at) - Track().CapCenter(value_);
     // The cap is thin: a few DIPs beside it still mean the cap.
-    grab_ = std::fabs(off) <= Track().cap / 2 + kCapGap ? off : 0;
+    grab_ = std::fabs(off) <= Track().grab ? off : 0;
     dragging_ = true;
     MoveCap(hold_, 1, 0.06f);
     Follow(Track().ValueAt(Along(e.at) - grab_));
@@ -491,6 +550,10 @@ void Slider::OnFrame(double now) {
     if (capMoving_) RequestFrame();
 }
 
+float Slider::FillEnd() const {
+    return SnapToPixel(Track().CapCenter(value_) - kCapWidth / 2, Scale()) - kCapGap;
+}
+
 void Slider::PaintFill(Canvas& canvas, const Rect& r) {
     canvas.Fill(r, r.h / 2, theme::Accent().bright);
 }
@@ -500,11 +563,11 @@ void Slider::Paint(Canvas& canvas) {
     const Rect track = TrackRect();
     const float center = canvas.Snap(Track().CapCenter(value_) - kCapWidth / 2) + kCapWidth / 2;
 
-    const float fillEnd = center - kCapWidth / 2 - kCapGap, restStart = center + kCapWidth / 2 + kCapGap;
+    const float restStart = center + kCapWidth / 2 + kCapGap;
     canvas.Fill({restStart, track.y, track.Right() - restStart, track.h}, track.h / 2,
-                Mix(theme::kTrack, White(0.17f), light));
-    if (const Rect fill{0, track.y, fillEnd, track.h}; !fill.Empty()) {
-        if (muted_) canvas.Fill(fill, fill.h / 2, White(0.26f));
+                Lit(theme::Surface().track, 0.05f * light));
+    if (const Rect fill{0, track.y, FillEnd(), track.h}; !fill.Empty()) {
+        if (muted_) canvas.Fill(fill, fill.h / 2, MutedPart());
         else PaintFill(canvas, fill);
     }
 
@@ -537,6 +600,7 @@ void LevelSlider::SetMuted(bool muted) {
 void LevelSlider::OnFrame(double now) {
     if (levelMoving_) {
         const double tau = target_ > level_ ? kRise : kFall;
+        const float was = level_;
         level_ = target_ + (level_ - target_) * static_cast<float>(std::exp((last_ - now) / tau));
         last_ = now;
         if (std::fabs(target_ - level_) <= kStill) {
@@ -545,7 +609,7 @@ void LevelSlider::OnFrame(double now) {
         } else {
             RequestFrame();
         }
-        Invalidate(TrackRect());  // a strip: the rest of the row stays as it is
+        if (const Rect moved = LevelRect(was, level_); !moved.Empty()) Invalidate(moved);  // the rest stays as it is
     }
     Slider::OnFrame(now);
 }
@@ -556,12 +620,19 @@ void LevelSlider::OnReset() {
     levelMoving_ = false;
 }
 
+// It ends in a half circle, and is never shorter than a whole one.
+Rect LevelSlider::LevelRect(float from, float to) const {
+    const Rect track = TrackRect();
+    const float room = std::max(0.0f, FillEnd()), low = std::min(from, to) * room, high = std::max(from, to) * room;
+    const float left = std::max(0.0f, low - track.h / 2 - 1), right = std::min(track.w, std::max(high, track.h) + 1);
+    return {track.x + left, track.y, right - left, track.h};
+}
+
 void LevelSlider::PaintFill(Canvas& canvas, const Rect& r) {
-    const theme::AccentColors& accent = theme::Accent();
-    canvas.Fill(r, r.h / 2, accent.fill.Alpha(0.42f));
+    canvas.Fill(r, r.h / 2, DimAccent());
     const float lit = r.w * level_;
     if (lit > 0.5f)
-        canvas.Fill({r.x, r.y, std::max(lit, std::min(r.w, r.h)), r.h}, r.h / 2, accent.bright);
+        canvas.Fill({r.x, r.y, std::max(lit, std::min(r.w, r.h)), r.h}, r.h / 2, theme::Accent().bright);
 }
 
 // ---- Fader
@@ -577,7 +648,7 @@ Size Fader::OnMeasure(Size) {
 }
 
 SliderTrack Fader::Track() const {
-    return {0, Bounds().h, kFaderCapHeight};
+    return {0, Bounds().h, kFaderCapHeight, kFaderGrab};
 }
 
 Point Fader::CapAt(float value) const {
@@ -588,27 +659,39 @@ Rect Fader::TrackRect() const {
     return {SnapToPixel((Bounds().w - kFaderTrack) / 2, Scale()), 0, kFaderTrack, Bounds().h};
 }
 
+// From where the cap's middle is down to the end of the track, and on a whole pixel, so that what is drawn below it and above
+// it meet.
+float Fader::LevelTop(float level) const {
+    const float bottom = Bounds().h, middle = SnapToPixel(CapAt(Value()).y, Scale());
+    return SnapToPixel(bottom - (bottom - middle) * level, Scale());
+}
+
+Rect Fader::LevelRect(float from, float to) const {
+    const Rect track = TrackRect();
+    const float top = LevelTop(std::max(from, to));
+    return {track.x, top, track.w, LevelTop(std::min(from, to)) - top};
+}
+
 void Fader::Paint(Canvas& canvas) {
     const float light = Light();
     const Rect track = TrackRect();
-    const float top = canvas.Snap(CapAt(Value()).y - kFaderCapHeight / 2), middle = top + kFaderCapHeight / 2;
-
-    // Both parts end under the cap.
-    const float radius = track.w / 2;
-    canvas.Fill({track.x, 0, track.w, middle}, radius, Mix(theme::kTrack, White(0.17f), light));
-    const Rect below{track.x, middle, track.w, track.h - middle};
-    const theme::AccentColors& accent = theme::Accent();
-    canvas.Fill(below, radius, Muted() ? White(0.26f) : metered_ ? accent.fill.Alpha(0.45f) : accent.bright);
-    if (const float lit = below.h * Level(); lit > 0.5f) {
-        const float h = std::max(lit, std::min(below.h, below.w));
-        canvas.Fill({below.x, below.Bottom() - h, below.w, h}, radius, accent.bright);
-    }
+    // One shape in three colours, each drawn where nothing else is, so that nothing shines through at the round ends.
+    const auto part = [&](float from, float to, Color c) {
+        if (to <= from) return;
+        canvas.PushClip({track.x, from, track.w, to - from});
+        canvas.Fill(track, kFaderRadius, c);
+        canvas.PopClip();
+    };
+    const float middle = LevelTop(1), level = Muted() ? track.h : metered_ ? LevelTop(Level()) : middle;
+    part(0, middle, Lit(theme::Surface().track, 0.05f * light));
+    part(middle, level, Muted() ? MutedPart() : DimAccent());
+    part(level, track.h, theme::Accent().bright);
 
     // Held, it is a little wider: the finger has it.
-    const float w = kFaderCapWidth + 2 * Hold(), x = (Bounds().w - w) / 2;
-    canvas.Fill({x, top, w, kFaderCapHeight}, 4, Mix(Muted() ? kFaderCapMuted : kFaderCap, White(1), light));
-    const float line = canvas.Snap(kFaderLine);
-    canvas.Fill({x + kFaderLineInset, canvas.Snap(middle - line / 2), w - 2 * kFaderLineInset, line}, 0, kFaderLineColor);
+    const float w = kFaderBar + 2 * Hold(), h = canvas.Snap(kFaderBarHeight), line = canvas.Hairline();
+    const Rect bar{(Bounds().w - w) / 2, canvas.Snap(CapAt(Value()).y - h / 2), w, h};
+    canvas.Fill(bar.Outset(line), h / 2 + line, kFaderCapLine);
+    canvas.Fill(bar, h / 2, Mix(Muted() ? kFaderCapMuted : kFaderCap, White(1), light));
 }
 
 // ---- Segmented
@@ -691,22 +774,23 @@ void Segmented::OnFrame(double now) {
 
 void Segmented::Paint(Canvas& canvas) {
     const Rect r = LocalBounds();
-    canvas.Fill(r, theme::kRadiusControl, White(0.06f));
+    const theme::Surfaces& s = theme::Surface();
+    canvas.Fill(r, theme::kRadiusControl, s.control);
     const std::vector<Rect> all = Segments();
     if (selected_ >= 0 && selected_ < static_cast<int>(all.size())) {
         // On its way from one to another it goes over from the place and width of the one to those of the other.
         const float at = std::clamp(pill_.At(Now()), 0.0f, static_cast<float>(all.size() - 1)), part = at - std::floor(at);
         const Rect &from = all[static_cast<size_t>(at)], &to = all[static_cast<size_t>(std::ceil(at))];
         const Rect pill{from.x + (to.x - from.x) * part, from.y, from.w + (to.w - from.w) * part, from.h};
-        canvas.Fill(canvas.Snap(pill), theme::kRadiusControl - 2, White(0.15f));
+        canvas.Fill(canvas.Snap(pill), theme::kRadiusControl - 2, White(0.11f));  // over the one below
     }
     for (int i = 0; i < static_cast<int>(choices_.size()); ++i) {
-        const Rect& s = all[i];
+        const Rect& place = all[i];
         const Color ink = i == selected_ ? theme::kText : i == hot_ ? White(0.85f) : theme::kTextDim;
         const wchar_t glyph = choices_[i].glyph;
         const float iconRoom = glyph ? theme::kIcon + (choices_[i].text.empty() ? 0 : 6) : 0;
-        const float w = std::min(texts_[i].Measure(kUnbounded).w, std::max(0.0f, s.w - kSegmentRim - iconRoom));
-        const float x = canvas.Snap(s.x + (s.w - w - iconRoom) / 2);
+        const float w = std::min(texts_[i].Measure(kUnbounded).w, std::max(0.0f, place.w - kSegmentRim - iconRoom));
+        const float x = canvas.Snap(place.x + (place.w - w - iconRoom) / 2);
         canvas.Glyph(glyph, {x, 0, theme::kIcon, r.h}, theme::kIcon, ink);
         canvas.Text(texts_[i], {x + iconRoom, (r.h - LineHeight(TextStyle::Body)) / 2}, w, ink);
     }
@@ -736,7 +820,7 @@ protected:
     void OnDrop(const PointerEvent&) override { Call(choose_); }
     void Paint(Canvas& canvas) override {
         const Rect r = LocalBounds();
-        if (Hovered()) canvas.Fill(r, theme::kRadiusControl - 2, Pressed() ? theme::kPress : theme::kHover);
+        if (Hovered()) canvas.Fill(r, theme::kRadiusControl - 2, Pressed() ? theme::Surface().press : theme::Surface().hover);
         const Color ink = selected_ ? theme::Accent().bright : theme::kText;
         float x = kLeft;
         if (glyph_) {
@@ -764,7 +848,7 @@ private:
 void OpenList(View& at, const std::vector<Choice>& choices, int selected, const std::function<void(int)>& choose, std::function<void()> closed,
               const std::function<std::unique_ptr<View>(int)>& beside = {}) {
     Scene& scene = *at.GetScene();
-    auto card = std::make_unique<Card>(theme::kBodyRaised, theme::kRadiusControl + 3, theme::kPopupShadow);
+    auto card = std::make_unique<Card>(&theme::Surfaces::raised, theme::kRadiusControl + 3, theme::kPopupShadow);
     card->SetPadding(kMenuPadding);
     card->SetMinWidth(at.Bounds().w);
     auto& list = card->Add<ScrollView>();
@@ -893,8 +977,9 @@ void DropDown::CloseList() {
 
 void DropDown::Paint(Canvas& canvas) {
     const Rect r = LocalBounds();
+    const theme::Surfaces& s = theme::Surface();
     canvas.Fill(r, compact_ ? theme::kRadiusControl - 2 : theme::kRadiusControl,
-                open_ ? theme::kControlPress : Surface(theme::kControl, theme::kControlHover, theme::kControlPress));
+                open_ ? s.controlPress : Surface(s.control, s.controlHover, s.controlPress));
     const bool any = selected_ >= 0 && selected_ < static_cast<int>(choices_.size());
     const float right = compact_ ? kCompactRight : 34;
     float x = compact_ ? kCompactLeft : 12;
@@ -931,7 +1016,7 @@ void MenuButton::OnReset() {
 
 void MenuButton::Paint(Canvas& canvas) {
     // The pointer has gone to the list, and this is what the list belongs to.
-    if (open_) canvas.Fill(LocalBounds(), theme::kRadiusControl, theme::kHover);
+    if (open_) canvas.Fill(LocalBounds(), theme::kRadiusControl, theme::Surface().hover);
     IconButton::Paint(canvas);
 }
 

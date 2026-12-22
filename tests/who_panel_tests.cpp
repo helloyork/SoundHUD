@@ -3,6 +3,7 @@
 #include "check.h"
 #include "fake_listening.h"
 #include "features/panels/who_panel.h"
+#include "painted.h"
 #include "panel_bench.h"
 
 using namespace soundhud;
@@ -292,4 +293,15 @@ TEST(TheSectorOpensThePanelAndNeverRecordsByItself) {
     who->Run(nullptr);
     CHECK(world.shell.shown == std::vector<std::wstring>{L"who"});
     CHECK(listening->recording == 0);
+}
+
+TEST(WhoPanelGoesWithTheLook) {
+    ui::GoesWithTheLook([](const auto& scene) {
+        Bench b;
+        b.listening->Add(L"music", {{50, 0}}, 0.1f, 50);
+        b.listening->Add(L"mail", {{12.4, 12.1}});
+        b.Look();
+        b.stage.Run(0.5);
+        scene(b.stage.Scene().scene);
+    });
 }

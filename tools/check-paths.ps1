@@ -146,7 +146,7 @@ try {
     $music = Start-Mine 'music' "--device $Second --seconds 200 --db -60"
     $game = Start-Mine 'game' "--device $First --seconds 200 --db -60 --hz 300"
     Start-Sleep -Milliseconds 1500
-    Shot '2-two' "music and game, each with a line in the accent colour to a device of its own; the default device filled, without a line"
+    Shot '2-two' "music and game, each with a line in the accent colour to a device of its own; the default device outlined in the accent colour, without a line"
     $seen = Cost 'seen, while both play'
     Check 'nothing polls' ($seen -lt 60) ('{0:0.0} ms' -f $seen)
 

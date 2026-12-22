@@ -10,6 +10,7 @@
 #include "fake_volume.h"
 #include "features/panels/volume_rows.h"
 #include "features/silencer.h"
+#include "painted.h"
 #include "panel_stage.h"
 #include "posted.h"
 
@@ -699,7 +700,7 @@ TEST(VolumePanelStartsMovesAndEndsSolo) {
         for (const std::wstring& key : {kChat, kMusic, kGame, std::wstring(L"system")}) {
             ui::View& strip = b.Strip(key);
             CHECK(b.Solo(strip).IconText() == kSoloIcon);  // on, off, and on a strip that Solo has silenced
-            all += b.Solo(strip).Filled() ? L'S' : b.Fader(strip).Muted() ? L'm' : L'-';
+            all += b.Solo(strip).Chosen() ? L'S' : b.Fader(strip).Muted() ? L'm' : L'-';
         }
         return all;
     };
@@ -729,13 +730,13 @@ TEST(VolumePanelShowsASoloFromTheWheelAndTakesItOver) {
     b.solo.Sector().Run(nullptr);
     b.sessions->Pump();
     b.Open();  // it was on before the panel came into view
-    CHECK(b.Solo(b.Strip(kChat)).Filled() && !b.Solo(b.Strip(kMusic)).Filled() && b.Fader(b.Strip(kMusic)).Muted());
+    CHECK(b.Solo(b.Strip(kChat)).Chosen() && !b.Solo(b.Strip(kMusic)).Chosen() && b.Fader(b.Strip(kMusic)).Muted());
     b.stage->Click(b.Solo(b.Strip(kMusic)));
     b.Settle();
-    CHECK(!b.Solo(b.Strip(kChat)).Filled() && b.Solo(b.Strip(kMusic)).Filled() && b.sessions->Muted(1) && !b.sessions->Muted(2));
+    CHECK(!b.Solo(b.Strip(kChat)).Chosen() && b.Solo(b.Strip(kMusic)).Chosen() && b.sessions->Muted(1) && !b.sessions->Muted(2));
     b.solo.Sector().Run(nullptr);  // and the wheel ends it
     b.Settle();
-    CHECK(!b.Solo(b.Strip(kMusic)).Filled() && !b.Fader(b.Strip(kChat)).Muted() && !b.sessions->Muted(1));
+    CHECK(!b.Solo(b.Strip(kMusic)).Chosen() && !b.Fader(b.Strip(kChat)).Muted() && !b.sessions->Muted(1));
 
     // For a program without sound: it gets a strip on which nothing but Solo can be used.
     const std::wstring editor = L"c:\\apps\\editor.exe";
@@ -743,7 +744,7 @@ TEST(VolumePanelShowsASoloFromTheWheelAndTakesItOver) {
     b.solo.Sector().Run(nullptr);
     b.Settle();
     ui::View& strip = b.Strip(editor);
-    CHECK(b.Solo(strip).Filled() && !b.Fader(strip).Enabled() && !b.Mute(strip).Enabled() && b.Solo(strip).Enabled());
+    CHECK(b.Solo(strip).Chosen() && !b.Fader(strip).Enabled() && !b.Mute(strip).Enabled() && b.Solo(strip).Enabled());
     CHECK(Texts(strip).size() == 1);  // no percentage
     b.stage->Click(b.Solo(strip));
     b.stage->scene.PointerLeave();
@@ -1132,19 +1133,19 @@ TEST(VolumePanelSwitchesBetweenTheGroups) {
     b.Press(kChat);
     b.Press(kGame);
     b.Press(kGame);
-    CHECK(b.Letters()[0]->Enabled() && !b.Letters()[0]->Filled() && !b.Letters()[1]->Filled() && b.Letters()[0]->Tip() == L"切换到 A");
+    CHECK(b.Letters()[0]->Enabled() && !b.Letters()[0]->Chosen() && !b.Letters()[1]->Chosen() && b.Letters()[0]->Tip() == L"切换到 A");
     b.PressLetter(0);
-    CHECK(b.group->Active() == AbGroup::A && b.Letters()[0]->Filled() && !b.Letters()[1]->Filled());
+    CHECK(b.group->Active() == AbGroup::A && b.Letters()[0]->Chosen() && !b.Letters()[1]->Chosen());
     CHECK(b.Letters()[0]->Tip() == L"关闭 A/B" && b.Letters()[1]->Tip() == L"切换到 B");
     CHECK(!b.Of(1).muted && b.Of(2).muted && !b.Of(3).muted);
     // Silent because of A/B looks as it does under Solo: not as if somebody had muted it.
-    CHECK(b.Mute(b.Strip(kGame)).Tip() == L"取消静音" && !b.Solo(b.Strip(kChat)).Filled());
+    CHECK(b.Mute(b.Strip(kGame)).Tip() == L"取消静音" && !b.Solo(b.Strip(kChat)).Chosen());
     b.PressLetter(1);
-    CHECK(b.group->Active() == AbGroup::B && b.Of(1).muted && !b.Of(2).muted && b.Letters()[1]->Filled());
+    CHECK(b.group->Active() == AbGroup::B && b.Of(1).muted && !b.Of(2).muted && b.Letters()[1]->Chosen());
     // Solo on a strip is for the whole group.
     b.stage->Click(b.Solo(b.Strip(kGame)));
     b.Settle();
-    CHECK(b.real->On() && b.Solo(b.Strip(kGame)).Filled() && !b.Solo(b.Strip(kChat)).Filled() && b.Of(3).muted && !b.Of(2).muted);
+    CHECK(b.real->On() && b.Solo(b.Strip(kGame)).Chosen() && !b.Solo(b.Strip(kChat)).Chosen() && b.Of(3).muted && !b.Of(2).muted);
     b.PressLetter(1);
     CHECK(!b.group->Active() && b.real->On() && !b.Of(2).muted && b.Of(1).muted);
     b.stage->Click(b.Solo(b.Strip(kGame)));
@@ -1185,4 +1186,27 @@ TEST(VolumePanelStripsHoldStillWhileAListIsOpen) {
     b.sessions->Tell();
     b.Settle();
     CHECK(b.stage->scene.Popup() && b.Out(kGame)->IsOpen() && b.Order().starts_with(order));
+}
+
+// An app with a device of its own and in the group that is heard, one that is silent, and Solo.
+TEST(VolumePanelGoesWithTheLook) {
+    for (const bool solo : {false, true}) {
+        ui::GoesWithTheLook([&](const auto& scene) {
+            AbStage b;
+            b.routes->programs = {{1, kChat}, {2, kGame}, {3, kMusic}};
+            b.routes->devices = {kBoxes, kEars};
+            b.routes->kept[kChat] = L"h";
+            b.system->Set({kBoxes, kEars}, L"s");
+            b.system->Tell();
+            b.Press(kChat);
+            b.Press(kMusic);
+            b.Press(kMusic);
+            b.PressLetter(0);
+            if (solo) b.stage->Click(b.Solo(b.Strip(kChat)));
+            b.Settle();
+            b.stage->scene.PointerLeave();
+            b.stage->Run(1);
+            scene(b.stage->scene);
+        });
+    }
 }

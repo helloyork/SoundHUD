@@ -44,14 +44,14 @@ public:
 
     // As it is at rest, or as it is in the hand, which is drawn by the rail over the others.
     void Draw(Canvas& canvas, const Rect& r, bool inHand) {
-        const Color fill = open_ ? Surface(White(0.11f), White(0.16f), White(0.08f)) : Surface(White(0), theme::kHover, theme::kPress);
-        if (inHand) canvas.Body(r, theme::kRadiusControl - 1, theme::kBodyRaised, theme::kPopupShadow);
-        canvas.Fill(r, theme::kRadiusControl - 1, fill);
-        Color ink = open_ ? theme::kText : Mix(theme::kTextDim, theme::kText, Light());
-        if (Down() && !inHand) ink.a *= 0.7f;
+        const theme::Surfaces& s = theme::Surface();
+        if (inHand) canvas.Body(r, theme::kRadiusControl - 1, s.raised, theme::kPopupShadow);
+        canvas.Fill(r, theme::kRadiusControl - 1, Surface(open_ ? s.rowHover : White(0), s.hover, s.press));
+        Color ink = open_ ? theme::kText : Mix(theme::kTextDim, theme::kText, Light()), icons = open_ ? Readable(theme::Accent().bright, s.rowHover) : ink;
+        if (Down() && !inHand) ink.a *= 0.7f, icons.a *= 0.7f;
         const float gap = std::clamp(kGlyphToName - (kHigh - r.h) / 4, kGlyphToNameLeast, kGlyphToName);
         const float icon = canvas.Snap(r.y + (r.h - kGlyph - gap - kName) / 2 + 2);
-        canvas.Glyph(glyph_, {r.x, icon, r.w, kGlyph}, kGlyph, ink);
+        canvas.Glyph(glyph_, {r.x, icon, r.w, kGlyph}, kGlyph, icons);
         canvas.Text(name_, {r.x, canvas.Snap(icon + kGlyph + gap)}, r.w, ink);
     }
 
@@ -196,7 +196,7 @@ void Rail::Paint(Canvas& canvas) {
     if (plan_.line <= 0) return;
     const float above = plan_.Top(plan_.panels) - plan_.LineTop(), inset = plan_.around + plan_.lineRoom;
     const float top = buttons_[static_cast<size_t>(plan_.panels)]->Bounds().y - above;
-    canvas.Fill({inset, top, GetSize().w - 2 * inset, plan_.line}, 0, theme::kDivider);
+    canvas.Fill({inset, top, GetSize().w - 2 * inset, plan_.line}, 0, theme::Surface().divider);
 }
 
 void Rail::PaintOver(Canvas& canvas) {

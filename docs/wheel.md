@@ -52,7 +52,7 @@ Two groups of apps take turns: while one is heard, the other is silent. With the
 
 Put the apps into their groups in the [App volume panel](overlay.md#panels): rest the pointer on an app, and select A/B below Solo. It is in A then; select the letter to move it to B, and again to take it out. To switch there are
 
-- the letters A and B on the title bar of that panel. The one that is heard is filled; select it to turn A/B off
+- the letters A and B on the title bar of that panel. The one that is heard is marked with the accent color; select it to turn A/B off
 - a sector, which is not on the wheel at first; put it there [in the Wheel panel](#arranging-the-wheel). While a group has no app yet, it adds the app in front to that group. While A/B is on, scroll on the sector to choose Off
 - a hotkey, which there isn't at first: set `ab.hotkey` in [the settings file](settings.md)
 

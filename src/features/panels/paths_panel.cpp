@@ -51,7 +51,7 @@ public:
         // As in App volume: nothing to look at while it follows the default.
         own_->SetVisible(face.state != DeviceFace::State::Default);
         own_->SetGlyph(face.glyph);
-        own_->SetColor(face.state == DeviceFace::State::Own ? theme::Accent().bright : theme::kTextDim);
+        own_->SetColor(face.state == DeviceFace::State::Own ? LiveColor([] { return Readable(theme::Accent().bright, theme::Surface().rowHover); }) : theme::kTextDim);
         ownTip_ = face.state == DeviceFace::State::Default ? std::wstring() : face.tip;
         InvalidateLayout();
         Say();
@@ -68,8 +68,8 @@ protected:
         own_->Arrange({size.w - kRight - theme::kIcon, (size.h - theme::kIcon) / 2, theme::kIcon, theme::kIcon});
     }
     void Paint(Canvas& canvas) override {
-        const Color rest = White(0.045f);
-        canvas.Fill(LocalBounds(), theme::kRadiusControl, !menu ? rest : IsOpen() ? theme::kControlHover : Surface(rest, theme::kControlHover, theme::kControlPress));
+        const theme::Surfaces& s = theme::Surface();
+        canvas.Fill(LocalBounds(), theme::kRadiusControl, !menu ? s.rowHover : IsOpen() ? s.controlHover : Surface(s.rowHover, s.controlHover, s.controlPress));
     }
     void OnHoverChanged() override {
         MenuButton::OnHoverChanged();
@@ -103,21 +103,18 @@ public:
         more_->SetWrap(true, 2);
     }
 
-    // `filled`: the accent colour, which one device in the panel can have.
-    void Bind(const PathDevice& d, bool filled) {
-        const Color ink = filled ? theme::Accent().onFill : theme::kText, dim = filled ? ink.Alpha(0.8f) : theme::kTextDim;
-        look_ = filled ? Look::Filled : d.device.IsDefault() ? Look::Outlined : Look::Plain;
+    void Bind(const PathDevice& d) {
+        inUse_ = d.device.IsDefault();
         full_ = audio::FullName(d.device);
         icon_->SetGlyph(audio::Glyph(d.device.form));
-        icon_->SetColor(ink);
+        icon_->SetColor(inUse_ ? LiveColor(InkOnChosen) : theme::kText);
         name_->SetText(d.label.name);
-        name_->SetColor(ink);
         more_->SetText(d.note.empty() ? d.label.kind : d.note);
-        more_->SetColor(d.note.empty() ? dim : ink);
+        more_->SetColor(d.note.empty() ? theme::kTextDim : theme::kText);
         noted_ = !d.note.empty();
         callsToo_ = !d.device.IsDefault() && (d.device.roles & audio::kCommunications) != 0;
         calls_->SetVisible(callsToo_);
-        calls_->SetColor(dim);
+        calls_->SetColor(theme::kTextDim);
         Invalidate();
         InvalidateLayout();
         Say();
@@ -146,17 +143,13 @@ protected:
     }
     void Paint(Canvas& canvas) override {
         const Rect r = LocalBounds();
-        canvas.Fill(r, theme::kRadiusControl, look_ == Look::Filled ? theme::Accent().fill : theme::kControl);
-        if (look_ != Look::Outlined) return;
-        constexpr float kLine = 2;
-        const Rect path = r.Inset(kLine / 2);
-        if (ID2D1SolidColorBrush* brush = canvas.Brush(theme::Accent().bright))
-            canvas.D2D()->DrawRoundedRectangle({{path.x, path.y, path.Right(), path.Bottom()}, theme::kRadiusControl - 1, theme::kRadiusControl - 1}, brush, kLine);
+        const theme::Surfaces& s = theme::Surface();
+        canvas.Fill(r, theme::kRadiusControl, inUse_ ? s.chosen : s.control);
+        canvas.Border(r, theme::kRadiusControl, inUse_ ? s.chosenEdge : s.controlEdge);
     }
 
 private:
     static constexpr float kTextLeft = 42, kRight = 10;
-    enum class Look { Plain, Filled, Outlined };
 
     void Say() {
         if (!Hovered()) return;
@@ -170,7 +163,7 @@ private:
     Icon* calls_;
     Label* name_;
     Label* more_;
-    Look look_ = Look::Plain;
+    bool inUse_ = false;  // the default one
     bool noted_ = false, callsToo_ = false;
     std::wstring full_;
 };
@@ -226,8 +219,7 @@ public:
             if (!a.records && a.app->own.known) cell.menu = [this, key = a.app->key] { return menu(key); };
         });
         devices_->Sync<DeviceCell>(devices, [](const PathDevice* d) { return d->device.id; }, [&](DeviceCell& cell, const PathDevice* d) {
-            const bool plays = d >= paths_.playing.devices.data() && d < paths_.playing.devices.data() + paths_.playing.devices.size();
-            cell.Bind(*d, plays && d->device.IsDefault());
+            cell.Bind(*d);
         });
         Invalidate();
         InvalidateLayout();
@@ -249,7 +241,7 @@ protected:
     }
 
     void Paint(Canvas& canvas) override {
-        if (all_.divider > 0) canvas.Fill(canvas.Snap(Rect{0, all_.divider, Bounds().w, canvas.Hairline()}), 0, theme::kDivider);
+        if (all_.divider > 0) canvas.Fill(canvas.Snap(Rect{0, all_.divider, Bounds().w, canvas.Hairline()}), 0, theme::Surface().divider);
         // Those that sound lie on those that do not, and the one that matters most on all of them.
         for (const int strength : {0, 1, 2}) {
             PaintLines(canvas, paths_.playing, all_.playing, 0, false, strength);
@@ -300,9 +292,16 @@ private:
                 Point from{app.Right() + kOff, down + app.Center().y}, to{device.x - kOff, down + device.Center().y};
                 if (back) std::swap(from, to);
                 Arrow(canvas, factory.Get(), from, to, strength == 2 ? 3.5f : strength == 1 ? 2.0f : 1.5f,
-                      strength ? theme::Accent().bright : Mix(theme::kBody, White(1), 0.28f));
+                      strength ? Readable(theme::Accent().bright, White(0)) : Silent());
             }
         }
+    }
+
+    // Solid, because these lie across each other and their heads on their ends; and lighter where a bright screen can be behind
+    // the panel.
+    static Color Silent() {
+        const theme::Surfaces& s = theme::Surface();
+        return Mix(s.solid, White(1), s.body.a < 1 ? 0.42f : 0.28f);
     }
 
     // A curve that leaves and arrives level, and ends in a head.

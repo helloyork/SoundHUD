@@ -4,6 +4,9 @@
 #include <vector>
 
 #include "check.h"
+#include "painted.h"
+#include "ui/backdrop.h"
+#include "ui/panel_frame.h"
 #include "ui/controls.h"
 #include "ui/picture.h"
 #include "ui_stage.h"
@@ -24,7 +27,7 @@ struct Lying {
 };
 struct Standing {
     using Control = Fader;
-    static constexpr float kCap = 12;
+    static constexpr float kCap = 7;
     static Rect Place(float length) { return {30, 10, 40, length}; }
     static Point At(const Rect& r, float along, float aside = 0) { return {r.Center().x + aside, r.Bottom() - along}; }
 };
@@ -136,7 +139,7 @@ void TurnsByOnePercent() {
     CHECK(Near(slider.Value(), 0.51f));
 }
 
-// The level is drawn on a narrow strip of the control, moves by itself, and stops.
+// The level is drawn on the track alone, and of that only what changes; it moves by itself, and stops.
 template <class How>
 void DrawsOnlyItsStrip() {
     Stage s;
@@ -148,9 +151,13 @@ void DrawsOnlyItsStrip() {
     s.scene.Frame();
     CHECK(layer.Dirty().Rects().size() == 1);
     const Rect drawn = layer.Dirty().Rects()[0];
-    CHECK(std::min(drawn.w, drawn.h) <= 10 && std::max(drawn.w, drawn.h) >= 200);
+    CHECK(std::min(drawn.w, drawn.h) <= 22 && std::max(drawn.w, drawn.h) <= 103);  // up to the cap, and not beyond
     s.Run(1);
     CHECK(s.Still());  // the same peak for a second costs nothing
+    s.Drawn();
+    slider.SetLevel(0.52f);
+    s.Run(0.2);
+    CHECK(layer.Dirty().Rects().size() == 1 && std::max(layer.Dirty().Rects()[0].w, layer.Dirty().Rects()[0].h) <= 24);  // a little more is little work
     s.Drawn();
     slider.SetLevel(0);
     CHECK(s.Run(3) > 20);  // it falls slowly, and then stops
@@ -166,8 +173,30 @@ void DrawsOnlyItsStrip() {
     CHECK(slider.Value() > 0.7f && slider.Muted());
 }
 
+// While the sound moves, only the parts that change are painted, and together they are what painting all of it would give.
+template <class How>
+void MovesWithoutATrace() {
+    for (const float scale : {1.0f, 1.25f, 1.5f, 2.0f}) {
+        for (const float value : {0.02f, 0.5f, 1.0f}) {
+            Stage s(scale, {240, 220});
+            auto& slider = s.Add(How::Place(206)).template SetRoot<typename How::Control>(value);
+            Painted moved(s.scene);
+            for (const float level : {0.9f, 0.3f, 1.0f, 0.02f}) {
+                slider.SetLevel(level);
+                for (int i = 0; i < 4; ++i) {
+                    s.Run(0.03);
+                    moved.Again(s.scene);
+                    CHECK(moved.Differences(Painted(s.scene)) == 0);
+                }
+            }
+        }
+    }
+}
+
 }  // namespace
 
+TEST(UiLevelMovesWithoutATrace) { MovesWithoutATrace<Lying>(); }
+TEST(UiFaderLevelMovesWithoutATrace) { MovesWithoutATrace<Standing>(); }
 TEST(UiSliderFollowsThePointerExactlyAtEveryScale) { FollowsThePointerExactly<Lying>(); }
 TEST(UiFaderFollowsThePointerExactlyAtEveryScale) { FollowsThePointerExactly<Standing>(); }
 TEST(UiSliderComesToAPressBesideTheCap) { ComesToAPressBesideTheCap<Lying>(); }
@@ -201,11 +230,202 @@ TEST(UiFaderFillsTheHeightItIsGiven) {
     column.Add<Label>(L"50%").SetHeight(20);
     s.scene.Layout();
     CHECK(fader.Bounds() == (Rect{18, 30, 40, 150}));
-    CHECK(Near(fader.CapAt(1).y, 6) && Near(fader.CapAt(0).y, 144));
-    // All of its width takes hold of it, not only the cap.
-    s.scene.PointerDown({20, 30 + 6});
-    CHECK(fader.Value() == 1);
-    s.scene.PointerUp({20, 30 + 6});
+    CHECK(Near(fader.CapAt(1).y, 3.5f) && Near(fader.CapAt(0).y, 146.5f));
+}
+
+// All of its width takes hold of it, also beside the bar, which is narrower: where the bar is, it stays where it is; anywhere
+// else it comes to the pointer. And from there it follows.
+TEST(UiFaderIsTakenOnAllOfItsWidth) {
+    constexpr float kHigh = 207, kTravel = 200;
+    for (const float x : {0.0f, 3.0f, 9.0f, 20.0f, 31.0f, 37.0f, 39.9f}) {
+        for (const float value : {0.0f, 0.02f, 0.5f, 0.98f, 1.0f}) {
+            for (float y = 0; y < kHigh; y += 1.5f) {
+                Stage s;
+                auto& fader = s.Add({10, 20, 40, kHigh}).SetRoot<Fader>(value);
+                s.scene.Layout();
+                int changes = 0;
+                fader.onChange = [&](float) { ++changes; };
+                const float off = y - fader.CapAt(value).y, there = std::clamp((kHigh - y - 3.5f) / kTravel, 0.0f, 1.0f);
+                s.scene.PointerDown({10 + x, 20 + y});
+                CHECK(Near(fader.Value(), std::fabs(off) <= 9 ? value : there, 0.0001f));
+                if (std::fabs(off) <= 9) CHECK(changes == 0);
+                const float from = fader.Value(), to = from > 0.5f ? -0.25f : 0.25f;
+                s.scene.PointerMove({10 + x + 300, 20 + y - to * kTravel});
+                CHECK(Near(fader.Value(), from + to + (std::fabs(off) <= 9 ? 0 : (kHigh - y - 3.5f) / kTravel - there), 0.0001f));
+                s.scene.PointerUp({10 + x, 20 + y});
+            }
+        }
+    }
+    // Beside all of it there is nothing to take.
+    Stage s;
+    auto& fader = s.Add({10, 20, 40, kHigh}).SetRoot<Fader>(0.5f);
+    s.scene.Layout();
+    s.Click({51, 40});
+    s.Click({9, 40});
+    CHECK(fader.Value() == 0.5f);
+}
+
+namespace {
+
+// Blue, orange, yellow, black, grey, white, navy, red and pink.
+template <class Do>
+void InEveryLook(Do&& check) {
+    soundhud::ui::InEveryLook({0x0078D4, 0xE8590C, 0xFFB900, 0x000000, 0x7A7574, 0xFFFFFF, 0x001A5E, 0xE81123, 0xE3008C}, check);
+}
+
+}  // namespace
+
+// The sound is as wide as the track and reaches from its foot to where it is loud; from there to the bar the accent is dim; and
+// above that is the bare track.
+TEST(UiFaderShowsTheSoundTheSettingAndTheRest) {
+    InEveryLook([] {
+        Stage s;
+        auto& fader = s.Add({10, 20, 40, 207}).SetRoot<Fader>(0.5f);
+        fader.SetLevel(0.25f);  // half of the way to the bar
+        s.Run(1);
+        for (const Color ground : Bodies()) {
+            const Painted p(s.scene, ground);
+            const Color accent = theme::Accent().bright, track = p.At({30, 60}), set = p.At({30, 150}), lit = p.At({30, 200});
+            for (const float x : {20.0f, 25.0f, 40.0f}) {
+                CHECK(Apart(p.At({x, 60}), track) < 0.01f && Apart(p.At({x, 150}), set) < 0.01f && Apart(p.At({x, 200}), accent) < 0.01f);
+            }
+            CHECK(Apart(p.At({17.5f, 150}), ground) < 0.01f && Apart(p.At({42.5f, 150}), ground) < 0.01f);
+            // Over a white page an accent as dark as the page makes the body is told from the track by its hue, or else by the bar.
+            const bool white = ground.r > 0.2f;
+            CHECK(Contrast(lit, set) >= (white ? 1.6f : 1.8f) && Contrast(set, track) >= (white ? 1.08f : 1.2f) && Contrast(track, ground) >= 1.2f);
+            // Where it ends: half way from the foot to the middle of the bar.
+            CHECK(Apart(p.At({30, 20 + 207 - 51}), accent) < 0.01f && Apart(p.At({30, 20 + 207 - 53}), set) < 0.01f);
+            // The bar, wider than the track, with a dark line round it.
+            const float bar = 20 + 103.5f;
+            CHECK(Contrast(p.At({30, bar}), Color{0, 0, 0}) > 17 && Contrast(p.At({18, bar}), Color{0, 0, 0}) > 15);
+            CHECK(Contrast(p.At({30, bar - 3}), track) > 1.3f && Contrast(p.At({30, bar - 3}), Color{0, 0, 0}) < Contrast(track, Color{0, 0, 0}));
+        }
+    });
+}
+
+TEST(UiFaderThatIsMutedIsGrey) {
+    InEveryLook([] {
+        Stage s;
+        auto& fader = s.Add({10, 20, 40, 207}).SetRoot<Fader>(0.5f);
+        fader.SetLevel(0.9f);
+        fader.SetMuted(true);
+        s.Run(1);
+        for (const Color ground : Bodies()) {
+            const Painted p(s.scene, ground);
+            const Color track = p.At({30, 60}), set = p.At({30, 200}), bar = p.At({30, 20 + 103.5f});
+            CHECK(Apart(p.At({30, 130}), set) < 0.01f);                         // no sound in it
+            CHECK(Contrast(set, track) >= 1.2f && Contrast(bar, set) >= 1.6f);  // and where it is set can be seen
+            CHECK(Colourful(set) <= Colourful(track) + 0.01f && Colourful(bar) < 0.05f);  // no more colour than the look has in its greys
+        }
+    });
+}
+
+// Full, and at nothing: the bar is at the very ends, all of it on the track's length.
+TEST(UiFaderShowsItsEnds) {
+    for (const float scale : {1.0f, 1.25f, 1.5f, 2.0f, 2.5f}) {
+        for (const float value : {0.0f, 1.0f}) {
+            Stage s(scale);
+            theme::SetAccent(Rgb(0x0078D4));
+            auto& fader = s.Add({10, 20, 40, 200}).SetRoot<Fader>(value);
+            fader.SetMetered(false);
+            s.scene.Layout();
+            const Painted p(s.scene);
+            const float edge = value ? 20.0f : 220.0f, in = value ? 1.0f : -1.0f;
+            CHECK(Contrast(p.At({30, edge + 3.5f * in}), Color{0, 0, 0}) > 17);
+            CHECK(Apart(p.At({30, edge - 1.5f * in}), theme::Surface().solid) < 0.01f);
+            CHECK(p.Count({10, 20, 40, 200}, theme::Accent().bright) > 100 == (value > 0));
+        }
+    }
+    theme::Refresh();
+}
+
+// A switch that is on and one that is off are told apart by more than where the knob is, whatever the accent.
+TEST(UiToggleThatIsOnIsBrightWithADarkKnob) {
+    InEveryLook([] {
+        for (const Color ground : Bodies()) {
+            Color body[2], knob[2];
+            for (const bool on : {false, true}) {
+                Stage s;
+                s.Add({10, 20, 40, 22}).SetRoot<Toggle>(on);
+                const Painted p(s.scene, ground);
+                body[on] = p.At({30, 31});
+                knob[on] = p.At({on ? 39.0f : 21.0f, 31});
+            }
+            const bool white = ground.r > 0.2f;
+            CHECK(Contrast(body[1], body[0]) >= (white ? 1.8f : 2.8f));
+            CHECK(Contrast(knob[0], body[0]) >= 4 && Contrast(knob[1], body[1]) >= 4.5f);
+            CHECK(Contrast(body[1], ground) >= (white ? 2.8f : 4.5f));
+        }
+    });
+}
+
+// Between a trace of white and a solid dark grey there is no bright moment.
+TEST(UiWhatIsPointedAtDoesNotFlash) {
+    struct Faint : Tile {
+        using Tile::Surface;
+    };
+    theme::SetLook(theme::Look::Layers);
+    Stage s;
+    auto& tile = s.Add({0, 0, 100, 60}).SetRoot<Faint>();
+    const Color rest = White(0.045f), hover = theme::Surface().controlHover, body = theme::Surface().solid;
+    const float least = OnGround(body, rest).r, most = OnGround(body, hover).r;
+    s.scene.PointerMove({50, 30});
+    s.scene.PointerMove({300, 200});
+    for (int i = 0; i < 20; ++i) {
+        const float now = OnGround(body, tile.Surface(rest, hover, rest)).r;
+        CHECK(now >= least - 0.001f && now <= most + 0.001f);
+        s.time += 0.007;
+    }
+}
+
+// The one in use has a trace of the accent and an edge of it, and what is written on it is read; the others have an edge too.
+TEST(UiTileInUseIsNoBlockOfColour) {
+    InEveryLook([] {
+        struct Inked : Tile {
+            using Tile::InkIcon;
+        };
+        for (const Color ground : Bodies()) {
+            Color icon;
+            const auto shown = [&](Tile::Mark mark, bool faint) {
+                Stage s;
+                auto& tile = s.Add({10, 20, 100, 60}).SetRoot<Inked>();
+                tile.SetMark(mark);
+                tile.SetFaint(faint);
+                icon = tile.InkIcon().Now();
+                const Painted p(s.scene, ground);
+                return std::pair{p.At({60, 50}), p.At({60, 20})};
+            };
+            const theme::Surfaces& l = theme::Surface();
+            const auto [plain, plainEdge] = shown(Tile::Mark::None, false);
+            const auto [chosen, chosenEdge] = shown(Tile::Mark::Chosen, false);
+            CHECK(Apart(chosen, OnGround(ground, l.chosen)) < 0.01f && Apart(plain, OnGround(ground, l.control)) < 0.01f);
+            CHECK(Contrast(OnGround(chosen, theme::kText), chosen) >= 4.5f && Contrast(icon, chosen) >= 2.95f);
+            CHECK(Contrast(chosenEdge, chosen) >= 1.6f && Contrast(chosenEdge, plainEdge) >= 1.25f && Contrast(plainEdge, plain) >= 1.05f);
+            CHECK(shown(Tile::Mark::Chosen, true).first == chosen);  // left out of something, it is in use all the same
+            CHECK(Apart(shown(Tile::Mark::None, true).first, plain) > 0.02f);
+        }
+    });
+}
+
+// A sign in the accent is read on whatever is behind the panel, also at rest, when it is a little dimmer.
+TEST(UiSignsInTheAccentAreReadOverAWhitePage) {
+    InEveryLook([] {
+        for (const Color ground : Bodies()) {
+            for (const int kind : {0, 1, 2}) {
+                Stage s;
+                auto& button = s.Add({10, 20, 32, 30}).SetRoot<IconButton>();
+                button.SetIconText(L"\x2588");  // a solid block, so that its colour is seen without the edges of a letter
+                if (kind == 0) button.SetChosen(true);
+                if (kind == 1) button.SetInk(theme::Accent().bright);
+                if (kind == 2) button.SetTint(theme::kOff);
+                const Painted p(s.scene, ground);
+                CHECK(p.MostContrast({18, 27, 16, 16}, p.At({14, 26})) >= 2.9f);
+            }
+        }
+    });
+    // Where nothing shines through they are what they are.
+    theme::SetLook(theme::Look::Layers);
+    CHECK(Readable(theme::kOff, White(0), 4.5f) == theme::kOff);
 }
 
 TEST(UiStepByPercentLandsOnWholePercents) {
@@ -527,4 +747,56 @@ TEST(UiMenuHasRoomForANote) {
     choices[0].note = L"已断开";
     s.Click({50, 30});
     CHECK(s.scene.Popup()->Bounds().w > without + 30);
+}
+
+// A colour that is worked out from the accent or the look is worked out while painting. A colour that was given as it is stays.
+TEST(UiColoursThatComeFromTheLookGoWithIt) {
+    GoesWithTheLook([](const auto& scene) {
+        Stage s;
+        auto& row = s.Add({10, 10, 220, 60}).SetRoot<Card>().Add<Row>(8.0f);
+        row.Add<Label>(L"Kitchen", TextStyle::Strong).SetColor(BrightAccent);
+        row.Add<Icon>(wchar_t(0xE7F6), 24.0f, InkOnChosen);
+        row.Add<IconButton>(wchar_t(0xE7F6)).SetTint(BrightAccent);
+        row.Add<IconButton>(wchar_t(0xE7F6)).SetInk(BrightAccent);
+        row.Add<IconButton>(wchar_t(0xE7F6)).SetChosen(true);
+        s.Run(0.3);
+        scene(s.scene);
+    });
+    // The same one again is no change, and draws nothing.
+    Stage s;
+    Layer& layer = s.Add({10, 10, 60, 30});
+    auto& label = layer.SetRoot<Label>(L"Kitchen");
+    label.SetColor(BrightAccent);
+    s.Drawn();
+    label.SetColor(BrightAccent);
+    CHECK(layer.Dirty().Empty());
+    label.SetColor(InkOnChosen);
+    CHECK(!layer.Dirty().Empty());
+}
+
+// On a ground of its own a panel has no accent (theme::PaintWith): not in what is on it either, whenever that was given its
+// colour. And it has it again when the ground is gone.
+TEST(UiColoursThatComeFromTheLookAreThoseOfTheGroundTheyLieOn) {
+    InEveryLook([] {
+        Stage s;
+        auto& frame = s.Add({10, 10, 220, 160}).SetRoot<PanelFrame>(L"Media");
+        auto content = std::make_unique<Row>(8.0f);
+        auto& icon = content->Add<Icon>(wchar_t(0xE7F6), 48.0f, BrightAccent);
+        auto& button = content->Add<IconButton>(wchar_t(0xE7F6), 32.0f);
+        button.SetSize(48, 48);
+        button.SetTint(BrightAccent);
+        frame.SetContent(std::move(content));
+        s.Run(0.3);
+        const auto of = [&](const View& view, Color ink) { return Painted(s.scene).Count(view.WindowBounds(), ink); };
+        const Color accent = theme::Accent().bright;
+        const auto accented = [&] { return of(icon, accent) > 60 && of(button, Readable(accent, accent.Alpha(0.15f))) > 20; };
+        CHECK(accented());
+        frame.SetGround(GradientOf(Rgb(0x1F4FBF)));
+        s.Run(1);
+        CHECK(of(icon, White(1)) > 60 && of(button, White(1)) > 20);
+        if (Colourful(accent) > 0.3f) CHECK(of(icon, accent) == 0 && of(button, accent) == 0);
+        frame.SetGround({});
+        s.Run(1);
+        CHECK(accented());
+    });
 }

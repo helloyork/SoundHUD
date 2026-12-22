@@ -22,7 +22,7 @@ try {
     # ---- the panel: the program that was in front comes first
     $null = Show-Overlay
     Look 'programs-panel' 'four programs, Game first and marked, with meters that move'
-    # The strips of the programs, from 1, are 78 apart, and the fader of each is 199 high with a cap of 12.
+    # The strips of the programs, from 1, are 78 apart, and the fader of each is 199 high with a cap of 7.
     function Click-Mute([int]$strip) { Click-At (100 + 101 + 78 * ($strip - 1) + 20) (60 + 368) }
     function Click-Solo([int]$strip) { Click-At (100 + 101 + 78 * ($strip - 1) + 56) (60 + 368) }
     Click-Mute 1
@@ -30,7 +30,7 @@ try {
     Click-Mute 1
     Wait-All 'game 1.000, music 1.000, chat 1.000, alarm 1.000' 'and takes it back'
     $x = 100 + 101 + 38
-    $at = { param($v) [int](60 + 315 - 187 * $v) }
+    $at = { param($v) [int](60 + 317.5 - 192 * $v) }
     [Desk]::MoveTo($x, (& $at 1)); Start-Sleep -Milliseconds 150
     [Desk]::Button($true); [Desk]::Glide($x, (& $at 1), $x, (& $at 0.4), 300); [Desk]::Button($false); Start-Sleep -Milliseconds 400
     $v = [double](Get-Session $game.Id)
@@ -39,7 +39,7 @@ try {
     Wait-All 'game 1.000, music 1.000, chat 1.000, alarm 1.000' 'and back to the end'
     Click-Solo 1
     Wait-All 'game 1.000, music 1.000 MUTED, chat 1.000 MUTED, alarm 1.000 MUTED' 'the headphones on it are Solo for it'
-    Look 'programs-strip-solo' 'the headphones of Game are filled, and the others are dim' @(100, 60, 575, 430)
+    Look 'programs-strip-solo' 'the S of Game is outlined in the accent color, and the others are dim' @(100, 60, 575, 430)
     Click-Solo 1
     Wait-All 'game 1.000, music 1.000, chat 1.000, alarm 1.000' 'and end it'
     Check 'Esc puts the overlay away' (Hide-Overlay) ''

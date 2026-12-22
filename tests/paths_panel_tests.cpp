@@ -5,6 +5,7 @@
 #include "check.h"
 #include "core/tr.h"
 #include "features/panels/path_lines.h"
+#include "painted.h"
 #include "paths_at.h"
 #include "posted.h"
 
@@ -325,4 +326,43 @@ TEST(PathsPanelOutlivesWhatItShows) {
     b.Show();
     b.stage->Hide();
     b.routes->Finish();
+}
+
+// The default devices, the one that plays and the one that records, are in use; one that an app has of its own is not.
+TEST(PathsPanelShowsWhichDevicesAreInUse) {
+    ui::InEveryLook({0x0078D4, 0xE81123, 0xFFB900}, [] {
+        Bench b;
+        b.Play(L"c:\\music.exe", L"Music", 1, L"s");
+        b.Play(L"c:\\film.exe", L"Film", 2, L"m");
+        b.Record(L"c:\\chat.exe", L"Chat", 3, L"worn");
+        b.Open();
+        const ui::Painted p(b.stage->scene);
+        const ui::theme::Surfaces& s = ui::theme::Surface();
+        int inUse = 0, others = 0;
+        for (ui::Label* name : FindViews<ui::Label>(*b.stage->content)) {
+            if (name->Text() != L"Realtek(R) Audio" && name->Text() != L"UHD Monitor" && name->Text() != L"WH-1000XM5") continue;
+            const ui::Rect r = name->Parent()->WindowBounds();
+            const ui::Color body = p.At({r.Right() + 4, r.Center().y});
+            const bool current = name->Text() == L"Realtek(R) Audio";  // the speakers, and the microphone
+            CHECK(p.Has(r, body, current ? s.chosen : s.control, current ? s.chosenEdge : s.controlEdge));
+            const float icon = p.MostColour({r.x + 12, r.Center().y - 10, 20, 20});
+            CHECK(current ? icon > 0.2f : icon < 0.12f);
+            ++(current ? inUse : others);
+        }
+        CHECK(inUse == 2 && others == 2);
+    });
+}
+
+// The default devices, an app with a device of its own, and lines that sound and that do not.
+TEST(PathsPanelGoesWithTheLook) {
+    ui::GoesWithTheLook([](const auto& scene) {
+        Bench b;
+        b.Play(L"c:\\music.exe", L"Music", 1, L"s");
+        b.Play(L"c:\\film.exe", L"Film", 2, L"m");
+        b.routes->kept[L"c:\\film.exe"] = L"m";
+        b.Record(L"c:\\chat.exe", L"Chat", 3, L"worn");
+        b.Open();
+        b.stage->Run(0.3);
+        scene(b.stage->scene);
+    });
 }

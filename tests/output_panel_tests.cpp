@@ -4,6 +4,7 @@
 #include "fake_formats.h"
 #include "fake_outputs.h"
 #include "features/panels/device_line.h"
+#include "painted.h"
 #include "panel_stage.h"
 #include "posted.h"
 
@@ -91,7 +92,7 @@ std::wstring TipAt(ui::View& in, ui::Point at) {
 
 }  // namespace
 
-TEST(OutputPanelHasATileForEachDeviceAndFillsTheCurrentOne) {
+TEST(OutputPanelHasATileForEachDeviceAndMarksTheCurrentOne) {
     Bench b;
     b.system->Set({kSpeakers, kHeadphones, kMonitor, {L"x", L"", L"USB Audio"}}, L"s");
     b.Open();
@@ -102,6 +103,30 @@ TEST(OutputPanelHasATileForEachDeviceAndFillsTheCurrentOne) {
     CHECK(b.Marked() == L"s");
     // Two side by side at the usual size, all in view.
     CHECK(b.Tile(L"m").Bounds().w >= 150 && FindView<ui::TileList>(*b.stage->content)->MaxOffset() == 0);
+}
+
+// The one in use has a trace of the accent, an edge of it and its icon in it; and so it has when the wheel leaves it out. No other
+// tile has any of that.
+TEST(OutputPanelShowsWhichOneIsInUse) {
+    ui::InEveryLook({0x0078D4, 0xE81123, 0xFFB900}, [] {
+        Bench b;
+        b.system->Set({kSpeakers, kHeadphones, kMonitor}, L"h");
+        for (const bool skipped : {false, true}) {
+            b.outputs->SetSkipped(L"h", skipped);
+            b.Open();
+            const ui::Painted p(b.stage->scene);
+            const ui::theme::Surfaces& s = ui::theme::Surface();
+            const ui::Color accent = ui::Readable(ui::theme::Accent().bright, s.chosen);
+            for (const wchar_t* id : {L"s", L"h", L"m"}) {
+                const ui::Rect r = b.Tile(id).WindowBounds(), icon{r.x + 12, r.y + 12, 24, 24};
+                const ui::Color body = p.At({r.x - 4, r.Center().y});
+                const bool current = id == std::wstring(L"h");
+                CHECK(p.Has(r, body, current ? s.chosen : s.control, current ? s.chosenEdge : s.controlEdge));
+                CHECK(current ? p.Count(icon, accent) > 15 : p.Count(icon, accent) == 0);
+                CHECK(p.Count(r, OnGround(p.At({r.x + 5, r.Center().y}), ui::theme::kText)) > 40);  // its name
+            }
+        }
+    });
 }
 
 TEST(OutputPanelMarksTheDeviceForCallsWhenItIsAnother) {
@@ -441,4 +466,14 @@ TEST(OutputPanelSwitchesExclusiveMode) {
     HandlePosted();
     CHECK(!b.Exclusive()->On() && b.around.notices.shown.size() == 1);
     CHECK(b.around.notices.shown[0].title == L"独占模式" && b.around.notices.shown[0].text == L"更改失败");
+}
+
+TEST(OutputPanelGoesWithTheLook) {
+    ui::GoesWithTheLook([](const auto& scene) {
+        Bench b;
+        b.system->Set({kSpeakers, kHeadphones, kMonitor}, L"h");
+        b.outputs->SetSkipped(L"m", true);
+        b.Open();
+        scene(b.stage->scene);
+    });
 }

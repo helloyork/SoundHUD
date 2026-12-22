@@ -275,7 +275,7 @@ function StripPoint([int]$strip, [string]$part, [double]$value = 0) {
     $left = $px + 101 + 78 * ($strip - 1)
     switch ($part) {
         'name' { return @(($left + 38), ($py + 92)) }
-        'fader' { return @(($left + 38), [int][Math]::Round($py + $faderBottom - 6 - ($faderHeight - 12) * $value)) }  # with a cap of 12
+        'fader' { return @(($left + 38), [int][Math]::Round($py + $faderBottom - 3.5 - ($faderHeight - 7) * $value)) }  # with a cap of 7
         'mute' { return @(($left + 20), ($py + 368)) }
         'solo' { return @(($left + 56), ($py + 368)) }
         'device' { return @(($left + 20), ($py + 399)) }
@@ -416,7 +416,7 @@ try {
     Expect 'putting them into groups mutes nobody' $all
     Click-Letter A; Expect 'A on the title bar' @{ game = '1.000'; chat = '0.490'; music = '0.400 MUTED'; music2 = '0.200 MUTED' }
     Leave; [Win]::Shot((Overlay), "$Work\4b-ab.png")
-    Say 'look  4b-ab.png must show: A filled on the title bar, A below chat in the accent color, B below music, and music dim'
+    Say 'look  4b-ab.png must show: A outlined in the accent color on the title bar, A below chat in the accent color, B below music, and music dim'
     Click-Letter B; Expect 'B' @{ game = '1.000'; chat = '0.490 MUTED'; music = '0.400'; music2 = '0.200' }
     Click-Solo 3; Expect 'Solo on the strip of music' @{ game = '1.000 MUTED'; chat = '0.490 MUTED'; music = '0.400'; music2 = '0.200' }
     Click-Letter A; Expect 'A: Solo goes along' @{ game = '1.000 MUTED'; chat = '0.490'; music = '0.400 MUTED'; music2 = '0.200 MUTED' }
@@ -589,7 +589,7 @@ try {
     $right = $s.x + $s.w - 14; $line = $s.y + 40 + 2 * 40 + 16
     $lookLine = $line - 40; $each = if ($Language -eq 'en') { 65 } else { 56 }
     Leave; [Win]::Shot((Overlay), "$Work\13-settings.png")
-    Say 'look  13-settings.png must show: the gear filled at the bottom of the rail, below a line; the settings with six lines (in English; in Chinese with -Language zh-CN), Wheel with the button Edit, Panel look with Layers taken, Overlay background with the left half of its choice taken, Replay buffer length 30 s, Push to talk with None, Language with Auto'
+    Say 'look  13-settings.png must show: the gear in the accent color at the bottom of the rail, below a line; the settings with six lines (in English; in Chinese with -Language zh-CN), Wheel with the button Edit, Panel look with Layers taken, Overlay background with the left half of its choice taken, Replay buffer length 30 s, Push to talk with None, Language with Auto'
     Click ($right - 28) $line
     $log = LogSince
     Check 'blur is taken at once on this computer, which has a discrete GPU' (($log -match 'gpu: .*there is a discrete one') -and ($log -match 'overlay background now blur, blurred')) (($log -split "`n" | Where-Object { $_ -match 'gpu:|background' }) -join ' / ')
