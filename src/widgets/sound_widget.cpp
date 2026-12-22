@@ -30,11 +30,12 @@ std::unique_ptr<ui::View> SoundWidget::CreateView(bool fades) {
         if (settings_.Fades()) ui::Call(onChanged);
     };
     Show();
+    LetGo();
     return std::move(views.all);
 }
 
 void SoundWidget::DestroyView() {
-    if (view_) view_->onQuietChanged = nullptr;
+    if (view_) view_->onQuietChanged = view_->onStill = nullptr;
     view_ = nullptr;
 }
 
@@ -73,7 +74,7 @@ Widget::Status SoundWidget::GetStatus() const {
 
 void SoundWidget::Listen() {
     listing_.reset();
-    ear_.reset();
+    Hush();
     pid_ = 0;
     if (settings_.microphone) return Hear({.kind = audio::CaptureSource::Kind::DefaultInput});
     if (settings_.program.empty()) return Hear({});
@@ -83,10 +84,42 @@ void SoundWidget::Listen() {
 }
 
 void SoundWidget::Hear(const audio::CaptureSource& source) {
+    Hush();
     pid_ = source.pid;
     ear_ = parts_.hearing.listen(source, [this] { Heard(); });
     sound_->ring = ear_->Sound();
+    if (pid_)
+        end_ = parts_.sessions->WhenAllEnd(pid_, [this] {
+            over_ = true;
+            LetGo();
+        });
     Again();
+}
+
+// Nobody is listened to any more.
+void SoundWidget::Hush() {
+    end_.reset();
+    over_ = false;
+    if (view_) view_->onStill = nullptr;
+    ear_.reset();
+}
+
+// The program and all it had started have exited. What is still to be seen of their sound goes its way, and then there is
+// nothing left to listen for: only the sessions tell when the program is back.
+void SoundWidget::LetGo() {
+    if (!over_) return;
+    if (view_) {
+        view_->onStill = [this] { Forget(); };
+        return;
+    }
+    Forget();
+}
+
+void SoundWidget::Forget() {
+    Hush();
+    sound_->ring = nullptr;
+    Again();
+    if (!listing_) Find(pid_);
 }
 
 // The sound is another one.

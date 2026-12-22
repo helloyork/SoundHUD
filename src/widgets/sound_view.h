@@ -88,6 +88,8 @@ public:
 
     bool Quiet() const { return quiet_; }
     std::function<void()> onQuietChanged;
+    // Called once, as soon as the picture stays as it is unless there is sound again. May give this another ring, or none.
+    std::function<void()> onStill;
 
 protected:
     // Whether the next picture is the same as this one, as long as the silence goes on.

@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <utility>
 
 #include "ui/canvas.h"
 #include "ui/scene.h"
@@ -100,7 +101,12 @@ void SoundView::LookLater() {
         if (!GetScene()) return;
         Follow();
         if (alive.expired() || !GetScene()) return;
-        if (Moves()) RequestFrame();
+        if (Moves()) {
+            RequestFrame();
+        } else if (const auto still = std::exchange(onStill, nullptr)) {
+            still();
+            if (alive.expired()) return;
+        }
         LookLater();
     });
 }

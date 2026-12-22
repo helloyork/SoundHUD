@@ -2,7 +2,8 @@
 // nothing to hear, when they go away, and their part of the settings card.
 //
 // They keep nothing but the last moment. A program is listened to by its process, so this looks after what happens when
-// that exits: it waits for the program to play again. The sessions are only followed while there is a process to be found.
+// that exits: it waits for the program to play again. What the program had started may go on playing, and is listened to
+// until that has exited too. The sessions are only followed while there is a process to be found.
 #pragma once
 
 #include <functional>
@@ -57,6 +58,9 @@ private:
     void Show();
     void Listen();
     void Hear(const audio::CaptureSource& source);
+    void Hush();
+    void LetGo();
+    void Forget();
     void Again();
     void Heard();
     void Find(DWORD exited);
@@ -69,6 +73,8 @@ private:
     std::unique_ptr<audio::Subscription> listing_;  // while a process is being looked for
     std::unique_ptr<Ear> ear_;
     DWORD pid_ = 0;  // of the program being listened to
+    std::unique_ptr<audio::Subscription> end_;  // of that program and of all it has started
+    bool over_ = false;                         // that has come
 
     SoundView* view_ = nullptr;
     bool fades_ = false;

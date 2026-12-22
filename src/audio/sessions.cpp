@@ -3,6 +3,7 @@
 #include <audiopolicy.h>
 #include <endpointvolume.h>
 #include <mmdeviceapi.h>
+#include <tlhelp32.h>
 #include <wrl/client.h>
 #include <wrl/implements.h>
 
@@ -10,9 +11,11 @@
 #include <atomic>
 #include <cwctype>
 #include <future>
+#include <map>
 #include <mutex>
 #include <set>
 #include <utility>
+#include <vector>
 
 #include "core/log.h"
 #include "core/reach.h"
@@ -848,6 +851,96 @@ private:
     PTP_WAIT wait_ = nullptr;
 };
 
+// The same for a process and all it has started. It waits for one of them at a time, and looks for others that are left when
+// that one is gone. Windows names the one that has started a process by its id only, and gives an id to another process once
+// nobody has a handle of the one it belonged to: so the handles of all that have been found are kept.
+class AllEnd : public Subscription {
+public:
+    AllEnd(DWORD pid, std::function<void()> ended) : ended_(std::make_shared<std::function<void()>>(std::move(ended))) {
+        wait_ = CreateThreadpoolWait([](PTP_CALLBACK_INSTANCE, void* self, PTP_WAIT, TP_WAIT_RESULT) {
+            static_cast<AllEnd*>(self)->Look();
+        }, this, nullptr);
+        if (!wait_) return;
+        if (Take(pid, 0)) SetThreadpoolWait(wait_, all_[pid].handle, nullptr);
+        else if (!unknown_) Report();  // it is gone already, and nobody can tell any more what it had started
+    }
+    ~AllEnd() override {
+        closing_ = true;
+        // Twice: a look that is going on may have begun to wait for the next one after the first time.
+        for (int i = 0; wait_ && i < 2; ++i) {
+            SetThreadpoolWait(wait_, nullptr, nullptr);
+            WaitForThreadpoolWaitCallbacks(wait_, TRUE);
+        }
+        if (wait_) CloseThreadpoolWait(wait_);
+        for (const auto& [pid, process] : all_) CloseHandle(process.handle);
+    }
+
+private:
+    static constexpr size_t kMost = 64;  // more than that is a shell, which has started everything there is
+
+    struct Known {
+        HANDLE handle = nullptr;
+        ULONGLONG start = 0;  // when it was started; 0 if Windows would not say
+    };
+
+    // False if it is gone, if it was there before `since`, and so has been started by another process that had this id before,
+    // or if its end cannot be waited for.
+    bool Take(DWORD pid, ULONGLONG since) {
+        const HANDLE handle = OpenProcess(SYNCHRONIZE | PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid);
+        if (!handle) {
+            if (GetLastError() != ERROR_INVALID_PARAMETER) {
+                Log(L"cannot tell when process %u ends (%u)", pid, GetLastError());
+                unknown_ = true;
+            }
+            return false;
+        }
+        ULONGLONG start = 0;
+        FILETIME created{}, exited{}, kernel{}, user{};
+        if (GetProcessTimes(handle, &created, &exited, &kernel, &user)) start = (static_cast<ULONGLONG>(created.dwHighDateTime) << 32) | created.dwLowDateTime;
+        if (start && start < since) {
+            CloseHandle(handle);
+            return false;
+        }
+        all_[pid] = {handle, start};
+        return true;
+    }
+
+    // On a thread of the pool, one at a time: the one that was waited for is gone.
+    void Look() {
+        std::vector<std::pair<DWORD, DWORD>> running;  // and by whom each was started
+        const HANDLE snapshot = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
+        if (snapshot == INVALID_HANDLE_VALUE) return;
+        PROCESSENTRY32W entry{sizeof(entry)};
+        for (BOOL more = Process32FirstW(snapshot, &entry); more; more = Process32NextW(snapshot, &entry))
+            if (entry.th32ProcessID) running.emplace_back(entry.th32ProcessID, entry.th32ParentProcessID);
+        CloseHandle(snapshot);
+        for (bool found = true; found && !unknown_;) {
+            found = false;
+            for (const auto& [pid, parent] : running) {
+                const auto by = all_.find(parent);
+                if (by != all_.end() && !all_.contains(pid) && Take(pid, by->second.start)) found = true;
+                if (all_.size() > kMost) unknown_ = true;
+                if (closing_ || unknown_) return;
+            }
+        }
+        for (const auto& [pid, process] : all_)
+            if (WaitForSingleObject(process.handle, 0) == WAIT_TIMEOUT) return SetThreadpoolWait(wait_, process.handle, nullptr);
+        Report();
+    }
+
+    void Report() {
+        ui_thread::Post([weak = std::weak_ptr<std::function<void()>>(ended_)] {
+            if (const auto ended = weak.lock()) (*ended)();
+        });
+    }
+
+    std::shared_ptr<std::function<void()>> ended_;
+    PTP_WAIT wait_ = nullptr;
+    std::atomic<bool> closing_ = false;
+    std::map<DWORD, Known> all_;  // those that have been found, also when they are gone. Of the looks, after the first
+    bool unknown_ = false;        // the end of one of them, and so that of all
+};
+
 class CoreAudioSessions : public Sessions {
 public:
     explicit CoreAudioSessions(EDataFlow flow) : shared_(std::make_shared<Shared>(flow)) {}
@@ -917,6 +1010,9 @@ public:
 
     std::unique_ptr<Subscription> WhenProcessEnds(DWORD pid, std::function<void()> ended) override {
         return std::make_unique<ProcessEnd>(pid, std::move(ended));
+    }
+    std::unique_ptr<Subscription> WhenAllEnd(DWORD pid, std::function<void()> ended) override {
+        return std::make_unique<AllEnd>(pid, std::move(ended));
     }
 
 private:

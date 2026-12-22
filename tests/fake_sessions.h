@@ -50,6 +50,13 @@ public:
         const std::function<void()> ended = *it->second;
         ended();
     }
+    // The last of what this process had started, or itself if it had started nothing, is gone.
+    void QuitAll(DWORD pid) {
+        const auto it = allEnds.find(pid);
+        if (it == allEnds.end()) return;
+        const std::function<void()> ended = *it->second;
+        ended();
+    }
     // In the volume mixer, say.
     void MuteByHand(DWORD pid, bool muted) {
         for (Session& s : world)
@@ -150,11 +157,16 @@ public:
     size_t LevelSubscribers() const { return levelSubscribers_.size(); }
     std::unique_ptr<soundhud::audio::Subscription> WhenProcessEnds(DWORD pid, std::function<void()> ended) override {
         ends[pid] = std::make_shared<std::function<void()>>(std::move(ended));
-        return std::make_unique<End>(*this, pid);
+        return std::make_unique<End>(ends, pid);
+    }
+    std::unique_ptr<soundhud::audio::Subscription> WhenAllEnd(DWORD pid, std::function<void()> ended) override {
+        allEnds[pid] = std::make_shared<std::function<void()>>(std::move(ended));
+        return std::make_unique<End>(allEnds, pid);
     }
 
     bool dead = false;  // the audio service does not answer
-    std::map<DWORD, std::shared_ptr<std::function<void()>>> ends;
+    using Ends = std::map<DWORD, std::shared_ptr<std::function<void()>>>;
+    Ends ends, allEnds;
 
 private:
     struct Job {
@@ -183,9 +195,9 @@ private:
         std::shared_ptr<LevelHandler> handler;
     };
     struct End : soundhud::audio::Subscription {
-        End(FakeSessions& f, DWORD p) : fake(f), pid(p) {}
-        ~End() override { fake.ends.erase(pid); }
-        FakeSessions& fake;
+        End(Ends& e, DWORD p) : of(e), pid(p) {}
+        ~End() override { of.erase(pid); }
+        Ends& of;
         DWORD pid;
     };
 

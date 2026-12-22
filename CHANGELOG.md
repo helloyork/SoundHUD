@@ -17,6 +17,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - The source of a widget is on the title bar of its settings card. The reason why a widget can't show anything is under its name, in full also beside an app with a long name.
 - Copy style, Paste style and Remove are at the foot of the settings card, and what came of copying or pasting is said there.
 - Fade out when silent and Fade out when paused stay as you set them when you put on a look or a preset or paste a style. Presets kept with 0.1.0 no longer change them.
+- Once the app a widget shows has exited, with all it had started, the widget stops listening and takes no processor time until the app plays again.
 - A preset is removed with the − that takes the place of the + while the widget looks like it.
 
 ## 0.1.0 - 2026-12-18

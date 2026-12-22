@@ -424,7 +424,7 @@ function Test-Widgets {
     Start-Sleep -Milliseconds 800
     $cycles = [Win]::Cycles($script:soundhud.Handle); Start-Sleep -Seconds 3
     $used = ([Win]::Cycles($script:soundhud.Handle) - $cycles) / $perMs / 30
-    Check 'and costs next to nothing' ($used -lt 0.5) ('{0:0.00} % of a core' -f $used)
+    Check 'nobody listens any more, and it costs nothing' ((Captures) -eq 0 -and $used -lt 0.05) ('{0:0.00} % of a core, {1} threads' -f $used, (Captures))
     $music = Start-Tone 'music' $playing
     Check 'it plays again, as another process: the widget is back' (Wait-Until { (ShownWindows).Count -eq 1 } 5000)
 

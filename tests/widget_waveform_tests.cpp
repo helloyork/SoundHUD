@@ -90,6 +90,85 @@ TEST(WaveformFollowsAProgramFromProcessToProcess) {
     CHECK(room.ears.empty() && room.sessions->Subscribers() == 0);
 }
 
+// A program that is not there cannot be heard. So nobody is listened to, and only the sessions tell when it is back.
+TEST(WaveformStopsListeningOnceAllOfTheProgramHasExited) {
+    for (const bool fades : {true, false}) {
+        Room room;
+        WaveSettings settings = Of(L"player");
+        settings.sound.fade = fades;
+        room.sessions->Play(L"player", 7);
+        auto widget = room.type->Start(room.Settings(settings), Ground::Screen);
+        room.sessions->Tell();
+        ui::Layer& layer = room.stage.Add({0, 0, 300, 60});
+        layer.Root().Insert(0, widget->CreateView(true));
+        room.stage.Run(1);
+        CHECK(room.ears.size() == 1 && room.sessions->allEnds.size() == 1);
+
+        // It exits, and something that it has started goes on.
+        CaptureState ended = room.ears[0]->state;
+        ended.ended = true;
+        room.sessions->Quit(7);
+        room.Change(*room.ears[0], ended);
+        room.stage.Run(1);
+        CHECK(room.ears.size() == 1 && !widget->WantsToFade() && room.sessions->Subscribers() == 1);
+
+        // That has exited too. What is still to be seen goes its way first.
+        room.playing = false;
+        room.sessions->QuitAll(7);
+        room.stage.Run(0.5);
+        CHECK(room.ears.size() == 1);
+        room.stage.Run(12);
+        CHECK(room.ears.empty() && room.sessions->allEnds.empty() && room.sessions->Subscribers() == 1);
+        CHECK(widget->WantsToFade() == fades && widget->GetStatus().text == L"等待播放");
+        CHECK(room.stage.Run(2) == 0 && room.stage.scene.NextTimer() < 0);  // nothing is drawn, and nothing looks for sound
+
+        // The overlay opens and closes meanwhile, and then it plays again.
+        widget->DestroyView();
+        layer.Root().RemoveAll();
+        layer.Root().Insert(0, widget->CreateView(true));
+        room.stage.Run(1);
+        CHECK(room.ears.empty());
+        room.playing = true;
+        room.sessions->Play(L"player", 9);
+        room.sessions->Tell();
+        room.stage.Run(1);
+        CHECK(room.ears.size() == 1 && room.ears[0]->source.pid == 9 && !widget->WantsToFade() && widget->GetStatus().text.empty());
+        CHECK(room.sessions->Subscribers() == 0 && room.sessions->allEnds.size() == 1);
+    }
+}
+
+TEST(WaveformHearsTheProgramThatIsBackBeforeAllOfItHasGone) {
+    Room room;
+    room.sessions->Play(L"player", 7);
+    auto widget = room.type->Start(room.Settings(Of(L"player")), Ground::Screen);
+    room.sessions->Tell();
+    ui::Layer& layer = room.stage.Add({0, 0, 300, 60});
+    layer.Root().Insert(0, widget->CreateView(true));
+    room.stage.Run(0.5);
+    CaptureState ended = room.ears[0]->state;
+    ended.ended = true;
+    room.sessions->Quit(7);
+    room.Change(*room.ears[0], ended);
+    room.sessions->QuitAll(7);
+    // Before the last of it has left the picture.
+    room.sessions->Play(L"player", 9);
+    room.sessions->Tell();
+    room.playing = false;
+    room.stage.Run(12);
+    CHECK(room.ears.size() == 1 && room.ears[0]->source.pid == 9 && room.sessions->allEnds.contains(9) && !room.sessions->allEnds.contains(7));
+    // Another source: nobody waits for anything of the last one.
+    widget->Apply(room.Settings(), Ground::Screen);
+    CHECK(room.sessions->allEnds.empty() && room.ears.size() == 1);
+    // One without a picture has nothing to wait for.
+    widget->DestroyView();
+    layer.Root().RemoveAll();
+    widget->Apply(room.Settings(Of(L"player")), Ground::Screen);
+    room.sessions->Tell();
+    CHECK(room.ears.size() == 1);
+    room.sessions->QuitAll(9);
+    CHECK(room.ears.empty() && room.sessions->Subscribers() == 1);
+}
+
 TEST(WaveformWantsToFadeInSilenceIfItIsSetTo) {
     Room room;
     auto widget = room.type->Start(room.Settings(), Ground::Screen);

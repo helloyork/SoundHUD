@@ -133,6 +133,11 @@ public:
 
     // Calls `ended` once when the process is gone, at once if it already is.
     [[nodiscard]] virtual std::unique_ptr<Subscription> WhenProcessEnds(DWORD pid, std::function<void()> ended) = 0;
+
+    // The same once everything it has started is gone as well, and what that has started: all that is in the recording of a
+    // program (capture.h). To be asked for while the process is there. Never calls when Windows does not let us see the end
+    // of one of them, or there are more than a program has.
+    [[nodiscard]] virtual std::unique_ptr<Subscription> WhenAllEnd(DWORD pid, std::function<void()> ended) = 0;
 };
 
 std::shared_ptr<Sessions> OpenSessions();

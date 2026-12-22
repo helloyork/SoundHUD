@@ -64,6 +64,9 @@ public:
     std::unique_ptr<audio::Subscription> WhenProcessEnds(DWORD pid, std::function<void()> ended) override {
         return sessions_->WhenProcessEnds(pid, std::move(ended));
     }
+    std::unique_ptr<audio::Subscription> WhenAllEnd(DWORD pid, std::function<void()> ended) override {
+        return sessions_->WhenAllEnd(pid, std::move(ended));
+    }
 
 private:
     bool Unfollowed() const { return !alive_.expired() && meant_ == Meant::ForNow && !rules_.listening_; }
