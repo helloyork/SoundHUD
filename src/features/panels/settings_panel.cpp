@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
@@ -25,10 +26,11 @@ namespace {
 
 using namespace ui;
 using overlay::Background;
+using theme::Look;
 
 constexpr wchar_t kGear = 0xE713;  // Settings
 
-constexpr Str kNames[] = {Str::Wheel, Str::OverlayBackground, Str::ReplayBufferLength, Str::PushToTalk, Str::LanguageBoth};
+constexpr Str kNames[] = {Str::Wheel, Str::PanelLook, Str::OverlayBackground, Str::ReplayBufferLength, Str::PushToTalk, Str::LanguageBoth};
 
 // The choices of the language, in the order of LanguageChoice.
 constexpr LanguageChoice kLanguages[] = {LanguageChoice::Auto, LanguageChoice::English, LanguageChoice::Chinese};
@@ -55,7 +57,7 @@ Choosing& AddLine(Column& lines, Str text, float names, Args&&... args) {
     return line.Add<Choosing>(std::forward<Args>(args)...);
 }
 
-// Asks DXGI, and says in the log what it found. A few milliseconds, once for each time blur is chosen.
+// Asks DXGI, and says in the log what it found. A few milliseconds, once for each time a blur is chosen.
 bool AskDxgi() {
     LARGE_INTEGER from, to, frequency;
     QueryPerformanceCounter(&from);
@@ -78,8 +80,8 @@ public:
                            .title = Str::Settings,
                            .glyph = kGear,
                            .intent = Intent::Settings,
-                           .size = {380, 247},     // the five lines
-                           .least = {280, 247}}),  // and the question whole, with its line wrapped, in either language
+                           .size = {380, 287},     // the six lines
+                           .least = {330, 287}}),  // and the question whole, with its line wrapped, in either language
           background_(background),
           replay_(std::move(replay)),
           microphone_(std::move(microphone)),
@@ -87,6 +89,7 @@ public:
         if (!outside_.hasDiscreteGpu) outside_.hasDiscreteGpu = AskDxgi;
         if (!outside_.displayLanguage) outside_.displayLanguage = DisplayLanguage;
         background_.Set(overlay::ReadBackground(services.settings.Root()));
+        background_.SetLook(overlay::ReadLook(services.settings.Root()));
     }
 
     std::unique_ptr<View> CreateView() override {
@@ -98,24 +101,15 @@ public:
 
         AddLine<Button>(lines, Str::Wheel, names, Tr(Str::EditWheel)).onClick = [this] { services_.shell.ShowPanel(kWheelPanel); };
 
+        look_ = &AddLine<Segmented>(lines, Str::PanelLook, names);
+        look_->SetChoices({{Tr(Str::LookLayers)}, {Tr(Str::LookGlass)}, {Tr(Str::LookTinted)}});
+        look_->onSelect = [this](int selected) { Choose({background_.Get(), theme::kLooks[std::clamp(selected, 0, 2)]}); };
+        aboutLook_ = &AddQuestion(lines);
+
         choice_ = &AddLine<Segmented>(lines, Str::OverlayBackground, names);
         choice_->SetChoices({{Tr(Str::Dim)}, {Tr(Str::Blur)}});
-        choice_->onSelect = [this](int selected) { Choose(selected == 1 ? Background::Blur : Background::Dim); };
-
-        // Asked in the line itself, under it, only while it is asked.
-        question_ = &lines.Add<Column>(theme::kGap);
-        auto& why = question_->Add<Label>(Tr(Str::NoDiscreteGpu));
-        why.SetWrap(true);
-        auto& answers = question_->Add<Row>(theme::kGap);
-        auto& yes = answers.Add<Button>(Tr(Str::UseBlur), Button::Kind::Main);
-        yes.SetGrow(1);
-        yes.onClick = [this] { Take(Background::Blur); };
-        auto& no = answers.Add<Button>(Tr(Str::Cancel));
-        no.SetHeight(theme::kMainHeight);  // beside the other, as high as it
-        no.onClick = [this] {
-            asking_ = false;
-            Refresh();
-        };
+        choice_->onSelect = [this](int selected) { Choose({selected == 1 ? Background::Blur : Background::Dim, background_.Look()}); };
+        aboutBackground_ = &AddQuestion(lines);
 
         length_ = &AddLine<DropDown>(lines, Str::ReplayBufferLength, names);
         length_->onSelect = [this](int selected) { ChooseLength(lengths_[static_cast<size_t>(selected)]); };
@@ -135,9 +129,9 @@ public:
 
     void DestroyView() override {
         // A question that was not answered was not asked: the next time, the line shows what is chosen.
-        asking_ = false;
-        choice_ = nullptr;
-        question_ = nullptr;
+        asked_.reset();
+        look_ = choice_ = nullptr;
+        aboutLook_ = aboutBackground_ = nullptr;
         length_ = nullptr;
         key_ = nullptr;
         language_ = nullptr;
@@ -145,8 +139,14 @@ public:
 
     void Refresh() override {
         if (!choice_) return;
-        choice_->SetSelected(asking_ || background_.Get() == Background::Blur ? 1 : 0);
-        question_->SetVisible(asking_);
+        // While it asks, the line says what was pressed, and the other one what there is.
+        const Look look = background_.Look();
+        const bool aboutLook = asked_ && asked_->look != look, aboutBackground = asked_ && !aboutLook;
+        look_->SetSelected(static_cast<int>(std::ranges::find(theme::kLooks, asked_ ? asked_->look : look) - std::begin(theme::kLooks)));
+        aboutLook_->SetVisible(aboutLook);
+        choice_->SetSelected((aboutBackground ? asked_->background : background_.Behind()) == Background::Blur ? 1 : 0);
+        choice_->Parent()->SetEnabled(look != Look::Glass);
+        aboutBackground_->SetVisible(aboutBackground);
         ShowLength();
         key_->SetKey(microphone_->TalkKey());
         const LanguageChoice language = ReadLanguageChoice(services_.settings.Root());
@@ -154,6 +154,32 @@ public:
     }
 
 private:
+    // What is behind the panels depends on both, so they are chosen together.
+    struct Pair {
+        Background background;
+        Look look;
+    };
+
+    // Asked in the line itself, under it, only while it is asked.
+    Column& AddQuestion(Column& lines) {
+        auto& question = lines.Add<Column>(theme::kGap);
+        auto& why = question.Add<Label>(Tr(Str::NoDiscreteGpu));
+        why.SetWrap(true);
+        auto& answers = question.Add<Row>(theme::kGap);
+        auto& yes = answers.Add<Button>(Tr(Str::UseBlur), Button::Kind::Main);
+        yes.SetGrow(1);
+        yes.onClick = [this] {
+            if (asked_) Take(*asked_);
+        };
+        auto& no = answers.Add<Button>(Tr(Str::Cancel));
+        no.SetHeight(theme::kMainHeight);  // beside the other, as high as it
+        no.onClick = [this] {
+            asked_.reset();
+            Refresh();
+        };
+        return question;
+    }
+
     // What the buffer keeps, also when settings.json says something none of the choices is: that is one of them then.
     void ShowLength() {
         const int now = static_cast<int>(std::lround(ReplaySeconds(services_.settings)));
@@ -188,24 +214,30 @@ private:
         else Refresh();
     }
 
-    void Choose(Background background) {
-        asking_ = false;
-        // DXGI is asked only about a background that needs the GPU.
-        if (background != background_.Get() && overlay::LookOf(background).busiesGpu &&
-            overlay::AskBeforeChoosing(background, outside_.hasDiscreteGpu())) {
-            asking_ = true;
+    void Choose(const Pair& pair) {
+        asked_.reset();
+        // DXGI is asked only about a background that needs the GPU, and not when there is one like that already.
+        const Background behind = overlay::Behind(pair.background, pair.look);
+        if (behind != background_.Behind() && overlay::LookOf(behind).busiesGpu && overlay::AskBeforeChoosing(behind, outside_.hasDiscreteGpu())) {
+            asked_ = pair;
             return Refresh();
         }
-        Take(background);
+        Take(pair);
     }
 
-    void Take(Background background) {
-        asking_ = false;
-        if (background != background_.Get()) {
-            background_.Set(background);
-            overlay::WriteBackground(services_.settings.Section(L"overlay"), background);
+    void Take(Pair pair) {
+        asked_.reset();
+        if (pair.background != background_.Get()) {
+            background_.Set(pair.background);
+            overlay::WriteBackground(services_.settings.Section(L"overlay"), pair.background);
             services_.settings.SaveSoon();
-            Log(L"settings: the overlay's background is %ls", overlay::NameOf(background));
+            Log(L"settings: the overlay's background is %ls", overlay::NameOf(pair.background));
+        }
+        if (pair.look != background_.Look()) {
+            background_.SetLook(pair.look);
+            overlay::WriteLook(services_.settings.Section(L"overlay"), pair.look);
+            services_.settings.SaveSoon();
+            Log(L"settings: the look of the panels is %ls", theme::NameOf(pair.look));
         }
         Refresh();
     }
@@ -216,9 +248,9 @@ private:
     SettingsOutside outside_;
 
     // Only with a view.
-    bool asking_ = false;  // whether blur may keep the GPU busy
-    Segmented* choice_ = nullptr;
-    Column* question_ = nullptr;
+    std::optional<Pair> asked_;  // what is taken if a blur may keep the GPU busy
+    Segmented *look_ = nullptr, *choice_ = nullptr;
+    Column *aboutLook_ = nullptr, *aboutBackground_ = nullptr;
     DropDown* length_ = nullptr;
     std::vector<int> lengths_;  // what length_ offers, in seconds
     KeyPicker* key_ = nullptr;

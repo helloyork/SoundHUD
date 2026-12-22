@@ -8,9 +8,10 @@
 // can refuse to hand over the focus. Then the overlay is there all the same: the mouse works on it, its first
 // click brings the focus, and Esc reaches it through the keyboard hook (onTakeEscape).
 //
-// The background is the one chosen in Settings (Panels::ChosenBackground), at once, also while it is shown. A blur belongs to
-// the window: DWM blurs what is under it while it is shown and not a moment longer. It goes the moment the overlay is put
-// away, while the veil fades. Where Windows will not blur, the veil is as dark as without one.
+// The background and the look of the panels are those chosen in Settings (Panels::ChosenBackground), at once, also while it is
+// shown. A blur belongs to the window: DWM blurs what is under it while it is shown and not a moment longer. It goes the
+// moment the overlay is put away, while the veil fades. Where Windows will not blur, the veil is as dark as without one, and
+// no body is seen through; nor is one while it fades away, for what is behind it is sharp again by then.
 //
 // UI thread only.
 #pragma once
@@ -73,8 +74,10 @@ public:
 
 private:
     bool JustShown() const;
-    // The chosen background on the window and the desk, while it is shown or about to be.
+    // The chosen background on the window and the desk, and the chosen look, while it is shown or about to be.
     void ApplyBackground();
+    // The chosen look. What it changes is drawn again: with another look everything there is, notices too.
+    void Wear(bool seeThrough);
     // Has DWM blur what is under the window, or stop. Returns whether it does now.
     bool Blur(bool on);
     void TakeFocus();

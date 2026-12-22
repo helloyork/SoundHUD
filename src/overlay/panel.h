@@ -149,7 +149,8 @@ public:
         return nullptr;
     }
 
-    // The overlay's background as the user has chosen it: Dim until the settings panel says otherwise.
+    // The overlay's background and the look of the panels as the user has chosen them: Dim and Layers until the settings
+    // panel says otherwise.
     overlay::BackgroundChoice& ChosenBackground() { return background_; }
 
 private:

@@ -14,6 +14,7 @@
 
 using namespace soundhud;
 using overlay::Background;
+using ui::theme::Look;
 
 namespace {
 
@@ -45,10 +46,17 @@ struct Bench {
     void Open(float scale = 1) {
         stage = nullptr;  // the view that was, before the next is made
         // Higher than it opens, or the stage would have no room for its lists.
-        stage = std::make_unique<PanelStage>(*panel, ui::Size{panel->Info().size.w, 360}, scale);
+        stage = std::make_unique<PanelStage>(*panel, ui::Size{panel->Info().size.w, 400}, scale);
     }
 
-    ui::Segmented& Choice() { return *FindView<ui::Segmented>(*stage->content); }
+    // The look of the panels is the line above the background.
+    ui::Segmented& LookLine() { return *FindViews<ui::Segmented>(*stage->content).front(); }
+    void Choose(Look look) {
+        const ui::Rect r = LookLine().WindowBounds();
+        stage->Click({r.x + r.w * (2 * static_cast<int>(look) + 1) / 6, r.Center().y});
+        stage->Run(0.3);
+    }
+    ui::Segmented& Choice() { return *FindViews<ui::Segmented>(*stage->content).back(); }
     // 变暗 is the left half, 模糊 the right.
     void Choose(Background b) {
         const ui::Rect r = Choice().WindowBounds();
@@ -136,7 +144,7 @@ TEST(SettingsPanelTheFirstLineOpensTheWheel) {
         CHECK(edit.Text() == (language == Language::Chinese ? L"编辑" : L"Edit"));
         stage.Click(edit);
         CHECK(shell.shown == L"wheel");
-        // All five lines are in sight as it opens.
+        // All the lines are in sight as it opens.
         const auto* lines = dynamic_cast<ui::ScrollView*>(stage.content);
         CHECK(lines && lines->Content().GetSize().h <= lines->GetSize().h + 0.5f);
     }
@@ -222,21 +230,111 @@ TEST(SettingsPanelForgetsAnUnansweredQuestion) {
 // The question with its line wrapped fits the least size, at any scale.
 TEST(SettingsPanelTheQuestionFitsTheLeastSize) {
     for (const float scale : {1.0f, 1.5f, 2.0f}) {
-        Bench b(false);
-        b.stage = std::make_unique<PanelStage>(*b.panel, b.panel->Info().least, scale);
-        b.Choose(Background::Blur);
-        const std::vector<ui::Button*> answers = b.Answers();
-        CHECK(answers.size() == 2);
-        if (answers.size() != 2) continue;
-        const ui::Rect panel = b.stage->content->WindowBounds();
-        CHECK(answers[0]->WindowBounds().Bottom() <= panel.Bottom() - ui::theme::kPadding + 0.5f);
-        CHECK(answers[1]->WindowBounds().Right() <= panel.Right() - ui::theme::kPadding + 0.5f);
+        for (const bool aboutLook : {false, true}) {
+            Bench b(false);
+            b.stage = std::make_unique<PanelStage>(*b.panel, b.panel->Info().least, scale);
+            if (aboutLook) b.Choose(Look::Glass);
+            else b.Choose(Background::Blur);
+            const std::vector<ui::Button*> answers = b.Answers();
+            CHECK(answers.size() == 2);
+            if (answers.size() != 2) continue;
+            const ui::Rect panel = b.stage->content->WindowBounds();
+            CHECK(answers[0]->WindowBounds().Bottom() <= panel.Bottom() - ui::theme::kPadding + 0.5f);
+            CHECK(answers[1]->WindowBounds().Right() <= panel.Right() - ui::theme::kPadding + 0.5f);
+        }
     }
+}
+
+// ---- 面板外观
+
+TEST(SettingsPanelHasTheThreeLooks) {
+    Bench b(true);
+    b.Open();
+    CHECK(Says(*b.stage->content, L"面板外观") && b.LookLine().Selected() == 0 && b.LookLine().WindowBounds().Bottom() < b.Choice().WindowBounds().y);
+    b.Choose(Look::Tinted);
+    CHECK(b.LookLine().Selected() == 2 && b.background.Look() == Look::Tinted && b.told == 1);
+    CHECK(b.asked == 0 && b.Choice().Enabled());  // nothing to blur
+    CHECK(b.File().find("\"look\": \"tinted\"") != std::string::npos);
+    b.Choose(Look::Tinted);
+    CHECK(b.told == 1);
+    b.Choose(Look::Layers);
+    CHECK(b.LookLine().Selected() == 0 && b.told == 2 && b.File().find("\"look\": \"layers\"") != std::string::npos);
+
+    Bench tinted(false, R"({"overlay": {"look": "tinted"}})");
+    CHECK(tinted.background.Look() == Look::Tinted);
+    tinted.Open();
+    CHECK(tinted.LookLine().Selected() == 2);
+
+    Bench strange(false, R"({"overlay": {"look": "aurora"}})");
+    CHECK(strange.background.Look() == Look::Layers);
+    strange.Open();
+    CHECK(strange.LookLine().Selected() == 0);
+    strange.Choose(Background::Dim);
+    strange.stage = nullptr;
+    CHECK(strange.File().find("aurora") != std::string::npos);  // left as it was: nobody chose another
+}
+
+// The blur belongs to glass: the line under it shows that and cannot be used, and what was chosen there comes back.
+TEST(SettingsPanelGlassHasTheBlurAndTheOwnChoiceComesBack) {
+    Bench b(true);
+    b.Open();
+    b.Choose(Look::Glass);
+    CHECK(b.asked == 1 && !b.Asking() && b.told == 1);
+    CHECK(b.background.Look() == Look::Glass && b.background.Get() == Background::Dim && b.background.Behind() == Background::Blur);
+    CHECK(b.LookLine().Selected() == 1 && b.Choice().Selected() == 1 && !b.Choice().Enabled() && b.LookLine().Enabled());
+    b.Choose(Background::Dim);  // nothing comes of it
+    CHECK(b.Choice().Selected() == 1 && b.told == 1);
+    CHECK(b.File().find("\"look\": \"glass\"") != std::string::npos && b.File().find("background") == std::string::npos);
+    b.Choose(Look::Layers);
+    CHECK(b.Choice().Enabled() && b.Choice().Selected() == 0 && b.background.Behind() == Background::Dim);
+
+    // Both in the file: the same as it opens, and the choice of blur stays with another look.
+    Bench both(false, R"({"overlay": {"background": "blur", "look": "glass"}})");
+    both.Open();
+    CHECK(both.LookLine().Selected() == 1 && both.Choice().Selected() == 1 && !both.Choice().Enabled() && !both.Asking());
+    both.Choose(Look::Tinted);
+    CHECK(both.background.Behind() == Background::Blur && both.Choice().Selected() == 1 && both.Choice().Enabled());
+    // There is a blur already, so glass has nothing to ask about.
+    both.Choose(Look::Glass);
+    CHECK(!both.Asking() && both.asked == 0 && both.background.Look() == Look::Glass);
+}
+
+TEST(SettingsPanelWithoutADiscreteGpuGlassAsksFirst) {
+    Bench b(false);
+    b.Open();
+    b.Choose(Look::Glass);
+    CHECK(b.asked == 1 && b.Asking() && b.Answers().size() == 2);
+    // The question is under the line it is about. Nothing has changed yet, and the background is still the user's.
+    const ui::Rect yes = b.Answers()[0]->WindowBounds();
+    CHECK(yes.y > b.LookLine().WindowBounds().Bottom() && yes.Bottom() < b.Choice().WindowBounds().y);
+    CHECK(b.LookLine().Selected() == 1 && b.Choice().Selected() == 0 && b.Choice().Enabled());
+    CHECK(b.background.Look() == Look::Layers && b.told == 0);
+    b.Answer(false);
+    CHECK(!b.Asking() && b.LookLine().Selected() == 0 && b.told == 0 && b.File().find("glass") == std::string::npos);
+
+    b.Choose(Look::Glass);
+    b.Answer(true);
+    CHECK(!b.Asking() && b.LookLine().Selected() == 1 && b.background.Look() == Look::Glass && b.told == 1);
+    CHECK(b.background.Get() == Background::Dim && !b.Choice().Enabled());
+    CHECK(b.File().find("\"look\": \"glass\"") != std::string::npos);
+
+    // Another look in place of an answer, and the other line in place of it: one question at a time.
+    b.Choose(Look::Layers);
+    b.Choose(Look::Glass);
+    CHECK(b.Asking());
+    b.Choose(Look::Tinted);
+    CHECK(!b.Asking() && b.background.Look() == Look::Tinted && b.LookLine().Selected() == 2);
+    b.Choose(Look::Glass);
+    b.Choose(Background::Blur);
+    CHECK(b.Asking() && b.Answers().size() == 2 && b.LookLine().Selected() == 2 && b.Choice().Selected() == 1);
+    CHECK(b.Answers()[0]->WindowBounds().y > b.Choice().WindowBounds().Bottom());
+    b.Answer(true);
+    CHECK(b.background.Get() == Background::Blur && b.background.Look() == Look::Tinted);
 }
 
 // ---- 回放缓冲时长
 
-// The second line: the four lengths the replay panel offered, and 30 秒 without a word about it in the file.
+// The four lengths the replay panel offered, and 30 秒 without a word about it in the file.
 TEST(SettingsPanelHasTheLengthOfTheReplayBuffer) {
     for (const float scale : {1.0f, 1.5f, 2.0f}) {
         Bench b;
@@ -306,7 +404,7 @@ TEST(SettingsPanelANewLengthIsFollowedByTheReplay) {
 
 namespace {
 
-// The third line, and the n-th of its choices: Auto, English, 中文.
+// The last line, and the n-th of its choices: Auto, English, 中文.
 ui::DropDown& LanguageLine(Bench& b) {
     return *FindViews<ui::DropDown>(*b.stage->content).back();
 }
@@ -421,11 +519,18 @@ TEST(SettingsPanelEverythingFitsTheLeastSizeInBothLanguages) {
                 }
                 std::vector<ui::Rect> names;
                 for (ui::Label* l : FindViews<ui::Label>(*b.stage->content))
-                    if (l->Text() == Tr(Str::OverlayBackground) || l->Text() == Tr(Str::ReplayBufferLength) || l->Text() == Tr(Str::LanguageBoth))
+                    if (l->Text() == Tr(Str::PanelLook) || l->Text() == Tr(Str::OverlayBackground) || l->Text() == Tr(Str::ReplayBufferLength) ||
+                        l->Text() == Tr(Str::LanguageBoth))
                         names.push_back(l->WindowBounds());
-                CHECK(names.size() == 3 && names[0].x == names[2].x && names[0].w == names[2].w);
+                CHECK(names.size() == 4 && names[0].x == names[3].x && names[0].w == names[3].w);
                 for (ui::DropDown* d : FindViews<ui::DropDown>(*b.stage->content))
-                    CHECK(names.size() == 3 && d->WindowBounds().x >= names[0].Right() + 11.5f);
+                    CHECK(names.size() == 4 && d->WindowBounds().x >= names[0].Right() + 11.5f);
+                for (ui::Segmented* s : FindViews<ui::Segmented>(*b.stage->content)) {
+                    CHECK(names.size() == 4 && s->WindowBounds().x >= names[0].Right() + 11.5f && std::abs(s->WindowBounds().Right() - right) < 0.5f);
+                    // Closer together than they would like, with 14 on each side of a word, and never cut.
+                    const float choices = s == &b.LookLine() ? 3.0f : 2.0f;
+                    CHECK(s->GetSize().w >= s->Measure({ui::kUnbounded, ui::kUnbounded}).w - choices * 16);
+                }
             }
         }
     }

@@ -79,10 +79,12 @@ HWND WorkedIn(HWND front) {
 
 Overlay::Overlay(Store& state, Panels& panels) : panels_(panels), desk_(window_.GetScene(), state, panels) {
     g_overlay = this;
+    Wear(false);  // notices have it before the overlay is shown for the first time
     panels_.ChosenBackground().onChanged = [this] {
-        if (!Shown()) return;  // it is looked at when the overlay comes up
+        if (!Shown()) return Wear(false);  // the background is looked at when the overlay comes up
         ApplyBackground();
-        Log(L"overlay background now %ls%ls", NameOf(panels_.ChosenBackground().Get()), blurred_ ? L", blurred" : L"");
+        Log(L"overlay background now %ls%ls; the look of the panels is %ls", NameOf(panels_.ChosenBackground().Behind()), blurred_ ? L", blurred" : L"",
+            theme::NameOf(theme::CurrentLook()));
     };
     desk_.onClickAway = [this] {
         if (!JustShown()) Hide();  // or it is the second half of a double click on what brought it up
@@ -168,8 +170,13 @@ void Overlay::Hide() {
     WatchFront(false);
     ui::Call(onTakeEscape, nullptr, nullptr);
     GiveFocusBack();
-    Blur(false);  // at once: a blur cannot fade, and one that stayed until the veil had gone would linger
     const float seconds = theme::Seconds(theme::kClose);
+    // Before the blur goes, and in a picture of its own: what is behind the bodies would be sharp for as long as they fade.
+    if (theme::Surface().body.a < 1 && seconds > 0) {
+        Wear(false);
+        window_.Prepare();
+    }
+    Blur(false);  // at once: a blur cannot fade, and one that stayed until the veil had gone would linger
     desk_.Leave(seconds);
     Log(L"overlay put away");
     if (seconds <= 0) return PutAway();
@@ -192,6 +199,7 @@ void Overlay::PutAway() {
     WatchFront(false);
     window_.GetScene().Cancel(std::exchange(fading_, 0));
     Blur(false);
+    Wear(false);
     desk_.Clear();
     window_.Hide();
 }
@@ -199,10 +207,16 @@ void Overlay::PutAway() {
 // ---- the background
 
 void Overlay::ApplyBackground() {
-    BackgroundLook look = LookOf(panels_.ChosenBackground().Get());
-    // Without the blur, the lighter veil of a blur would leave the panels on a busy screen.
-    if (!Blur(look.blur)) look.veil = std::max(look.veil, LookOf(Background::Dim).veil);
-    desk_.SetVeil(look.veil);
+    const Worn worn = PutOn(panels_.ChosenBackground(), [this](bool on) { return Blur(on); });
+    desk_.SetVeil(worn.veil);
+    Wear(worn.blurred);
+}
+
+void Overlay::Wear(bool seeThrough) {
+    const theme::Look before = theme::CurrentLook(), look = panels_.ChosenBackground().Look();
+    if (!theme::SetLook(look, seeThrough && look == theme::Look::Glass)) return;  // the others are the same either way
+    if (look != before) ui::Window::PaintAllAgain();
+    else window_.GetScene().PaintAgain();
 }
 
 bool Overlay::Blur(bool on) {

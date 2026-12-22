@@ -1,16 +1,19 @@
 // The overlay's background: what lies over the screen behind the rail and the panels, so that it is plain that the
-// overlay is up. The user chooses it in Settings, and settings.json keeps it:
+// overlay is up; and beside it the look of the panels, which one of them needs a certain background for. The user chooses
+// both in Settings, and settings.json keeps them:
 //
-//   "overlay": { "background": "dim" }      // or "blur"
+//   "overlay": { "background": "dim", "look": "layers" }      // or "blur"; or "glass", "tinted"
 //
-// More kinds can follow (a colour, a picture): each is a name in the file and a BackgroundLook.
+// More kinds of background can follow (a colour, a picture): each is a name in the file and a BackgroundLook.
 //
 // Header only: the settings panel, which is a feature, uses it as well as the overlay.
 #pragma once
 
+#include <algorithm>
 #include <functional>
 
 #include "core/json.h"
+#include "ui/theme.h"
 
 namespace soundhud::overlay {
 
@@ -49,26 +52,62 @@ inline void WriteBackground(json::Value& overlay, Background background) {
     overlay.Set(L"background", NameOf(background));
 }
 
+// The same for the look of the panels, whose names are the theme's: one it does not know is the default, and stays as well.
+inline ui::theme::Look ReadLook(const json::Value& settings) {
+    return ui::theme::LookNamed(settings[L"overlay"][L"look"].AsString());
+}
+inline void WriteLook(json::Value& overlay, ui::theme::Look look) {
+    overlay.Set(L"look", ui::theme::NameOf(look));
+}
+
+// What is behind the panels: what the user has chosen, or the blur for those one can see through, which could not be read
+// over anything sharp.
+inline Background Behind(Background chosen, ui::theme::Look look) {
+    return look == ui::theme::Look::Glass ? Background::Blur : chosen;
+}
+
 // Whether choosing it has to be confirmed first: it keeps the GPU busy, and there is no discrete GPU to take that.
 inline bool AskBeforeChoosing(Background background, bool discreteGpu) {
     return LookOf(background).busiesGpu && !discreteGpu;
 }
 
-// The background the user has chosen, between the settings panel, which reads and writes settings.json, and the
-// overlay, which follows a change at once, also while it is shown. UI thread only.
+// The background and the look the user has chosen, between the settings panel, which reads and writes settings.json, and
+// the overlay, which follows a change at once, also while it is shown. UI thread only.
 class BackgroundChoice {
 public:
     Background Get() const { return chosen_; }
-    // Tells onChanged when it is another than before.
+    ui::theme::Look Look() const { return look_; }
+    // What the two come to.
+    overlay::Background Behind() const { return overlay::Behind(chosen_, look_); }
+    // Both tell onChanged when it is another than before.
     void Set(Background background) {
         if (background == chosen_) return;
         chosen_ = background;
+        if (onChanged) onChanged();
+    }
+    void SetLook(ui::theme::Look look) {
+        if (look == look_) return;
+        look_ = look;
         if (onChanged) onChanged();
     }
     std::function<void()> onChanged;
 
 private:
     Background chosen_ = Background::Dim;
+    ui::theme::Look look_ = ui::theme::Look::Layers;
 };
+
+// What the overlay has on while it is shown.
+struct Worn {
+    float veil = 0;
+    bool blurred = false;  // so the bodies of a look one can see through are seen through
+};
+// `blur` has the window blur what is behind it, or stop, and returns whether it does now: Windows may refuse. Without the
+// blur, the lighter veil that goes with it would leave the panels on a busy screen.
+inline Worn PutOn(const BackgroundChoice& chosen, const std::function<bool(bool on)>& blur) {
+    const BackgroundLook look = LookOf(chosen.Behind());
+    const bool blurred = blur(look.blur);
+    return {look.blur && !blurred ? std::max(look.veil, LookOf(Background::Dim).veil) : look.veil, blurred};
+}
 
 }  // namespace soundhud::overlay

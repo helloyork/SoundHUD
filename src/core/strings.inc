@@ -548,3 +548,13 @@ SOUNDHUD_STR(EndColor, L"End color", L"结束颜色")
 SOUNDHUD_STR(Direction, L"Direction", L"方向")
 SOUNDHUD_STR(Vertical, L"Vertical", L"纵向")
 SOUNDHUD_STR(Horizontal, L"Horizontal", L"横向")
+
+// ---- The look of the overlay's panels, in the settings
+
+SOUNDHUD_STR(PanelLook, L"Panel look", L"面板外观")
+// A dark grey body, and what lies on it a step lighter.
+SOUNDHUD_STR(LookLayers, L"Layers", L"层次")
+// The screen behind is seen through the panels, blurred.
+SOUNDHUD_STR(LookGlass, L"Glass", L"通透")
+// A little of the accent color in every grey.
+SOUNDHUD_STR(LookTinted, L"Tinted", L"染色")

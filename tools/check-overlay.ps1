@@ -584,10 +584,12 @@ try {
     Click-Rail 'settings'
     Check 'the gear at the bottom of the rail opens the settings' (((LogSince) -match 'panel settings starts') -and @((State).open) -contains 'settings')
     $s = (State).places[0].panels | Where-Object { $_.id -eq 'settings' }
-    # The choice is at the right end of the second line: dim the left half, blur the right one, each 54 wide.
-    $right = $s.x + $s.w - 14; $line = $s.y + 40 + 40 + 16
+    # The choice is at the right end of the third line: dim the left half, blur the right one, each 54 wide. Above it is that
+    # of the look, layers, glass and tinted, each as wide as the longest of the words needs.
+    $right = $s.x + $s.w - 14; $line = $s.y + 40 + 2 * 40 + 16
+    $lookLine = $line - 40; $each = if ($Language -eq 'en') { 65 } else { 56 }
     Leave; [Win]::Shot((Overlay), "$Work\13-settings.png")
-    Say 'look  13-settings.png must show: the gear filled at the bottom of the rail, below a line; the settings with five lines (in English; in Chinese with -Language zh-CN), Wheel with the button Edit, Overlay background with the left half of its choice taken, Replay buffer length 30 s, Push to talk with None, Language with Auto'
+    Say 'look  13-settings.png must show: the gear filled at the bottom of the rail, below a line; the settings with six lines (in English; in Chinese with -Language zh-CN), Wheel with the button Edit, Panel look with Layers taken, Overlay background with the left half of its choice taken, Replay buffer length 30 s, Push to talk with None, Language with Auto'
     Click ($right - 28) $line
     $log = LogSince
     Check 'blur is taken at once on this computer, which has a discrete GPU' (($log -match 'gpu: .*there is a discrete one') -and ($log -match 'overlay background now blur, blurred')) (($log -split "`n" | Where-Object { $_ -match 'gpu:|background' }) -join ' / ')
@@ -612,13 +614,40 @@ try {
     $settings = [IO.File]::ReadAllText("$data\settings.json") | ConvertFrom-Json
     Check 'dim while it is shown: at once, and kept' (((LogSince) -match 'overlay background now dim') -and $settings.overlay.background -eq 'dim')
 
+    Say '-- the look of the panels, chosen in the settings'
+    # From the right: tinted, glass, layers. Layers is last, which is what the rest of this goes on with.
+    foreach ($look in @('tinted', 0, 'dim'), @('glass', 1, 'blur, blurred'), @('layers', 2, 'dim')) {
+        Click ($right - 2 - $each * ($look[1] + 0.5)) $lookLine
+        $settings = [IO.File]::ReadAllText("$data\settings.json") | ConvertFrom-Json
+        $log = LogSince
+        Check "$($look[0]): at once, with its background, and kept" (($log -match "overlay background now $($look[2]); the look of the panels is $($look[0])") -and
+            $settings.overlay.look -eq $look[0] -and $settings.overlay.background -eq 'dim') (($log -split "`n" | Where-Object { $_ -match 'look|gpu:' }) -join ' / ')
+        if ($look[0] -eq 'glass') {
+            Click ($right - 82) $line
+            Check 'the background cannot be chosen meanwhile' (-not ((LogSince) -match 'background'))
+        }
+        Leave; [Win]::Shot((Overlay), "$Work\14-$($look[0]).png")
+        $cycles = [Win]::Cycles($p.Handle); Start-Sleep -Seconds 6
+        $shown = (([Win]::Cycles($p.Handle) - $cycles) / $perMs)
+        Hook 6
+        Check 'Esc puts it away' (-not (Seen) -and (LogSince) -match 'overlay put away')
+        Start-Sleep -Seconds 1
+        $cycles = [Win]::Cycles($p.Handle); Start-Sleep -Seconds 6
+        $away = (([Win]::Cycles($p.Handle) - $cycles) / $perMs)
+        Say ('note  {0}: {1:0.00} ms of CPU in 6 s shown with nothing moving, {2:0.00} ms in 6 s away' -f $look[0], $shown, $away)
+        Check 'nothing runs once it is away' ($away -lt 1) ('{0:0.00} ms' -f $away)
+        Hook 5 (GameWindow)
+        Check 'it comes back in this look' (((LogSince) -match "overlay shown on 1920x1080 at 96 dpi, $(if ($look[0] -eq 'glass') { 'blurred' } else { 'over' })"))
+    }
+    Say 'look  14-tinted.png, 14-glass.png and 14-layers.png must show: the settings in that look, and it taken in the second line; with Glass the third line dimmed, with Blur taken'
+
     Say '-- the language, chosen in the settings'
-    # Its list is at the right end of the fifth line; the list opens below it: Auto, English, Chinese, 34 apart.
-    $list = @(($s.x + $s.w - 58), ($s.y + 216)); $entry = $s.x + $s.w - 72
-    $other = if ($Language -eq 'en') { @('zh-CN', 327, 'Chinese') } else { @('en', 293, 'English') }
+    # Its list is at the right end of the sixth line; the list opens below it: Auto, English, Chinese, 34 apart.
+    $list = @(($s.x + $s.w - 58), ($s.y + 256)); $entry = $s.x + $s.w - 72
+    $other = if ($Language -eq 'en') { @('zh-CN', 367, 'Chinese') } else { @('en', 333, 'English') }
     Click $list[0] $list[1]
     Leave; [Win]::Shot((Overlay), "$Work\15-languages.png")
-    Say 'look  15-languages.png must show: the list open under the fifth line, Auto taken, then English and Chinese'
+    Say 'look  15-languages.png must show: the list open under the sixth line, Auto taken, then English and Chinese'
     Click $entry ($s.y + $other[1])
     $settings = [IO.File]::ReadAllText("$data\settings.json") | ConvertFrom-Json
     $log = LogSince
@@ -626,7 +655,7 @@ try {
     Leave; [Win]::Shot((Overlay), "$Work\16-switched.png")
     Say "look  16-switched.png must show: the rail and the settings in $($other[2]), the gear still taken, the list closed"
     Click $list[0] $list[1]
-    Click $entry ($s.y + 259)
+    Click $entry ($s.y + 299)
     $settings = [IO.File]::ReadAllText("$data\settings.json") | ConvertFrom-Json
     # Which language that is, SoundHUD wrote when it started, as Windows told it (GetUserPreferredUILanguages). This shell's
     # own culture may say something else: on a Chinese Windows a program can be given English.

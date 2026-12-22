@@ -19,7 +19,8 @@ Most settings are changed in the panels. These are in `%LOCALAPPDATA%\SoundHUD\s
 | `mute.hotkey` | The hotkey that mutes the app in front, written like `overlay.hotkey`; with `none` there is no hotkey and Win+Shift+M goes back to Windows (which restores minimized windows with it) | `win+shift+m` |
 | `ab.hotkey` | The hotkey that switches between the two groups of [A/B](wheel.md#ab), written like `overlay.hotkey` | None |
 | `ab.a`, `ab.b` | The apps in the two groups, each with its `name` and `path`, or `"system": true` in place of `path` for the system sounds; changed in the App volume panel | None |
-| `overlay.background` | The overlay's background: `dim` or `blur`; changed in the Settings panel | `dim` |
+| `overlay.background` | The overlay's background: `dim` or `blur`; changed in the Settings panel. With the look `glass` it is always blurred, and this stays as it is | `dim` |
+| `overlay.look` | The [look of the panels](overlay.md#the-look-of-the-panels): `layers`, `glass` or `tinted`; changed in the Settings panel. Any other name is `layers` | `layers` |
 | `output.skip` | Output devices left out of the wheel's switching; changed in the Output devices panel | None |
 | `input.skip` | Microphones that the Input sector leaves out, by their ids as in `output.skip` | None |
 | `mic.pushToTalk` | The key for push to talk, such as `rctrl`, `capslock` or `f13`; empty for none. Changed in the Settings panel, at once. The volume keys can't be chosen | None |

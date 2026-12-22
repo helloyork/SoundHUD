@@ -4,6 +4,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## Unreleased
 
+### Overlay
+
+- The panels, the rail and the notices have three looks to choose from: Panel look, in the Settings panel. Layers, the one it starts with, is lighter than before, and what lies on a panel stands out from it. Glass shows the screen behind through the panels, blurred. Tinted has a little of the accent color in every gray.
+
 ### Widgets
 
 - Spectrum has five more styles. Peaks: bars with a mark above each, which shows for half a second how high the bar was and then falls. Segments: cells like the lights of an amplifier. Dots: round points in a square grid. Reflection: bars above their own reflection. Halo: a soft shape round a circle, with the bass at the top and the treble at the bottom.

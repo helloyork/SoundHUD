@@ -2,13 +2,16 @@
 // the scenes, A/B and the microphone as the wheel shows them, and the notices of the scenes, A/B and the volume keys, with
 // made-up data.
 //
-//   panels <folder> [name] [--lang en|zh-CN] [--cover <image file>]
+//   panels <folder> [name] [--lang en|zh-CN] [--look layers|glass|tinted] [--desktop white|black] [--accent RRGGBB]
+//          [--cover <image file>]
 //
 // The usual, the crowded, the failing and the empty case of each, at the size it opens with, the least it can have
 // and a large one side by side, at 96, 144 and 192 DPI. With a name ("volume-many"), only the cases that have it in
 // theirs. "desk-3", "desk-5" and so on are whole screens, from a small one to a large one, on which so many panels have been
-// opened one after another, the first three being those that are there at first. In English unless --lang says otherwise, and the made-up names and titles with it. --cover: the media panels
-// show this picture (JPEG, PNG, whatever WIC reads) as the cover instead of the drawn one. Nothing is shown, heard or
+// opened one after another, the first three being those that are there at first. In English unless --lang says otherwise, and the made-up names and titles with it. --look: the look
+// of the panels, layers unless it is given; behind glass the made-up desktop is blurred, as DWM would blur the real one.
+// --desktop: a white or a black page in its place. --accent: another accent colour than this computer's. --cover: the media
+// panels show this picture (JPEG, PNG, whatever WIC reads) as the cover instead of the drawn one. Nothing is shown, heard or
 // changed.
 
 #include <windows.h>
@@ -72,6 +75,13 @@ namespace {
 
 // ---- drawing
 
+std::optional<ui::Color> g_desktop;  // --desktop
+
+// As dark as the overlay makes the screen behind panels that are seen through, or behind the others.
+float Veil(float others) {
+    return ui::theme::Surface().body.a < 1 ? overlay::LookOf(overlay::Background::Blur).veil : others;
+}
+
 struct Frame {
     const wchar_t* name;
     ui::Size size;
@@ -116,8 +126,8 @@ bool Draw(const Shot& shot, const std::wstring& folder, int dpi) {
     all.w += PanelStage::kRoom;
     ui::Offscreen out(all, scale);
     if (!out.Ok()) return false;
-    out.Backdrop();
-    out.GetCanvas().Fill({0, 0, all.w, all.h}, 0, ui::Black(0.35f));  // the overlay's dimmed screen
+    out.Backdrop(g_desktop);
+    out.GetCanvas().Fill({0, 0, all.w, all.h}, 0, ui::Black(Veil(0.35f)));  // the overlay's dimmed screen
     float x = 0;
     for (const auto& m : made) {
         out.Draw(m->stage->scene, {x, 0});
@@ -924,6 +934,7 @@ std::vector<Shot> SettingsShots() {
         shot.make = [background, discrete, seconds](Surroundings& around) {
             static std::deque<overlay::BackgroundChoice> chosen;  // for as long as the panels that tell them
             if (background) around.settings.Section(L"overlay").Set(L"background", background);
+            overlay::WriteLook(around.settings.Section(L"overlay"), ui::theme::CurrentLook());  // it shows the look it has
             if (seconds) around.settings.Section(L"replay").Set(L"seconds", seconds);
             return MakeSettingsPanel(around.services, chosen.emplace_back(), std::make_shared<FakeReplay>(around.settings),
                                      IdleMicrophone(around.services),
@@ -933,9 +944,11 @@ std::vector<Shot> SettingsShots() {
     };
     std::vector<Shot> shots{make(L"dim", nullptr, false), make(L"blur", L"blur", false), make(L"ask", nullptr, false)};
     shots.back().pose = [](PanelStage& stage) {
-        const ui::Rect r = FindView<ui::Segmented>(*stage.content)->WindowBounds();
+        const ui::Rect r = FindViews<ui::Segmented>(*stage.content).back()->WindowBounds();
         stage.Click({r.x + r.w * 0.75f, r.Center().y});
     };
+    shots.push_back(make(L"look-ask", nullptr, false));  // about Glass, which has to be another look than the one there is
+    shots.back().pose = [](PanelStage& stage) { stage.Click(*FindView<ui::Segmented>(*stage.content)); };
     shots.push_back(make(L"length", nullptr, false, 45));
     shots.back().pose = [](PanelStage& stage) { stage.Click(*FindView<ui::DropDown>(*stage.content)); };
     shots.push_back(make(L"language", nullptr, false));
@@ -959,6 +972,7 @@ std::vector<Shot> SettingsShots() {
             auto services = std::make_unique<Services>(
                 Services{.settings = around.settings, .state = around.state, .notices = around.notices, .shell = around.shell, .keys = keyboards->back()->keys});
             auto* background = new overlay::BackgroundChoice;
+            overlay::WriteLook(around.settings.Section(L"overlay"), ui::theme::CurrentLook());
             const auto microphone = IdleMicrophone(*services);
             if (key == VK_RCONTROL) microphone->SetTalkKey(VK_RCONTROL);
             auto panel = MakeSettingsPanel(*services, *background, std::make_shared<FakeReplay>(around.settings), microphone,
@@ -1246,7 +1260,7 @@ bool DrawNotices(const std::vector<ui::Notice>& all, const std::wstring& file, i
     const float scale = dpi / 96.0f;
     ui::Offscreen out(sheet, scale);
     if (!out.Ok()) return false;
-    out.Backdrop();
+    out.Backdrop(g_desktop);
     ui::Scene scene;
     scene.Resize(sheet, scale);
     float y = 28;
@@ -1700,7 +1714,7 @@ bool DrawLevels(const std::wstring& folder, int dpi) {
     const ui::Size sheet{560, kLine * static_cast<float>(all.size()) + 40};
     ui::Offscreen out(sheet, scale);
     if (!out.Ok()) return false;
-    out.Backdrop();
+    out.Backdrop(g_desktop);
     ui::Scene scene;
     scene.Resize(sheet, scale);
     float y = 28;
@@ -1880,6 +1894,7 @@ bool DrawDesk(const std::vector<Shot>& shots, const std::wstring& path, const ov
         }
     };
     overlay::Desk desk(scene, state, panels);
+    desk.SetVeil(Veil(overlay::LookOf(overlay::Background::Dim).veil));
     desk.Show(screen);
     wait(5);
     for (const auto& panel : panels.All()) {
@@ -1889,7 +1904,7 @@ bool DrawDesk(const std::vector<Shot>& shots, const std::wstring& path, const ov
     wait(40);
     ui::Offscreen out(screen.InDips(), screen.Scale());
     if (!out.Ok()) return false;
-    out.Backdrop();
+    out.Backdrop(g_desktop);
     out.Draw(scene, {0, 0});
     return out.Save(path);
 }
@@ -1914,6 +1929,7 @@ bool DrawWheelDesk(const WheelCase& c, const std::wstring& path, const overlay::
         }
     };
     overlay::Desk desk(scene, state, panels);
+    desk.SetVeil(Veil(overlay::LookOf(overlay::Background::Dim).veil));
     desk.Show(screen);
     desk.Open(*panels.Find(kWheelPanel));
     wait();
@@ -1922,7 +1938,7 @@ bool DrawWheelDesk(const WheelCase& c, const std::wstring& path, const overlay::
     wait();
     ui::Offscreen out(screen.InDips(), screen.Scale());
     if (!out.Ok()) return false;
-    out.Backdrop();
+    out.Backdrop(g_desktop);
     out.Draw(scene, {0, 0});
     return out.Save(path);
 }
@@ -2052,8 +2068,12 @@ int wmain(int argc, wchar_t** argv) {
     std::vector<std::wstring> args(argv + 1, argv + argc), plain;
     SetLanguage(LanguageArgument(args));
     for (size_t i = 0; i < args.size(); ++i) {
-        if (args[i] == L"--lang" || args[i] == L"--cover") {
-            if (i + 1 < args.size() && args[i] == L"--cover") g_cover = args[i + 1];
+        const std::wstring value = i + 1 < args.size() ? args[i + 1] : L"";
+        if (args[i] == L"--lang" || args[i] == L"--cover" || args[i] == L"--look" || args[i] == L"--desktop" || args[i] == L"--accent") {
+            if (args[i] == L"--cover") g_cover = value;
+            if (args[i] == L"--look") ui::theme::SetLook(ui::theme::LookNamed(value));
+            if (args[i] == L"--desktop") g_desktop = value == L"white" ? ui::White(1) : ui::Black(1);
+            if (args[i] == L"--accent") ui::theme::SetAccent(ui::Rgb(std::wcstoul(value.c_str(), nullptr, 16)));
             ++i;
         } else {
             plain.push_back(args[i]);
@@ -2061,7 +2081,7 @@ int wmain(int argc, wchar_t** argv) {
     }
     int result = 2;
     if (!plain.empty()) result = Render(plain[0], plain.size() > 1 ? plain[1] : L"");
-    else std::printf("panels <folder> [name] [--lang en|zh-CN] [--cover <image file>]\n");
+    else std::printf("panels <folder> [name] [--lang en|zh-CN] [--look layers|glass|tinted] [--desktop white|black] [--accent RRGGBB] [--cover <image file>]\n");
     ui_thread::Shutdown();
     CoUninitialize();
     return result;

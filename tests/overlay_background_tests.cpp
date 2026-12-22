@@ -1,9 +1,12 @@
+#include <vector>
+
 #include "check.h"
 #include "core/json.h"
 #include "overlay/background.h"
 
 using namespace soundhud;
 using overlay::Background;
+using ui::theme::Look;
 
 namespace {
 
@@ -65,4 +68,71 @@ TEST(BackgroundChoiceTellsOfChangesOnly) {
     CHECK(told == 1);
     choice.Set(Background::Dim);
     CHECK(told == 2);
+}
+
+// ---- the look of the panels, and what it does to the background
+
+TEST(LookIsReadFromTheSettingsAndIsLayersUnlessTheySayAnother) {
+    CHECK(overlay::ReadLook(Read(R"({"overlay": {"look": "layers"}})")) == Look::Layers);
+    CHECK(overlay::ReadLook(Read(R"({"overlay": {"look": "glass"}})")) == Look::Glass);
+    CHECK(overlay::ReadLook(Read(R"({"overlay": {"look": "tinted"}})")) == Look::Tinted);
+    CHECK(overlay::ReadLook(Read("{}")) == Look::Layers);
+    CHECK(overlay::ReadLook(Read(R"({"overlay": {"look": "aurora"}})")) == Look::Layers);  // a newer SoundHUD's
+    CHECK(overlay::ReadLook(Read(R"({"overlay": {"look": 2}})")) == Look::Layers);
+    CHECK(overlay::ReadLook(Read(R"({"overlay": "glass"})")) == Look::Layers);
+}
+
+TEST(LookIsWrittenNextToTheBackground) {
+    json::Value settings = Read(R"({"overlay": {"background": "dim"}})");
+    overlay::WriteLook(settings.At(L"overlay"), Look::Glass);
+    CHECK(json::Dump(settings) == "{\n  \"overlay\": {\n    \"background\": \"dim\",\n    \"look\": \"glass\"\n  }\n}\n");
+    CHECK(overlay::ReadLook(settings) == Look::Glass && overlay::ReadBackground(settings) == Background::Dim);
+}
+
+TEST(BehindGlassThereIsABlurWhateverHasBeenChosen) {
+    for (const Background chosen : {Background::Dim, Background::Blur}) {
+        CHECK(overlay::Behind(chosen, Look::Glass) == Background::Blur);
+        CHECK(overlay::Behind(chosen, Look::Layers) == chosen && overlay::Behind(chosen, Look::Tinted) == chosen);
+    }
+    // The choice itself stays, and is there again with another look.
+    overlay::BackgroundChoice choice;
+    int told = 0;
+    choice.onChanged = [&] { ++told; };
+    choice.SetLook(Look::Layers);
+    CHECK(told == 0);
+    choice.SetLook(Look::Glass);
+    CHECK(told == 1 && choice.Get() == Background::Dim && choice.Behind() == Background::Blur);
+    choice.SetLook(Look::Glass);
+    CHECK(told == 1);
+    choice.SetLook(Look::Tinted);
+    CHECK(told == 2 && choice.Look() == Look::Tinted && choice.Behind() == Background::Dim);
+}
+
+TEST(BodiesAreSeenThroughOnlyOverABlurThatIsThere) {
+    bool refused = false;
+    std::vector<bool> asked;
+    const auto blur = [&](bool on) {
+        asked.push_back(on);
+        return on && !refused;
+    };
+    const float dim = overlay::LookOf(Background::Dim).veil, light = overlay::LookOf(Background::Blur).veil;
+    overlay::BackgroundChoice choice;
+    overlay::Worn worn = overlay::PutOn(choice, blur);
+    CHECK(worn.veil == dim && !worn.blurred && asked == std::vector<bool>{false});
+    choice.SetLook(Look::Glass);
+    worn = overlay::PutOn(choice, blur);
+    CHECK(worn.veil == light && worn.blurred && asked.back());
+    // Windows will not: as dark as without a blur, and nothing is told to be seen through.
+    refused = true;
+    worn = overlay::PutOn(choice, blur);
+    CHECK(worn.veil == dim && !worn.blurred);
+    CHECK(ui::theme::MakeSurfaces(Look::Glass, ui::Rgb(0x0078D4), worn.blurred).body.a == 1);
+    refused = false;
+    // Back to another look: the background that had been chosen.
+    choice.SetLook(Look::Layers);
+    worn = overlay::PutOn(choice, blur);
+    CHECK(worn.veil == dim && !worn.blurred && !asked.back());
+    choice.Set(Background::Blur);
+    worn = overlay::PutOn(choice, blur);
+    CHECK(worn.veil == light && worn.blurred);
 }

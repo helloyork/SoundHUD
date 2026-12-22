@@ -36,11 +36,21 @@ What is on the rail, and in which order, is the same on every screen and kept ac
 | Widgets | Select + to add a waveform, a spectrum, an oscilloscope, a level meter, a countdown, the microphone, what is playing or the output device, or one of the looks beside each, and a tile to open its settings; the switch on the title bar shows or hides all widgets |
 | Rules | What SoundHUD does by itself, such as keeping an output device below a volume; see [Rules](#rules) |
 | Wheel | The wheel itself, to be arranged: select a sector to give it another function, drag it onto another one to swap them; see [Arranging the wheel](wheel.md#arranging-the-wheel) |
-| Settings | The gear at the bottom of the rail. Wheel: Edit opens the Wheel panel. Overlay background: Dim or Blur; blur keeps the GPU busy while the overlay is shown, and without a discrete GPU you are asked first. Replay buffer length: 15 seconds to 2 minutes, at once while it records. Push to talk: the key that opens the microphone, or None. Language / 语言: Auto (the Windows display language), English or 中文, at once |
+| Settings | The gear at the bottom of the rail. Wheel: Edit opens the Wheel panel. Panel look: Layers, Glass or Tinted, at once; see [the look of the panels](#the-look-of-the-panels). Overlay background: Dim or Blur; blur keeps the GPU busy while the overlay is shown, and without a discrete GPU you are asked first. Replay buffer length: 15 seconds to 2 minutes, at once while it records. Push to talk: the key that opens the microphone, or None. Language / 语言: Auto (the Windows display language), English or 中文, at once |
 
 Sound history, Live sources and Replay buffer listen only while their panel is open, and use no processor time once it is closed. The Microphone panel uses the microphone only while it can be seen and the microphone is not muted, and for Listen until the panel is closed; locking the screen closes the overlay, and Listen waits until you sign in again. App recorder records only between Record and Stop, and is idle the rest of the time. A voice memo and the recording of an app go on behind the lock screen. Windows shows its sign for the microphone in the notification area meanwhile.
 
 **Test** records 5 seconds and plays them back at once, then says Level good, Too quiet, Too loud or Background noise; the tip has the numbers. Nothing is kept. **Listen** begins quietly and comes up, and turns itself down when the microphone hears its own sound from loudspeakers, before it howls.
+
+### The look of the panels
+
+**Panel look** in the Settings panel changes the panels, the rail and the notices, at once:
+
+- **Layers**: dark gray, with what lies on a panel a step lighter. This is the look SoundHUD starts with.
+- **Glass**: the screen behind shows through the panels and the rail, blurred. The background of the overlay is then always Blur; what you have chosen for it comes back with another look. A panel that lies on another one is solid, so that the two aren't mixed up, and so are lists, tips and notices. Without a discrete GPU you are asked first, as for Blur. Where Windows doesn't blur, the panels are solid.
+- **Tinted**: as Layers, with a little of the accent color of Windows in every gray.
+
+The backgrounds of widgets are chosen in the settings of each widget and stay as they are.
 
 ## App recorder
 
