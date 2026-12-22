@@ -16,7 +16,7 @@ class HaloPicture {
 public:
     // Of how many heights it is made: as many as make it lively, and few enough that it stays soft.
     static int HeightsOf(float scale, int width, int height);
-    // A gradient goes from the top to the bottom on either side. Allocates nothing once it has painted at this size.
+    // A gradient goes from the top to the bottom on either side, or from the left to the right. Allocates nothing once it has painted at this size.
     void Paint(const std::vector<float>& heights, const Shade& ink, float seam, float scale, ui::Pixels& out);
 
 private:
@@ -42,7 +42,7 @@ private:
     struct Direction {
         float edge[kLayers];     // how far each layer goes
         float upright[kLayers];  // how nearly its edge lies across the way out: 1, and less where it is steep
-        float r, g, b, a;
+        ui::Color right, left;   // on either side
     };
     std::vector<Direction> directions_;
     std::vector<float> raised_, reach_;  // the heights as they are drawn, and what is in between

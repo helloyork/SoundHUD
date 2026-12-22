@@ -33,7 +33,8 @@ public:
 
     struct Look {
         Shade shade;
-        // The gradient begins at this height and ends `room` pixels above it, and below it as well.
+        // The gradient begins at this height and ends `room` pixels above it, and below it as well. One that goes across goes from
+        // the left edge to the right one, or where the picture fades out there, from where half of it can be seen.
         float base = 0, room = 1;
         float pale = 0;        // how strong the paler colour is; 0: there is none
         float seam = 0;        // and the seam
@@ -43,7 +44,7 @@ public:
         // everywhere where they are equal.
         float paleFrom = 0, paleTo = 0;
         float paleSeam = 0;  // how strong its seam is there, in parts of the other one
-        std::optional<ui::Color> marks;  // the colour of what is in `mark`; none: nothing is
+        std::optional<Shade> marks;  // the colour of what is in `mark`; none: nothing is. Two of them go across
         float glow = 0;  // how strong the light is right beside the shape; Shine has said how far it goes
     };
 
@@ -58,12 +59,14 @@ public:
     void Shine(float reach);
 
 private:
+    static float Along(int x, const Look& look, int width);  // how far a gradient that goes across has come there
     void FillPlainly(const Look& look, ui::Pixels& out);
     void FillRichly(const Look& look, ui::Pixels& out);
     void Light(int x, const Look& look, int rows);
+    void Paint(const ui::Color& color, int first, int last);
 
     std::vector<float> solidIn_, paleIn_, seamIn_;  // how much of each pixel of one column is covered
-    std::vector<ui::Color> rows_;                   // the colour of each row
+    std::vector<ui::Color> rows_, columns_;         // the colour of each row, or of each column where the gradient goes across
 
     // Of FillRichly: the same for the rest, and what each row is multiplied with, number by number so that the compiler takes
     // several rows at once.

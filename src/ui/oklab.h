@@ -22,6 +22,8 @@ Lab ToLab(Color c);
 Color FromLab(const Lab& lab, float alpha = 1);
 LCh ToLCh(const Lab& lab);
 Lab ToLab(const LCh& lch);
+// The most colour, as in LCh::c, that the screen has at this lightness in this hue.
+float MostChroma(float l, float hue);
 
 constexpr Lab Mix(const Lab& x, const Lab& y, float t) { return {x.l + (y.l - x.l) * t, x.a + (y.a - x.a) * t, x.b + (y.b - x.b) * t}; }
 constexpr float SmoothStep(float t) {

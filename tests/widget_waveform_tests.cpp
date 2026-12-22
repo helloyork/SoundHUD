@@ -234,12 +234,12 @@ TEST(WaveformIsSetUpOnItsCard) {
     CHECK(LoadWave(last).style == WaveStyle::Line && done && marked() == "x.." && last[L"later"].AsInt() == 5);
 
     const auto inks = All<InkSpot>(color);
-    CHECK(inks.size() == 11 && inks[0]->Chosen() && inks[0]->Tip() == L"强调色" && inks[1]->Tip() == L"白色");
-    CHECK(inks[5]->Tip() == L"强调色" && inks[7]->Tip() == L"琥珀色" && inks[10]->Tip() == L"无" && inks[10]->Chosen());
+    CHECK(inks.size() == 13 && inks[0]->Chosen() && inks[0]->Tip() == L"强调色" && inks[1]->Tip() == L"白色");
+    CHECK(inks[6]->Tip() == L"强调色" && inks[8]->Tip() == L"琥珀色" && inks[12]->Tip() == L"无" && inks[12]->Chosen());
     click(*inks[1]);
     CHECK(LoadWave(last).sound.inks == Inks{Spot::White} && inks[1]->Chosen() && !inks[0]->Chosen() && pictures[1]->Shown().sound.inks == Inks{Spot::White});
-    click(*inks[7]);
-    CHECK((LoadWave(last).sound.inks == Inks{Spot::White, Spot::Amber}) && inks[7]->Chosen() && !inks[10]->Chosen() && inks[1]->Chosen());
+    click(*inks[8]);
+    CHECK((LoadWave(last).sound.inks == Inks{Spot::White, Spot::Amber}) && inks[8]->Chosen() && !inks[12]->Chosen() && inks[1]->Chosen());
 
     const auto mirrored = All<ui::Toggle>(style), fade = All<ui::Toggle>(behavior);
     CHECK(mirrored.size() == 1 && fade.size() == 1 && background.Children().empty());

@@ -29,7 +29,7 @@ struct SpectrumLook {
     // Everything that is not round: the same upwards and downwards from the middle; otherwise they stand on the bottom edge. The ring:
     // the same on the left as on the right, from the lowest at the top to the highest at the bottom; otherwise once round.
     bool mirrored = false;
-    Shade ink;               // a gradient goes up from the bottom, or from the top of the ring to its bottom on either side
+    Shade ink;               // a gradient goes up from the bottom, from the top of the ring to its bottom on either side, or across
     float seam = 0.4f;       // as of a waveform
     bool onLight = false;    // what is paler than the bars on anything else is darker on a light background
 };

@@ -21,6 +21,7 @@ ScopeSettings LoadScope(const json::Value& settings) {
 
 json::Value SaveScope(const ScopeSettings& scope, json::Value settings) {
     SaveSound(scope.sound, &settings);
+    SaveDirection(scope.sound.inks, &settings);
     settings.Set(L"duration", Rounded(scope.duration));
     settings.Set(L"lineWidth", Rounded(scope.lineWidth));
     return settings;
@@ -93,7 +94,7 @@ public:
     std::vector<ReadyMade> ReadyMades() const override {
         return {{},
                 {R"({ "colour": "green", "lineWidth": 2 })", {.background = Backing::Tint, .corners = 14}},
-                {R"({ "colour": "violet", "gradient": "amber", "lineWidth": 3.5 })", {.background = Backing::Gradient, .corners = 24}},
+                {R"({ "colour": "blue", "gradient": "violet", "direction": "horizontal", "lineWidth": 3.5 })", {.background = Backing::Gradient, .corners = 24}},
                 {R"({ "colour": "white", "lineWidth": 1.5, "duration": 50 })", {.background = Backing::Light, .corners = 48}}};
     }
     std::unique_ptr<Miniature> CreateMiniature() const override { return std::make_unique<ScopeMiniature>(); }

@@ -156,9 +156,11 @@ void SpectrumPicture::PaintPeaks(const std::vector<float>& heights, const std::v
         draw(strips_.mark, 0);
         if (seam > 0) draw(strips_.markSeam, seam);
     }
-    const ui::Color top = look.ink.At(1);
+    // Each as its own bar is, and where that gets another colour upwards, all as the highest would be at its top.
+    const auto pale = [&look](const ui::Color& c) { return look.onLight ? ui::Mix(c, ui::Black(c.a), kMarkBlack) : ui::Mix(c, ui::White(c.a), kMarkWhite); };
+    const Shade tops = look.ink.across ? Shade(pale(look.ink.ink), pale(*look.ink.into), true) : Shade(pale(look.ink.At(1)));
     strips_.Fill({.shade = look.ink, .base = base, .room = room, .seam = look.seam, .reflect = look.mirrored,
-                  .marks = look.onLight ? ui::Mix(top, ui::Black(top.a), kMarkBlack) : ui::Mix(top, ui::White(top.a), kMarkWhite)}, out);
+                  .marks = tops}, out);
 }
 
 void SpectrumPicture::PaintReflection(const std::vector<float>& heights, const SpectrumLook& look, float scale, ui::Pixels& out) {
@@ -239,7 +241,8 @@ void SpectrumPicture::PaintRing(const std::vector<float>& heights, const Spectru
     const int bands = static_cast<int>(heights.size());
     for (int i = 0; i < ring.bars; ++i) {
         const float around = (i + 0.5f) / ring.bars;
-        colors_[i] = look.ink.At(1 - std::fabs(2 * around - 1));  // there and back, so that it closes without a break
+        // From the left to the right, or down from the top on either side: so it closes without a break.
+        colors_[i] = look.ink.At(look.ink.across ? (1 + std::sin(2 * kPi * around)) / 2 : 1 - std::fabs(2 * around - 1));
         tips_[i] = heights[std::min(look.mirrored && i >= ring.bars / 2 ? ring.bars - 1 - i : i, bands - 1)] * ring.room;
     }
     std::ranges::fill(out.data, 0u);

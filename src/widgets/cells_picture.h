@@ -27,7 +27,7 @@ struct CellsLook {
     bool round = false;     // points
     int columns = 48;       // there are fewer where there is no room for so many
     bool mirrored = false;  // the same upwards and downwards from the middle; otherwise they stand on the bottom edge
-    Shade ink;              // a gradient goes up from the bottom, one colour to a row
+    Shade ink;              // a gradient goes up from the bottom, one colour to a row, or across, one to a column
     float seam = 0.4f;      // of what is lit; 0: there is a background
     bool onLight = false;   // a light one
 };
@@ -56,7 +56,7 @@ private:
     std::vector<float> faint_;         // the same of one that is off
     std::vector<float> from_;          // how far each pixel is from the middle, of points
 
-    std::vector<uint32_t> off_, lit_;  // the pixels of a cell that is off, and of a lit one in each row
+    std::vector<uint32_t> off_, lit_;  // the pixels of a cell that is off, and of a lit one in each row, or in each column
 };
 
 }  // namespace soundhud::widgets

@@ -42,6 +42,7 @@ void Strips::Begin(int width, int height) {
     for (auto* v : {&solidIn_, &paleIn_, &seamIn_, &paleSeamIn_, &markIn_, &markSeamIn_, &glowIn_}) v->resize(static_cast<size_t>(height));
     for (auto* v : {&red_, &green_, &blue_, &alpha_, &faded_, &lit_}) v->resize(static_cast<size_t>(height));
     rows_.resize(static_cast<size_t>(height));
+    columns_.resize(static_cast<size_t>(width));
     column_.resize(static_cast<size_t>(height));
 }
 
@@ -126,14 +127,22 @@ void Strips::Light(int x, const Look& look, int rows) {
     for (int y = 0; y < rows; ++y) glowIn_[y] *= lit_[y];
 }
 
+float Strips::Along(int x, const Look& look, int width) {
+    const float from = look.fadeOut / 2, to = static_cast<float>(width) - look.fadeIn / 2;
+    return std::clamp((static_cast<float>(x) + 0.5f - from) / std::max(to - from, 1.0f), 0.0f, 1.0f);
+}
+
 void Strips::Fill(const Look& look, ui::Pixels& out) {
+    if (look.shade.across)
+        for (int x = 0; x < out.width; ++x) columns_[x] = look.shade.At(Along(x, look, out.width));
     if (look.marks || look.glow > 0 || look.paleFrom != look.paleTo) FillRichly(look, out);
     else FillPlainly(look, out);
 }
 
 void Strips::FillPlainly(const Look& look, ui::Pixels& out) {
     const int width = out.width, height = out.height;
-    for (int y = 0; y < height; ++y) rows_[y] = look.shade.At(std::clamp(std::fabs(look.base - y - 0.5f) / std::max(look.room, 1.0f), 0.0f, 1.0f));
+    const bool across = look.shade.across;
+    for (int y = 0; !across && y < height; ++y) rows_[y] = look.shade.At(std::clamp(std::fabs(look.base - y - 0.5f) / std::max(look.room, 1.0f), 0.0f, 1.0f));
     const bool paled = look.pale > 0, seamed = look.seam > 0;
     constexpr float kWeight = 1.0f / kAcross;
     for (int x = 0; x < width; ++x) {
@@ -156,7 +165,7 @@ void Strips::FillPlainly(const Look& look, ui::Pixels& out) {
         if (look.fadeIn > 0) shown *= SmoothStep((width - x - 0.5f) / look.fadeIn);
         uint32_t* pixel = out.data.data() + x;
         for (int y = 0; y < height; ++y, pixel += width) {
-            const ui::Color& color = rows_[y];
+            const ui::Color& color = across ? columns_[x] : rows_[y];
             const float solidly = std::min(solidIn_[y], 1.0f);
             const float ink = (solidly + (1 - solidly) * std::min(paleIn_[y], 1.0f) * look.pale) * color.a * shown;
             const float dark = std::min(seamIn_[y], 1.0f) * look.seam * shown * (1 - ink);
@@ -169,15 +178,25 @@ void Strips::FillPlainly(const Look& look, ui::Pixels& out) {
     }
 }
 
+// One colour for these rows.
+void Strips::Paint(const ui::Color& color, int first, int last) {
+    std::fill(red_.begin() + first, red_.begin() + last, color.r);
+    std::fill(green_.begin() + first, green_.begin() + last, color.g);
+    std::fill(blue_.begin() + first, blue_.begin() + last, color.b);
+    std::fill(alpha_.begin() + first, alpha_.begin() + last, color.a);
+}
+
 void Strips::FillRichly(const Look& look, ui::Pixels& out) {
     const int width = out.width, height = out.height;
     // Of a picture that is the same below its middle the upper half is worked out, and the other is that one upside down.
     const int rows = look.reflect ? (height + 1) / 2 : height;
-    const ui::Color marks = look.marks.value_or(ui::Color{});
+    const bool across = look.shade.across;
     for (int y = 0; y < rows; ++y) {
         const float at = static_cast<float>(y) + 0.5f;
-        const ui::Color color = look.shade.At(std::clamp(std::fabs(look.base - at) / std::max(look.room, 1.0f), 0.0f, 1.0f));
-        red_[y] = color.r, green_[y] = color.g, blue_[y] = color.b, alpha_[y] = color.a;
+        if (!across) {
+            const ui::Color color = look.shade.At(std::clamp(std::fabs(look.base - at) / std::max(look.room, 1.0f), 0.0f, 1.0f));
+            red_[y] = color.r, green_[y] = color.g, blue_[y] = color.b, alpha_[y] = color.a;
+        }
         faded_[y] = look.paleFrom == look.paleTo ? 1 : std::clamp((at - look.paleTo) / (look.paleFrom - look.paleTo), 0.0f, 1.0f);
         // Light that ended at the edge of the picture would show where that is. So it is gone when it gets there.
         lit_[y] = look.glow > 0 ? SmoothStep(3 * std::min(at, static_cast<float>(height) - at) / reach_) : 0;
@@ -223,6 +242,9 @@ void Strips::FillRichly(const Look& look, ui::Pixels& out) {
             for (auto* v : {&solidIn_, &paleIn_, &seamIn_, &paleSeamIn_, &markIn_, &markSeamIn_}) (*v)[rows - 1] *= 2;
         std::fill(column_.begin(), column_.begin() + first, 0u);
         std::fill(column_.begin() + last, column_.begin() + rows, 0u);
+        if (across) Paint(columns_[x], first, last);
+        const ui::Color markColor = look.marks ? look.marks->At(Along(x, look, width)) : ui::Color{};
+        const float markRed = markColor.r, markGreen = markColor.g, markBlue = markColor.b, markAlpha = markColor.a;
         const float *const __restrict solidIn = solidIn_.data(), *const __restrict paleIn = paleIn_.data(), *const __restrict seamIn = seamIn_.data(),
                     *const __restrict paleSeamIn = paleSeamIn_.data(), *const __restrict markIn = markIn_.data(), *const __restrict markSeamIn = markSeamIn_.data(),
                     *const __restrict glow = glowIn_.data(), *const __restrict red = red_.data(), *const __restrict green = green_.data(),
@@ -232,15 +254,15 @@ void Strips::FillRichly(const Look& look, ui::Pixels& out) {
             // From the top: a mark, the shape, half of the seam of both, the light and what is paler, the rest of the seam.
             // With all of the seam over the light, the line would be cut off from it on black; with all of it under the
             // light, there would be hardly anything to see of a white line on white.
-            const float over = Least(markIn[y], 1.0f) * marks.a * shown;
+            const float over = Least(markIn[y], 1.0f) * markAlpha * shown;
             const float shape = Least(solidIn[y], 1.0f) * alpha[y] * shown * (1 - over);
             const float round = Least(seamIn[y] + markSeamIn[y], 1.0f) * look.seam * shown, half = round / 2;
             const float open = (1 - over - shape) * (1 - half);
             const float soft = (1 - (1 - Least(paleIn[y], 1.0f) * faded[y] * look.pale) * (1 - glow[y])) * alpha[y] * shown * open;
             const float rest = Most(half / (1 - half), Least(paleSeamIn[y], 1.0f) * faded[y] * look.paleSeam * look.seam * shown);
             const float ink = shape + soft, all = over + ink, dark = (1 - over - shape) * half + (open - soft) * rest;
-            const int a = static_cast<int>((all + dark) * 255 + 0.5f), r = static_cast<int>((red[y] * ink + marks.r * over) * 255 + 0.5f),
-                      g = static_cast<int>((green[y] * ink + marks.g * over) * 255 + 0.5f), b = static_cast<int>((blue[y] * ink + marks.b * over) * 255 + 0.5f);
+            const int a = static_cast<int>((all + dark) * 255 + 0.5f), r = static_cast<int>((red[y] * ink + markRed * over) * 255 + 0.5f),
+                      g = static_cast<int>((green[y] * ink + markGreen * over) * 255 + 0.5f), b = static_cast<int>((blue[y] * ink + markBlue * over) * 255 + 0.5f);
             column[y] = static_cast<uint32_t>(a << 24 | r << 16 | g << 8 | b);
         }
         uint32_t* pixel = out.data.data() + x;

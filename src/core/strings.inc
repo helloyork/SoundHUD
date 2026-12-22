@@ -427,7 +427,7 @@ SOUNDHUD_STR(Linear, L"Linear", L"线性")
 // How much of the sound the oscilloscope shows.
 SOUNDHUD_STR(Duration, L"Duration", L"时长")
 SOUNDHUD_STR(Milliseconds, L"{0} ms", L"{0} 毫秒")
-// The second colour, and that there is none.
+// That a second colour is added.
 SOUNDHUD_STR(Gradient, L"Gradient", L"渐变")
 SOUNDHUD_STR(NoGradient, L"None", L"无")
 SOUNDHUD_STR(Amber, L"Amber", L"琥珀色")
@@ -533,3 +533,19 @@ SOUNDHUD_STR(BackgroundGradient, L"Gradient", L"渐变")
 SOUNDHUD_STR(BackgroundOutline, L"Outline", L"描边")
 // The colours of the cover, of Now playing only.
 SOUNDHUD_STR(BackgroundCover, L"Cover", L"封面")
+
+// ---- The colours of a widget, on the page Color. Accent color, White, Amber, Green and Violet are above.
+
+SOUNDHUD_STR(Blue, L"Blue", L"蓝色")
+// Of the spots with a gradient: from one color to another.
+SOUNDHUD_STR(GradientFromTo, L"{0} – {1}", L"{0} – {1}")
+// The spot that opens the strips on which one is mixed, and then these: what they change, and which end of a gradient it is.
+SOUNDHUD_STR(CustomColor, L"Custom color", L"自定义颜色")
+SOUNDHUD_STR(Hue, L"Hue", L"色相")
+SOUNDHUD_STR(Lightness, L"Lightness", L"明度")
+SOUNDHUD_STR(StartColor, L"Start color", L"起始颜色")
+SOUNDHUD_STR(EndColor, L"End color", L"结束颜色")
+// Which way a gradient goes.
+SOUNDHUD_STR(Direction, L"Direction", L"方向")
+SOUNDHUD_STR(Vertical, L"Vertical", L"纵向")
+SOUNDHUD_STR(Horizontal, L"Horizontal", L"横向")

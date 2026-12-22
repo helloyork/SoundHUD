@@ -132,11 +132,11 @@ TEST(VisualsHaveOnTheirCardsWhatAppliesToThem) {
         Card card(room, room.type->Complete(json::Value::Object()));
         CHECK(card.Lines() == L"| 颜色 渐变 | | 无声时淡出 | ");
         const auto inks = All<InkSpot>(*card.color);
-        CHECK(inks.size() == 11);
+        CHECK(inks.size() == 13);
         card.Click(*inks[3]);
-        card.Click(*inks[7]);
+        card.Click(*inks[8]);
         CHECK((LoadSound(card.last).inks == Inks{Spot::Green, Spot::Amber}));
-        card.Click(*inks[10]);
+        card.Click(*inks[12]);
         CHECK(LoadSound(card.last).inks == Inks{Spot::Green});
     }
     SoundRoom room(MakeSpectrum);

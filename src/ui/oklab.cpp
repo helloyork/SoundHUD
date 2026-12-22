@@ -12,6 +12,21 @@ float Encoded(float v) { return v <= 0.0031308f ? v * 12.92f : 1.055f * std::pow
 
 constexpr float kDegree = std::numbers::pi_v<float> / 180;
 
+struct Channels {
+    float v[3];
+    bool Shown(float slack = 0.001f) const {
+        return std::all_of(std::begin(v), std::end(v), [slack](float c) { return c >= -slack && c <= 1 + slack; });
+    }
+};
+Channels ToChannels(float l, float a, float b) {
+    const float x = l + 0.3963377774f * a + 0.2158037573f * b;
+    const float y = l - 0.1055613458f * a - 0.0638541728f * b;
+    const float z = l - 0.0894841775f * a - 1.2914855480f * b;
+    const float l3 = x * x * x, m3 = y * y * y, s3 = z * z * z;
+    return {{4.0767416621f * l3 - 3.3077115913f * m3 + 0.2309699292f * s3, -1.2684380046f * l3 + 2.6097574011f * m3 - 0.3413193965f * s3,
+             -0.0041960863f * l3 - 0.7034186147f * m3 + 1.7076147010f * s3}};
+}
+
 }  // namespace
 
 float Linear(float v) { return v <= 0.04045f ? v / 12.92f : std::pow((v + 0.055f) / 1.055f, 2.4f); }
@@ -29,17 +44,10 @@ Color FromLab(const Lab& lab, float alpha) {
     float da = lab.a, db = lab.b;
     for (int i = 0;; ++i) {
         if (i == 40) da = db = 0;
-        const float x = lab.l + 0.3963377774f * da + 0.2158037573f * db;
-        const float y = lab.l - 0.1055613458f * da - 0.0638541728f * db;
-        const float z = lab.l - 0.0894841775f * da - 1.2914855480f * db;
-        const float l3 = x * x * x, m3 = y * y * y, s3 = z * z * z;
-        const float rgb[] = {4.0767416621f * l3 - 3.3077115913f * m3 + 0.2309699292f * s3,
-                             -1.2684380046f * l3 + 2.6097574011f * m3 - 0.3413193965f * s3,
-                             -0.0041960863f * l3 - 0.7034186147f * m3 + 1.7076147010f * s3};
-        const bool shown = std::all_of(std::begin(rgb), std::end(rgb), [](float v) { return v >= -0.001f && v <= 1.001f; });
-        if (shown || i >= 40) {
+        const Channels rgb = ToChannels(lab.l, da, db);
+        if (rgb.Shown() || i >= 40) {
             const auto out = [](float v) { return Encoded(std::clamp(v, 0.0f, 1.0f)); };
-            return {out(rgb[0]), out(rgb[1]), out(rgb[2]), alpha};
+            return {out(rgb.v[0]), out(rgb.v[1]), out(rgb.v[2]), alpha};
         }
         da *= 0.95f;
         db *= 0.95f;
@@ -52,6 +60,19 @@ LCh ToLCh(const Lab& lab) {
 }
 
 Lab ToLab(const LCh& lch) { return {lch.l, lch.c * std::cos(lch.h * kDegree), lch.c * std::sin(lch.h * kDegree)}; }
+
+float MostChroma(float l, float hue) {
+    const float a = std::cos(hue * kDegree), b = std::sin(hue * kDegree);
+    float least = 0, most = 0.4f;  // more than there is of any
+    // What FromLab lets pass, or there would be no way past the hollow in the blues; and less where it is dark, where that much
+    // would be a colour of its own.
+    const float slack = std::min(0.001f, 0.0015f * l);
+    for (int i = 0; i < 14; ++i) {
+        const float middle = (least + most) / 2;
+        (ToChannels(l, a * middle, b * middle).Shown(slack) ? least : most) = middle;
+    }
+    return least;
+}
 
 float WarmWhenDark(float hue) {
     constexpr float kFrom = 55, kYellow = 105, kWarm = 72, kTo = 132;  // up to kYellow it goes slowly, and then it catches up

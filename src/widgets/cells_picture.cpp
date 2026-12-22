@@ -93,7 +93,6 @@ void CellsPicture::Shape(const CellsLook& look, float scale) {
     const size_t pixels = static_cast<size_t>(grid_.wide) * grid_.high;
     for (auto* v : {&solid_, &dark_, &faint_, &from_}) v->assign(pixels, 0.0f);
     off_.resize(pixels);
-    lit_.resize(pixels * grid_.rows);
     const int lesser = std::min(grid_.wide, grid_.high);
     if (look.round) {
         const float solid = kPoint * lesser, seam = look.seam > 0 ? std::min(kSeam * scale, lesser / 2.0f - solid) : 0;
@@ -133,12 +132,15 @@ void CellsPicture::Paint(const std::vector<float>& heights, const CellsLook& loo
     }
     const auto [columns, rows, wide, high, left, foot] = grid_;
     const size_t cell = static_cast<size_t>(wide) * high;
-    const auto color = [&](int row) { return Of(look.ink.At(rows > 1 ? static_cast<float>(row) / (rows - 1) : 0)); };
+    const bool across = look.ink.across;
+    const int colors = across ? columns : rows;
+    const auto color = [&](int i) { return Of(look.ink.At(colors > 1 ? static_cast<float>(i) / (colors - 1) : 0)); };
+    lit_.resize(cell * colors);
     const Ink off = Of(look.seam > 0 ? kOffAlone : look.onLight ? kOffOnLight : kOffOnDark);
     for (size_t i = 0; i < cell; ++i) off_[i] = Pack(off, faint_[i], 0);
-    for (int row = 0; row < rows; ++row) {
-        const Ink ink = color(row);
-        for (size_t i = 0; i < cell; ++i) lit_[row * cell + i] = Pack(ink, solid_[i], dark_[i] * look.seam);
+    for (int k = 0; k < colors; ++k) {
+        const Ink ink = color(k);
+        for (size_t i = 0; i < cell; ++i) lit_[k * cell + i] = Pack(ink, solid_[i], dark_[i] * look.seam);
     }
 
     std::fill_n(out.data.begin(), static_cast<size_t>(out.width) * out.height, 0u);
@@ -151,13 +153,13 @@ void CellsPicture::Paint(const std::vector<float>& heights, const CellsLook& loo
         for (int row = 0; row < rows; ++row) {
             const float part = std::clamp(reached - row, 0.0f, 1.0f);
             if (part == 0 || part == 1) {
-                const uint32_t* const pixels = part == 0 ? off_.data() : lit_.data() + row * cell;
+                const uint32_t* const pixels = part == 0 ? off_.data() : lit_.data() + (across ? n : row) * cell;
                 for (int y = 0; y < high; ++y) std::memcpy(line(n, row, y), pixels + static_cast<size_t>(y) * wide, static_cast<size_t>(wide) * sizeof(uint32_t));
                 continue;
             }
             // Between the two: a flat one gets brighter, a point brighter and larger.
             const float lit = look.round ? part * (2 - part) : part * part * (3 - 2 * part), radius = faint + (point - faint) * part;
-            const Ink ink = Between(off, color(row), lit);
+            const Ink ink = Between(off, color(across ? n : row), lit);
             for (int y = 0; y < high; ++y) {
                 uint32_t* const to = line(n, row, y);
                 const size_t first = static_cast<size_t>(y) * wide;

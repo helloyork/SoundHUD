@@ -13,7 +13,7 @@ namespace soundhud::widgets {
 
 struct ScopeLook {
     float lineWidth = 2;  // DIPs
-    Shade ink;            // a gradient goes from the middle to the top and to the bottom
+    Shade ink;            // a gradient goes from the middle to the top and to the bottom, or across
     float seam = 0.4f;    // as of a waveform
 };
 

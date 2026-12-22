@@ -33,6 +33,8 @@ Color Lighten(Color c, float by);
 // The same colour as an ink on theme::kLight: dark enough to be seen there, as vivid as it can be then, and where there is
 // hardly any colour in it, as white has none, nearly black.
 Color InkOnLight(Color c);
+// And as one on dark bodies: as it is where it can be seen there, and otherwise lighter, black as a grey.
+Color InkOnDark(Color c);
 
 // The shadow under a body: a Gaussian blur of its shape, moved down by `drop`.
 struct Shadow {

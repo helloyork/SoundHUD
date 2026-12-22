@@ -43,6 +43,7 @@ SpectrumSettings LoadSpectrum(const json::Value& settings) {
 
 json::Value SaveSpectrum(const SpectrumSettings& spectrum, json::Value settings) {
     SaveSound(spectrum.sound, &settings);
+    SaveDirection(spectrum.sound.inks, &settings);
     for (const auto& [value, name] : kStyles)
         if (spectrum.style == value) settings.Set(L"style", name);
     settings.Set(L"bars", spectrum.bars);
@@ -136,7 +137,7 @@ public:
     std::vector<ReadyMade> ReadyMades() const override {
         return {{},
                 {R"({ "style": "segments", "bars": 32, "colour": "green", "gradient": "amber" })", {.background = Backing::Tint, .corners = 12}},
-                {R"({ "style": "line", "colour": "violet", "gradient": "accent" })", {.background = Backing::Gradient, .corners = 24}},
+                {R"({ "style": "line", "colour": "accent", "gradient": "violet", "direction": "horizontal" })", {.background = Backing::Gradient, .corners = 24}},
                 {R"({ "style": "halo", "colour": "amber", "gradient": "violet" })"}};
     }
     std::unique_ptr<Miniature> CreateMiniature() const override { return std::make_unique<SpectrumMiniature>(); }

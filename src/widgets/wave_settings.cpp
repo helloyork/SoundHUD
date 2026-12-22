@@ -26,6 +26,7 @@ WaveSettings LoadWave(const json::Value& settings) {
 
 json::Value SaveWave(const WaveSettings& wave, json::Value settings) {
     SaveSound(wave.sound, &settings);
+    SaveDirection(wave.sound.inks, &settings);
     for (const auto& [value, name] : kStyles)
         if (wave.style == value) settings.Set(L"style", name);
     settings.Set(L"lineWidth", Rounded(wave.lineWidth));

@@ -21,7 +21,7 @@ enum class WaveStyle { Line, Filled, Bars };
 
 struct WaveLook {
     WaveStyle style = WaveStyle::Bars;
-    Shade ink;               // a gradient goes from where there is silence to the greatest height
+    Shade ink;               // a gradient goes from where there is silence to the greatest height, or across
     float lineWidth = 2.5f;  // DIPs: of the line, of the outline of the filled shape, of a bar
     bool mirrored = true;    // the same upwards and downwards from the middle; otherwise it stands on the bottom edge
     // A dark seam round the shape, 0 to 1, without which it cannot be seen on a white window. Not needed on a background.

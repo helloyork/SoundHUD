@@ -46,6 +46,18 @@ Color InkOnLight(Color c) {
     return FromLab(ToLab(ink), c.a);
 }
 
+Color InkOnDark(Color c) {
+    constexpr float kContrast = 5.5f;  // as of the accent that is there for this, AccentColors::bright
+    const Color body = theme::kBody.Alpha(1);
+    if (Contrast(c, body) >= kContrast) return c;
+    float least = 0, most = 1;
+    for (int i = 0; i < 12; ++i) {
+        const float middle = (least + most) / 2;
+        (Contrast(Lighten(c, middle), body) < kContrast ? least : most) = middle;
+    }
+    return Lighten(c, most);
+}
+
 namespace theme {
 
 namespace {

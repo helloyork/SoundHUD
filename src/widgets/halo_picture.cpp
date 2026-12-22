@@ -90,8 +90,9 @@ void HaloPicture::Paint(const std::vector<float>& heights, const Shade& ink, flo
             const float steep = slope * kReach[k] / d.edge[k];
             d.upright[k] = 1 / std::sqrt(1 + steep * steep);
         }
-        const ui::Color color = ink.At((i + 0.5f) / directions);
-        d.r = color.r, d.g = color.g, d.b = color.b, d.a = color.a;
+        const float down = (i + 0.5f) / directions, aside = std::sin(kPi * down) / 2;
+        d.right = ink.At(ink.across ? 0.5f + aside : down);
+        d.left = ink.across ? ink.At(0.5f - aside) : d.right;
         most = std::max(most, d.edge[0]);
     }
 
@@ -108,11 +109,14 @@ void HaloPicture::Paint(const std::vector<float>& heights, const Shade& ink, flo
             // A pale layer has a pale seam.
             if (edge > 0) dark = std::max(dark, Covered(inside + edge) * kStrength[k]);
         }
-        const float a = (1 - through) * p.clear * d.a;
-        dark *= p.dark * seam * (1 - a);
-        const uint32_t pixel = byte(a + dark) << 24 | byte(d.r * a) << 16 | byte(d.g * a) << 8 | byte(d.b * a);
-        out.data[p.pixel] = pixel;
-        out.data[p.twin] = pixel;
+        const float covered = (1 - through) * p.clear;
+        dark *= p.dark * seam;
+        const auto pixel = [&](const ui::Color& color) {
+            const float a = covered * color.a;
+            return byte(a + dark * (1 - a)) << 24 | byte(color.r * a) << 16 | byte(color.g * a) << 8 | byte(color.b * a);
+        };
+        out.data[p.pixel] = pixel(d.right);
+        out.data[p.twin] = ink.across ? pixel(d.left) : out.data[p.pixel];
     }
 }
 
