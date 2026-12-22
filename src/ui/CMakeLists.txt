@@ -1,7 +1,7 @@
 # Drawing, windows and controls shared by the overlay, the widgets and the notice card.
 add_library(soundhud_ui STATIC
     # What is shown and how it answers the pointer; no window needed.
-    theme.cpp text.cpp pixels.cpp view.cpp scene.cpp layout.cpp scroll.cpp controls.cpp picture.cpp grip.cpp panel_frame.cpp
+    oklab.cpp theme.cpp text.cpp pixels.cpp view.cpp scene.cpp layout.cpp scroll.cpp controls.cpp picture.cpp grip.cpp panel_frame.cpp
     key_picker.cpp
     # Drawing and composition.
     device.cpp canvas.cpp ring.cpp window.cpp

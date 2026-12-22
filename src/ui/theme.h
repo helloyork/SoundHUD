@@ -30,6 +30,9 @@ float Contrast(Color a, Color b);
 // The same hue, lighter by so much of the way from black to white as the eye sees it (OKLab), and as
 // vivid as the screen can show it there. Mixing in white instead would wash it out.
 Color Lighten(Color c, float by);
+// The same colour as an ink on theme::kLight: dark enough to be seen there, as vivid as it can be then, and where there is
+// hardly any colour in it, as white has none, nearly black.
+Color InkOnLight(Color c);
 
 // The shadow under a body: a Gaussian blur of its shape, moved down by `drop`.
 struct Shadow {
@@ -46,6 +49,7 @@ namespace theme {
 inline constexpr Color kBody = Rgb(0x16171B);        // panels, the rail, the notice card
 inline constexpr Color kBodyRaised = Rgb(0x23252B);  // what opens over a panel: a list, a tip
 inline constexpr Color kEdge = White(0.11f);         // the hairline round them
+inline constexpr Color kLight = Rgb(0xF6F6F8);       // of a widget only, where the user wants it light
 inline constexpr Color kDivider = White(0.07f);
 inline constexpr Shadow kPanelShadow{14, 8, 0.50f};
 inline constexpr Shadow kPopupShadow{10, 5, 0.50f};
@@ -89,11 +93,12 @@ inline constexpr float kClose = 0.09f;
 // The same, or 0 when the user has turned animations off in Windows.
 float Seconds(float seconds);
 
-// The system accent, in the three shades it is used in.
+// The system accent, in the shades it is used in.
 struct AccentColors {
     Color fill;    // a large area: the chosen button, a switch that is on
     Color onFill;  // text and icons on it
     Color bright;  // thin things on a dark body, where `fill` would be hard to see
+    Color onLight;  // anything on a light one
 };
 AccentColors MakeAccent(Color accent);
 const AccentColors& Accent();
