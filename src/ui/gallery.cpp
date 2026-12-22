@@ -91,7 +91,7 @@ public:
 protected:
     void Paint(Canvas& canvas) override {
         Tile::Paint(canvas);
-        canvas.Glyph(0xE7F6, LocalBounds(), 24, Ink());
+        canvas.Glyph(0xE7F6, LocalBounds(), 24, InkIcon().Now());
     }
 };
 
@@ -104,7 +104,7 @@ public:
         auto& all = Add<Column>();
         all.SetPadding(10);
         auto& top = all.Add<Row>();
-        top.Add<Icon>(wchar_t(0xE7F6), 24.0f, Ink());
+        top.Add<Icon>(wchar_t(0xE7F6), 24.0f, InkIcon());
         top.Add<View>().SetGrow(1);
         top.Add<IconButton>(wchar_t(0xF140)).SetInk(Ink());
         all.Add<Label>(L"WH-1000XM5", TextStyle::Strong).SetColor(Ink());
@@ -127,10 +127,10 @@ std::unique_ptr<IconButton> MakePlayButton() {
 }
 
 // As Solo's button is while it is on: a letter in place of the glyph.
-std::unique_ptr<IconButton> MakeFilledButton() {
+std::unique_ptr<IconButton> MakeChosenButton() {
     auto b = std::make_unique<IconButton>();
     b->SetIconText(L"S");
-    b->SetFilled(true);
+    b->SetChosen(true);
     return b;
 }
 
@@ -177,8 +177,8 @@ bool RenderControls(const std::wstring& folder, int dpi) {
             return b;
         });
     });
-    row(Sample(L"Filled, round", L"填充的、圆的"), 68, [&](Point at, State s) {
-        Show<IconButton>(out, {at.x, at.y + 12}, s, 0, MakeFilledButton);
+    row(Sample(L"In use, filled", L"正在用，填满"), 68, [&](Point at, State s) {
+        Show<IconButton>(out, {at.x, at.y + 12}, s, 0, MakeChosenButton);
         Show<IconButton>(out, {at.x + 44, at.y}, s, 0, MakePlayButton);
         Show<IconButton>(out, {at.x + 108, at.y + 6}, s, 0, [] {
             auto b = std::make_unique<IconButton>(wchar_t(0xE893), 20.0f);
@@ -422,7 +422,7 @@ bool RenderAccents(const std::wstring& folder, int dpi) {
                           [](LevelSlider& l) { l.SetLevel(0.4f); });
         Show<Icon>(out, {550, middle - 10}, State::Rest, 0, [] { return std::make_unique<Icon>(wchar_t(0xE7F6), 20.0f, theme::Accent().bright); });
         Show<Fader>(out, {586, y}, State::Rest, 0, [] { return MakeFader(88); }, [](Fader& f) { f.SetLevel(0.4f); });
-        Show<IconButton>(out, {642, middle - 16}, State::Rest, 0, MakeFilledButton);
+        Show<IconButton>(out, {642, middle - 16}, State::Rest, 0, MakeChosenButton);
         Show<IconButton>(out, {690, middle - 28}, State::Rest, 0, MakePlayButton);
         Show<ChosenTile>(out, {766, y}, State::Rest, 154, [] { return std::make_unique<ChosenTile>(); });
         y += kRowHeight;
