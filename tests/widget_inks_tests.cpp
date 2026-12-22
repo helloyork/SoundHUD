@@ -61,6 +61,8 @@ struct Colours {
     ui::Column* color;
 
     Colours(SoundRoom& room, const char* settings) : room(room), last(room.type->Complete(Of(settings))) {
+        // Not that of this computer: a knob that is already where a test clicks does not move.
+        ui::theme::SetAccent(Rgb(0xD9775F));
         ui::Layer& layer = room.stage.Add({0, 0, 288, 800});
         auto& all = layer.SetRoot<ui::Column>();
         auto &bar = all.Add<ui::Row>(), &hidden = all.Add<ui::Row>();
@@ -75,6 +77,7 @@ struct Colours {
         room.sessions->Tell();
         room.stage.Run(0.1);
     }
+    ~Colours() { ui::theme::Refresh(); }
     Inks Now() const { return LoadInks(last); }
     std::vector<InkSpot*> Spots() const { return All<InkSpot>(*color); }  // twelve to choose, and the two ends in the mixer
     std::vector<ColorStrip*> Strips() const { return All<ColorStrip>(*color); }
