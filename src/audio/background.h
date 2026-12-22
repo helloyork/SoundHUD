@@ -9,5 +9,7 @@ namespace soundhud::audio {
 // Runs `work` on a thread of the system's pool, with COM ready for use, and returns at once. Pieces
 // of work may overlap and finish in any order. What they find goes back through ui_thread::Post.
 void RunInBackground(std::function<void()> work);
+// How many pieces are not done yet. For tests, which have to know when everything has come of what they did.
+int WorkInBackground();
 
 }  // namespace soundhud::audio

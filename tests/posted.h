@@ -3,6 +3,7 @@
 
 #include <windows.h>
 
+#include "audio/background.h"
 #include "core/ui_thread.h"
 
 struct UiThread {
@@ -38,4 +39,12 @@ inline void HandlePosted() {
     bool reached = false;
     soundhud::ui_thread::Post([&] { reached = true; });
     HandleUntil([&] { return reached; });
+}
+
+// The same for what is under way in the background, and what that brings about in turn.
+inline void HandleBackground() {
+    do {
+        if (!LookUntil([] { return soundhud::audio::WorkInBackground() == 0; })) return;
+        HandlePosted();
+    } while (soundhud::audio::WorkInBackground());
 }

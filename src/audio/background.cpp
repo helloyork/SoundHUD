@@ -3,6 +3,7 @@
 #include <windows.h>
 #include <objbase.h>
 
+#include <atomic>
 #include <memory>
 
 namespace soundhud::audio {
@@ -10,6 +11,8 @@ namespace soundhud::audio {
 namespace {
 
 using Work = std::function<void()>;
+
+std::atomic<int> g_underWay = 0;
 
 // Work leaves COM objects behind for later work to use or let go of: a registration with the audio
 // service, say. They are only good for as long as the multithreaded apartment they belong to, and a
@@ -28,6 +31,7 @@ void Run(std::unique_ptr<Work> work) {
     (*work)();
     work.reset();  // what it captured may be COM objects: let go of them while COM is still there
     if (SUCCEEDED(com)) CoUninitialize();
+    --g_underWay;
 }
 
 void CALLBACK OnPoolThread(PTP_CALLBACK_INSTANCE instance, void* context) {
@@ -39,11 +43,14 @@ void CALLBACK OnPoolThread(PTP_CALLBACK_INSTANCE instance, void* context) {
 
 void RunInBackground(std::function<void()> work) {
     auto owned = std::make_unique<Work>(std::move(work));
+    ++g_underWay;
     if (TrySubmitThreadpoolCallback(OnPoolThread, owned.get(), nullptr)) {
         (void)owned.release();
         return;
     }
     Run(std::move(owned));  // no memory for a work item: late is better than never
 }
+
+int WorkInBackground() { return g_underWay; }
 
 }  // namespace soundhud::audio

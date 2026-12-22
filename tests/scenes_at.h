@@ -204,7 +204,7 @@ public:
         };
         while (!LookUntil(done) && looks < 250) {
         }
-        HandlePosted();
+        HandleBackground();  // another default microphone may have to be found yet
         system->Pump();
         sessions->Pump();
     }
