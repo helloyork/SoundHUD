@@ -5,6 +5,7 @@
 #include "check.h"
 #include "fake_keyboard.h"
 #include "mic_panel_at.h"
+#include "painted.h"
 #include "posted.h"
 #include "ui/picture.h"
 
@@ -75,6 +76,50 @@ TEST(MicPanelMutesAndOpensIt) {
     b.stage->Run(0.07);
     CHECK(b.mic.level.ears == 0);
     CHECK(b.around.notices.shown.empty());
+}
+
+// With an accent that is nearly the colour of what is muted, too: while it is on, there is no colour on the button at all.
+TEST(MicPanelShowsAtAGlanceWhetherItIsMuted) {
+    ui::InEveryLook({0xE81123, 0xE8590C, 0xE3008C, 0xFF8A94, 0x0078D4}, [] {
+        Bench b;
+        b.Open();
+        const auto painted = [&] {
+            b.stage->scene.PointerLeave();
+            b.stage->Run(0.3);
+            return ui::Painted(b.stage->scene);
+        };
+        const ui::Rect r = b.Button(0).WindowBounds();
+        const ui::Point beside{r.x - 6, r.Center().y};
+        const ui::theme::Surfaces& s = ui::theme::Surface();
+        const ui::Painted open = painted();
+        CHECK(open.Has(r, open.At(beside), s.control, s.controlEdge));
+        CHECK(open.MostColour(r) < 0.12f && open.Count(r, OnGround(open.At({r.x + 5, r.Center().y}), ui::theme::kText)) > 60);
+        b.Press(0);
+        CHECK(b.mic.at.Until(State::Muted));
+        const ui::Painted muted = painted();
+        CHECK(muted.Has(r, muted.At(beside), ui::theme::kOff.Alpha(0.15f), ui::theme::kOff.Alpha(0.6f)));
+        CHECK(muted.MostColour(r) > 0.4f && muted.Count(r, ui::theme::kOff) > 60);
+        const ui::Point fill{r.x + 5, r.Center().y}, edge{r.x + 0.5f, r.Center().y};
+        CHECK(Contrast(muted.At(edge), open.At(edge)) >= 2 && Contrast(ui::theme::kOff, muted.At(fill)) >= 4.5f);
+        CHECK(Contrast(OnGround(open.At(fill), ui::theme::kText), open.At(fill)) >= 4.5f);
+    });
+}
+
+// While it waits for the key nobody hears it, and it does not look as if somebody did.
+TEST(MicPanelIsBrighterWhileTheKeyIsHeld) {
+    Bench b(VK_RCONTROL);
+    b.Open();
+    CHECK(b.mic.at.Until(State::Waiting));
+    b.stage->Run(0.3);
+    const ui::Rect r = b.Button(0).WindowBounds();
+    const auto bright = [&] {
+        const ui::Painted p(b.stage->scene);
+        return p.Count(r, OnGround(p.At({r.x + 5, r.Center().y}), ui::theme::kText));
+    };
+    CHECK(bright() == 0);
+    b.keyboard.Press(VK_RCONTROL);
+    b.stage->Run(0.3);
+    CHECK(b.mic.at.Now() == State::Talking && bright() > 60);
 }
 
 TEST(MicPanelHearsOnlyWhileItIsSeen) {
