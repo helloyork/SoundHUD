@@ -141,11 +141,11 @@ function Start-Tone([string]$name, [string]$arguments) {
 }
 function Stop-Tones { Get-Process | Where-Object { $_.Path -like "$Tones\*" } | Stop-Process -Force -ErrorAction SilentlyContinue }
 # A program with a window, a text box and, with --hz, a sound (program.cs), in front when this returns. Its text is in
-# $Out\<name>.txt.
-function Start-Program([string]$name, [string]$arguments = '') {
+# $Out\<name>.txt. Another $source is another program that says there that it is up: page.cs fills the screen.
+function Start-Program([string]$name, [string]$arguments = '', [string]$source = 'program.cs') {
     $null = New-Item -ItemType Directory -Force $Tones
     if (-not (Test-Path "$Tones\$name.exe")) {
-        Add-Type -TypeDefinition ([IO.File]::ReadAllText("$PSScriptRoot\program.cs")) -ReferencedAssemblies System.Windows.Forms, System.Drawing -OutputAssembly "$Tones\$name.exe" -OutputType WindowsApplication
+        Add-Type -TypeDefinition ([IO.File]::ReadAllText("$PSScriptRoot\$source")) -ReferencedAssemblies System.Windows.Forms, System.Drawing -OutputAssembly "$Tones\$name.exe" -OutputType WindowsApplication
     }
     Remove-Item "$Out\$name.txt" -ErrorAction SilentlyContinue
     $line = "--text `"$Out\$name.txt`" $arguments"

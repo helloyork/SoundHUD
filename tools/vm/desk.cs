@@ -232,6 +232,27 @@ public static class Desk {
         for (int i = 0; i < a.Length; ++i) if (Math.Abs(Green(a[i]) - Green(b[i])) > 40) ++other;
         return 100.0 * other / a.Length;
     }
+    // ---- what can be read, and through what
+    static double Linear(int c) { double v = c / 255.0; return v <= 0.04045 ? v / 12.92 : Math.Pow((v + 0.055) / 1.055, 2.4); }
+    static double Luminance(int p) { return 0.2126 * Linear(p >> 16 & 255) + 0.7152 * Linear(p >> 8 & 255) + 0.0722 * Linear(p & 255); }
+    // As WCAG has it: 1 for the same colour, 21 for black on white.
+    public static double Contrast(int a, int b) { double x = Luminance(a), y = Luminance(b); return (Math.Max(x, y) + 0.05) / (Math.Min(x, y) + 0.05); }
+    public static string Name(int p) { return "#" + (p & 0xFFFFFF).ToString("X6"); }
+    static int Middle(int[] all, int shift) { var v = new int[all.Length]; for (int i = 0; i < v.Length; ++i) v[i] = all[i] >> shift & 255; Array.Sort(v); return v[v.Length / 2]; }
+    static int Vivid(int p) { int r = p >> 16 & 255, g = p >> 8 & 255, b = p & 255; return Math.Max(r, Math.Max(g, b)) - Math.Min(r, Math.Min(g, b)); }
+    // What is written in a part of the screen, on what, and the contrast of the two: { ink, ground, contrast }. The ground is the
+    // colour in the middle of all; the ink what stands out from it most, or with `coloured` what has the most colour.
+    public static double[] Ink(int x, int y, int w, int h, bool coloured) {
+        int[] all = Pixels(x, y, w, h);
+        int ground = Middle(all, 16) << 16 | Middle(all, 8) << 8 | Middle(all, 0), ink = ground;
+        double most = -1;
+        foreach (int p in all) { double v = coloured ? Vivid(p) : Contrast(p, ground); if (v > most) { most = v; ink = p & 0xFFFFFF; } }
+        return new[] { ink, ground, Contrast(ink, ground) };
+    }
+    // How sharp what is there is: by how much a pixel differs from its neighbour, on average. Text on white is above 20, and the
+    // same blurred is below 1.
+    public static double Sharp(int x, int y, int w, int h) { return Film.SharpIn(Pixels(x, y, w, h), w, 0, 0, w, h); }
+
     [StructLayout(LayoutKind.Sequential)] struct LUID { public uint low; public int high; }
     [StructLayout(LayoutKind.Sequential)] struct SCALE { public int type, size; public LUID adapter; public uint id; public int a, b, c; }
     [DllImport("user32")] static extern int GetDisplayConfigBufferSizes(uint flags, out uint paths, out uint modes);
@@ -261,6 +282,132 @@ public static class Desk {
         } finally {
             Marshal.FreeHGlobal(paths);
             Marshal.FreeHGlobal(modes);
+        }
+    }
+}
+
+// The screen as it changes: copies of some parts of it as fast as they come, each with its time and where the pointer was. One
+// that is like the one before is not kept.
+public static class Film {
+    [StructLayout(LayoutKind.Sequential)] struct POINT { public int x, y; }
+    [StructLayout(LayoutKind.Sequential)] struct HEADER { public int size, width, height; public short planes, bits; public int compression, image, px, py, used, important; }
+    [DllImport("user32")] static extern bool GetCursorPos(out POINT p);
+    [DllImport("user32")] static extern IntPtr GetDC(IntPtr h);
+    [DllImport("user32")] static extern int ReleaseDC(IntPtr h, IntPtr dc);
+    [DllImport("gdi32")] static extern IntPtr CreateCompatibleDC(IntPtr dc);
+    [DllImport("gdi32")] static extern bool DeleteDC(IntPtr dc);
+    [DllImport("gdi32")] static extern IntPtr CreateDIBSection(IntPtr dc, ref HEADER info, uint use, out IntPtr bits, IntPtr section, uint offset);
+    [DllImport("gdi32")] static extern IntPtr SelectObject(IntPtr dc, IntPtr o);
+    [DllImport("gdi32")] static extern bool DeleteObject(IntPtr o);
+    [DllImport("gdi32")] static extern bool BitBlt(IntPtr to, int x, int y, int w, int h, IntPtr from, int fx, int fy, uint how);
+    class Frame { public double at; public int x, y; public int[] pixels; }
+    static List<Frame> all = new List<Frame>();
+    static int[][] parts;  // of the screen: x, y, width, height. In a frame they are one below the other
+    static int width, height, most;
+    static Thread thread;
+    static volatile bool stop, ready;
+    static double zero;
+    public static int Copies;
+    public static double Seconds;
+    public static int Count { get { return all.Count; } }
+    static double Now() { return System.Diagnostics.Stopwatch.GetTimestamp() * 1000.0 / System.Diagnostics.Stopwatch.Frequency; }
+    // Times are counted from here.
+    public static void Mark() { zero = Now(); }
+    // At most so many frames are kept.
+    public static void Start(int[][] of, int keep) {
+        parts = of;
+        most = keep;
+        width = height = 0;
+        foreach (int[] p in parts) { width = Math.Max(width, p[2]); height += p[3]; }
+        all = new List<Frame>();
+        GC.Collect();
+        stop = ready = false;
+        Copies = 0;
+        Mark();
+        thread = new Thread(Run) { Priority = ThreadPriority.AboveNormal };
+        thread.Start();
+        while (!ready) Thread.Sleep(1);
+    }
+    public static void Stop() { stop = true; thread.Join(); }
+    static void Run() {
+        int l = int.MaxValue, t = int.MaxValue, r = 0, b = 0;
+        foreach (int[] p in parts) { l = Math.Min(l, p[0]); t = Math.Min(t, p[1]); r = Math.Max(r, p[0] + p[2]); b = Math.Max(b, p[1] + p[3]); }
+        int w = r - l, h = b - t;
+        IntPtr screen = GetDC(IntPtr.Zero), dc = CreateCompatibleDC(screen), bits;
+        var info = new HEADER { size = 40, width = w, height = -h, planes = 1, bits = 32 };
+        IntPtr dib = CreateDIBSection(dc, ref info, 0, out bits, IntPtr.Zero, 0), old = SelectObject(dc, dib);
+        var now = new int[width * height];
+        int[] last = null;
+        double began = Now();
+        while (!stop) {
+            double at = Now();
+            POINT pointer;
+            GetCursorPos(out pointer);
+            // All of it in one go, so that the parts are of the same moment.
+            BitBlt(dc, 0, 0, w, h, screen, l, t, 0x00CC0020);
+            int row = 0;
+            foreach (int[] p in parts)
+                for (int y = 0; y < p[3]; ++y, ++row) Marshal.Copy(new IntPtr(bits.ToInt64() + ((long)(p[1] - t + y) * w + p[0] - l) * 4), now, row * width, p[2]);
+            ++Copies;
+            ready = true;
+            bool same = last != null;
+            for (int i = 0; same && i < now.Length; ++i) same = ((now[i] ^ last[i]) & 0xFFFFFF) == 0;
+            if (same || all.Count >= most) continue;
+            last = now;
+            all.Add(new Frame { at = at, x = pointer.x, y = pointer.y, pixels = last });
+            now = new int[width * height];
+        }
+        Seconds = (Now() - began) / 1000;
+        SelectObject(dc, old);
+        DeleteObject(dib);
+        DeleteDC(dc);
+        ReleaseDC(IntPtr.Zero, screen);
+    }
+    public static double SharpIn(int[] pixels, int across, int x, int y, int w, int h) {
+        double sum = 0;
+        for (int j = y; j < y + h; ++j) for (int i = x + 1; i < x + w; ++i) sum += Math.Abs((pixels[j * across + i] >> 8 & 255) - (pixels[j * across + i - 1] >> 8 & 255));
+        return sum / ((w - 1) * h);
+    }
+    // Where a part of the screen is in a frame: the point, or null where no frame has it.
+    static int[] Find(int x, int y, int w, int h) {
+        int row = 0;
+        foreach (int[] p in parts) {
+            if (x >= p[0] && y >= p[1] && x + w <= p[0] + p[2] && y + h <= p[1] + p[3]) return new[] { x - p[0], row + y - p[1] };
+            row += p[3];
+        }
+        return null;
+    }
+    public static double At(int frame) { return all[frame].at - zero; }
+    // Of a part of the screen in one frame: red, green, blue on average, and how sharp it is. With `by` the part is counted from
+    // where the pointer was, so that it stays on what the pointer drags. Null when it is not in the frame.
+    public static double[] Read(int frame, int[] part, bool by) {
+        Frame f = all[frame];
+        int[] at = Find(part[0] + (by ? f.x : 0), part[1] + (by ? f.y : 0), part[2], part[3]);
+        if (at == null) return null;
+        double r = 0, g = 0, b = 0;
+        for (int j = at[1]; j < at[1] + part[3]; ++j)
+            for (int i = at[0]; i < at[0] + part[2]; ++i) { int p = f.pixels[j * width + i]; r += p >> 16 & 255; g += p >> 8 & 255; b += p & 255; }
+        double n = part[2] * part[3];
+        return new[] { r / n, g / n, b / n, SharpIn(f.pixels, width, at[0], at[1], part[2], part[3]) };
+    }
+    // These frames beside each other in one picture, each with its time above it.
+    public static void Sheet(string path, int[] frames, int columns, double scale) {
+        int w = (int)(width * scale), h = (int)(height * scale), rows = (frames.Length + columns - 1) / columns;
+        using (var sheet = new Bitmap(columns * (w + 6), rows * (h + 24), PixelFormat.Format32bppRgb))
+        using (var g = Graphics.FromImage(sheet))
+        using (var font = new Font("Segoe UI", 14, GraphicsUnit.Pixel)) {
+            g.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.HighQualityBicubic;
+            for (int i = 0; i < frames.Length; ++i) {
+                int x = i % columns * (w + 6), y = i / columns * (h + 24);
+                using (var one = new Bitmap(width, height, PixelFormat.Format32bppRgb)) {
+                    var data = one.LockBits(new Rectangle(0, 0, width, height), ImageLockMode.WriteOnly, PixelFormat.Format32bppRgb);
+                    Marshal.Copy(all[frames[i]].pixels, 0, data.Scan0, width * height);
+                    one.UnlockBits(data);
+                    g.DrawImage(one, x, y + 21, w, h);
+                }
+                g.DrawString("frame " + frames[i] + ", " + At(frames[i]).ToString("0") + " ms", font, Brushes.Yellow, x + 2, y + 1);
+            }
+            sheet.Save(path, ImageFormat.Png);
         }
     }
 }
