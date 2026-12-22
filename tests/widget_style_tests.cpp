@@ -55,7 +55,7 @@ TEST(StyleOfEveryTypeComesBackFromItsText) {
             CHECK(Line(InStyle(*type, *back, json::Value::Object())) == Line(type->Complete(json::Value::Object())));
         }
     }
-    const json::Value ring = Json(R"({ "style": "ring", "bars": 64, "axis": "linear", "smoothing": 0.25, "mirrored": true, "colour": "green", "gradient": "amber", "fade": false })");
+    const json::Value ring = Json(R"({ "style": "ring", "bars": 64, "axis": "linear", "smoothing": 0.25, "mirrored": true, "colour": "green", "gradient": "amber" })");
     const auto back = s.Read(StyleText(StyleOf(s.Type(L"spectrum"), kLook, ring)));
     CHECK(back.has_value());
     for (const auto& [key, value] : ring.Members()) CHECK(Line(back->settings[key]) == Line(value));
@@ -93,6 +93,24 @@ TEST(StyleNeverSaysOrChangesWhatIsShown) {
                 const json::Value after = InStyle(type, style, before);
                 for (const wchar_t* key : {L"program", L"programName", L"microphone"}) CHECK(Line(after[key]) == Line(before[key]));
             }
+        }
+    }
+}
+
+// Whether a widget fades away is as its user has set it, whatever look is put on. SoundHUD 0.1.0 wrote it into its styles.
+TEST(StyleLeavesTheFadingAsItIs) {
+    Styles s;
+    for (const wchar_t* id : {L"waveform", L"spectrum", L"scope", L"meter", L"media"}) {
+        const WidgetType& type = s.Type(id);
+        const std::wstring plain = StyleText(StyleOf(type, {}, json::Value::Object()));
+        CHECK(plain.find(L"fade") == plain.npos);
+        for (const bool wish : {true, false}) {
+            json::Value own = type.Complete(json::Value::Object());
+            own.Set(L"fade", wish);
+            CHECK(StyleText(StyleOf(type, {}, own)) == plain);
+            const auto old = s.Read(Styles::With(plain, L"\"settings\":{", wish ? L"\"settings\":{\"fade\":false," : L"\"settings\":{\"fade\":true,"));
+            CHECK(old && StyleText(*old) == plain && InStyle(type, *old, own)[L"fade"].AsBool(!wish) == wish);
+            for (const WidgetStyle& ready : ReadyMade(type)) CHECK(InStyle(type, ready, own)[L"fade"].AsBool(!wish) == wish);
         }
     }
 }
@@ -258,7 +276,7 @@ TEST(PresetsOfTheFirstReleaseAreAllThere) {
     CHECK(kept.size() == 11);
     for (size_t i = 0; i < kept.size(); ++i) {
         CHECK(kept[i].look == (WidgetLook{.opacity = 0.8f, .background = Backing::Dark, .corners = 2.0f * (i + 1)}));
-        CHECK(kept[i].settings[L"style"].AsString() == L"filled" && kept[i].settings[L"smoothing"].AsNumber() == 0.25 && !kept[i].settings[L"fade"].AsBool(true));
+        CHECK(kept[i].settings[L"style"].AsString() == L"filled" && kept[i].settings[L"smoothing"].AsNumber() == 0.25 && !kept[i].settings.Find(L"fade"));
     }
     // The first one is offered too, once. There is room for one more, and nothing in the file has changed until then.
     CHECK(ReadyMade(wave)[0] == *LoadStyle(s.settings.Root()[L"widgets"][L"presets"].Items()[0], s.types));

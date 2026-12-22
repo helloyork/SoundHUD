@@ -171,7 +171,7 @@ private:
 
 }  // namespace
 
-std::vector<std::wstring> SoundType::NotStyle() const { return SourceMembers(); }
+std::vector<std::wstring> SoundType::NotStyle() const { return NotStyleOfSound(); }
 
 std::wstring SoundType::Summary(const json::Value& settings) const {
     const SoundSettings sound = LoadSound(settings);

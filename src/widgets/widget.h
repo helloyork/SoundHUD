@@ -99,9 +99,9 @@ public:
     // the settings of a new widget. Members that this SoundHUD does not know stay.
     virtual json::Value Complete(const json::Value& settings) const = 0;
 
-    // The members of its settings that say what it shows rather than how: whose sound it is, which device. They are nobody
-    // else's business and no part of its style (style.h), so whoever uses, copies or pastes a style neither sees them nor
-    // has them changed. Each type has to say it, if only that there are none.
+    // The members of its settings that say what it shows, whose sound it is or which device, and when it goes away, rather
+    // than how it looks. They are no part of its style (style.h), so whoever uses, copies or pastes a style neither sees them
+    // nor has them changed. Each type has to say it, if only that there are none.
     virtual std::vector<std::wstring> NotStyle() const = 0;
 
     // In a few words, what tells a widget with these settings from others of its type; or nothing.

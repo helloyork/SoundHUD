@@ -73,13 +73,13 @@ A part that isn't understood is left out, and stays in the file as it is.
       "format": 1,
       "type": "waveform",
       "look": { "opacity": 0.8, "background": "gradient", "corners": 24 },
-      "settings": { "style": "filled", "colour": "violet", "gradient": "amber", "lineWidth": 2.5, "smoothing": 0.4, "mirrored": true, "direction": "vertical", "fade": true }
+      "settings": { "style": "filled", "colour": "violet", "gradient": "amber", "lineWidth": 2.5, "smoothing": 0.4, "mirrored": true, "direction": "vertical" }
     }
   ]
 }
 ```
 
-It is the same as the text of Copy style without `soundhud-widget:` in front. `look` holds the opacity, the background, which is `none`, `dark`, `light`, `clear` (Translucent), `tint`, `gradient`, `outline` or `cover`, and its corners; `true` and `false`, as SoundHUD 0.1.0 wrote them, are `dark` and `none`, and `cover` is `dark` for a widget that shows no covers. `colour` and `gradient` (the second color, or `none`) are `accent`, `white`, `amber`, `green`, `violet`, `blue` or a color of your own as `#RRGGBB`; `direction`, for a waveform, a spectrum and an oscilloscope, is `vertical` or `horizontal`. Whether a widget hides in full screen or from screen capture is not part of a preset. What is missing is as in a new widget, and `settings` are those of the type. The first 12 of a type are shown. The looks that come with SoundHUD are not in the file, and a preset that is the same as one of them is not shown a second time. A preset that isn't understood isn't shown, and stays in the file as it is.
+It is the same as the text of Copy style without `soundhud-widget:` in front. `look` holds the opacity, the background, which is `none`, `dark`, `light`, `clear` (Translucent), `tint`, `gradient`, `outline` or `cover`, and its corners; `true` and `false`, as SoundHUD 0.1.0 wrote them, are `dark` and `none`, and `cover` is `dark` for a widget that shows no covers. `colour` and `gradient` (the second color, or `none`) are `accent`, `white`, `amber`, `green`, `violet`, `blue` or a color of your own as `#RRGGBB`; `direction`, for a waveform, a spectrum and an oscilloscope, is `vertical` or `horizontal`. Whether a widget fades out, or hides in full screen or from screen capture, is not part of a preset; `fade`, as SoundHUD 0.1.0 wrote it, is passed over. What is missing is as in a new widget, and `settings` are those of the type. The first 12 of a type are shown. The looks that come with SoundHUD are not in the file, and a preset that is the same as one of them is not shown a second time. A preset that isn't understood isn't shown, and stays in the file as it is.
 
 ## Other files
 

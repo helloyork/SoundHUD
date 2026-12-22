@@ -30,8 +30,8 @@ struct SoundSettings {
 SoundSettings LoadSound(const json::Value& settings);
 // Writes them into `settings`. What else is in there stays.
 void SaveSound(const SoundSettings& sound, json::Value* settings);
-// Those of them that say whose sound it is.
-std::vector<std::wstring> SourceMembers();
+// Those of them that are no part of a style: whose sound it is, and whether the widget goes away in silence.
+std::vector<std::wstring> NotStyleOfSound();
 
 // For the types' own settings.
 float Between(const json::Value& v, float fallback, float least, float most);
