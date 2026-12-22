@@ -31,6 +31,10 @@
 //        (background-states-96.png, ...); the backgrounds that are made of a widget's colours, with all kinds of colours
 //        (colours-96.png, ...); what is made of covers, made-up ones and the pictures in a folder (covers-96.png, ...), and
 //        ten pictures in a row of one going over into the next (background-frames.png)
+//   widgets inks <folder>
+//        the page of the colours on settings cards, with the spots and with the strips on which one's own are mixed, in both
+//        languages (inks-96.png, ...); a gradient that goes across in every type and style, on every background, on black, on
+//        white and on a page of text (across-black-96.png, ...), and ten pictures in a row of music (across-frames.png)
 //   widgets playing-cost <file>
 //        what those two cost in windows, for 90 seconds. Refused on the desktop people look at, as "live" is
 //   widgets cost [--width 360] [--height 96] [--dpi 144]
@@ -259,6 +263,12 @@ int Visuals(const std::wstring& folder) {
     return 1;
 }
 
+int InkPictures(const std::wstring& folder) {
+    if (DrawInks(folder) && DrawAcross(folder) && DrawFramesAcross(folder)) return 0;
+    std::printf("a picture could not be made: is the folder there?\n");
+    return 1;
+}
+
 int Countdowns(const std::wstring& folder) {
     if (DrawCountdowns(folder)) return 0;
     std::printf("a picture could not be made: is the folder there?\n");
@@ -319,6 +329,7 @@ int Cost() {
     const int width = static_cast<int>(wide * scale), height = static_cast<int>(high * scale);
     const Sound sound = MadeUp();
     const Ticks from = sound.end - 4 * kSecond;
+    const Shade across(ui::Rgb(0x5CA8FF), ui::Rgb(0xB38CFF), true);
     for (const auto& [name, style] : {std::pair{"waveform line", WaveStyle::Line}, {"waveform filled", WaveStyle::Filled}, {"waveform bars", WaveStyle::Bars}}) {
         Wave wave(WavePicture::SecondsIn(wide) + 1);
         WavePicture picture;
@@ -345,6 +356,18 @@ int Cost() {
             picture.Paint(spectrum.Heights(), marks.Places(), look, scale, out);
         }, from);
     }
+    for (const auto& [name, style] : {std::pair{"bars across", SpectrumStyle::Bars}, {"peaks across", SpectrumStyle::Peaks}, {"segments across", SpectrumStyle::Segments},
+                                      {"line across", SpectrumStyle::Line}, {"halo across", SpectrumStyle::Halo}}) {
+        Spectrum spectrum;
+        SpectrumPicture picture;
+        const SpectrumLook look{.style = style, .ink = across};
+        const int side = static_cast<int>(std::sqrt(width * height)), w = style == SpectrumStyle::Halo ? side : width, h = style == SpectrumStyle::Halo ? side : height;
+        spectrum.SetBands(SpectrumPicture::BandsIn(look, scale, w, h), FrequencyAxis::Logarithmic);
+        CostOf(name, w, h, [&](Ticks now, ui::Pixels& out) {
+            spectrum.Follow(*sound.ring, sound.ring->PositionAt(now), 1.0 / 60, true);
+            picture.Paint(spectrum.Heights(), look, scale, out);
+        }, from);
+    }
     for (const auto& [name, length] : {std::pair{"scope 20 ms", 20.0f}, {"scope 50 ms", 50.0f}}) {
         Scope scope;
         scope.SetLength(length);
@@ -357,6 +380,11 @@ int Cost() {
     // Direct2D paints it; this is what is worked out before.
     Meter meter;
     CostOf("meter", 1, 1, [&](Ticks now, ui::Pixels&) { meter.Follow(*sound.ring, sound.ring->PositionAt(now)); }, from);
+    // What it takes to find out how a colour that nobody has seen before looks on either ground: with each step of a strip.
+    for (const auto& [name, ground] : {std::pair{"a new ink on dark", Ground::Dark}, {"a new ink on light", Ground::Light}}) {
+        uint32_t color = 0x000040;
+        CostOf(name, 1, 1, [&](Ticks, ui::Pixels&) { (void)Inks{InkColor::Own(ui::Rgb(color += 0x000107))}.Now(ground); }, from);
+    }
     return MeasureBackgrounds() ? 0 : 1;
 }
 
@@ -469,6 +497,7 @@ int wmain(int argc, wchar_t** argv) {
     else if (g_args.size() >= 2 && g_args[0] == L"backgrounds") result = Backgrounds(g_args[1]);
     else if (g_args.size() >= 2 && g_args[0] == L"playing") result = Playing(g_args[1]);
     else if (g_args.size() >= 2 && g_args[0] == L"playing-cost") result = !MayShowWindows() ? 2 : MeasurePlaying(g_args[1]) ? 0 : 1;
+    else if (g_args.size() >= 2 && g_args[0] == L"inks") result = InkPictures(g_args[1]);
     else if (!g_args.empty() && g_args[0] == L"cost") result = Cost();
     else if (g_args.size() >= 2 && g_args[0] == L"live") result = Live(g_args[1]);
     else std::printf("see the top of tools/widgets/widgets.cpp\n");

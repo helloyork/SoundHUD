@@ -217,7 +217,9 @@ bool DrawColours(const std::wstring& folder) {
     };
     const Colours all[] = {{"accent", "none"}, {"white", "none"}, {"amber", "none"}, {"green", "none"}, {"violet", "none"}, {"accent", "violet"}, {"violet", "amber"},
                            {"green", "amber"}, {"white", "accent"}, {"accent", "none", 0xE3242B}, {"accent", "none", 0xF7E600}, {"accent", "none", 0xE8E6F0},
-                           {"accent", "none", 0xD6409F}, {"accent", "none", 0x0E7C66}, {"accent", "none", 0x1B1D22}, {"accent", "none", 0x6B4A2B}};
+                           {"accent", "none", 0xD6409F}, {"accent", "none", 0x0E7C66}, {"accent", "none", 0x1B1D22}, {"accent", "none", 0x6B4A2B},
+                           {"blue", "none"}, {"blue", "violet"}, {"accent", "blue"}, {"#000000", "none"}, {"#0000FF", "none"}, {"#FF0000", "none"},
+                           {"#000000", "#FFFFFF"}, {"#3A0CA3", "#F72585"}};
     constexpr Backing kThese[] = {Backing::Dark, Backing::Light, Backing::Tint, Backing::Gradient};
     constexpr ui::Size kOne{240, 64};
     const ui::Size size{kAround + 2 * (std::size(kThese) * (kOne.w + kAround) + kAround), kAround + std::size(all) / 2 * (kOne.h + kAround)};
@@ -347,6 +349,49 @@ bool DrawFrames(const std::wstring& folder) {
 }
 
 }  // namespace
+
+bool DrawAcross(const std::wstring& folder) {
+    constexpr const char* kBlue = R"("colour": "blue", "gradient": "violet", "direction": "horizontal")";
+    constexpr const char* kGreen = R"("colour": "green", "gradient": "amber", "direction": "horizontal")";
+    constexpr const char* kOwn = R"("colour": "#FF3D7F", "gradient": "#22D3EE", "direction": "horizontal")";
+    struct One {
+        const wchar_t* type;
+        const char* settings;
+        const char* inks;
+        float high = 56;
+    };
+    const One all[] = {{L"waveform", R"("style": "line")", kOwn}, {L"waveform", R"("style": "filled")", kBlue}, {L"waveform", R"("style": "bars")", kGreen},
+                       {L"spectrum", R"("style": "bars")", kOwn}, {L"spectrum", R"("style": "peaks", "bars": 24)", kGreen}, {L"spectrum", R"("style": "segments", "bars": 24)", kBlue},
+                       {L"spectrum", R"("style": "dots", "bars": 24)", kOwn}, {L"spectrum", R"("style": "reflection")", kBlue}, {L"spectrum", R"("style": "line")", kOwn},
+                       {L"spectrum", R"("style": "ring")", kGreen, 80}, {L"spectrum", R"("style": "halo")", kOwn, 80}, {L"scope", R"("lineWidth": 3)", kBlue},
+                       {L"meter", R"("fade": true)", kOwn}, {L"media", R"("fade": true)", kBlue}, {L"output", R"("always": true)", kOwn}};
+    constexpr float kWide = 180, kGap = 14;
+    ui::Size size{kGap + 7 * (kWide + kGap), kGap};
+    for (const One& one : all) size.h += one.high + kGap;
+    bool good = true;
+    for (const float scale : kScales) {
+        for (const auto& [behind, name] : kBehinds) {
+            if (behind == Behind::Picture) continue;
+            ui::Offscreen sheet(size, scale);
+            if (!sheet.Ok()) return false;
+            Lay(sheet, behind, size);
+            Everything its(size, scale);
+            float y = kGap;
+            for (const One& one : all) {
+                float x = kGap;
+                for (const Backing backing : kBackings) {
+                    if (backing == Backing::Cover) continue;
+                    its.band.Put(one.type, std::string("{ ") + one.settings + ", " + one.inks + " }", {x, y, kWide, one.high}, backing, 14);
+                    x += kWide + kGap;
+                }
+                y += one.high + kGap;
+            }
+            its.DrawOn(sheet);
+            good &= sheet.Save(folder + Fmt(L"\\across-%s-%d.png", name, static_cast<int>(scale * 96)));
+        }
+    }
+    return good;
+}
 
 bool DrawBackgrounds(const std::wstring& folder, const std::wstring& covers) {
     return DrawEvery(folder) && DrawStates(folder) && DrawColours(folder) && DrawCovers(folder, covers) && DrawFrames(folder);

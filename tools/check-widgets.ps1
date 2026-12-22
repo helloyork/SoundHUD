@@ -297,10 +297,12 @@ function Card($widget, [string]$type = 'waveform') { @(($widget.x + $widget.w + 
 # From the upper left corner of that of a waveform, in either language. On the title bar what it shows, and the fourth in the
 # list of that. Below it four ready-made looks fill the line, up to the place with the plus or the minus; with one of the user
 # they scroll, and at their end that one is where the fourth was. Then the names of the pages, and what is on these: the name
-# of its page is the third number. From the bottom up the words at the foot.
+# of its page is the third number. In place of the spots with the colours, once `own` is pressed, are the strips on which one is
+# mixed, with the way back above them and at the right what takes a colour away. From the bottom up the words at the foot.
 $on = @{ source = 262, 20; fourth = 220, 162; ready = 101, 62; last = 219, 62; place = 278, 62
     style = 45, 110; color = 109, 110; background = 190, 110; behavior = 268, 110
-    filled = 160, 160, 'style'; white = 143, 152, 'color'; dark = 123, 160, 'background'; light = 197, 160, 'background'; capture = 284, 228, 'behavior'
+    filled = 160, 160, 'style'; white = 88, 157, 'color'; blueViolet = 184, 205, 'color'; across = 250, 248, 'color'; own = 280, 205, 'color'; dark = 123, 160, 'background'; light = 197, 160, 'background'; capture = 284, 228, 'behavior'
+    back = 25, 152; less = 295, 152; hues = 160, 183
     copy = 45, -24; paste = 120, -24; remove = 279, -24 }
 function Click-Card($widget, [string]$what, [string]$type = 'waveform') {
     $c = Card $widget $type
@@ -366,6 +368,20 @@ function Test-Widgets {
     Check 'wider by its right edge' ((Text $w) -eq '460,452 460x96') (Text $w)
     Carry @(690, 500) @(900, 700); Hook 6; Drop @(900, 700)
     Check 'Esc in the middle of a drag: it is where it was, and the overlay is there' ((Seen) -and (Text (Place 1)) -eq '460,452 460x96')
+    Click-Card $w 'blueViolet'; Click-Card $w 'across'; Click-Card $w 'own'
+    $kept = @((State).widgets.all)[0].settings
+    Check 'a gradient with one click, and from left to right with another' ($kept.colour -eq 'blue' -and $kept.gradient -eq 'violet' -and $kept.direction -eq 'horizontal') "$($kept.colour), $($kept.gradient), $($kept.direction)"
+    $c = Card $w; $strip = $c[1] + $on.hues[1]
+    Carry @(($c[0] + 60), $strip) @(($c[0] + 240), $strip)
+    Picture '4-mixing'
+    $during = @((State).widgets.all)[0].settings
+    Drop @(($c[0] + 240), $strip)
+    $kept = @((State).widgets.all)[0].settings
+    Check 'one end of it is mixed on a strip, and written down once that is let go' ($during.colour -eq 'blue' -and $kept.colour -match '^#[0-9A-F]{6}$' -and $kept.gradient -eq 'violet') "$($during.colour), $($kept.colour), $($kept.gradient)"
+    Click-Card $w 'less'
+    $kept = @((State).widgets.all)[0].settings
+    Check 'that end is taken away, and the other is left' ($kept.colour -eq 'violet' -and $kept.gradient -eq 'none') "$($kept.colour), $($kept.gradient)"
+    Click-Card $w 'back'
     Click-Card $w 'filled'; Click-Card $w 'white'
     $kept = @((State).widgets.all)[0]
     Check 'another style and colour' ($kept.settings.style -eq 'filled' -and $kept.settings.colour -eq 'white') "$($kept.settings.style), $($kept.settings.colour)"

@@ -209,6 +209,17 @@ bool Frames(Frame (*sound)(int64_t), const std::vector<One>& all, const std::wst
 
 }  // namespace
 
+bool DrawFramesAcross(const std::wstring& folder) {
+    static const char* const kInks = R"("colour": "#FF3D7F", "gradient": "#22D3EE", "direction": "horizontal" })";
+    std::vector<One> all;
+    static const std::string kLooks[] = {std::string(R"({ "style": "bars", "bars": 24, )") + kInks, std::string(R"({ "style": "segments", "bars": 20, )") + kInks,
+                                         std::string(R"({ "style": "line", )") + kInks, std::string(R"({ "style": "halo", )") + kInks};
+    for (const std::string& look : kLooks) all.push_back({L"spectrum", look.c_str(), {look.find("halo") == std::string::npos ? 180.0f : 64.0f, 64}});
+    static const std::string kScope = std::string(R"({ "lineWidth": 3, )") + kInks;
+    all.push_back({L"scope", kScope.c_str(), {180, 64}});
+    return Frames(Song, all, folder + L"\\across-frames.png");
+}
+
 bool DrawVisuals(const std::wstring& folder) {
     bool good = true;
     for (const float scale : {1.0f, 1.5f, 2.0f}) good &= Sheet(Song, scale, folder + Fmt(L"\\visuals-%d.png", static_cast<int>(scale * 96)));

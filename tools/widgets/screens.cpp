@@ -2,6 +2,7 @@
 
 #include <windows.h>
 
+#include <chrono>
 #include <cmath>
 #include <functional>
 #include <utility>
@@ -16,11 +17,13 @@
 #include "fake_sessions.h"
 #include "microphone_at.h"
 #include "overlay/desk.h"
+#include "sound_room.h"
 #include "timers_at.h"
 #include "ui/offscreen.h"
 #include "ui/panel_frame.h"
 #include "widgets/countdown.h"
 #include "widgets/host.h"
+#include "widgets/ink_lines.h"
 #include "widgets/media_widget.h"
 #include "widgets/meter_widget.h"
 #include "widgets/microphone.h"
@@ -655,6 +658,75 @@ bool DrawPages(const std::wstring& folder) {
 }
 
 }  // namespace
+
+bool DrawInks(const std::wstring& folder) {
+    struct One {
+        const wchar_t* type;
+        const char* settings;
+        int pressed = 0;  // 1: the last spot; 2: and then the second end
+        Backing backing = Backing::Dark;
+    };
+    static const One all[] = {{L"spectrum", "{}"},
+                              {L"spectrum", R"({ "style": "line", "colour": "blue", "gradient": "violet", "direction": "horizontal" })"},
+                              {L"spectrum", R"({ "colour": "violet", "gradient": "amber" })"},
+                              {L"spectrum", R"({ "colour": "#000000" })"},
+                              {L"spectrum", "{}", 1},
+                              {L"spectrum", R"({ "colour": "blue" })", 2},
+                              {L"spectrum", R"({ "colour": "accent", "gradient": "violet", "direction": "horizontal" })", 2, Backing::Gradient},
+                              {L"waveform", R"({ "colour": "#000000" })", 1},
+                              {L"scope", R"({ "colour": "white", "gradient": "#1B9E77" })", 1, Backing::Tint},
+                              {L"output", R"({ "colour": "#7CE3B1", "gradient": "#2B50FF" })", 2}};
+    Store settings, kept;
+    FakeNotices notices;
+    FakeShell shell;
+    Services services{settings, kept, notices, shell};
+    const EveryWidget every(services);
+    bool good = true;
+    for (const float scale : kScales) {
+        constexpr float kAround = 24, kLine = 464;
+        const ui::Size sheet{kAround + std::size(all) / 2 * (SettingsCard::kWidth + kAround), kAround + 4 * kLine};
+        ui::Offscreen out(sheet, scale);
+        if (!out.Ok()) return false;
+        out.Backdrop();
+        int at = 0;
+        for (const Language language : {Language::English, Language::Chinese}) {
+            const SpeakingIn speaking(language);
+            for (const One& one : all) {
+                Clock clock;
+                ui::Scene scene;
+                scene.clock = [&clock] { return clock.time; };
+                scene.Resize(sheet, scale);
+                ui::Layer& layer = scene.AddLayer();
+                WidgetType& type = *every.types.Find(one.type);
+                auto& card = layer.SetRoot<SettingsCard>(type, WidgetLook{.background = one.backing}, type.Complete(json::Parse(one.settings).value_or(json::Value::Object())));
+                card.SetPage(Page::Color);
+                layer.SetOutset(card.GetShadow().Extent());
+                layer.SetBounds({kAround + at % 5 * (SettingsCard::kWidth + kAround), kAround + at / 5 * kLine, SettingsCard::kWidth,
+                                 std::ceil(layer.Measure({SettingsCard::kWidth, ui::kUnbounded}).h)});
+                if (scale == 1 && language == Language::English) std::printf("%ls: %.0f high\n", one.type, layer.Bounds().h);
+                const auto spots = All<InkSpot>(card);
+                if (one.pressed) ui::Call(spots[11]->onClick);
+                if (one.pressed > 1 && spots[13]->Visible()) ui::Call(spots[13]->onClick);
+                else if (one.pressed > 1) ui::Call(All<ui::Pressable>(*spots[13]->Parent()).back()->onClick);
+                clock.Wait(1, [&scene] { return std::vector{&scene}; });
+                out.Draw(scene, {0, 0});
+                ++at;
+                if (scale != 2 || language != Language::English || !one.pressed) continue;
+                // What one step of a strip takes, with all the pictures on the card that change with it.
+                constexpr int kSteps = 200;
+                const auto strips = All<ColorStrip>(card);
+                const auto from = std::chrono::steady_clock::now();
+                for (int i = 0; i < kSteps; ++i) {
+                    ui::Call(strips[i / 100]->onChange, static_cast<float>(i % 100) / 100);
+                    out.Draw(scene, {0, 0});
+                }
+                std::printf("%ls: a step of a strip takes %.2f ms\n", one.type, std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - from).count() / kSteps);
+            }
+        }
+        good &= out.Save(folder + Fmt(L"\\inks-%d.png", static_cast<int>(scale * 96)));
+    }
+    return good;
+}
 
 // presets-<dpi>.png: the line of the presets on settings cards, from none of the user's to as many as there can be, and what
 // comes of copying and pasting; the list of the Widgets panel with the presets in it; how round a background can be; and the

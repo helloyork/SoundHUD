@@ -30,6 +30,13 @@ bool DrawPlaying(const std::wstring& folder);
 // covers-<dpi>.png: what is made of covers, made-up ones, and those in the folder `covers` if it is not empty.
 // background-frames.png: ten pictures in a row of one going over into another.
 bool DrawBackgrounds(const std::wstring& folder, const std::wstring& covers);
+// inks-<dpi>.png: the page of the colours, with the spots and with the strips, first in English and then in Chinese.
+bool DrawInks(const std::wstring& folder);
+// across-<ground>-<dpi>.png: a gradient that goes across in every type and style, on every background, on black, on white and on
+// a page of text.
+bool DrawAcross(const std::wstring& folder);
+// across-frames.png: ten pictures in a row of music with one.
+bool DrawFramesAcross(const std::wstring& folder);
 // Prints how long a picture of a widget takes that moves, on each background, painted in the way the windows are.
 bool MeasureBackgrounds();
 // What the two of DrawPlaying cost in windows of their own: while something plays, paused, while the volume changes, and hidden.
