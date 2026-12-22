@@ -1,4 +1,5 @@
 #include "check.h"
+#include "painted.h"
 #include "ui/controls.h"
 #include "ui/scroll.h"
 #include "ui_stage.h"
@@ -264,7 +265,7 @@ TEST(UiNothingRunsOnceNothingMoves) {
     auto& toggle = row.Add<Toggle>();
     auto& slider = row.Add<LevelSlider>(0.5f);
     auto& choice = row.Add<Segmented>(std::vector<Choice>{{L"一"}, {L"二"}}, 0);
-    s.Drawn();
+    const Painted seen(s.scene);  // nothing moves that has never been seen
     CHECK(s.Still());
     const Point at[] = {button.WindowBounds().Center(), toggle.WindowBounds().Center(), slider.WindowBounds().Center(),
                         choice.WindowBounds().Center()};

@@ -178,7 +178,8 @@ private:
     wchar_t glyph_;
 };
 
-// A switch. Its label is a Label next to it.
+// A switch. Its label is a Label next to it. What it is before it has been painted, it is from the start: nothing on a panel
+// that opens is on its way.
 class Toggle : public Pressable {
 public:
     explicit Toggle(bool on = false) : on_(on), knob_(on ? 1.0f : 0.0f) {}
@@ -197,6 +198,7 @@ private:
 
     bool on_;
     Transition knob_;
+    bool seen_ = false;  // it has been painted
 };
 
 // ---- Sliders
@@ -339,7 +341,8 @@ struct Choice {
 };
 
 // A few choices side by side, one of them taken. Chooses on the press, not the release. All are as wide as each other, unless
-// there is no room for the longest then: each has its words and the same room round them.
+// there is no room for the longest then: each has its words and the same room round them. As with a switch, nothing moves
+// before it has been painted.
 class Segmented : public View {
 public:
     explicit Segmented(std::vector<Choice> choices = {}, int selected = 0);
@@ -367,6 +370,7 @@ private:
     int selected_;
     int hot_ = -1;
     Transition pill_;  // the selected one's index, on its way from the last
+    bool seen_ = false;  // it has been painted
 };
 
 // A large thing to press, with whatever is put in it: one device, one widget. Lay them out in a Grid.

@@ -466,6 +466,51 @@ TEST(UiToggleTellsWhatTheUserDidOnly) {
     CHECK((told == std::vector<bool>{false, true}));
 }
 
+// A panel is built first and then told what there is. When it is seen for the first time, all of that is in its place; what
+// changes afterwards, by hand or from outside, moves there.
+TEST(UiWhatIsSetBeforeItIsSeenDoesNotMoveThere) {
+    const std::vector<Choice> looks{{L"Layers"}, {L"Glass"}, {L"Tinted"}};
+    const auto check = [](auto& view, Stage& s, Stage& meant, auto&& set, auto&& setAgain) {
+        set(view);
+        CHECK(s.Still());
+        CHECK(Painted(s.scene).Differences(Painted(meant.scene)) == 0);
+        setAgain(view);
+        CHECK(s.scene.WantsFrame());
+        const Painted before(s.scene);
+        const int frames = s.Run(1);
+        CHECK(frames > 10 && frames < 20 && s.Still());
+        CHECK(Painted(s.scene).Differences(before) > 20);
+    };
+    {
+        Stage s, meant;
+        meant.Add({10, 10, 240, 32}).SetRoot<Segmented>(looks, 2);
+        check(s.Add({10, 10, 240, 32}).SetRoot<Segmented>(looks), s, meant, [](Segmented& c) { c.SetSelected(2); }, [](Segmented& c) { c.SetSelected(0); });
+        s.Click({130, 26});
+        CHECK(s.scene.WantsFrame());
+    }
+    {
+        Stage s, meant;
+        meant.Add({10, 10, 40, 22}).SetRoot<Toggle>(true);
+        check(s.Add({10, 10, 40, 22}).SetRoot<Toggle>(), s, meant, [](Toggle& t) { t.SetOn(true); }, [](Toggle& t) { t.SetOn(false); });
+        s.Click({30, 20});
+        CHECK(s.scene.WantsFrame());
+    }
+    // Sliders and faders are where they are told to be at once, seen or not.
+    for (const bool upright : {false, true}) {
+        Stage s;
+        Layer& layer = s.Add({10, 10, 60, 200});
+        if (upright) layer.SetRoot<Fader>().SetValue(0.7f);
+        else layer.SetRoot<Slider>().SetValue(0.7f);
+        CHECK(s.Still());
+        const Painted p(s.scene);
+        Stage meant;
+        Layer& other = meant.Add({10, 10, 60, 200});
+        if (upright) other.SetRoot<Fader>(0.7f);
+        else other.SetRoot<Slider>(0.7f);
+        CHECK(p.Differences(Painted(meant.scene)) == 0);
+    }
+}
+
 TEST(UiSegmentedChoosesOnThePress) {
     Stage s;
     auto& c = s.Add({0, 0, 304, 32}).SetRoot<Segmented>(std::vector<Choice>{{L"波形"}, {L"频谱"}, {L"电平"}}, 0);

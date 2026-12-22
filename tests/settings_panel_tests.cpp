@@ -8,6 +8,7 @@
 #include "fake_keyboard.h"
 #include "fake_replay.h"
 #include "microphone_at.h"
+#include "painted.h"
 #include "panel_stage.h"
 #include "ui/key_picker.h"
 #include "ui/scroll.h"
@@ -272,6 +273,18 @@ TEST(SettingsPanelHasTheThreeLooks) {
     strange.Choose(Background::Dim);
     strange.stage = nullptr;
     CHECK(strange.File().find("aurora") != std::string::npos);  // left as it was: nobody chose another
+}
+
+// It opens with everything where it belongs: no choice comes from the first one.
+TEST(SettingsPanelOpensWithItsChoicesInPlace) {
+    for (const char* file : {R"({"overlay": {"look": "tinted", "background": "blur"}})", R"({"overlay": {"look": "glass"}})"}) {
+        Bench b(true, file);
+        b.Open();
+        CHECK(!b.stage->scene.WantsFrame());
+        const ui::Painted opened(b.stage->scene);
+        b.stage->Run(0.5);
+        CHECK(opened.Differences(ui::Painted(b.stage->scene)) == 0);
+    }
 }
 
 // The blur belongs to glass: the line under it shows that and cannot be used, and what was chosen there comes back.

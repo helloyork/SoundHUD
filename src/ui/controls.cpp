@@ -408,7 +408,7 @@ Size Toggle::OnMeasure(Size) {
 
 void Toggle::Move(bool on) {
     on_ = on;
-    Animate(knob_, on ? 1.0f : 0.0f, theme::kMove);
+    Animate(knob_, on ? 1.0f : 0.0f, seen_ ? theme::kMove : 0);
 }
 
 void Toggle::SetOn(bool on) {
@@ -426,6 +426,7 @@ void Toggle::OnFrame(double now) {
 }
 
 void Toggle::Paint(Canvas& canvas) {
+    seen_ = true;
     const Rect r = LocalBounds();
     const float at = knob_.At(Now());
     // On, it is bright with a dark knob, whatever the accent: a dark one with a white knob is hard to tell from a switch that is
@@ -717,7 +718,7 @@ void Segmented::SetChoices(std::vector<Choice> choices) {
 void Segmented::SetSelected(int selected) {
     if (selected == selected_) return;
     selected_ = selected;
-    Animate(pill_, static_cast<float>(selected), theme::kMove);
+    Animate(pill_, static_cast<float>(selected), seen_ ? theme::kMove : 0);
 }
 
 Size Segmented::OnMeasure(Size) {
@@ -773,6 +774,7 @@ void Segmented::OnFrame(double now) {
 }
 
 void Segmented::Paint(Canvas& canvas) {
+    seen_ = true;
     const Rect r = LocalBounds();
     const theme::Surfaces& s = theme::Surface();
     canvas.Fill(r, theme::kRadiusControl, s.control);
