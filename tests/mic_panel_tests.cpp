@@ -261,3 +261,17 @@ TEST(MicPanelShowsWhoRecordsAndWhichOne) {
     device.onSelect(device.Selected() == 0 ? 1 : 0);
     CHECK(b.mic.at.inputs->switchedTo == std::vector<std::wstring>{L"desk"});
 }
+
+TEST(MicPanelGoesWithTheLook) {
+    for (const bool muted : {false, true}) {
+        ui::GoesWithTheLook([&](const auto& scene) {
+            Bench b;
+            b.Open();
+            b.Press(muted ? 0 : 1);  // or Listen, which has the accent
+            if (muted) CHECK(b.mic.at.Until(State::Muted));
+            b.stage->scene.PointerLeave();
+            b.stage->Run(1);
+            scene(b.stage->scene);
+        });
+    }
+}

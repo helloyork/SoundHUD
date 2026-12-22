@@ -27,7 +27,7 @@ constexpr float kWidest = 168;  // of what is under the ring
 class Dial : public View {
 public:
     explicit Dial(wchar_t glyph) : glyph_(glyph) {}
-    void Set(wchar_t glyph, float left, std::optional<Color> ink) {
+    void Set(wchar_t glyph, float left, std::optional<LiveColor> ink) {
         if (glyph == glyph_ && left == left_ && ink == ink_) return;
         glyph_ = glyph;
         left_ = left;
@@ -40,16 +40,16 @@ protected:
         const Rect r = LocalBounds();
         const float radius = r.h / 2 - kRingLine / 2;
         canvas.D2D()->DrawEllipse({{r.Center().x, r.Center().y}, radius, radius}, canvas.Brush(theme::Surface().track), kRingLine);
-        if (ink_) PaintRing(canvas, r.Center(), radius, kRingLine, left_, *ink_);
+        if (ink_) PaintRing(canvas, r.Center(), radius, kRingLine, left_, ink_->Now());
         // The sizes the icons are drawn for.
         const float size = r.h >= 100 ? 40.0f : r.h >= 72 ? 32.0f : 24.0f;
-        canvas.Glyph(glyph_, r, size, ink_.value_or(theme::kTextDim));
+        canvas.Glyph(glyph_, r, size, ink_ ? ink_->Now() : theme::kTextDim);
     }
 
 private:
     wchar_t glyph_;
     float left_ = 0;
-    std::optional<Color> ink_;  // while it runs
+    std::optional<LiveColor> ink_;  // while it runs
 };
 
 // One of the two: what it is, for how long, and a button. While it runs, the time that is left, large.
@@ -81,7 +81,7 @@ public:
         // Silence has the colour of what is silenced, and a timer that only counts the one of what is on.
         const bool silent = now.muted || kind_ == TimerKind::Mute;
         dial_.Set(now.muted ? kMutedGlyph : GlyphOf(kind_), now.muted ? 1 : now.on ? static_cast<float>(now.left / now.length) : 0,
-                  now.on ? std::optional(silent ? theme::kOff : theme::Accent().bright) : std::nullopt);
+                  now.on ? std::optional(silent ? LiveColor(theme::kOff) : LiveColor(BrightAccent)) : std::nullopt);
     }
 
 protected:

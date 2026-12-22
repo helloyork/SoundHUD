@@ -213,7 +213,7 @@ public:
         when_->SetText(heard                                  ? WhenHeard(heard->sounds.back(), all.now)
                        : mute == ProgramMutes::State::Muted ? Tr(Str::Muted)
                                                               : Ago(MinuteStrip::kSpan));
-        when_->SetColor(latest ? theme::Accent().bright : theme::kTextDim);
+        when_->SetColor(latest ? LiveColor(BrightAccent) : theme::kTextDim);
         lane_->Set(heard ? heard->sounds : std::vector<audio::Sound>(), all.now, latest, std::move(about));
         mute_->Set(mute);
     }

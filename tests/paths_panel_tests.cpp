@@ -352,3 +352,17 @@ TEST(PathsPanelShowsWhichDevicesAreInUse) {
         CHECK(inUse == 2 && others == 2);
     });
 }
+
+// The default devices, an app with a device of its own, and lines that sound and that do not.
+TEST(PathsPanelGoesWithTheLook) {
+    ui::GoesWithTheLook([](const auto& scene) {
+        Bench b;
+        b.Play(L"c:\\music.exe", L"Music", 1, L"s");
+        b.Play(L"c:\\film.exe", L"Film", 2, L"m");
+        b.routes->kept[L"c:\\film.exe"] = L"m";
+        b.Record(L"c:\\chat.exe", L"Chat", 3, L"worn");
+        b.Open();
+        b.stage->Run(0.3);
+        scene(b.stage->scene);
+    });
+}

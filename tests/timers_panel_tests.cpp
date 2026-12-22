@@ -1,6 +1,7 @@
 #include "features/panels/timers_panel.h"
 
 #include "check.h"
+#include "painted.h"
 #include "panel_stage.h"
 #include "posted.h"
 #include "timers_at.h"
@@ -122,4 +123,14 @@ TEST(TimersPanelFitsInItsLeastSizeInBothLanguages) {
             }
         }
     }
+}
+
+TEST(TimersPanelGoesWithTheLook) {
+    ui::GoesWithTheLook([](const auto& scene) {
+        Bench b;
+        b.at.Start(TimerKind::Mute, 30);
+        b.at.Start(TimerKind::Sleep, 60);
+        b.Pass(600);
+        scene(b.stage->scene);
+    });
 }

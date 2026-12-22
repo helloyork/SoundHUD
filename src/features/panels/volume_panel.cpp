@@ -202,7 +202,7 @@ public:
         possible_ = possible;
         const std::optional<AbGroup> next = After(group);
         side_->SetIconText(group ? LetterOf(*group) : kAbIcon);
-        side_->SetInk(heard ? std::optional<Color>(theme::Accent().bright) : group ? std::optional<Color>(theme::kTextDim) : std::nullopt);
+        side_->SetInk(heard ? std::optional<LiveColor>(BrightAccent) : group ? std::optional<LiveColor>(theme::kTextDim) : std::nullopt);
         side_->SetTip(next ? Tr(Str::AddToGroup, LetterOf(*next)) : Tr(Str::RemoveFromGroup, LetterOf(AbGroup::B)));
         ShowGroup();
     }
@@ -212,8 +212,8 @@ public:
         device_->SetGlyph(face.glyph);
         device_->SetTip(face.tip);
         // Faint at the default, which is nothing to look at; and not in the accent colour where no sound goes.
-        device_->SetInk(face.state == DeviceFace::State::Own    ? std::optional<Color>(theme::Accent().bright)
-                        : face.state == DeviceFace::State::Away ? std::optional<Color>(theme::kTextDim)
+        device_->SetInk(face.state == DeviceFace::State::Own    ? std::optional<LiveColor>(BrightAccent)
+                        : face.state == DeviceFace::State::Away ? std::optional<LiveColor>(theme::kTextDim)
                                                                 : std::nullopt);
         if (row.system) head_->SetGlyph(kBell);
         else head_->SetProgram(row.path);

@@ -270,7 +270,7 @@ public:
         which_->SetVisible(page_ == Page::Edit);
         way_->SetVisible(choosing || !shown_.empty());
         way_->SetGlyph(choosing ? kBack : kEdit);
-        way_->SetTint(page_ == Page::Edit ? std::optional(theme::Accent().bright) : std::nullopt);
+        way_->SetTint(page_ == Page::Edit ? std::optional<LiveColor>(BrightAccent) : std::nullopt);
         way_->SetTip(Tr(choosing ? Str::Back : Str::EditScenes));
         if (page_ == Page::Tiles) RefreshTiles();
         else if (choosing) RefreshChoices(page_ == Page::Icon ? edited->icon : nullptr);

@@ -85,6 +85,10 @@ Color Readable(Color ink, Color on, float contrast) {
     return c.Alpha(ink.a);
 }
 
+Color BrightAccent() { return theme::Accent().bright; }
+
+Color InkOnChosen() { return Readable(theme::Accent().bright, theme::Surface().chosen); }
+
 // ---- Label and Icon
 
 Label::Label(std::wstring text, TextStyle style) : text_(std::move(text), style) {}
@@ -102,7 +106,7 @@ void Label::SetStyle(TextStyle style) {
     InvalidateLayout();
 }
 
-void Label::SetColor(Color color) {
+void Label::SetColor(LiveColor color) {
     if (color_ == color) return;
     color_ = color;
     Invalidate();
@@ -139,10 +143,10 @@ Size Label::OnMeasure(Size available) {
 void Label::Paint(Canvas& canvas) {
     if (maxLines_) text_.SetMaxLines(std::clamp(static_cast<int>((Bounds().h + 0.5f) / LineHeight(text_.Style())), 1, maxLines_));
     canvas.Text(text_, {0, 0}, Bounds().w,
-                color_.value_or(text_.Style() == TextStyle::Caption ? theme::kTextDim : theme::kText));
+                color_ ? color_->Now() : text_.Style() == TextStyle::Caption ? theme::kTextDim : theme::kText);
 }
 
-Icon::Icon(wchar_t glyph, float size, Color color) : glyph_(glyph), size_(size), color_(color) {}
+Icon::Icon(wchar_t glyph, float size, LiveColor color) : glyph_(glyph), size_(size), color_(color) {}
 
 void Icon::SetGlyph(wchar_t glyph) {
     if (glyph == glyph_) return;
@@ -156,15 +160,15 @@ void Icon::SetIconText(std::wstring text) {
     Invalidate();
 }
 
-void Icon::SetColor(Color color) {
+void Icon::SetColor(LiveColor color) {
     if (color == color_) return;
     color_ = color;
     Invalidate();
 }
 
 void Icon::Paint(Canvas& canvas) {
-    if (!text_.empty()) canvas.IconText(text_, LocalBounds(), size_, color_);
-    else canvas.Glyph(glyph_, LocalBounds(), size_, color_);
+    if (!text_.empty()) canvas.IconText(text_, LocalBounds(), size_, color_.Now());
+    else canvas.Glyph(glyph_, LocalBounds(), size_, color_.Now());
 }
 
 // ---- Pressable
@@ -228,7 +232,7 @@ void IconButton::SetIconText(std::wstring text) {
     Invalidate();
 }
 
-void IconButton::SetTint(std::optional<Color> tint) {
+void IconButton::SetTint(std::optional<LiveColor> tint) {
     if (tint == tint_) return;
     tint_ = tint;
     Invalidate();
@@ -240,7 +244,7 @@ void IconButton::SetQuiet(bool quiet) {
     Invalidate();
 }
 
-void IconButton::SetInk(std::optional<Color> ink) {
+void IconButton::SetInk(std::optional<LiveColor> ink) {
     if (ink == ink_) return;
     ink_ = ink;
     Invalidate();
@@ -281,17 +285,18 @@ void IconButton::Paint(Canvas& canvas) {
     if (chosen_) {
         canvas.Fill(r, radius, Surface(s.chosen, s.chosenHover, s.chosenPress));
         canvas.Border(r, radius, s.chosenEdge);
-        const Color ink = Readable(theme::Accent().bright, s.chosen);
+        const Color ink = InkOnChosen();
         PaintIcon(canvas, r, Down() ? ink.Alpha(0.7f) : ink, false);
         return;
     }
-    const Color fill = tint_  ? Surface(tint_->Alpha(0.15f), tint_->Alpha(0.24f), tint_->Alpha(0.11f))
-                       : ink_ ? Surface(ink_->Alpha(0), ink_->Alpha(0.16f), ink_->Alpha(0.10f))
+    const Color own = tint_ ? tint_->Now() : ink_ ? ink_->Now() : Color{};
+    const Color fill = tint_  ? Surface(own.Alpha(0.15f), own.Alpha(0.24f), own.Alpha(0.11f))
+                       : ink_ ? Surface(own.Alpha(0), own.Alpha(0.16f), own.Alpha(0.10f))
                               : Surface(White(0), s.hover, s.press);
     canvas.Fill(r, radius, fill);
     // At rest one with a colour of its own is a little dimmer, and has to be read all the same.
-    const Color ink = ink_ ? Readable(*ink_, White(0), 3.8f) : Color{};
-    const Color icon = tint_  ? Readable(*tint_, tint_->Alpha(0.15f))
+    const Color ink = ink_ ? Readable(own, White(0), 3.8f) : Color{};
+    const Color icon = tint_  ? Readable(own, own.Alpha(0.15f))
                        : ink_ ? Mix(ink.Alpha(0.8f * ink.a), ink, Light())
                               : Mix(quiet_ ? theme::kTextFaint : White(0.78f), White(1), Light());
     PaintIcon(canvas, r, Down() ? icon.Alpha(icon.a * 0.7f) : icon, false);
@@ -358,7 +363,7 @@ Color Tile::Ink() const { return faint_ && mark_ != Mark::Chosen ? theme::kTextF
 
 Color Tile::InkDim() const { return faint_ && mark_ != Mark::Chosen ? theme::kTextFaint : theme::kTextDim; }
 
-Color Tile::InkIcon() const { return mark_ == Mark::Chosen ? Readable(theme::Accent().bright, theme::Surface().chosen) : Ink(); }
+LiveColor Tile::InkIcon() const { return mark_ == Mark::Chosen ? LiveColor(InkOnChosen) : LiveColor(Ink()); }
 
 void Tile::Paint(Canvas& canvas) {
     const Rect r = LocalBounds();

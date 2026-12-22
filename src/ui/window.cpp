@@ -530,7 +530,8 @@ bool Window::Impl::Handle(UINT msg, WPARAM wp, LPARAM lp, LRESULT* result) {
         return true;
     case WM_SETTINGCHANGE:
     case WM_DWMCOLORIZATIONCOLORCHANGED:
-        if (theme::Refresh()) scene.PaintAgain();
+        // Every window is told, but only the first of them finds that anything has changed.
+        if (theme::Refresh()) Window::PaintAllAgain();
         if (msg == WM_SETTINGCHANGE && wp == SPI_SETWORKAREA && owner) Call(owner->onMonitorsChanged);
         return true;
     }
@@ -647,7 +648,7 @@ void Window::Show() {
     Impl& w = *impl_;
     if (!w.hwnd) return;
     // Colours may have changed while there was no window to be told. Everything is drawn now anyway.
-    if (!w.shown && theme::Refresh()) w.scene.PaintAgain();
+    if (!w.shown && theme::Refresh()) PaintAllAgain();
     const bool ok = w.Update();
     if (!w.shown && w.device) ++g_shown[w.device.get()];
     w.shown = w.device != nullptr;

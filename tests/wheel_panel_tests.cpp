@@ -6,6 +6,7 @@
 
 #include "check.h"
 #include "overlay/desk.h"
+#include "painted.h"
 #include "panel_stage.h"
 #include "scenes_bench.h"
 #include "wheel/paint.h"
@@ -365,4 +366,16 @@ TEST(WheelPanelTheCardFitsALowScreen) {
         CHECK(list->Content().GetSize().h <= list->GetSize().h + 0.5f);
         for (const ui::ListRow* cell : FindViews<ui::ListRow>(stage.scene.Popup()->Root())) CHECK(cell->Tip().empty());  // no name is cut short
     }
+}
+
+// With the card of the functions open, on which the present one has the accent.
+TEST(WheelPanelGoesWithTheLook) {
+    ui::GoesWithTheLook([](const auto& scene) {
+        At a;
+        a.Click(0);
+        CHECK(a.Card());
+        a.stage->scene.PointerLeave();
+        a.stage->Run(0.5);
+        scene(a.stage->scene);
+    });
 }

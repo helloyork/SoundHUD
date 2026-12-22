@@ -8,8 +8,11 @@
 
 #include <algorithm>
 #include <cmath>
+#include <functional>
 #include <initializer_list>
 #include <memory>
+#include <optional>
+#include <utility>
 #include <vector>
 
 #include "check.h"
@@ -161,6 +164,33 @@ void InEveryLook(std::initializer_list<uint32_t> accents, Do&& check) {
             theme::SetAccent(Rgb(accent));
             check();
         }
+    }
+    theme::SetLook(theme::Look::Layers);
+    theme::Refresh();
+}
+
+// Checks that something that is open while the user chooses another look and another accent is then, pixel by pixel, what it
+// would be had it been opened in those: nothing on it has kept a colour of the ones before. `open` builds it and hands over its
+// scene; it is called several times, and has to come to the same each time.
+inline void GoesWithTheLook(const std::function<void(const std::function<void(Scene&)>& scene)>& open) {
+    const auto wear = [](theme::Look look, uint32_t accent) { theme::SetLook(look), theme::SetAccent(Rgb(accent)); };
+    const Color page = Rgb(0xB2B2B2);  // white under the veil of the overlay
+    for (const auto& [look, accent] : {std::pair{theme::Look::Glass, 0xE81123u}, std::pair{theme::Look::Tinted, 0xFFB900u}, std::pair{theme::Look::Layers, 0x00CC6Au}}) {
+        wear(look, accent);
+        std::optional<Painted> meant;
+        open([&](Scene& scene) { meant.emplace(scene, page); });
+        wear(look == theme::Look::Layers ? theme::Look::Glass : theme::Look::Layers, 0x0078D4);
+        int opened = 0;
+        open([&](Scene& scene) {
+            ++opened;
+            const Painted before(scene, page);
+            CHECK(before.Differences(*meant) > 100);
+            wear(look, accent);
+            scene.PaintAgain();
+            for (const auto& layer : scene.Layers()) CHECK(!layer->Dirty().Empty());
+            CHECK(Painted(scene, page).Differences(*meant) == 0);
+        });
+        CHECK(opened == 1);
     }
     theme::SetLook(theme::Look::Layers);
     theme::Refresh();

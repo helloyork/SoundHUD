@@ -10,6 +10,7 @@
 #include "fake_volume.h"
 #include "features/panels/volume_rows.h"
 #include "features/silencer.h"
+#include "painted.h"
 #include "panel_stage.h"
 #include "posted.h"
 
@@ -1185,4 +1186,27 @@ TEST(VolumePanelStripsHoldStillWhileAListIsOpen) {
     b.sessions->Tell();
     b.Settle();
     CHECK(b.stage->scene.Popup() && b.Out(kGame)->IsOpen() && b.Order().starts_with(order));
+}
+
+// An app with a device of its own and in the group that is heard, one that is silent, and Solo.
+TEST(VolumePanelGoesWithTheLook) {
+    for (const bool solo : {false, true}) {
+        ui::GoesWithTheLook([&](const auto& scene) {
+            AbStage b;
+            b.routes->programs = {{1, kChat}, {2, kGame}, {3, kMusic}};
+            b.routes->devices = {kBoxes, kEars};
+            b.routes->kept[kChat] = L"h";
+            b.system->Set({kBoxes, kEars}, L"s");
+            b.system->Tell();
+            b.Press(kChat);
+            b.Press(kMusic);
+            b.Press(kMusic);
+            b.PressLetter(0);
+            if (solo) b.stage->Click(b.Solo(b.Strip(kChat)));
+            b.Settle();
+            b.stage->scene.PointerLeave();
+            b.stage->Run(1);
+            scene(b.stage->scene);
+        });
+    }
 }

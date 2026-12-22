@@ -467,3 +467,13 @@ TEST(OutputPanelSwitchesExclusiveMode) {
     CHECK(!b.Exclusive()->On() && b.around.notices.shown.size() == 1);
     CHECK(b.around.notices.shown[0].title == L"独占模式" && b.around.notices.shown[0].text == L"更改失败");
 }
+
+TEST(OutputPanelGoesWithTheLook) {
+    ui::GoesWithTheLook([](const auto& scene) {
+        Bench b;
+        b.system->Set({kSpeakers, kHeadphones, kMonitor}, L"h");
+        b.outputs->SetSkipped(L"m", true);
+        b.Open();
+        scene(b.stage->scene);
+    });
+}

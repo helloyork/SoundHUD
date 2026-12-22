@@ -170,3 +170,16 @@ TEST(ScenesPanelHasRoomForTheReadyNames) {
         }
     }
 }
+
+TEST(ScenesPanelGoesWithTheLook) {
+    for (const bool editing : {false, true}) {
+        ui::GoesWithTheLook([&](const auto& scene) {
+            PanelOver p;
+            p.Press(*p.Tiles()[1]);
+            if (editing) p.Press(p.Way());
+            p.stage->scene.PointerLeave();
+            p.stage->Run(0.5);
+            scene(p.stage->scene);
+        });
+    }
+}

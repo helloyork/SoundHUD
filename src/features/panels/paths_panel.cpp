@@ -51,7 +51,7 @@ public:
         // As in App volume: nothing to look at while it follows the default.
         own_->SetVisible(face.state != DeviceFace::State::Default);
         own_->SetGlyph(face.glyph);
-        own_->SetColor(face.state == DeviceFace::State::Own ? Readable(theme::Accent().bright, theme::Surface().rowHover) : theme::kTextDim);
+        own_->SetColor(face.state == DeviceFace::State::Own ? LiveColor([] { return Readable(theme::Accent().bright, theme::Surface().rowHover); }) : theme::kTextDim);
         ownTip_ = face.state == DeviceFace::State::Default ? std::wstring() : face.tip;
         InvalidateLayout();
         Say();
@@ -107,7 +107,7 @@ public:
         inUse_ = d.device.IsDefault();
         full_ = audio::FullName(d.device);
         icon_->SetGlyph(audio::Glyph(d.device.form));
-        icon_->SetColor(inUse_ ? Readable(theme::Accent().bright, theme::Surface().chosen) : theme::kText);
+        icon_->SetColor(inUse_ ? LiveColor(InkOnChosen) : theme::kText);
         name_->SetText(d.label.name);
         more_->SetText(d.note.empty() ? d.label.kind : d.note);
         more_->SetColor(d.note.empty() ? theme::kTextDim : theme::kText);

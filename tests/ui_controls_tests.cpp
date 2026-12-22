@@ -5,6 +5,8 @@
 
 #include "check.h"
 #include "painted.h"
+#include "ui/backdrop.h"
+#include "ui/panel_frame.h"
 #include "ui/controls.h"
 #include "ui/picture.h"
 #include "ui_stage.h"
@@ -389,7 +391,7 @@ TEST(UiTileInUseIsNoBlockOfColour) {
                 auto& tile = s.Add({10, 20, 100, 60}).SetRoot<Inked>();
                 tile.SetMark(mark);
                 tile.SetFaint(faint);
-                icon = tile.InkIcon();
+                icon = tile.InkIcon().Now();
                 const Painted p(s.scene, ground);
                 return std::pair{p.At({60, 50}), p.At({60, 20})};
             };
@@ -745,4 +747,56 @@ TEST(UiMenuHasRoomForANote) {
     choices[0].note = L"已断开";
     s.Click({50, 30});
     CHECK(s.scene.Popup()->Bounds().w > without + 30);
+}
+
+// A colour that is worked out from the accent or the look is worked out while painting. A colour that was given as it is stays.
+TEST(UiColoursThatComeFromTheLookGoWithIt) {
+    GoesWithTheLook([](const auto& scene) {
+        Stage s;
+        auto& row = s.Add({10, 10, 220, 60}).SetRoot<Card>().Add<Row>(8.0f);
+        row.Add<Label>(L"Kitchen", TextStyle::Strong).SetColor(BrightAccent);
+        row.Add<Icon>(wchar_t(0xE7F6), 24.0f, InkOnChosen);
+        row.Add<IconButton>(wchar_t(0xE7F6)).SetTint(BrightAccent);
+        row.Add<IconButton>(wchar_t(0xE7F6)).SetInk(BrightAccent);
+        row.Add<IconButton>(wchar_t(0xE7F6)).SetChosen(true);
+        s.Run(0.3);
+        scene(s.scene);
+    });
+    // The same one again is no change, and draws nothing.
+    Stage s;
+    Layer& layer = s.Add({10, 10, 60, 30});
+    auto& label = layer.SetRoot<Label>(L"Kitchen");
+    label.SetColor(BrightAccent);
+    s.Drawn();
+    label.SetColor(BrightAccent);
+    CHECK(layer.Dirty().Empty());
+    label.SetColor(InkOnChosen);
+    CHECK(!layer.Dirty().Empty());
+}
+
+// On a ground of its own a panel has no accent (theme::PaintWith): not in what is on it either, whenever that was given its
+// colour. And it has it again when the ground is gone.
+TEST(UiColoursThatComeFromTheLookAreThoseOfTheGroundTheyLieOn) {
+    InEveryLook([] {
+        Stage s;
+        auto& frame = s.Add({10, 10, 220, 160}).SetRoot<PanelFrame>(L"Media");
+        auto content = std::make_unique<Row>(8.0f);
+        auto& icon = content->Add<Icon>(wchar_t(0xE7F6), 48.0f, BrightAccent);
+        auto& button = content->Add<IconButton>(wchar_t(0xE7F6), 32.0f);
+        button.SetSize(48, 48);
+        button.SetTint(BrightAccent);
+        frame.SetContent(std::move(content));
+        s.Run(0.3);
+        const auto of = [&](const View& view, Color ink) { return Painted(s.scene).Count(view.WindowBounds(), ink); };
+        const Color accent = theme::Accent().bright;
+        const auto accented = [&] { return of(icon, accent) > 60 && of(button, Readable(accent, accent.Alpha(0.15f))) > 20; };
+        CHECK(accented());
+        frame.SetGround(GradientOf(Rgb(0x1F4FBF)));
+        s.Run(1);
+        CHECK(of(icon, White(1)) > 60 && of(button, White(1)) > 20);
+        if (Colourful(accent) > 0.3f) CHECK(of(icon, accent) == 0 && of(button, accent) == 0);
+        frame.SetGround({});
+        s.Run(1);
+        CHECK(accented());
+    });
 }

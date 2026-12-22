@@ -7,12 +7,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ### Overlay
 
 - The panels, the rail and the notices have three looks to choose from: Panel look, in the Settings panel. Layers, the one it starts with, is lighter than before, and what lies on a panel stands out from it. Glass shows the screen behind through the panels, blurred. Tinted has a little of the accent color in every gray.
-- The Media panel is in the colors of the cover of what is playing, as the widget Now playing is on the background Cover, and goes over into those of the next one. Without a cover it looks like the other panels. The play button is white.
 - The faders of App volume are wide, and all of that width shows the level: bright up to what is heard now, dim up to the setting, and gray while an app is muted. The sliders are a little thicker.
 - Switches that are on are bright, with a dark knob. With a dark accent color they looked much like those that are off.
 - What is in use, such as the current output device, the scene that is on and the default devices in Audio paths, has an outline and an icon in the accent color, and is no longer a block of it. So have Solo, and A or B while it is heard.
 - Mute microphone, in the Microphone panel, has a color only while the microphone is muted, so a red, orange or pink accent color no longer looks like that.
 - On the rail, the icon of an open panel has the accent color.
+- Another accent color chosen in Windows is taken at once by every widget and by the panels. Until now only one of them took it, and the others when something else on them changed.
+- The Media panel is in the colors of the cover of what is playing, as the widget Now playing is on the background Cover, and goes over into those of the next one. Without a cover it looks like the other panels. The play button is white.
 
 ### Widgets
 

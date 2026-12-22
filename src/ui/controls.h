@@ -21,6 +21,23 @@ namespace soundhud::ui {
 // a white page may shine through the body, by as much as this contrast takes: 3 is enough for an icon, a text wants 4.5.
 Color Readable(Color ink, Color on, float contrast = 3);
 
+// A colour, or one that depends on the look or the accent: that is worked out each time something is painted in it. So it is the
+// right one after the user has chosen another look or accent while it is seen, and on a ground of other colours
+// (theme::PaintWith). A Color that was taken from Accent() or Surface() and kept would be the old one in both cases.
+class LiveColor {
+public:
+    constexpr LiveColor(Color color) : color_(color) {}
+    constexpr LiveColor(Color (*work)()) : work_(work) {}
+    Color Now() const { return work_ ? work_() : color_; }
+    bool operator==(const LiveColor&) const = default;
+
+private:
+    Color color_;
+    Color (*work_)() = nullptr;
+};
+Color BrightAccent();  // theme::Accent().bright
+Color InkOnChosen();   // that, to be read on theme::Surface().chosen
+
 // One line, which ends in an ellipsis where it does not fit; or wrapped over as many as it needs. Next
 // to other things in a Row, give it SetGrow(1), so that it is the one that gives way.
 class Label : public View {
@@ -30,7 +47,7 @@ public:
     void SetText(std::wstring text);
     const std::wstring& Text() const { return text_.Text(); }
     void SetStyle(TextStyle style);
-    void SetColor(Color color);  // else kText, and kTextDim for a Caption
+    void SetColor(LiveColor color);  // else kText, and kTextDim for a Caption
     void SetWrap(bool wrap, int maxLines = 0);  // see TextBlock; where there is a limit, fewer in a box that is lower
     void SetTextAlign(TextAlign align);
     // Whether it is cut short in the room it has been given.
@@ -46,7 +63,7 @@ protected:
 
 private:
     TextBlock text_;
-    std::optional<Color> color_;
+    std::optional<LiveColor> color_;
     bool wrap_ = false, tips_ = false;
     int maxLines_ = 0;
 };
@@ -54,11 +71,11 @@ private:
 // A glyph by its code point in Segoe Fluent Icons.
 class Icon : public View {
 public:
-    explicit Icon(wchar_t glyph = 0, float size = theme::kIcon, Color color = theme::kText);
+    explicit Icon(wchar_t glyph = 0, float size = theme::kIcon, LiveColor color = theme::kText);
     void SetGlyph(wchar_t glyph);
     // A letter or two drawn in place of the glyph, as large as the glyph would look (Solo's S). Empty for the glyph.
     void SetIconText(std::wstring text);
-    void SetColor(Color color);
+    void SetColor(LiveColor color);
 
 protected:
     Size OnMeasure(Size) override { return {size_, size_}; }
@@ -68,7 +85,7 @@ private:
     wchar_t glyph_;
     std::wstring text_;
     float size_;
-    Color color_;
+    LiveColor color_;
 };
 
 // ---- Things to press
@@ -111,11 +128,11 @@ public:
     const std::wstring& IconText() const { return text_; }
     // For a button that is also a state: something is on (the accent) or silenced (kOff). The icon takes
     // the colour and the button a trace of it. Change the glyph as well, so colour is not all there is.
-    void SetTint(std::optional<Color> tint);
+    void SetTint(std::optional<LiveColor> tint);
     // For one that is in every row, or that is seldom needed: faint until the pointer is on it. A tint wins.
     void SetQuiet(bool quiet);
     // For one that lies on a colour, where white may not be seen: the icon, and what lights up behind it.
-    void SetInk(std::optional<Color> ink);
+    void SetInk(std::optional<LiveColor> ink);
     // Filled with the accent: something that is on, or what the panel is for. Grey while it cannot be used. Wins over
     // both.
     void SetFilled(bool filled);
@@ -137,7 +154,7 @@ private:
     wchar_t glyph_;
     std::wstring text_;
     float glyphSize_;
-    std::optional<Color> tint_, ink_;
+    std::optional<LiveColor> tint_, ink_;
     bool quiet_ = false, filled_ = false, chosen_ = false, round_ = false;
 };
 
@@ -369,7 +386,7 @@ protected:
     // For what is on it: its name, the text below that, and its icon.
     Color Ink() const;
     Color InkDim() const;
-    Color InkIcon() const;
+    LiveColor InkIcon() const;
     // The mark or the faintness is another: colour again what is on it.
     virtual void OnLook() {}
 
