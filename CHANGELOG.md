@@ -10,6 +10,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - The Media panel is in the colors of the cover of what is playing, as the widget Now playing is on the background Cover, and goes over into those of the next one. Without a cover it looks like the other panels. The play button is white.
 - The faders of App volume are wide, and all of that width shows the level: bright up to what is heard now, dim up to the setting, and gray while an app is muted. The sliders are a little thicker.
 - Switches that are on are bright, with a dark knob. With a dark accent color they looked much like those that are off.
+- What is in use, such as the current output device, the scene that is on and the default devices in Audio paths, has an outline and an icon in the accent color, and is no longer a block of it. So have Solo, and A or B while it is heard.
 
 ### Widgets
 

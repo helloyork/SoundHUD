@@ -184,7 +184,7 @@ public:
     ProgramStrip() {
         solo_ = &AddButton();
         solo_->SetIconText(kSoloIcon);
-        solo_->onClick = [this] { Call(onSolo, !solo_->Filled()); };
+        solo_->onClick = [this] { Call(onSolo, !solo_->Chosen()); };
         // Each in its place, also when the other one is not there: below Mute and below Solo.
         device_ = &below_->Add<MenuButton>();
         device_->SetMargin({0, 0, kButton + kButtonGap, 0});
@@ -221,7 +221,7 @@ public:
         fader_->SetLevel(row.level);
         fader_->SetEnabled(!row.soundless);
         mute_->SetEnabled(!row.soundless);
-        solo_->SetFilled(row.solo);
+        solo_->SetChosen(row.solo);
         solo_->SetTip(Tr(row.solo ? Str::TurnOffSolo : Str::Solo));
         SetCurrent(row.front);
         SetEnabled(!row.gone);
@@ -255,7 +255,7 @@ private:
 class Upright : public View {
 protected:
     Size OnMeasure(Size) override { return {std::max(1.0f, std::floor(Scale())) / Scale(), 0}; }
-    void Paint(Canvas& canvas) override { canvas.Fill(LocalBounds(), 0, theme::kDivider); }
+    void Paint(Canvas& canvas) override { canvas.Fill(LocalBounds(), 0, theme::Surface().divider); }
 };
 
 // The wheel scrolls the programs wherever no strip wants it for its volume.
@@ -346,7 +346,7 @@ public:
         return content;
     }
 
-    // The two letters, as soon as there is a group: the one that is heard is filled, and pressing it once more ends that.
+    // The two letters, as soon as there is a group: the one that is heard is marked, and pressing it once more ends that.
     std::unique_ptr<View> CreateBar() override {
         auto bar = std::make_unique<Row>(2.0f);
         for (const AbGroup group : {AbGroup::A, AbGroup::B}) {
@@ -470,7 +470,7 @@ private:
             const bool heard = ab_->Active() == group;
             letter.SetVisible(!groups.Empty());
             letter.SetEnabled(groups.Complete());
-            letter.SetFilled(heard);
+            letter.SetChosen(heard);
             letter.SetTip(heard ? Tr(Str::TurnOffAb) : Tr(Str::SwitchToGroup, LetterOf(group)));
         }
     }

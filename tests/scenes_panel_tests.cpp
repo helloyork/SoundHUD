@@ -1,5 +1,6 @@
 #include "features/panels/scenes_panel.h"
 
+#include "painted.h"
 #include "panel_stage.h"
 #include "scenes_bench.h"
 
@@ -47,6 +48,24 @@ TEST(ScenesPanelTurnsThemOnAndOff) {
     CHECK(p.Tiles()[1]->GetMark() == ui::Tile::Mark::Chosen && p.Tiles()[0]->GetMark() == ui::Tile::Mark::None && p.scenes().On() == L"party");
     p.Press(*p.Tiles()[1]);
     CHECK(p.Tiles()[1]->GetMark() == ui::Tile::Mark::None && p.scenes().On().empty() && p.at.Output() == L"speakers");
+}
+
+TEST(ScenesPanelShowsWhichOneIsOn) {
+    ui::InEveryLook({0x0078D4, 0xE81123, 0xFFB900}, [] {
+        PanelOver p;
+        p.Press(*p.Tiles()[1]);
+        p.stage->scene.PointerLeave();
+        p.stage->Run(0.3);
+        const ui::Painted picture(p.stage->scene);
+        const ui::theme::Surfaces& s = ui::theme::Surface();
+        for (size_t i = 0; i < 3; ++i) {
+            const ui::Rect r = p.Tiles()[i]->WindowBounds(), icon{r.x + 12, r.y + 10, 24, 24};
+            const ui::Color body = picture.At({r.x - 4, r.Center().y});
+            CHECK(picture.Has(r, body, i == 1 ? s.chosen : s.control, i == 1 ? s.chosenEdge : s.controlEdge));
+            const int inked = picture.Count(icon, ui::theme::Accent().bright);
+            CHECK(i == 1 ? inked > 15 : inked == 0);
+        }
+    });
 }
 
 TEST(ScenesPanelMakesOneOfTheMoment) {

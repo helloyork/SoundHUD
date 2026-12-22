@@ -49,7 +49,7 @@ protected:
         Say();
     }
     void OnLook() override {
-        icon_->SetColor(Ink());
+        icon_->SetColor(InkIcon());
         name_->SetColor(Ink());
     }
 
@@ -64,7 +64,7 @@ private:
 class AddTile : public Pressable {
 protected:
     void Paint(Canvas& canvas) override {
-        PaintPlace(canvas, LocalBounds(), Light(), Down(), Surface(White(0), theme::kRowHover, theme::kPress));
+        PaintPlace(canvas, LocalBounds(), Light(), Down(), Surface(White(0), theme::Surface().rowHover, theme::Surface().press));
     }
 };
 
@@ -106,7 +106,8 @@ public:
 protected:
     void Paint(Canvas& canvas) override {
         const Rect r = LocalBounds();
-        canvas.Fill(r, theme::kRadiusControl, Surface(theme::kControl, theme::kControlHover, theme::kControlPress));
+        const theme::Surfaces& s = theme::Surface();
+        canvas.Fill(r, theme::kRadiusControl, Surface(s.control, s.controlHover, s.controlPress));
         canvas.Glyph(glyph_, r, theme::kIcon, ink_.Alpha(ink_.a * (Down() ? 0.72f : 1)));
     }
 

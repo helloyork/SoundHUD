@@ -49,6 +49,7 @@ public:
         kind_ = &all.Add<Label>(L"", TextStyle::Caption);
         kind_->SetHeight(LineHeight(TextStyle::Caption));  // also without a text: the names are all at one height
         skip_ = &Add<IconButton>(kLeaveOut);
+        skip_->SetInk(theme::kText);
         skip_->onClick = [this] { Call(onSkip, !skipped_); };
     }
     std::function<void(bool skipped)> onSkip;
@@ -79,11 +80,10 @@ protected:
         if (Hovered()) SetTip(name_->Trimmed() || kind_->Trimmed() ? full_ : L"");
     }
     void OnLook() override {
-        glyph_->SetColor(Ink());
+        glyph_->SetColor(InkIcon());
         name_->SetColor(Ink());
         kind_->SetColor(InkDim());
         calls_->SetColor(InkDim());
-        skip_->SetInk(GetMark() == Mark::Chosen ? Ink() : theme::kText);
     }
 
 private:
