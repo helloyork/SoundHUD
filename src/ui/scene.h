@@ -67,6 +67,9 @@ public:
     // counted among. Known only while the bodies of the look there is are seen through (theme::Surface), for that is what it
     // is for. When it changes, the layer is drawn again.
     bool LiesOnAnother() const { return liesOnAnother_; }
+    // How solid a body that is seen through is for that: 1 over another layer, 0 over none. It goes from the one to the
+    // other in a moment, on frames that stop when it has arrived. What was not there before is the one or the other at once.
+    float Solidity() const;
 
     // One colour all over and no views: what dims the screen behind an overlay. It costs a few pixels
     // whatever its size, where a drawn layer the size of a 4K screen costs 33 MB.
@@ -106,6 +109,9 @@ private:
     unsigned scaleOriginRevision_ = 1;
     bool takesPointer_ = true;
     bool liesOnAnother_ = false;
+    bool placed_ = false;    // liesOnAnother_ is known
+    bool turning_ = false;   // solidity_ is on its way, and the layer is drawn in each frame for it
+    Transition solidity_;
     std::optional<Color> fill_;
     DirtyRegion dirty_;
 };
@@ -184,7 +190,7 @@ public:
     void Layout();
     // One step of everything that asked for a frame.
     void Frame();
-    bool WantsFrame() const { return !frames_.empty(); }
+    bool WantsFrame() const { return !frames_.empty() || turning_; }
     // Seconds until RunTimers has something to do; negative when nothing waits.
     double NextTimer() const;
     void RunTimers();
@@ -244,6 +250,7 @@ private:
     std::function<void()> popupClosed_;
 
     std::vector<View*> frames_, framesRunning_;
+    bool turning_ = false;  // one of the layers is
     struct Waiting {
         Timer id;
         double at;

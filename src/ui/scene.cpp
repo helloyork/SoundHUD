@@ -106,6 +106,10 @@ void Layer::SetFill(Color color) {
     InvalidateAll();
 }
 
+float Layer::Solidity() const {
+    return solidity_.At(scene_.Now());
+}
+
 void Layer::InvalidateAll() {
     dirty_.Clear();
     Invalidate(Rect{0, 0, bounds_.w, bounds_.h}.Outset(outset_));
@@ -518,13 +522,25 @@ void Scene::Layout() {
 }
 
 void Scene::SeeWhatLiesOnWhat() {
-    if (theme::Surface().body.a >= 1) return;
+    if (theme::Surface().body.a >= 1) {
+        // Nothing is seen through. Once something is again, it is not on its way from anywhere.
+        for (const auto& layer : layers_) layer->placed_ = layer->turning_ = false;
+        turning_ = false;
+        return;
+    }
     for (size_t i = 0; i < layers_.size(); ++i) {
         Layer& layer = *layers_[i];
         const bool lies = std::any_of(layers_.begin(), layers_.begin() + i, [&](const auto& below) {
             return !below->fill_ && below->opacity_.Target() > 0 && !Intersect(below->bounds_, layer.bounds_).Empty();
         });
-        if (std::exchange(layer.liesOnAnother_, lies) != lies) layer.InvalidateAll();
+        const bool placed = std::exchange(layer.placed_, true);
+        if (std::exchange(layer.liesOnAnother_, lies) == lies && placed) continue;
+        const float before = layer.Solidity(), to = lies ? 1.0f : 0.0f;
+        // Evenly: with a start as quick as elsewhere, the first frame would still be a jump.
+        layer.solidity_.To(to, Now(), placed ? theme::Seconds(theme::kFade) : 0, kLinear);
+        layer.turning_ = layer.solidity_.Moving(Now());
+        turning_ |= layer.turning_;
+        if (before != to) layer.InvalidateAll();
     }
 }
 
@@ -548,6 +564,13 @@ void Scene::Frame() {
     for (size_t i = 0; i < framesRunning_.size(); ++i)
         if (View* v = framesRunning_[i]) v->OnFrame(now);  // null once removed by one before it
     framesRunning_.clear();
+    if (!std::exchange(turning_, false)) return;
+    for (const auto& layer : layers_) {
+        if (!layer->turning_) continue;
+        layer->InvalidateAll();  // once more when it has arrived
+        layer->turning_ = layer->solidity_.Moving(now);
+        turning_ |= layer->turning_;
+    }
 }
 
 double Scene::NextTimer() const {

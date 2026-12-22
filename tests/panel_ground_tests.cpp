@@ -214,6 +214,7 @@ TEST(AGroundOverAnotherPanelLetsNothingThrough) {
     s.scene.BringToFront(s.layer);
     const Pixels own = Painted(kBlue, 200, 180), through = Painted(SeenThrough(kBlue), 200, 180);
     const Color page = Rgb(0xB2B2B2);
+    s.Run(0.3);
     s.Drawn();
     if (const auto over = Paint(s, page)) {
         CHECK(s.frame.Filled().a == 1);
@@ -222,7 +223,13 @@ TEST(AGroundOverAnotherPanelLetsNothingThrough) {
         s.scene.Layout();
         CHECK(!s.layer.Dirty().Empty());
         const float alpha = theme::Surface().body.a;
-        CHECK(alpha < 1 && Near(At(*Paint(s, page), 8, 20), On(At(through, 8, 20).Alpha(alpha), page)));
+        const Color end = On(At(through, 8, 20).Alpha(alpha), page);
+        // It goes over with the other panels, not at once.
+        s.Run(0.03);
+        const Color half = At(*Paint(s, page), 8, 20);
+        CHECK(half.g > At(*over, 8, 20).g + 2 / 255.0f && half.g < end.g - 2 / 255.0f);
+        s.Run(0.3);
+        CHECK(s.Still() && alpha < 1 && Near(At(*Paint(s, page), 8, 20), end));
     }
     theme::SetLook(theme::Look::Layers);
 }

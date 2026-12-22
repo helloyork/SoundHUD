@@ -96,7 +96,8 @@ public:
     Card() : Card(&theme::Surfaces::body, theme::kRadiusPanel, theme::kPanelShadow) {}
     const Shadow& GetShadow() const { return shadow_; }
     // What it is filled with now. A body that is seen through is solid while its layer lies on another one: only what is
-    // behind the window is blurred, and what is written on the panel below would show as dirt.
+    // behind the window is blurred, and what is written on the panel below would show as dirt. It goes over from the one to
+    // the other (Layer::Solidity): on a light screen they are far apart, and a panel that is dragged would flash.
     Color Filled() const;
 
 protected:

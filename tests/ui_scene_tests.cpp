@@ -633,6 +633,7 @@ TEST(UiABodyIsSeenThroughOnlyWhereItLiesOnNothing) {
     above.SetBounds({90, 10, 100, 100});
     s.scene.Layout();
     CHECK(!below.LiesOnAnother() && above.LiesOnAnother() && !above.Dirty().Empty() && below.Dirty().Empty());
+    s.Run(0.2);
     CHECK(over.Filled() == theme::Surface().solid && under.Filled().a < 1);
     s.Drawn();
     s.scene.Layout();
@@ -640,6 +641,9 @@ TEST(UiABodyIsSeenThroughOnlyWhereItLiesOnNothing) {
     s.scene.BringToFront(below);
     s.Drawn();
     CHECK(below.LiesOnAnother() && !above.LiesOnAnother());
+    s.Run(0.2);
+    s.Drawn();
+    CHECK(under.Filled() == theme::Surface().solid && over.Filled() == theme::Surface().body);
     // The other one goes away: there is nothing under it from the moment it starts to.
     above.FadeTo(0, 0.09f);
     s.scene.Layout();
@@ -651,6 +655,91 @@ TEST(UiABodyIsSeenThroughOnlyWhereItLiesOnNothing) {
     below.SetBounds({12, 10, 100, 100});
     s.scene.Layout();
     CHECK(below.Dirty().Empty() && under.Filled() == theme::Surface().body && under.Filled().a == 1);
+}
+
+// On a light screen a body that is seen through is much lighter than a solid one: dragged onto another panel and off it, it
+// goes over from the one to the other instead of flashing.
+TEST(UiABodyGoesOverFromSeenThroughToSolid) {
+    theme::SetLook(theme::Look::Glass);
+    const Color through = theme::Surface().body, solid = theme::Surface().solid;
+    {
+        Stage s;
+        Layer& below = s.Add({10, 10, 100, 100});
+        Layer& above = s.Add({90, 10, 100, 100});
+        below.SetRoot<Card>();
+        auto& card = above.SetRoot<Card>();
+        // Seen for the first time, it is what it should be, and nothing moves.
+        s.Drawn();
+        CHECK(card.Filled() == solid && s.Still());
+
+        const auto goes = [&](float x, const Color& from, const Color& to) {
+            s.Drawn();
+            const float way = to.a - from.a;
+            above.SetPosition({x, 10});
+            s.scene.Layout();
+            CHECK(card.Filled() == from && s.scene.WantsFrame());
+            float last = from.a;
+            float widest = 0;
+            int frames = 0, between = 0;
+            for (; s.scene.WantsFrame() && frames < 100; ++frames) {
+                s.Drawn();
+                s.Run(0.01);
+                CHECK(!above.Dirty().Empty() && below.Dirty().Empty());  // and only that one is drawn for it
+                const float now = card.Filled().a;
+                CHECK((now - last) * way >= 0);
+                widest = std::max(widest, std::fabs(now - last));
+                between += now != from.a && now != to.a;
+                last = now;
+            }
+            CHECK(card.Filled() == to && between >= 8 && frames >= 12 && frames <= 14);
+            CHECK(widest < std::fabs(way) / 8);
+            // It has arrived: nothing is drawn any more.
+            s.Drawn();
+            CHECK(s.Run(0.5) == 0 && above.Dirty().Empty() && s.Still());
+        };
+        goes(200, solid, through);
+        goes(90, through, solid);
+
+        // Turned round half way, it goes back from there.
+        above.SetPosition({200, 10});
+        s.scene.Layout();
+        s.Run(0.03);
+        const float half = card.Filled().a;
+        CHECK(half < 1 && half > through.a);
+        above.SetPosition({90, 10});
+        s.scene.Layout();
+        CHECK(std::fabs(card.Filled().a - half) < 0.001f);
+        s.Run(0.3);
+        CHECK(card.Filled() == solid && s.Still());
+
+        // The blur goes while it is on its way, as when the overlay closes: solid at once, and no more frames for it.
+        above.SetPosition({200, 10});
+        s.scene.Layout();
+        s.Run(0.03);
+        theme::SetLook(theme::Look::Glass, false);
+        s.Drawn();
+        CHECK(card.Filled().a == 1 && s.Still());
+        // And back: as something that is seen for the first time.
+        theme::SetLook(theme::Look::Glass);
+        s.Drawn();
+        CHECK(card.Filled() == through && s.Still());
+
+        // At once with the animations of Windows off.
+        theme::SetAnimations(false);
+        above.SetPosition({90, 10});
+        s.scene.Layout();
+        CHECK(card.Filled() == solid && !above.Dirty().Empty() && s.Still());
+        theme::SetAnimations(true);
+
+        // A panel that opens over others is solid from its first frame on.
+        Layer& next = s.Add({50, 50, 100, 100});
+        auto& opened = next.SetRoot<Card>();
+        next.FadeTo(0, 0);
+        next.FadeTo(1, 0.12f);
+        s.scene.Layout();
+        CHECK(opened.Filled() == solid && s.Still());
+    }
+    theme::SetLook(theme::Look::Layers);
 }
 
 TEST(UiWhatIsSeenIsDrawnAgainInAnotherLook) {

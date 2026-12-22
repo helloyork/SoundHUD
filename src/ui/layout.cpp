@@ -158,7 +158,8 @@ Color Card::Filled() const {
     if (!surface_) return fill_;
     const theme::Surfaces& surface = theme::Surface();
     const bool body = surface_ == &theme::Surfaces::body;
-    return body && GetLayer() && GetLayer()->LiesOnAnother() ? surface.solid : surface.*surface_;
+    const float solid = body && GetLayer() ? GetLayer()->Solidity() : 0;
+    return solid >= 1 ? surface.solid : solid > 0 ? Mix(surface.body, surface.solid, solid) : surface.*surface_;
 }
 
 void Card::Paint(Canvas& canvas) {
