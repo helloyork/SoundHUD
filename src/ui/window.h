@@ -72,6 +72,8 @@ public:
     // The monitors, their scales or the taskbar have changed. The window is where Windows left it:
     // call SetBounds again. The scene has been laid out for the new scale already.
     std::function<void()> onMonitorsChanged;
+    // Something in Windows' own settings has changed; the colours of the theme have been read again already.
+    std::function<void()> onSettingsChanged;
 
     // ---- For a window that takes the focus.
 

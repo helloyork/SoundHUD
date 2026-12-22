@@ -97,6 +97,13 @@ Overlay::Overlay(Store& state, Panels& panels) : panels_(panels), desk_(window_.
     window_.onActivating = [this] { behind_ = WorkedIn(GetForegroundWindow()); };
     window_.onCloseAsked = [this] { Hide(); };
     window_.onMonitorsChanged = [this] { MonitorsChanged(); };
+    window_.onSettingsChanged = [this] {
+        // Transparency may have been switched off or on in Windows, and with it what can be blurred.
+        const bool before = blurred_;
+        if (!Shown()) return;
+        ApplyBackground();
+        if (blurred_ != before) Log(L"overlay %ls: Windows' settings have changed", blurred_ ? L"blurred again" : L"no longer blurred");
+    };
 }
 
 Overlay::~Overlay() {
@@ -220,14 +227,15 @@ void Overlay::Wear(bool seeThrough) {
 }
 
 bool Overlay::Blur(bool on) {
-    if (on == blurred_) return blurred_;
     std::wstring why;
-    if (SetBlurBehind(window_.Handle(), on, &why)) {
-        blurred_ = on;
-        whyNot_.clear();
-    } else if (why != std::exchange(whyNot_, why)) {
-        Log(L"overlay: no blur behind it: %ls", why.c_str());  // once for each reason, not each time it comes up
+    // Asked for one all the same, DWM would paint the screen behind the panels black and say nothing.
+    if (on && !ShowsTransparency()) {
+        why = L"Windows shows no transparency at the moment";
+        on = false;
     }
+    if (on != blurred_ && SetBlurBehind(window_.Handle(), on, &why)) blurred_ = on;
+    if (blurred_) whyNot_.clear();
+    else if (!why.empty() && why != std::exchange(whyNot_, why)) Log(L"overlay: no blur behind it: %ls", why.c_str());  // once for each reason, not each time it comes up
     return blurred_;
 }
 

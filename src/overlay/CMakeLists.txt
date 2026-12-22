@@ -6,4 +6,4 @@ add_library(soundhud_overlay STATIC
     overlay.cpp blur.cpp
     # For checking: panels to try it with, PNGs and measurements.
     samples.cpp check.cpp)
-target_link_libraries(soundhud_overlay PUBLIC soundhud_core soundhud_ui wheel PRIVATE dcomp dwmapi shell32 user32)
+target_link_libraries(soundhud_overlay PUBLIC soundhud_core soundhud_ui wheel PRIVATE dcomp dwmapi runtimeobject shell32 user32)

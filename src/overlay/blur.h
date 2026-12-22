@@ -13,6 +13,11 @@
 
 namespace soundhud::overlay {
 
+// Whether Windows shows anything transparent at the moment: not when "Transparency effects" are off in its settings. DWM takes
+// the call below all the same then and says nothing, but where it would blur it paints black, over the whole screen. The first
+// call takes about 2 ms, the next ones a hundredth of that.
+bool ShowsTransparency();
+
 // Turns the blur behind `window` on or off. False, with the reason in `why`, when Windows would not.
 bool SetBlurBehind(HWND window, bool on, std::wstring* why);
 

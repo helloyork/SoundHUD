@@ -532,6 +532,7 @@ bool Window::Impl::Handle(UINT msg, WPARAM wp, LPARAM lp, LRESULT* result) {
     case WM_DWMCOLORIZATIONCOLORCHANGED:
         if (theme::Refresh()) scene.PaintAgain();
         if (msg == WM_SETTINGCHANGE && wp == SPI_SETWORKAREA && owner) Call(owner->onMonitorsChanged);
+        if (msg == WM_SETTINGCHANGE && owner) Call(owner->onSettingsChanged);
         return true;
     }
     return false;
