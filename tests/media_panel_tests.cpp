@@ -5,7 +5,10 @@
 #include "check.h"
 #include "fake_players.h"
 #include "panel_stage.h"
+#include "piece.h"
 #include "posted.h"
+#include "ui/cover_tones.h"
+#include "ui/panel_frame.h"
 #include "ui/picture.h"
 
 using namespace soundhud;
@@ -59,6 +62,15 @@ struct Bench {
         stage->scene.Layout();
     }
     ui::View& Content() { return *stage->content; }
+    // What the ground of the whole panel is made of.
+    std::optional<ui::Tones> Ground() { return ui::PanelFrame::Around(Content())->GroundTones(); }
+    // A piece with this cover, or without one.
+    void Play(const wchar_t* title, std::shared_ptr<const media::Cover> cover) {
+        Player p = Music();
+        p.title = title;
+        p.cover = std::move(cover);
+        Set({p});
+    }
     ui::Slider& Seek() { return *FindView<ui::Slider>(Content()); }
     ui::Point Cap(float value) { return Seek().WindowBounds().Origin() + Seek().CapAt(value); }
     // The choice of player on the title bar, if it is there.
@@ -84,6 +96,21 @@ struct Bench {
     std::unique_ptr<Panel> panel;
     std::unique_ptr<PanelStage> stage;
 };
+
+std::shared_ptr<const media::Cover> Plain(uint32_t color) {
+    return CoverOf([color](float, float) { return color; });
+}
+
+// The colours of this cover, once they are there. They are kept for the next who asks.
+std::optional<ui::Tones> TonesNow(const std::shared_ptr<const media::Cover>& cover) {
+    std::optional<ui::Tones> now;
+    CHECK(LookUntil([&] { return ui::cover_tones::Get(cover, &now, [](const auto&) {}); }));
+    return now;
+}
+bool Known(const std::shared_ptr<const media::Cover>& cover) {
+    std::optional<ui::Tones> now;
+    return ui::cover_tones::Get(cover, &now, [](const auto&) {});
+}
 
 }  // namespace
 
@@ -338,4 +365,126 @@ TEST(MediaPanelShowsWhatLittleAPlayerSays) {
     p.asOf = b.Time();
     b.Set({p});
     CHECK(Says(b.Content(), L"1:30") && !FindView<ui::Slider>(b.Content()));
+}
+
+TEST(MediaPanelIsInTheColoursOfTheCover) {
+    Bench b;
+    b.Open();
+    const auto red = Plain(0xC21F2C), blue = Plain(0x2050BE);
+    b.Play(L"One", red);
+    CHECK(!b.Ground());  // they take a moment, and until then it is as the others are
+    CHECK(LookUntil([&] { return b.Ground().has_value(); }));
+    CHECK(b.Ground() == TonesNow(red));  // what the widget has for this cover: both ask in the same place
+    b.stage->Run(1);
+    CHECK(!b.stage->scene.WantsFrame());
+
+    // The same picture handed over again, as players do with every change of anything, is no work.
+    b.stage->scene.Layers().front()->ClearDirty();
+    b.Play(L"One", std::make_shared<const media::Cover>(*red));
+    CHECK(!b.stage->scene.WantsFrame() && b.stage->scene.Layers().front()->Dirty().Empty());
+
+    // The next one: the ground stays as it is until its colours are there.
+    b.Play(L"Two", blue);
+    CHECK(b.Ground() == TonesNow(red));
+    CHECK(LookUntil([&] { return b.Ground() != TonesNow(red); }));
+    CHECK(b.Ground() == TonesNow(blue));
+
+    // Back to one that is known: at once.
+    b.Play(L"One", red);
+    CHECK(b.Ground() == TonesNow(red));
+    // Nothing plays any more: neither does the ground wait for another cover.
+    b.Set({});
+    CHECK(!b.Ground());
+}
+
+TEST(MediaPanelTakesNoColoursThatComeTooLate) {
+    Bench b;
+    b.Open();
+    const auto red = Plain(0xC4202E), slow = Plain(0x2C9A4C), blue = Plain(0x2252C2);
+    TonesNow(red), TonesNow(blue);
+    b.Play(L"One", red);
+    CHECK(b.Ground() == TonesNow(red));
+    // The next track has begun before the colours of this one are there.
+    b.Play(L"Two", slow);
+    b.Play(L"Three", blue);
+    CHECK(b.Ground() == TonesNow(blue));
+    CHECK(LookUntil([&] { return Known(slow); }));
+    HandlePosted();
+    CHECK(b.Ground() == TonesNow(blue));
+
+    // Nor after the panel has been put away, or another has taken its place.
+    const auto last = Plain(0x8344C4);
+    b.Play(L"Four", last);
+    b.stage->Hide();
+    CHECK(LookUntil([&] { return Known(last); }));
+    HandlePosted();
+}
+
+TEST(MediaPanelKeepsItsColoursBetweenTwoPieces) {
+    Bench b;
+    b.Open();
+    const auto red = Plain(0xC62230), blue = Plain(0x2454C4);
+    TonesNow(red), TonesNow(blue);
+    b.Play(L"One", red);
+    // The title first, and the cover a moment later.
+    b.Play(L"Two", nullptr);
+    b.stage->Run(0.4);
+    CHECK(b.Ground() == TonesNow(red) && Says(b.Content(), L"Two"));
+    b.Play(L"Two", blue);
+    CHECK(b.Ground() == TonesNow(blue));
+    b.stage->Run(1);
+    CHECK(b.Ground() == TonesNow(blue));
+    // One that has none at all, and one that is no picture.
+    b.Play(L"Three", nullptr);
+    b.stage->Run(1);
+    CHECK(!b.Ground());
+    b.Play(L"One", red);
+    CHECK(b.Ground().has_value());
+    const auto broken = std::make_shared<const media::Cover>(media::Cover{1, 2, 3});
+    CHECK(!TonesNow(broken));
+    b.Play(L"Four", broken);
+    CHECK(!b.Ground());
+    // Put away between two pieces.
+    b.Play(L"One", red);
+    b.Play(L"Five", nullptr);
+    b.stage->Hide();
+    b.stage->Run(1);
+}
+
+// As when the language changes, or a panel that is folding up is unfolded again: another view in the panel that is there.
+TEST(MediaPanelLeavesNoColoursOfTheViewBefore) {
+    Bench b;
+    b.Open();
+    const auto red = Plain(0xC82432);
+    TonesNow(red);
+    b.Play(L"One", red);
+    ui::PanelFrame& frame = *ui::PanelFrame::Around(b.Content());
+    CHECK(frame.GroundTones().has_value());
+    const auto again = [&](std::vector<Player> meanwhile) {
+        b.panel->DestroyView();
+        b.Set(std::move(meanwhile));
+        auto view = b.panel->CreateView();
+        b.stage->content = view.get();
+        frame.SetContent(std::move(view));
+        auto bar = b.panel->CreateBar();
+        b.stage->bar = bar.get();
+        frame.SetBar(std::move(bar));
+        b.panel->Refresh();
+        b.stage->scene.Layout();
+    };
+    // While there was no view, the next piece has begun, which has no cover; or the player is gone.
+    Player bare = b.Music();
+    bare.cover = nullptr;
+    again({bare});
+    CHECK(!frame.GroundTones());
+    b.Play(L"One", red);
+    CHECK(frame.GroundTones().has_value());
+    again({});
+    CHECK(!frame.GroundTones());
+    // And one that has the same cover keeps the colours as they are.
+    b.Play(L"One", red);
+    Player same = b.Music();
+    same.cover = red;
+    again({same});
+    CHECK(frame.GroundTones() == TonesNow(red));
 }

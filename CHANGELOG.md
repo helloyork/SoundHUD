@@ -7,6 +7,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ### Overlay
 
 - The panels, the rail and the notices have three looks to choose from: Panel look, in the Settings panel. Layers, the one it starts with, is lighter than before, and what lies on a panel stands out from it. Glass shows the screen behind through the panels, blurred. Tinted has a little of the accent color in every gray.
+- The Media panel is in the colors of the cover of what is playing, as the widget Now playing is on the background Cover, and goes over into those of the next one. Without a cover it looks like the other panels. The play button is white.
 
 ### Widgets
 

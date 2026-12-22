@@ -4,11 +4,15 @@
 #include <cmath>
 #include <map>
 #include <optional>
+#include <utility>
 
 #include "core/tr.h"
+#include "ui/backdrop.h"
 #include "ui/canvas.h"
 #include "ui/controls.h"
+#include "ui/cover_tones.h"
 #include "ui/layout.h"
+#include "ui/panel_frame.h"
 #include "ui/picture.h"
 #include "ui/scene.h"
 
@@ -28,13 +32,70 @@ constexpr wchar_t kPrevious = 0xE892, kNext = 0xE893, kPlay = 0xE768, kPause = 0
 class Cover : public View {
 public:
     Cover() { art_ = &Add<Artwork>(kNote, theme::kRadiusControl); }
-    void Set(std::shared_ptr<const media::Cover> source) { art_->SetSource(std::move(source)); }
+
+    std::function<void(const std::shared_ptr<const media::Cover>& cover)> onCover;  // another one is to be seen, or none
+
+    void Set(std::shared_ptr<const media::Cover> cover) {
+        if (cover) {
+            leaving_.reset();
+            return Show(std::move(cover));
+        }
+        if (leaving_) return;
+        // The one of the last piece stays for a moment, or the panel would lose its colours between any two pieces.
+        Scene* scene = GetScene();
+        if (!scene || !cover_) return Drop();
+        leaving_ = std::make_shared<int>(0);
+        scene->After(media::kCoverComes, [this, leaving = std::weak_ptr<int>(leaving_)] {
+            if (!leaving.expired()) Drop();
+        });
+    }
+    void Drop() {
+        leaving_.reset();
+        Show(nullptr);
+    }
 
 protected:
     bool TakesPointer() const override { return true; }
 
 private:
+    void Show(std::shared_ptr<const media::Cover> cover) {
+        // Players hand over the same picture again with every change of anything. The first time it is told in any case, also
+        // that there is none: the panel may still have the colours of a view before this one.
+        if (std::exchange(told_, true) && (cover == cover_ || (cover && cover_ && *cover == *cover_))) return;
+        cover_ = std::move(cover);
+        art_->SetSource(cover_);
+        Call(onCover, cover_);
+    }
+
     Artwork* art_;
+    std::shared_ptr<const media::Cover> cover_;
+    bool told_ = false;
+    std::shared_ptr<int> leaving_;  // while the last one is about to go
+};
+
+// What the panel is for: white, with a dark glyph. On a cover any other colour would quarrel with it.
+class PlayButton : public IconButton {
+public:
+    PlayButton() : IconButton(kPlay, 24) { SetRound(true); }
+    void Show(wchar_t glyph) {
+        if (glyph == glyph_) return;
+        glyph_ = glyph;
+        Invalidate();
+    }
+
+protected:
+    void Paint(Canvas& canvas) override {
+        const Rect r = LocalBounds();
+        if (!Enabled()) {
+            canvas.Fill(r, r.h / 2, White(0.16f));
+            return canvas.GlyphInTheMiddle(glyph_, r, 24, theme::kText);
+        }
+        canvas.Fill(r, r.h / 2, Surface(White(0.93f), White(1), White(0.78f)));
+        canvas.GlyphInTheMiddle(glyph_, r, 24, theme::Surface().solid);
+    }
+
+private:
+    wchar_t glyph_ = kPlay;
 };
 
 // Where things go. The seek bar is along the bottom. Over it are the cover and, beside it, what is playing with the
@@ -47,17 +108,17 @@ public:
         title = &Add<Label>(L"", TextStyle::Title);
         title->SetWrap(true, 2);
         artist = &Add<Label>(L"", TextStyle::Body);
-        artist->SetColor(theme::kTextDim);
         for (Label* l : {title, artist}) l->SetTipWhenTrimmed(true);
 
         buttons = &Add<Row>(kGap);
         previous = &buttons->Add<IconButton>(kPrevious, 20.0f);
-        play = &buttons->Add<IconButton>(kPlay, 24.0f);
+        play = &buttons->Add<PlayButton>();
         next = &buttons->Add<IconButton>(kNext, 20.0f);
-        for (IconButton* b : {previous, play, next}) b->SetRound(true);
-        for (IconButton* b : {previous, next}) b->SetSize(kButton, kButton);
+        for (IconButton* b : {previous, next}) {
+            b->SetRound(true);
+            b->SetSize(kButton, kButton);
+        }
         play->SetSize(kPlayButton, kPlayButton);
-        play->SetFilled(true);
         previous->SetTip(Tr(Str::Previous));
         next->SetTip(Tr(Str::Next));
 
@@ -70,6 +131,12 @@ public:
         duration->SetTextAlign(TextAlign::Far);
 
         nothing = &Add<Placeholder>(Tr(Str::NothingPlaying));
+        SetOnCover(false);
+    }
+
+    // The ground is in the colours of the cover.
+    void SetOnCover(bool on) {
+        for (Label* l : {artist, position, duration}) l->SetColor(on ? kSecondOnTones : theme::kTextDim);
     }
 
     // Everything about a piece, or that there is none. Neither, until something is known.
@@ -85,7 +152,7 @@ public:
     Label* artist;
     Row* buttons;
     IconButton* previous;
-    IconButton* play;
+    PlayButton* play;
     IconButton* next;
     Row* line;
     Label* position;
@@ -184,6 +251,7 @@ public:
         view_->play->onClick = [this] { players_->PlayPause(services_.shell.Foreground()); };
         view_->seek->onChange = [this](float) { ShowPosition(); };
         view_->seek->onCommit = [this](float value) { Seek(value); };
+        view_->cover->onCover = [this](const std::shared_ptr<const media::Cover>& cover) { TakeColoursOf(cover); };
         alive_ = std::make_shared<int>(0);
         // The covers are read from the players, so they are only asked for while there is something to show them.
         subscription_ = players_->Subscribe(media::Detail::Covers, [this](const media::State&) { Refresh(); });
@@ -207,6 +275,8 @@ public:
     void DestroyView() override {
         subscription_.reset();
         alive_.reset();
+        asked_.reset();
+        view_->cover->onCover = nullptr;
         if (Scene* scene = view_->GetScene()) scene->Cancel(timer_);
         timer_ = 0;
         piece_.reset();
@@ -244,7 +314,7 @@ private:
         view_->cover->SetTip(p.name);
 
         const media::PlayPause will = media::PlayPauseFor(&p);
-        view_->play->SetGlyph(will == media::PlayPause::Pause ? kPause : kPlay);
+        view_->play->Show(will == media::PlayPause::Pause ? kPause : kPlay);
         view_->play->SetTip(Tr(will == media::PlayPause::Pause ? Str::Pause : Str::Play));
         view_->play->SetEnabled(will != media::PlayPause::Nothing);
         view_->previous->SetEnabled(media::Accepts(p, Command::Previous));
@@ -330,7 +400,28 @@ private:
     void ShowNothing() {
         piece_.reset();
         sought_.reset();
+        view_->cover->Drop();
         Wait();
+    }
+
+    // The ground of the panel. While the colours of a cover are being worked out it stays as it is, and what comes for one that
+    // is not to be seen any more is of no use.
+    void TakeColoursOf(const std::shared_ptr<const media::Cover>& cover) {
+        asked_.reset();
+        if (!cover) return ShowGround({});
+        asked_ = std::make_shared<int>(0);
+        std::optional<Tones> now;
+        if (cover_tones::Get(cover, &now, [this, asked = std::weak_ptr<int>(asked_)](const std::optional<Tones>& tones) {
+                if (!asked.expired()) ShowGround(tones);
+            }))
+            ShowGround(now);
+    }
+
+    void ShowGround(const std::optional<Tones>& tones) {
+        PanelFrame* frame = PanelFrame::Around(*view_);
+        if (!frame) return;
+        frame->SetGround(tones);
+        view_->SetOnCover(tones.has_value());
     }
 
     // ---- which player
@@ -384,6 +475,7 @@ private:
     MediaView* view_ = nullptr;
     DropDown* choice_ = nullptr;  // on the title bar
     std::shared_ptr<int> alive_;
+    std::shared_ptr<int> asked_;  // while the colours of the cover are wanted
     std::shared_ptr<void> subscription_;
     std::vector<std::wstring> ids_;  // what the choices stand for; the first is Auto
     std::optional<Piece> piece_;
