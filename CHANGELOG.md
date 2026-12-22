@@ -12,6 +12,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Switches that are on are bright, with a dark knob. With a dark accent color they looked much like those that are off.
 - What is in use, such as the current output device, the scene that is on and the default devices in Audio paths, has an outline and an icon in the accent color, and is no longer a block of it. So have Solo, and A or B while it is heard.
 - Mute microphone, in the Microphone panel, has a color only while the microphone is muted, so a red, orange or pink accent color no longer looks like that.
+- On the rail, the icon of an open panel has the accent color.
 
 ### Widgets
 

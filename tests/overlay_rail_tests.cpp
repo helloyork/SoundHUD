@@ -3,10 +3,14 @@
 #include <vector>
 
 #include "check.h"
+#include "overlay/desk.h"
 #include "overlay/geometry.h"
 #include "overlay/layouts.h"
 #include "overlay/rail_plan.h"
+#include "painted.h"
+#include "panel_stage.h"
 #include "ui/geometry.h"
+#include "ui_stage.h"
 
 using namespace soundhud;
 using namespace soundhud::overlay;
@@ -15,6 +19,13 @@ namespace {
 
 RailPlan On(const Screen& screen, int chosen) { return PlanRail(chosen, 2, screen.InDips().h - 2 * kMargin, screen.Scale()); }
 bool Close(float a, float b, float by = 0.02f) { return std::fabs(a - b) <= by; }
+
+// Nothing but a button on the rail.
+struct OnTheRail : Panel {
+    OnTheRail(Services& services, const wchar_t* id, wchar_t glyph) : Panel(services, {.id = id, .title = Str::Scenes, .glyph = glyph, .size = {300, 200}, .least = {200, 120}, .onRail = true}) {}
+    std::unique_ptr<ui::View> CreateView() override { return std::make_unique<ui::Column>(); }
+    void DestroyView() override {}
+};
 
 // The panels that this SoundHUD has.
 bool IsKnown(const std::wstring& id) { return id.size() == 1; }
@@ -105,4 +116,46 @@ TEST(OverlayRemembersWhatIsOnTheRail) {
     CHECK(*LoadRail(*json::Parse(json::Dump(state))) == (PanelIds{L"who", L"later", L"volume"}));
     CHECK(*LoadRail(*json::Parse("{\"rail\": [\"who\", 7, \"\", \"who\", null, \"volume\", \"who\"]}")) == (PanelIds{L"who", L"volume"}));
     for (const char* broken : {"{\"rail\": \"who\"}", "{\"rail\": null}", "{\"rail\": {}}"}) CHECK(!LoadRail(*json::Parse(broken)));
+}
+
+// The icon of an open panel is in the accent colour, and its button has less of a fill than one that is pointed at; the others have
+// neither. So it is while one is dragged.
+TEST(RailShowsWhichPanelsAreOpen) {
+    ui::InEveryLook({0x0078D4, 0xE81123, 0xFFB900}, [] {
+        Surroundings around;
+        Panels panels;
+        for (const auto& [id, glyph] : {std::pair{L"a", wchar_t(0xE767)}, {L"b", wchar_t(0xE9D9)}, {L"c", wchar_t(0xEC57)}})
+            panels.Add(std::make_unique<OnTheRail>(around.services, id, glyph));
+        ui::Stage stage(1, {1280, 720});
+        Desk desk(stage.scene, around.state, panels);
+        desk.Show({1280, 720, 96});
+        desk.Open(*panels.Find(L"b"));
+        stage.Run(1);
+        const ui::theme::Surfaces& s = ui::theme::Surface();
+        const auto look = [&](size_t i, float down = 0) {
+            const ui::Point at = desk.RailPlaces()[i].second;
+            const ui::Rect icon{at.x - 12, at.y - 22 + down, 24, 24}, name{at.x - 30, at.y + 6 + down, 60, 18};
+            const ui::Painted p(stage.scene);
+            struct {
+                float icon, name;  // how much colour there is in them
+                ui::Color fill;
+            } seen{p.MostColour(icon), p.MostColour(name), p.At({at.x - 28, at.y + down})};
+            return seen;
+        };
+        const auto shut = look(0), open = look(1);
+        CHECK(open.icon > 0.2f && shut.icon < 0.12f && look(2).icon < 0.12f);
+        CHECK(open.name < 0.12f && shut.name < 0.12f);
+        CHECK(Apart(open.fill, OnGround(shut.fill, s.rowHover)) < 0.012f);
+        const ui::Point from = desk.RailPlaces()[0].second;
+        stage.scene.PointerMove(from);
+        stage.Run(0.3);
+        CHECK(Apart(look(0).fill, OnGround(shut.fill, s.hover)) < 0.012f && Contrast(look(0).fill, open.fill) > 1.05f && look(0).icon < 0.12f);
+        // One in the hand is over the others, and still says whether it is open.
+        const ui::Point second = desk.RailPlaces()[1].second;
+        stage.scene.PointerDown(second);
+        for (int i = 1; i <= 20; ++i) stage.scene.PointerMove({second.x, second.y + i});
+        stage.scene.Layout();
+        CHECK(look(1, 20).icon > 0.2f && look(1, 20).name < 0.12f);
+        stage.scene.PointerUp({second.x, second.y + 20});
+    });
 }

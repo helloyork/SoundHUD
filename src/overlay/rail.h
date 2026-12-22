@@ -1,6 +1,7 @@
 // The bar at the left edge of the overlay: a button for each panel the user has put there, with its icon and its name, and
-// below a line All, which opens the list of every panel, and the gear of the settings. The button of an open panel is
-// filled. A button can be dragged up and down to another place, while the others make way.
+// below a line All, which opens the list of every panel, and the gear of the settings. The button of an open panel has its
+// icon in the accent colour, on a trace of a fill. A button can be dragged up and down to another place, while the others
+// make way.
 #pragma once
 
 #include <functional>
