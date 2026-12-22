@@ -79,7 +79,8 @@ public:
         state_ = state;
         opacity_ = opacity;
         for (Picture* p : icons_) {
-            p->SetOnPicture(NeedsEdge(ground_) || ground_ == Ground::Light);
+            p->SetOnPicture(NeedsEdge(ground_));
+            p->SetOnLight(ground_ == Ground::Light);
             p->SetOpacity(opacity_);
         }
         Invalidate();

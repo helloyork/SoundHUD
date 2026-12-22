@@ -272,6 +272,10 @@ void Picture::SetOnPicture(bool on) {
     if (std::exchange(onPicture_, on) != on) Invalidate();
 }
 
+void Picture::SetOnLight(bool on) {
+    if (std::exchange(onLight_, on) != on) Invalidate();
+}
+
 void Picture::OnFrame(double now) {
     Invalidate();
     if (fade_.Moving(now)) RequestFrame();
@@ -286,8 +290,8 @@ void Picture::Paint(Canvas& canvas) {
         return;
     }
     if (onPicture_) canvas.Fill(r, r.w * 0.24f, Black(0.7f * opacity));
-    canvas.Fill(r, r.w * 0.24f, White(0.10f * opacity));
-    canvas.GlyphInTheMiddle(glyph_, r, std::round(r.w * 0.56f), White(0.7f * opacity));
+    canvas.Fill(r, r.w * 0.24f, onLight_ ? Black(0.08f * opacity) : White(0.10f * opacity));
+    canvas.GlyphInTheMiddle(glyph_, r, std::round(r.w * 0.56f), onLight_ ? Black(0.62f * opacity) : White(0.7f * opacity));
 }
 
 // ---- Artwork

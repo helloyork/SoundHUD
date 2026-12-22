@@ -42,6 +42,7 @@ public:
     void SetOpacity(float opacity);  // for what is there but silent
     // It is not on a dark surface but on a picture that nobody knows: the neutral tile, which is light, gets a dark ground.
     void SetOnPicture(bool on);
+    void SetOnLight(bool on);  // or on a light surface: that tile is dark then, and faint
 
 protected:
     Size OnMeasure(Size) override { return {24, 24}; }
@@ -58,7 +59,7 @@ private:
     bool known_ = false;  // pixels_ is the answer, also when it is null
     int asked_ = 0;       // the size in pixels last asked for
     float opacity_ = 1;
-    bool onPicture_ = false;
+    bool onPicture_ = false, onLight_ = false;
     Transition fade_{1};
     // Goes when the picture does, or when it wants another program: answers on their way then find nobody.
     std::shared_ptr<int> alive_;
