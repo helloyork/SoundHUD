@@ -57,7 +57,7 @@ try {
     # The button in its corner, which is there when the pointer is.
     function Click-Corner([int]$i) { Click-At (700 + 14 + 162 * ($i % 2) + 132) (60 + 40 + 100 * [Math]::Floor($i / 2) + 22) }
     $null = Show-Overlay
-    Look 'output-panel' 'the output panel with all devices, the current one filled; the volume panel beside it'
+    Look 'output-panel' 'the output panel with all devices, the current one outlined in the accent color; the volume panel beside it'
     foreach ($i in 0, 2, 1) {
         Click-Tile $i
         $at = Wait-Place $i

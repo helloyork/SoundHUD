@@ -39,7 +39,7 @@ try {
     Wait-All 'game 1.000, music 1.000, chat 1.000, alarm 1.000' 'and back to the end'
     Click-Solo 1
     Wait-All 'game 1.000, music 1.000 MUTED, chat 1.000 MUTED, alarm 1.000 MUTED' 'the headphones on it are Solo for it'
-    Look 'programs-strip-solo' 'the headphones of Game are filled, and the others are dim' @(100, 60, 575, 430)
+    Look 'programs-strip-solo' 'the S of Game is outlined in the accent color, and the others are dim' @(100, 60, 575, 430)
     Click-Solo 1
     Wait-All 'game 1.000, music 1.000, chat 1.000, alarm 1.000' 'and end it'
     Check 'Esc puts the overlay away' (Hide-Overlay) ''

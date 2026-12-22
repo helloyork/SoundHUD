@@ -152,7 +152,7 @@ function Test-Turning {
     $loud = @($way | Where-Object { $_.there -and $_.b -gt 0.205 })
     Check 'the new device was never above the 20 percent of the scene while it played' (-not $loud) (Say-Way $way)
     $null = Show-Overlay
-    Look 'scenes-panel' 'the panel: Night is filled; the glyphs of a moon or a sun at night and of a note' $screen
+    Look 'scenes-panel' 'the panel: Night is outlined in the accent color; the glyphs of a moon or a sun at night and of a note' $screen
     $null = Hide-Overlay
     Hold-Wheel; Steer $any; Look 'scenes-wheel' 'the sector at the top is lit and has Night below Scene; so is the one beside it'; [Desk]::Tap($VK.Esc); Release-Wheel
 
