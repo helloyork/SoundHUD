@@ -3,7 +3,9 @@
 #include <utility>
 
 #include "core/tr.h"
+#include "ui/canvas.h"
 #include "ui/grip.h"
+#include "ui/pixel_sheet.h"
 #include "ui/scene.h"
 
 namespace soundhud::ui {
@@ -15,6 +17,7 @@ constexpr wchar_t kChevronUp = 0xE70E, kChevronDown = 0xE70D, kClose = 0xE8BB;
 // The content ends above the panel's hairline. A list that goes on below would be painted over it.
 constexpr float kBelowContent = 1;
 constexpr float kButton = 28;
+constexpr Color kQuietOnTones = White(0.75f);  // the buttons on the title bar, where the ground has colours
 
 Rect Between(const Rect& a, const Rect& b, float t) {
     return {a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t, a.w + (b.w - a.w) * t, a.h + (b.h - a.h) * t};
@@ -80,6 +83,18 @@ protected:
     }
 };
 
+// The colours of a body that are not those of the look.
+struct PanelFrame::Ground {
+    std::optional<Tones> from, to;  // none: those of the look
+    Transition over{1};             // from the one to the other
+    bool going = false;
+    // Worked out once for each size and each change of the colours, and then only drawn.
+    PixelSheet sheet;
+    std::optional<Tones> painted;
+    float radius = 0;
+    theme::Paints on;  // for what lies on it
+};
+
 PanelFrame::PanelFrame(std::wstring title) {
     auto& line = Add<Row>(2.0f);
     line.SetPadding({16, 0, 6, 0});
@@ -104,6 +119,8 @@ PanelFrame::PanelFrame(std::wstring title) {
     body_->SetMargin({0, 0, 0, kBelowContent});
     SetCollapsed(false);
 }
+
+PanelFrame::~PanelFrame() = default;
 
 void PanelFrame::Retell(std::wstring title) {
     title_->SetText(std::move(title));
@@ -169,13 +186,95 @@ void PanelFrame::Arrived() {
     if (!collapsed_) return;
     body_->ForgetRetired();
     bar_->ForgetRetired();
+    SetGround({});
 }
 
 void PanelFrame::OnFrame(double now) {
+    if (ground_ && ground_->going) GoOver(now);
     if (!gliding_) return;
     if (!way_.Moving(now)) return EndGlide();
     GetLayer()->SetBounds(Between(from_, to_, way_.At(now)));
     RequestFrame();
+}
+
+// ---- a ground of its own
+
+namespace {
+
+// A body filled like this one as if it were made of colours, for the way from it and to it.
+Tones TonesOfLook(const Color& body) {
+    const Color& edge = theme::Surface().edge;
+    Tones tones;
+    tones.stops.fill(ToLab(body));
+    tones.edge = ToLab(Mix(body, edge.Alpha(1), edge.a).Alpha(1));
+    return tones;
+}
+
+// As the colours are on such a body.
+Tones OnBody(const std::optional<Tones>& tones, const Color& body) {
+    if (!tones) return TonesOfLook(body);
+    return body.a < 1 ? SeenThrough(*tones) : *tones;
+}
+
+}  // namespace
+
+PanelFrame* PanelFrame::Around(const View& content) {
+    for (View* v = content.Parent(); v; v = v->Parent())
+        if (auto* frame = dynamic_cast<PanelFrame*>(v)) return frame;
+    return nullptr;
+}
+
+std::optional<Tones> PanelFrame::GroundTones() const {
+    return ground_ ? ground_->to : std::nullopt;
+}
+
+void PanelFrame::SetGround(const std::optional<Tones>& tones) {
+    if (tones == GroundTones()) return;
+    if (!ground_) ground_ = std::make_unique<Ground>();
+    Ground& g = *ground_;
+    const float at = g.over.At(Now());
+    const Tones look = TonesOfLook(Filled());
+    if (at < 1) g.from = Mix(g.from.value_or(look), g.to.value_or(look), at);
+    else g.from = g.to;
+    g.to = tones;
+    for (IconButton* b : {chevron_, close_}) b->SetInk(tones ? std::optional(kQuietOnTones) : std::nullopt);
+    g.over.Set(0);
+    Animate(g.over, 1, seen_ ? theme::kMove : 0);  // at once where nobody has seen another one
+    g.going = true;
+    GoOver(Now());
+}
+
+void PanelFrame::GoOver(double now) {
+    Invalidate();
+    ground_->going = ground_->over.Moving(now);
+    if (ground_->going) RequestFrame();
+    else if (!ground_->to) ground_.reset();
+}
+
+void PanelFrame::Paint(Canvas& canvas) {
+    seen_ = true;
+    if (!ground_) return Card::Paint(canvas);
+    Ground& g = *ground_;
+    const Color body = Filled();  // of which the ground has the opacity: as much shines through as through any other panel
+    const double now = Now();
+    const bool moving = g.over.Moving(now);
+    const Tones tones = moving ? Mix(OnBody(g.from, body), OnBody(g.to, body), g.over.At(now)) : OnBody(g.to, body);
+    const Rect all = canvas.Snap(LocalBounds());
+    const float radius = theme::kRadiusPanel * canvas.Scale();
+    canvas.Shadow(all, theme::kRadiusPanel, GetShadow(), body.a >= 1);
+    const bool there = g.sheet.Prepare(canvas, all, g.painted != tones || g.radius != radius, [&](Pixels& out) { PaintBackdrop(tones, radius, 0, out); });
+    if (!moving) g.sheet.Rest();
+    if (there) g.sheet.Draw(canvas, all, body.a);
+    else canvas.Fill(all, theme::kRadiusPanel, FromLab(tones.stops[Tones::kStops / 2], body.a));
+    g.painted = there ? std::optional(tones) : std::nullopt;
+    g.radius = radius;
+    canvas.Border(all, theme::kRadiusPanel, FromLab(tones.edge));
+    g.on = PaintsOn(tones);
+    theme::PaintWith(&g.on);
+}
+
+void PanelFrame::PaintOver(Canvas&) {
+    if (ground_) theme::PaintWith(nullptr);
 }
 
 // ---- moving by hand

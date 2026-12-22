@@ -91,6 +91,7 @@ AccentColors g_accent;
 Look g_look = Look::Layers;
 bool g_seeThrough = true;
 Surfaces g_surfaces;
+const Paints* g_paints = nullptr;
 bool g_read = false;
 
 }  // namespace
@@ -177,8 +178,10 @@ Surfaces MakeSurfaces(Look look, Color accent, bool seeThrough) {
 
 const Surfaces& Surface() {
     if (!g_read) Refresh();
-    return g_surfaces;
+    return g_paints ? g_paints->surfaces : g_surfaces;
 }
+
+void PaintWith(const Paints* paints) { g_paints = paints; }
 
 Look CurrentLook() { return g_look; }
 
@@ -193,7 +196,7 @@ bool SetLook(Look look, bool seeThrough) {
 
 const AccentColors& Accent() {
     if (!g_read) Refresh();
-    return g_accent;
+    return g_paints ? g_paints->accent : g_accent;
 }
 
 bool Refresh() {

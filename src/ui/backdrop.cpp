@@ -36,6 +36,39 @@ Tones Mix(const Tones& a, const Tones& b, float t) {
     return tones;
 }
 
+theme::Paints PaintsOn(const Tones& tones) {
+    theme::Paints on{theme::Surface(), theme::Accent()};
+    theme::Surfaces& s = on.surfaces;
+    s.edge = FromLab(tones.edge);
+    s.solid = FromLab(tones.stops[Tones::kStops - 1]);  // the darkest there is
+    s.divider = White(0.12f);
+    s.control = s.current = White(0.10f);
+    s.controlHover = White(0.17f);
+    s.controlPress = White(0.08f);
+    s.controlEdge = White(0.05f);
+    s.hover = White(0.13f);
+    s.press = White(0.07f);
+    s.rowHover = White(0.08f);
+    s.track = White(0.20f);
+    s.chosen = White(0.18f);
+    s.chosenHover = White(0.24f);
+    s.chosenPress = White(0.14f);
+    s.chosenEdge = White(0.55f);
+    on.accent.fill = on.accent.bright = White(1);
+    on.accent.onFill = s.solid;
+    return on;
+}
+
+Tones SeenThrough(const Tones& tones) {
+    constexpr float kMost = 0.33f;
+    float lightest = 0;
+    for (const Lab& stop : tones.stops) lightest = std::max(lightest, stop.l);
+    if (lightest <= kMost) return tones;
+    Tones darker = Mix(Tones{}, tones, kMost / lightest);  // from black, so that they stay as strong for how light they are
+    darker.edge = tones.edge;
+    return darker;
+}
+
 Tones DarkTones() {
     Tones tones;
     tones.stops.fill(ToLab(theme::kBody));

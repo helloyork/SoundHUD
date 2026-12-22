@@ -18,7 +18,7 @@ public:
     bool Prepare(Canvas& canvas, const Rect& at, bool again, const std::function<void(Pixels& out)>& paint);
     // The pixels are not needed for some time. What is drawn stays.
     void Rest() { pixels_ = {}; }
-    void Draw(Canvas& canvas, const Rect& at) const { canvas.Image(bitmap_.Get(), at); }
+    void Draw(Canvas& canvas, const Rect& at, float opacity = 1) const { canvas.Image(bitmap_.Get(), at, opacity); }
 
 private:
     Pixels pixels_;

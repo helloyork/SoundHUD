@@ -12,8 +12,10 @@
 
 #include <functional>
 #include <memory>
+#include <optional>
 #include <string>
 
+#include "ui/backdrop.h"
 #include "ui/controls.h"
 #include "ui/layout.h"
 
@@ -24,6 +26,7 @@ public:
     static constexpr float kTitleHeight = 40;  // all of a panel that is folded up
 
     explicit PanelFrame(std::wstring title);
+    ~PanelFrame() override;
 
     // Another title, and the tips of the buttons on the title bar in the language of the moment.
     void Retell(std::wstring title);
@@ -36,6 +39,14 @@ public:
     // The content is of no use any more. It stays to be seen while the panel folds up or fades, but nothing
     // reaches it. The same for what is on the title bar.
     void RetireContent();
+
+    // The ground of the whole panel, title bar and hairline included, in these colours, which it goes over to from those it
+    // has; with none, in those of the look again. What lies on it goes with it (theme::PaintWith). It belongs to the content:
+    // once the panel is folded up there is none.
+    void SetGround(const std::optional<Tones>& tones);
+    std::optional<Tones> GroundTones() const;  // that it has, or is going over to
+    // The panel that this is in, for a content that has a ground to give. Null when it is in none.
+    static PanelFrame* Around(const View& content);
 
     // Folded up: the chevron points the other way, and only the width can be changed. The height is the owner's.
     void SetCollapsed(bool collapsed);
@@ -67,13 +78,17 @@ protected:
     void OnCancel() override;
     void OnReset() override;
     void OnFrame(double now) override;
+    void Paint(Canvas& canvas) override;
+    void PaintOver(Canvas& canvas) override;
 
 private:
     class Holder;
     class Body;
     class Bar;
+    struct Ground;
 
     void Arrived();
+    void GoOver(double now);
 
     Label* title_;
     Bar* bar_;
@@ -86,6 +101,8 @@ private:
     Rect from_, to_;       // of a glide that changes the size
     Transition way_;       // 0 at `from_`, 1 at `to_`
     bool gliding_ = false;
+    std::unique_ptr<Ground> ground_;  // only while it is not that of the look
+    bool seen_ = false;               // it has been painted
 };
 
 }  // namespace soundhud::ui

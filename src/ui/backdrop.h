@@ -1,6 +1,6 @@
 // Backgrounds that are made of colours: dark shades of those of a cover, or of one or two that somebody has chosen, which go
 // over into each other from the upper left to the lower right. So dark, whatever the colours are, that words in white and what
-// is less important in white at two thirds can be read on them. The widgets have them, and the panel of what is playing.
+// is less important in kSecondOnTones can be read on them. The widgets have them, and the panel of what is playing.
 //
 // Pure: memory in, memory out.
 #pragma once
@@ -21,6 +21,15 @@ struct Tones {
     bool operator==(const Tones&) const = default;
 };
 Tones Mix(const Tones& a, const Tones& b, float t);
+
+// Words on them that are less important than those in white: with a contrast of 4.5 at least.
+inline constexpr Color kSecondOnTones = White(0.66f);
+// Everything else that lies on them: white over the ground, so that it goes with whatever colours there are. No accent.
+theme::Paints PaintsOn(const Tones& tones);
+
+// For a body that something shines through (theme::Look::Glass), which may be a white page: no lighter than that what is
+// written on them can still be read.
+Tones SeenThrough(const Tones& tones);
 
 Tones DarkTones();                    // theme::kBody everywhere: where another one begins or ends
 Tones TintOf(const Color& color);
