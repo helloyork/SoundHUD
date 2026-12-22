@@ -24,5 +24,13 @@ bool DrawMicrophones(const std::wstring& folder);
 bool DrawVisuals(const std::wstring& folder);
 // media-<dpi>.png and output-<dpi>.png: what is playing and the output device in every state and shape, on all of those.
 bool DrawPlaying(const std::wstring& folder);
-// What these two cost in windows of their own: while something plays, paused, while the volume changes, and hidden.
+// The backgrounds. backgrounds-<ground>-<dpi>.png: every type on every one of them, on black, on white, on a page of text and
+// on a picture. background-states-<dpi>.png: every style of the spectrum on each of them, and what is muted, paused and spoken
+// into. colours-<dpi>.png: those that are made of the widget's colours, and the light one, with all kinds of colours.
+// covers-<dpi>.png: what is made of covers, made-up ones, and those in the folder `covers` if it is not empty.
+// background-frames.png: ten pictures in a row of one going over into another.
+bool DrawBackgrounds(const std::wstring& folder, const std::wstring& covers);
+// Prints how long a picture of a widget takes that moves, on each background, painted in the way the windows are.
+bool MeasureBackgrounds();
+// What the two of DrawPlaying cost in windows of their own: while something plays, paused, while the volume changes, and hidden.
 bool MeasurePlaying(const std::wstring& file);

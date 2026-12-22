@@ -25,10 +25,17 @@
 //        the same of the microphone (microphone-96.png, ...)
 //   widgets playing <folder> [--lang en|zh-CN]
 //        the same of what is playing and of the output device, both made up (media-96.png, output-96.png, ...)
+//   widgets backgrounds <folder> [--covers <folder>] [--lang en|zh-CN]
+//        every type of widget on every background, on black, on white, on a page of text and on a picture
+//        (backgrounds-black-96.png, ...); every style of the spectrum on them, and what is muted, paused and spoken into
+//        (background-states-96.png, ...); the backgrounds that are made of a widget's colours, with all kinds of colours
+//        (colours-96.png, ...); what is made of covers, made-up ones and the pictures in a folder (covers-96.png, ...), and
+//        ten pictures in a row of one going over into the next (background-frames.png)
 //   widgets playing-cost <file>
 //        what those two cost in windows, for 90 seconds. Refused on the desktop people look at, as "live" is
 //   widgets cost [--width 360] [--height 96] [--dpi 144]
-//        how long one picture takes to work out, of the waveform and of the others in every style
+//        how long one picture takes to work out, of the waveform and of the others in every style; and to paint, on each
+//        of the backgrounds
 //   widgets live <file> --pid N [--count 1] [--drive]
 //        shows so many waveforms of one program in windows as widgets have them, and writes to the file what they cost
 //        while it plays, in silence and after they have gone, and whether they take the mouse or the focus. The
@@ -270,6 +277,15 @@ int Playing(const std::wstring& folder) {
     return 1;
 }
 
+int Backgrounds(const std::wstring& folder) {
+    std::wstring covers;
+    for (size_t i = 0; i + 1 < g_args.size(); ++i)
+        if (g_args[i] == L"--covers") covers = g_args[i + 1];
+    if (DrawBackgrounds(folder, covers)) return 0;
+    std::printf("a picture could not be made: is the folder there?\n");
+    return 1;
+}
+
 int Microphones(const std::wstring& folder) {
     if (DrawMicrophones(folder)) return 0;
     std::printf("a picture could not be made: is the folder there?\n");
@@ -341,7 +357,7 @@ int Cost() {
     // Direct2D paints it; this is what is worked out before.
     Meter meter;
     CostOf("meter", 1, 1, [&](Ticks now, ui::Pixels&) { meter.Follow(*sound.ring, sound.ring->PositionAt(now)); }, from);
-    return 0;
+    return MeasureBackgrounds() ? 0 : 1;
 }
 
 // A waveform that counts how often it is painted.
@@ -450,6 +466,7 @@ int wmain(int argc, wchar_t** argv) {
     else if (g_args.size() >= 2 && g_args[0] == L"countdown") result = Countdowns(g_args[1]);
     else if (g_args.size() >= 2 && g_args[0] == L"presets") result = Presets(g_args[1]);
     else if (g_args.size() >= 2 && g_args[0] == L"microphone") result = Microphones(g_args[1]);
+    else if (g_args.size() >= 2 && g_args[0] == L"backgrounds") result = Backgrounds(g_args[1]);
     else if (g_args.size() >= 2 && g_args[0] == L"playing") result = Playing(g_args[1]);
     else if (g_args.size() >= 2 && g_args[0] == L"playing-cost") result = !MayShowWindows() ? 2 : MeasurePlaying(g_args[1]) ? 0 : 1;
     else if (!g_args.empty() && g_args[0] == L"cost") result = Cost();
