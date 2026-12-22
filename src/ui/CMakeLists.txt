@@ -10,4 +10,4 @@ add_library(soundhud_ui STATIC
     offscreen.cpp gallery.cpp notice_check.cpp)
 target_link_libraries(soundhud_ui
     PUBLIC soundhud_core
-    PRIVATE wheel d3d11 dxgi d2d1 dwrite dcomp dwmapi shcore windowscodecs advapi32 user32 gdi32 shell32 ole32)
+    PRIVATE wheel d3d11 dxgi d2d1 dwrite dcomp dwmapi shcore dxguid windowscodecs advapi32 user32 gdi32 shell32 ole32)

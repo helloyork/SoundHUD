@@ -90,10 +90,10 @@ void InkSpot::Paint(Canvas& canvas) {
     constexpr float kRingLine = 2, kRingGap = 2.5f;
     const Point middle = LocalBounds().Center();
     float radius = size_ == Size::Large ? 13.0f : 10.5f;
-    if (!inks_) return PaintPlace(canvas, Round(middle, radius), Light(), Down(), Surface(White(0), theme::kRowHover, theme::kPress), 12, kPlus, radius);
+    if (!inks_) return PaintPlace(canvas, Round(middle, radius), Light(), Down(), Surface(White(0), theme::Surface().rowHover, theme::Surface().press), 12, kPlus, radius);
     if (const float ring = chosen_ ? 1.0f : 0.35f * Light(); ring > 0) {
-        canvas.Circle(middle, radius + kRingGap + kRingLine, White(ring));
-        canvas.Circle(middle, radius + kRingGap, theme::kBody);
+        const float round = radius + kRingGap + kRingLine / 2;
+        canvas.D2D()->DrawEllipse({{middle.x, middle.y}, round, round}, canvas.Brush(White(ring)), kRingLine);
     }
     if (Down()) radius -= 1;
     const Shade shade = ShadeOf(*inks_);
@@ -102,7 +102,8 @@ void InkSpot::Paint(Canvas& canvas) {
     else if (shade.across) FillWith(canvas, all, radius, StepsOf(shade, 6), {all.x, 0}, {all.Right(), 0});
     else FillWith(canvas, all, radius, StepsOf(shade, 6), {0, all.Bottom()}, {0, all.y});
     // One that is nearly black has an edge, or nobody would find it here.
-    if (std::min(Contrast(shade.ink, theme::kBody.Alpha(1)), Contrast(shade.At(1), theme::kBody.Alpha(1))) < 1.8f) canvas.Border(all, radius, White(0.3f));
+    const Color card = theme::Surface().solid;
+    if (std::min(Contrast(shade.ink, card), Contrast(shade.At(1), card)) < 1.8f) canvas.Border(all, radius, White(0.3f));
     if (sign_) canvas.Glyph(sign_, all, 12, Contrast(shade.At(0.5f), White(1)) > 2.6f ? White(1) : Rgb(0x15161A));
 }
 
@@ -182,7 +183,7 @@ protected:
     }
     void Paint(Canvas& canvas) override {
         constexpr float kRadius = 11;
-        PaintPlace(canvas, Round(LocalBounds().Center(), kRadius), Light(), Down(), Surface(White(0), theme::kRowHover, theme::kPress), 12, minus_ ? kMinus : kPlus, kRadius);
+        PaintPlace(canvas, Round(LocalBounds().Center(), kRadius), Light(), Down(), Surface(White(0), theme::Surface().rowHover, theme::Surface().press), 12, minus_ ? kMinus : kPlus, kRadius);
     }
 
 private:

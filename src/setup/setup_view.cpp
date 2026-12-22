@@ -83,7 +83,7 @@ std::wstring Problem(const SetupState& s) {
     return failed;
 }
 
-SetupCard::SetupCard() : Card(theme::kBody, theme::kRadiusPanel, Shadow{10, 4, 0.5f}) {
+SetupCard::SetupCard() : Card(&theme::Surfaces::solid, theme::kRadiusPanel, Shadow{10, 4, 0.5f}) {
     auto& bar = Add<Row>(0.0f);
     bar.SetPadding({16, 0, 6, 0});
     bar.SetHeight(kTitleHeight);

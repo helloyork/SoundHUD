@@ -65,8 +65,10 @@ public:
     ID2D1LinearGradientBrush* Gradient(ID2D1DeviceContext* dc, Color from, Color to);
     ID2D1Bitmap1* Bitmap(ID2D1DeviceContext* dc, const std::shared_ptr<const Pixels>& pixels);
     // The shadow of a rounded box whose sides are 2 * insideX + 1 and 2 * insideY + 1 pixels, with
-    // `margin` pixels round it: stretched in the middle, the shadow of any larger box.
-    ID2D1Bitmap1* ShadowTile(ID2D1DeviceContext* dc, int radius, float sigma, int margin, int insideX, int insideY);
+    // `margin` pixels round it: stretched in the middle, the shadow of any larger box. With `cut` from 0 up the box itself is
+    // cut out, so many pixels higher than its shadow; no more than `margin`.
+    static constexpr int kWhole = -1;
+    ID2D1Bitmap1* ShadowTile(ID2D1DeviceContext* dc, int radius, float sigma, int margin, int insideX, int insideY, int cut = kWhole);
 
 private:
     bool Build();
@@ -99,7 +101,7 @@ private:
         std::vector<uint8_t> quarter;  // how dark, for one corner; kept when the bitmap goes, being most of the work
         ComPtr<ID2D1Bitmap1> bitmap;
     };
-    std::map<std::tuple<int, float, int, int, int>, Tile> shadows_;
+    std::map<std::tuple<int, float, int, int, int, int>, Tile> shadows_;
 };
 
 }  // namespace soundhud::ui

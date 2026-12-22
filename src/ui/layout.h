@@ -93,8 +93,11 @@ public:
     Card(Color fill, float radius, const Shadow& shadow) : fill_(fill), radius_(radius), shadow_(shadow) {}
     // Filled with one of the surfaces of the look there is while it is painted.
     Card(Color theme::Surfaces::* fill, float radius, const Shadow& shadow) : surface_(fill), radius_(radius), shadow_(shadow) {}
-    Card() : Card(theme::kBody, theme::kRadiusPanel, theme::kPanelShadow) {}
+    Card() : Card(&theme::Surfaces::body, theme::kRadiusPanel, theme::kPanelShadow) {}
     const Shadow& GetShadow() const { return shadow_; }
+    // What it is filled with now. A body that is seen through is solid while its layer lies on another one: only what is
+    // behind the window is blurred, and what is written on the panel below would show as dirt.
+    Color Filled() const;
 
 protected:
     void Paint(Canvas& canvas) override;

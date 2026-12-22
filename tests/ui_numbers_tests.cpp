@@ -1,6 +1,11 @@
 // The arithmetic under the ui: movements, colours, pixels, and what has to be drawn again.
+#include <cstdio>
+#include <optional>
+#include <utility>
+
 #include "check.h"
 #include "ui/dirty.h"
+#include "ui/offscreen.h"
 #include "ui/pixels.h"
 #include "ui/text.h"
 #include "ui_stage.h"
@@ -164,4 +169,37 @@ TEST(UiIconsAreMadeSmallerByAveraging) {
     CHECK(BestIconSize({256, 48, 32, 16}, 48) == 48);
     CHECK(BestIconSize({16, 32}, 54) == 32);
     CHECK(BestIconSize({}, 36) == 0);
+}
+
+TEST(UiABoxCoversItsPixelsAndHalfOfThoseOnItsEdge) {
+    const auto at = [](float x, float y) { return BoxCover(x, y, 50, 30, 14); };
+    CHECK(at(0, 0) == 1 && at(49, 0) == 1 && at(0, -29) == 1);
+    CHECK(Near(at(50, 0), 0.5f) && Near(at(0, 30), 0.5f) && Near(at(-50, 0), 0.5f));
+    CHECK(at(51, 0) == 0 && at(0, 31) == 0);
+    // Round the corner: the middle of its arc is 14 from (36, 16).
+    CHECK(at(49, 29) == 0 && Near(at(36 + 14 * 0.7071f, 16 + 14 * 0.7071f), 0.5f, 0.01f) && at(36 + 9, 16 + 9) == 1);
+}
+
+// Under a body that is seen through the shadow would darken what is behind it: it is only round it.
+TEST(UiABodyThatIsSeenThroughHasNoShadowUnderIt) {
+    constexpr int kSize = 160;
+    const Rect body{40, 40, 80, 80};
+    for (const Color fill : {Rgb(0x1A1C22, 0.72f), Rgb(0x1D1F25)}) {
+        Offscreen out({kSize, kSize}, 1);
+        if (!out.Ok()) {
+            std::printf("    not looked at: nothing can be drawn on this computer\n");
+            return;
+        }
+        out.GetCanvas().Fill({0, 0, kSize, kSize}, 0, White(1));
+        out.GetCanvas().Body(body, 14, fill, theme::kPanelShadow);
+        const std::optional<Pixels> pixels = out.Read();
+        CHECK(pixels.has_value());
+        if (!pixels) return;
+        const auto red = [&](int x, int y) { return static_cast<int>((pixels->data[static_cast<size_t>(y) * kSize + x] >> 16) & 0xFF); };
+        const int bare = static_cast<int>(std::lround(255 * (1 - fill.a) + 255 * fill.r * fill.a));
+        // The same all over the inside, from edge to edge, and what the fill alone over the page is.
+        for (const auto& [x, y] : {std::pair{80, 80}, {42, 80}, {117, 80}, {80, 42}, {80, 117}, {46, 46}, {113, 113}}) CHECK(std::abs(red(x, y) - bare) <= 1);
+        // And a shadow all round it, darkest below.
+        CHECK(red(80, 121) < 200 && red(80, 38) < 250 && red(38, 80) < 240 && red(122, 80) < 240 && red(80, 121) < red(80, 38));
+    }
 }

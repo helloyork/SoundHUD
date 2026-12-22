@@ -58,6 +58,8 @@ namespace {
 // one has the accent colour, also in silence. What was there when the recording ended stays, grey.
 class RunningWave : public View {
 public:
+    const StateWords* words = nullptr;  // what is said in front of it
+
     // `envelope` as audio::Ring::Envelope.
     void Set(const std::function<double(double seconds, audio::Column* out, size_t count)>& envelope) {
         const int width = static_cast<int>(std::lround(Bounds().w * Scale()));
@@ -94,6 +96,11 @@ public:
 protected:
     Size OnMeasure(Size available) override { return available; }
     void Paint(Canvas& canvas) override {
+        words->Beside(canvas, *this, LocalBounds(), [&] { PaintAll(canvas); });
+    }
+
+private:
+    void PaintAll(Canvas& canvas) {
         const float px = canvas.Pixel(), w = Bounds().w, middle = canvas.Snap(Bounds().h / 2);
         const Color bright = theme::Accent().bright;
         canvas.Fill({0, middle - px, w, 2 * px}, 0, recording_ ? bright.Alpha(0.6f) : White(0.16f));
@@ -108,7 +115,6 @@ protected:
         canvas.PopClip();
     }
 
-private:
     int Pitch() const { return std::max(3, static_cast<int>(std::lround(3 * Scale()))); }  // pixels from one line to the next
 
     std::vector<audio::Column> columns_;
@@ -124,7 +130,7 @@ class RecorderBody : public View {
 public:
     RecorderBody() {
         wave = &Add<RunningWave>();
-        words = &Add<StateWords>(StateWords::On::Wave);
+        wave->words = words = &Add<StateWords>(StateWords::On::Wave);
         // Two buttons in the same place, for each has a glyph of its own.
         record = &Add<Button>(Tr(Str::Record), Button::Kind::Main, kRecord);
         stop = &Add<SayingButton>(Tr(Str::Stop), Button::Kind::Main, kStop);

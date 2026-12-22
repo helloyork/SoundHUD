@@ -56,6 +56,8 @@ public:
 
     // Draws everything, so that Show only has to show it. Not needed for small scenes.
     void Prepare();
+    // Has every window drawn once more, one that is hidden when it is shown: the colours are others now.
+    static void PaintAllAgain();
     // Draws what is missing and shows the window, in front of the other topmost ones.
     void Show();
     // Hides the window and gives its surfaces back, and the GPU with them, if this was the last to use

@@ -154,6 +154,8 @@ namespace {
 // along the middle has the accent colour: that is the sign that it records, also in silence.
 class Wave : public View {
 public:
+    const StateWords* words = nullptr;  // what is said in front of it
+
     // `sound` is null when nothing is held.
     void Set(const audio::Ring* sound, double seconds, double held, bool recording) {
         const int pixels = static_cast<int>(std::lround(Bounds().w * Scale()));
@@ -215,7 +217,11 @@ protected:
     bool TakesPointer() const override { return true; }  // for its tip
 
     void Paint(Canvas& canvas) override {
-        if (known_ <= 0) return;
+        if (known_ > 0) words->Beside(canvas, *this, LocalBounds(), [&] { PaintAll(canvas); });
+    }
+
+private:
+    void PaintAll(Canvas& canvas) {
         const float px = canvas.Pixel(), w = Bounds().w, start = w - known_ * px, middle = canvas.Snap(Bounds().h / 2);
         // What is only what is left of a recording is not what the panel is at.
         const Color line = recording_ ? theme::Accent().bright.Alpha(0.6f) : White(0.16f);
@@ -229,7 +235,6 @@ protected:
         canvas.PopClip();
     }
 
-private:
     struct Bar {
         int from = 0, to = 0;  // pixels
         float peak = 0;
@@ -256,7 +261,7 @@ class Recorder : public View {
 public:
     Recorder() {
         wave = &Add<Wave>();
-        words = &Add<StateWords>(StateWords::On::Wave);
+        wave->words = words = &Add<StateWords>(StateWords::On::Wave);
         save = &Add<SayingButton>(Tr(Str::Save), Button::Kind::Main, kSave);
         last = &Add<LastFile>();
     }

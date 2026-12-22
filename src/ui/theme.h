@@ -1,6 +1,6 @@
-// How SoundHUD looks: one dark set of colours, sizes and timings. Flat near-black bodies with a hairline
-// round them. Colour is a message and never decoration: the system accent for sound itself, for what is
-// on, and for the one thing a panel is for; a warning for what has been silenced; grey for the rest.
+// How SoundHUD looks: one set of sizes and timings, and dark bodies with a hairline round them, in one of three looks that
+// the user chooses (Surface). Colour is a message and never decoration: the system accent for sound itself, for what is
+// on or in use, and for the one thing a panel is for; a warning for what has been silenced; grey for the rest.
 //
 // Controls and panels take everything from here. A number that only one control needs stays in it.
 #pragma once
@@ -48,10 +48,11 @@ struct Shadow {
 
 namespace theme {
 
-// Bodies.
-inline constexpr Color kBody = Rgb(0x16171B);        // panels, the rail, the notice card
-inline constexpr Color kBodyRaised = Rgb(0x23252B);  // what opens over a panel: a list, a tip
-inline constexpr Color kEdge = White(0.11f);         // the hairline round them
+// Bodies. These, and what sits on them below, are the widgets', whose backgrounds are the user's own. Everything that
+// belongs to the overlay, a widget's settings card too, takes the colours of the look there is: Surface().
+inline constexpr Color kBody = Rgb(0x16171B);
+inline constexpr Color kBodyRaised = Rgb(0x23252B);
+inline constexpr Color kEdge = White(0.11f);         // the hairline round one
 inline constexpr Color kLight = Rgb(0xF6F6F8);       // of a widget only, where the user wants it light
 inline constexpr Color kDivider = White(0.07f);
 inline constexpr Shadow kPanelShadow{14, 8, 0.50f};
@@ -63,7 +64,7 @@ inline constexpr Color kText = White(0.96f);
 inline constexpr Color kTextDim = White(0.62f);
 inline constexpr Color kTextFaint = White(0.40f);
 
-// What sits on a body. Hover lightens, press goes back down: the surface gives under the finger.
+// What sits on a widget's body. Hover lightens, press goes back down: the surface gives under the finger.
 inline constexpr Color kControl = White(0.07f);
 inline constexpr Color kControlHover = White(0.125f);
 inline constexpr Color kControlPress = White(0.05f);
@@ -76,8 +77,8 @@ inline constexpr Color kOff = Rgb(0xFF8A94);  // silenced; also the only other c
 inline constexpr float kDisabled = 0.38f;     // opacity of anything that cannot be used now
 
 // Corners.
-inline constexpr float kRadiusPanel = 10;
-inline constexpr float kRadiusControl = 8;
+inline constexpr float kRadiusPanel = 14;    // a panel, the rail, a notice
+inline constexpr float kRadiusControl = 10;  // what lies on one
 inline constexpr float kRadiusSmall = 5;
 
 // Spacing.
@@ -123,6 +124,7 @@ struct Surfaces {
     Color body;    // panels and the rail
     Color solid;   // the same where nothing is blurred behind it, which nothing may be seen through: notices, the installer
     Color raised;  // what opens over a panel: a list, a tip. Never seen through
+    // The rest lies on any of those and lets it through: over another colour, paint it over that and not in its place.
     Color edge;    // the hairline round all three
     Color divider;
     Color control, controlHover, controlPress;  // a button, a tile, a field

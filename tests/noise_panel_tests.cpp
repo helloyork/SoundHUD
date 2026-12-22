@@ -49,7 +49,7 @@ TEST(WhiteTextCanBeReadOnTheBarOfEveryAccent) {
         theme::SetAccent(Rgb(accent));
         const Color bar = SteadyBar(theme::Accent().fill);
         CHECK(Contrast(White(1), bar) >= 4.5f);
-        CHECK(Contrast(bar, theme::kBody) > 1.2f);  // and the bar seen on the panel
+        CHECK(Contrast(bar, theme::Surface().solid) > 1.2f);  // and the bar seen on the panel
     }
     theme::Refresh();
 }

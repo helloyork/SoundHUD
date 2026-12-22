@@ -66,7 +66,7 @@ std::wstring FitNames(const std::wstring& text, const std::vector<std::wstring>&
     return cut(least);
 }
 
-NoticeView::NoticeView() : Card(theme::kBody, theme::kRadiusPanel, theme::kNoticeShadow) {
+NoticeView::NoticeView() : Card(&theme::Surfaces::solid, theme::kRadiusPanel, theme::kNoticeShadow) {
     SetHeight(kHeight);
     SetMaxWidth(kMaxWidth);
     auto& row = Add<Row>(kGaps);
@@ -122,7 +122,7 @@ void NoticeView::Bar::Paint(Canvas& canvas) {
     const Rect r = LocalBounds();
     constexpr float kThick = 6, kMark = 2;
     const Rect track{0, canvas.Snap((r.h - kThick) / 2), r.w, kThick};
-    canvas.Fill(track, kThick / 2, theme::kTrack);
+    canvas.Fill(track, kThick / 2, theme::Surface().track);
     const auto at = [&](int percent) { return canvas.Snap(r.w * std::clamp(percent, 0, 100) / 100); };
     if (level_.percent > 0) canvas.Fill({0, track.y, std::max(kThick, at(level_.percent)), kThick}, kThick / 2, muted_ ? White(0.26f) : theme::Accent().bright);
     if (level_.most < 100) canvas.Fill({at(level_.most), 0, kMark, r.h}, kMark / 2, theme::kTextDim);
@@ -264,7 +264,7 @@ void OngoingView::Dot::Paint(Canvas& canvas) {
     canvas.Circle(r.Center(), r.w / 2, lit_ ? theme::kOff : theme::kTextFaint);
 }
 
-OngoingView::OngoingView() : Card(theme::kBody, theme::kRadiusPanel, theme::kNoticeShadow) {
+OngoingView::OngoingView() : Card(&theme::Surfaces::solid, theme::kRadiusPanel, theme::kNoticeShadow) {
     SetMaxWidth(kLowWidth);
     SetPadding({13, (kLowHeight - kLowMore) / 2, 14, (kLowHeight - kLowMore) / 2});
     for (Line*& line : lines_) line = &Add<Line>();

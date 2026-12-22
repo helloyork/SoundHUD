@@ -138,8 +138,8 @@ void KeyPicker::OnLayout() {
 
 void KeyPicker::Paint(Canvas& canvas) {
     const Rect r = LocalBounds();
-    canvas.Fill(r, theme::kRadiusControl,
-                Asking() ? theme::kControlPress : Surface(theme::kControl, theme::kControlHover, theme::kControlPress));
+    const theme::Surfaces& s = theme::Surface();
+    canvas.Fill(r, theme::kRadiusControl, Asking() ? s.controlPress : Surface(s.control, s.controlHover, s.controlPress));
     // The next key goes here: that is on, and so in the accent.
     if (Asking()) canvas.Border(r, theme::kRadiusControl, theme::Accent().bright);
     canvas.Text(text_, {kTextLeft, (r.h - LineHeight(TextStyle::Body)) / 2}, r.w - kTextLeft - (clear_->Visible() ? kTextRight : kTextLeft),

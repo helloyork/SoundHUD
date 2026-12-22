@@ -2,6 +2,7 @@
 
 #include "ui/canvas.h"
 #include "ui/controls.h"
+#include "ui/scene.h"
 
 namespace soundhud::ui {
 
@@ -100,7 +101,7 @@ Size Divider::OnMeasure(Size) {
 }
 
 void Divider::Paint(Canvas& canvas) {
-    canvas.Fill(LocalBounds(), 0, theme::kDivider);
+    canvas.Fill(LocalBounds(), 0, theme::Surface().divider);
 }
 
 Placeholder::Placeholder(std::wstring text) {
@@ -153,8 +154,15 @@ void Grid::OnLayout() {
     }
 }
 
+Color Card::Filled() const {
+    if (!surface_) return fill_;
+    const theme::Surfaces& surface = theme::Surface();
+    const bool body = surface_ == &theme::Surfaces::body;
+    return body && GetLayer() && GetLayer()->LiesOnAnother() ? surface.solid : surface.*surface_;
+}
+
 void Card::Paint(Canvas& canvas) {
-    canvas.Body(LocalBounds(), radius_, surface_ ? theme::Surface().*surface_ : fill_, shadow_);
+    canvas.Body(LocalBounds(), radius_, Filled(), shadow_);
 }
 
 }  // namespace soundhud::ui

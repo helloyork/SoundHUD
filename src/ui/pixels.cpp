@@ -69,4 +69,12 @@ float BoxShadow(float x, float y, float halfWidth, float halfHeight, float radiu
     return std::clamp(sum, 0.0f, 1.0f);
 }
 
+float BoxCover(float x, float y, float halfWidth, float halfHeight, float radius) {
+    radius = std::min(radius, std::min(halfWidth, halfHeight));
+    const float across = std::fabs(x) - (halfWidth - radius), down = std::fabs(y) - (halfHeight - radius);
+    // How far outside the edge it is; inside, it is less than nothing.
+    const float out = std::hypot(std::max(across, 0.0f), std::max(down, 0.0f)) + std::min(std::max(across, down), 0.0f) - radius;
+    return std::clamp(0.5f - out, 0.0f, 1.0f);
+}
+
 }  // namespace soundhud::ui

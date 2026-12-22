@@ -108,7 +108,7 @@ Size WordButton::OnMeasure(Size) { return {std::max(own_, text_.Measure(kUnbound
 
 void WordButton::Paint(Canvas& canvas) {
     const Rect r = LocalBounds();
-    canvas.Fill(r, theme::kRadiusControl - 2, Surface(White(0), theme::kHover, theme::kPress));
+    canvas.Fill(r, theme::kRadiusControl - 2, Surface(White(0), theme::Surface().hover, theme::Surface().press));
     Color ink = warns_ ? theme::kOff : saying_ ? theme::kText : Mix(theme::kTextDim, theme::kText, Light());
     if (Down()) ink.a *= 0.72f;
     canvas.Text(text_, {kPadding, (r.h - LineHeight(TextStyle::Body)) / 2}, r.w - 2 * kPadding, ink);

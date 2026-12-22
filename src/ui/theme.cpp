@@ -131,43 +131,42 @@ Surfaces MakeSurfaces(Look look, Color accent, bool seeThrough) {
     Surfaces s;
     s.solid = Rgb(0x1D1F25);
     s.raised = Rgb(0x2C2F38);
-    s.edge = White(0.11f);
-    s.divider = White(0.08f);
-    s.control = Rgb(0x2A2D35);
-    s.controlHover = Rgb(0x353943);
-    s.controlPress = Rgb(0x25282F);
-    s.controlEdge = White(0.07f);
-    s.hover = White(0.08f);
-    s.press = White(0.04f);
-    s.rowHover = White(0.045f);
-    s.current = Rgb(0x2A2D35);
-    s.track = Rgb(0x373A43);
+    // What lies on a body is light over it and no grey of its own: it lies on lists as well, which are lighter than a panel, and
+    // on glass.
+    Color light = White(1);
     if (look == Look::Tinted) {
-        // The same lightness as the eye sees it, in the hue of the accent. A grey accent leaves them grey.
+        // As light as the greys are to the eye, in the hue of the accent. A grey accent leaves them grey.
         const LCh own = ToLCh(ToLab(accent));
         const float share = std::min(1.0f, own.c / 0.06f);
-        auto tinted = [&](Color c, float chroma) {
-            const float l = ToLab(c).l;
-            return FromLab(ToLab(LCh{l, std::min(chroma * share, MostChroma(l, own.h)), own.h}), c.a);
-        };
-        for (Color Surfaces::* body : {&Surfaces::solid, &Surfaces::raised}) s.*body = tinted(s.*body, 0.018f);
-        for (Color Surfaces::* on : {&Surfaces::control, &Surfaces::controlHover, &Surfaces::controlPress, &Surfaces::current, &Surfaces::track})
-            s.*on = tinted(s.*on, 0.026f);
-        s.edge = Mix(White(1), bright, 0.4f).Alpha(0.16f);
-        s.controlEdge = Mix(White(1), bright, 0.4f).Alpha(0.07f);
+        for (Color Surfaces::* body : {&Surfaces::solid, &Surfaces::raised}) {
+            const float l = ToLab(s.*body).l;
+            s.*body = FromLab(ToLab(LCh{l, std::min(0.018f * share, MostChroma(l, own.h)), own.h}));
+        }
+        light = Mix(White(1), bright, 0.4f);
     }
     s.body = s.solid;
+    s.edge = light.Alpha(look == Look::Tinted ? 0.16f : 0.11f);
+    s.divider = light.Alpha(0.08f);
+    s.control = light.Alpha(0.065f);
+    s.controlHover = light.Alpha(0.115f);
+    s.controlPress = light.Alpha(0.045f);
+    s.controlEdge = light.Alpha(0.07f);
+    s.hover = light.Alpha(0.08f);
+    s.press = light.Alpha(0.04f);
+    s.rowHover = light.Alpha(0.045f);
+    s.current = light.Alpha(0.065f);
+    s.track = light.Alpha(0.12f);
     if (look == Look::Glass && seeThrough) {
-        // Whatever is behind shows through what lies on the body too, so that is white over it and no grey of its own.
-        s.body = Rgb(0x1A1C22, 0.72f);
+        // As much of the screen as leaves the accent and the small print to be read over a white page.
+        s.body = Rgb(0x1A1C22, 0.80f);
         s.edge = White(0.20f);
         s.divider = White(0.10f);
-        s.control = White(0.09f);
-        s.controlHover = White(0.15f);
-        s.controlPress = White(0.06f);
+        s.control = White(0.07f);
+        s.controlHover = White(0.12f);
+        s.controlPress = White(0.05f);
         s.controlEdge = White(0.08f);
-        s.current = White(0.09f);
-        s.track = White(0.15f);
+        s.current = White(0.07f);
+        s.track = White(0.13f);
     }
     s.chosen = bright.Alpha(0.15f);
     s.chosenHover = bright.Alpha(0.21f);

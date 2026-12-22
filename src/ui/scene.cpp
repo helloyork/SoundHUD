@@ -326,7 +326,7 @@ void Scene::ShowTip() {
     tip_ = layer.Id();
     layer.SetTakesPointer(false);
     layer.SetOutset(theme::kPopupShadow.Extent());
-    auto& card = layer.SetRoot<Card>(theme::kBodyRaised, theme::kRadiusSmall, theme::kPopupShadow);
+    auto& card = layer.SetRoot<Card>(&theme::Surfaces::raised, theme::kRadiusSmall, theme::kPopupShadow);
     card.SetPadding({9, 5, 9, 6});
     card.Add<Label>(tipped_->tip_, TextStyle::Caption).SetColor(theme::kText);
     const Size size = layer.Measure({std::min(kTipWidth, size_.w - 2 * kPopupMargin), kUnbounded});
@@ -514,6 +514,22 @@ void Scene::Layout() {
         any = true;
     }
     if (any) RefreshHover();
+    SeeWhatLiesOnWhat();
+}
+
+void Scene::SeeWhatLiesOnWhat() {
+    if (theme::Surface().body.a >= 1) return;
+    for (size_t i = 0; i < layers_.size(); ++i) {
+        Layer& layer = *layers_[i];
+        const bool lies = std::any_of(layers_.begin(), layers_.begin() + i, [&](const auto& below) {
+            return !below->fill_ && below->opacity_.Target() > 0 && !Intersect(below->bounds_, layer.bounds_).Empty();
+        });
+        if (std::exchange(layer.liesOnAnother_, lies) != lies) layer.InvalidateAll();
+    }
+}
+
+void Scene::PaintAgain() {
+    for (auto& layer : layers_) layer->InvalidateAll();
 }
 
 void Scene::RequestFrame(View& view) {

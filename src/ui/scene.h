@@ -63,6 +63,11 @@ public:
     // A layer that is transparent, or on its way there, does not take the pointer in any case.
     void SetTakesPointer(bool takes) { takesPointer_ = takes; }
 
+    // Whether any of it is over another layer that can be seen and is not on its way out, which one-colour ones are not
+    // counted among. Known only while the bodies of the look there is are seen through (theme::Surface), for that is what it
+    // is for. When it changes, the layer is drawn again.
+    bool LiesOnAnother() const { return liesOnAnother_; }
+
     // One colour all over and no views: what dims the screen behind an overlay. It costs a few pixels
     // whatever its size, where a drawn layer the size of a 4K screen costs 33 MB.
     void SetFill(Color color);
@@ -100,6 +105,7 @@ private:
     Point scaleOrigin_;
     unsigned scaleOriginRevision_ = 1;
     bool takesPointer_ = true;
+    bool liesOnAnother_ = false;
     std::optional<Color> fill_;
     DirtyRegion dirty_;
 };
@@ -120,6 +126,8 @@ public:
     const std::vector<std::shared_ptr<Layer>>& Layers() const { return layers_; }  // back to front
     Size GetSize() const { return size_; }
     float Scale() const { return scale_; }  // pixels per DIP
+    // Everything is drawn once more: its colours are others now.
+    void PaintAgain();
 
     // A press has landed on this layer, or on none of them (null). Comes before the view is told, so
     // that a panel can come to the front first.
@@ -200,6 +208,7 @@ private:
     Layer* LayerAt(Point at) const;
     View* ViewAt(Point at) const;
     void Hover(View* view);
+    void SeeWhatLiesOnWhat();
     void AimTip();
     void ShowTip();
     void TipChanged(View& view);

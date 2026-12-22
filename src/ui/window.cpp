@@ -116,6 +116,11 @@ float MonitorScale(HMONITOR monitor) {
 }
 
 struct Window::Impl : std::enable_shared_from_this<Impl> {
+    static std::vector<Impl*>& All() {  // those that have a window
+        static std::vector<Impl*> all;
+        return all;
+    }
+
     Window* owner = nullptr;  // null once that is gone
     HWND hwnd = nullptr;
     WindowOptions options;
@@ -161,7 +166,6 @@ struct Window::Impl : std::enable_shared_from_this<Impl> {
     bool DrawFill(Node& n, Layer& layer, bool* changed);
     bool Place(Node& n, Layer& layer);
     void Release(bool everything);
-    void InvalidateAll();
     void Close();
     void ApplyMouseThrough();
     Point ToDips(LPARAM lp) const { return {GET_X_LPARAM(lp) / scene.Scale(), GET_Y_LPARAM(lp) / scene.Scale()}; }
@@ -210,7 +214,7 @@ bool Window::Impl::Update() {
     if (!device) {
         device = Device::Get(options.renderer);
         device->Watch(this, [this] {
-            InvalidateAll();
+            scene.PaintAgain();
             Changed();
         });
     }
@@ -232,10 +236,6 @@ bool Window::Impl::Update() {
     drawn = scene.Now();
     --busy;
     return ok;
-}
-
-void Window::Impl::InvalidateAll() {
-    for (auto& layer : scene.Layers()) layer->InvalidateAll();
 }
 
 // ---- composition
@@ -530,7 +530,7 @@ bool Window::Impl::Handle(UINT msg, WPARAM wp, LPARAM lp, LRESULT* result) {
         return true;
     case WM_SETTINGCHANGE:
     case WM_DWMCOLORIZATIONCOLORCHANGED:
-        if (theme::Refresh()) InvalidateAll();
+        if (theme::Refresh()) scene.PaintAgain();
         if (msg == WM_SETTINGCHANGE && wp == SPI_SETWORKAREA && owner) Call(owner->onMonitorsChanged);
         return true;
     }
@@ -573,6 +573,7 @@ void Window::Impl::Close() {
     shown = false;
     Release(true);
     device.reset();
+    std::erase(All(), this);
     if (h) DestroyWindow(h);
 }
 
@@ -605,6 +606,7 @@ bool Window::Create(const WindowOptions& options) {
         Log(L"ui: no window (%u)", GetLastError());
         return false;
     }
+    Impl::All().push_back(&w);
     if (options.mouseThrough) w.ApplyMouseThrough();
     const RECT& b = w.bounds;  // set before there was a window
     if (!IsRectEmpty(&b)) SetWindowPos(w.hwnd, nullptr, b.left, b.top, b.right - b.left, b.bottom - b.top, SWP_NOACTIVATE | SWP_NOZORDER);
@@ -637,11 +639,15 @@ void Window::Prepare() {
     impl_->Update();
 }
 
+void Window::PaintAllAgain() {
+    for (Impl* w : Impl::All()) w->scene.PaintAgain();
+}
+
 void Window::Show() {
     Impl& w = *impl_;
     if (!w.hwnd) return;
     // Colours may have changed while there was no window to be told. Everything is drawn now anyway.
-    if (!w.shown && theme::Refresh()) w.InvalidateAll();
+    if (!w.shown && theme::Refresh()) w.scene.PaintAgain();
     const bool ok = w.Update();
     if (!w.shown && w.device) ++g_shown[w.device.get()];
     w.shown = w.device != nullptr;

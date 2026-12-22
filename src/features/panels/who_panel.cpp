@@ -127,7 +127,7 @@ protected:
         const float px = canvas.Pixel(), top = canvas.Snap(kAround), h = canvas.Snap(Bounds().h - kAround) - top;
         for (const MinuteStrip::Mark& m : marks_) {
             // Nothing shines through: the lines of the quarters would cut a long sound into pieces.
-            Color color = latest_ && m.sound + 1 == sounds_.size() ? theme::Accent().bright : Mix(theme::kBody, White(1), 0.3f);
+            Color color = latest_ && m.sound + 1 == sounds_.size() ? theme::Accent().bright : Mix(theme::Surface().solid, White(1), 0.3f);
             if (m.sound == aimed_) color = Mix(color, White(1), 0.25f);
             canvas.Fill({m.x * px, top, m.w * px, h}, std::min(3.0f, m.w * px / 2), color);
         }
@@ -235,7 +235,7 @@ protected:
         const Rect r = LocalBounds();
         const float line = canvas.Hairline();
         if (Hovered()) canvas.Fill({0, 0, r.w, r.h - line}, 0, White(0.03f));
-        canvas.Fill({0, r.h - line, r.w, line}, 0, theme::kDivider);
+        canvas.Fill({0, r.h - line, r.w, line}, 0, theme::Surface().divider);
     }
 
 private:
@@ -296,11 +296,13 @@ protected:
             const float w = marks_[i].Measure(kUnbounded).w;
             canvas.Text(marks_[i], {canvas.Snap(minute.x + (minute.w - w) * i / 2), 1}, w, theme::kTextFaint);
         }
-        if (tracks_) canvas.Fill({0, minute.y - line, Bounds().w, line}, 0, theme::kDivider);
-        PaintUnknown(canvas, {minute.x, minute.y, unknown_ * canvas.Pixel(), minute.h});
-        for (int quarter = 0; quarter <= 4; ++quarter)
-            canvas.Fill({std::min(canvas.Snap(minute.x + minute.w * quarter / 4), minute.Right() - line), minute.y, line, minute.h}, 0,
-                        White(0.06f));
+        if (tracks_) canvas.Fill({0, minute.y - line, Bounds().w, line}, 0, theme::Surface().divider);
+        words_->Beside(canvas, *this, minute, [&] {
+            PaintUnknown(canvas, {minute.x, minute.y, unknown_ * canvas.Pixel(), minute.h});
+            for (int quarter = 0; quarter <= 4; ++quarter)
+                canvas.Fill({std::min(canvas.Snap(minute.x + minute.w * quarter / 4), minute.Right() - line), minute.y, line, minute.h}, 0,
+                            White(0.06f));
+        });
     }
 
 private:

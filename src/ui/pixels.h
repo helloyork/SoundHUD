@@ -25,5 +25,7 @@ int BestIconSize(const std::vector<int>& sizes, int wanted);
 // away. The box is centred on the origin; everything is in the same unit, `sigma` is the blur's
 // standard deviation.
 float BoxShadow(float x, float y, float halfWidth, float halfHeight, float radius, float sigma);
+// How much of the pixel whose middle is at this point such a box covers, from 0 to 1. The unit is a pixel.
+float BoxCover(float x, float y, float halfWidth, float halfHeight, float radius);
 
 }  // namespace soundhud::ui

@@ -120,21 +120,23 @@ void Canvas::Circle(Point center, float radius, Color c) {
     if (c.a > 0) dc_->FillEllipse({{center.x, center.y}, radius, radius}, Brush(c));
 }
 
-void Canvas::Shadow(const Rect& r, float radius, const ui::Shadow& shadow) {
+void Canvas::Shadow(const Rect& r, float radius, const ui::Shadow& shadow, bool under) {
     if (r.Empty() || shadow.alpha <= 0) return;
     // In whole pixels from here on: corners one to one, sides stretched from a single row or column.
     const int w = static_cast<int>(std::lround(r.w * scale_)), h = static_cast<int>(std::lround(r.h * scale_));
     const int margin = static_cast<int>(std::ceil(2.6f * shadow.blur * scale_));
     const int corner = static_cast<int>(std::lround(radius * scale_));
     const int insideX = std::min(margin + corner, (w - 1) / 2), insideY = std::min(margin + corner, (h - 1) / 2);
-    ID2D1Bitmap1* tile = device_.ShadowTile(dc_, corner, shadow.blur * scale_, margin, insideX, insideY);
+    const float px = Pixel(), top = Snap(r.y + shadow.drop);
+    const int cut = under ? Device::kWhole : static_cast<int>(std::lround((top - Snap(r.y)) * scale_));
+    ID2D1Bitmap1* tile = device_.ShadowTile(dc_, corner, shadow.blur * scale_, margin, insideX, insideY, cut);
     if (!tile) return;
-    const float px = Pixel(), x = Snap(r.x) - margin * px, y = Snap(r.y + shadow.drop) - margin * px;
+    const float x = Snap(r.x) - margin * px, y = top - margin * px;
     const int nx = margin + insideX, ny = margin + insideY;
     const int midW = w - 2 * insideX, midH = h - 2 * insideY;
     const int srcX[] = {0, nx, nx + 1, 2 * nx + 1}, srcY[] = {0, ny, ny + 1, 2 * ny + 1};
     const int dstX[] = {0, nx, nx + midW, 2 * nx + midW}, dstY[] = {0, ny, ny + midH, 2 * ny + midH};
-    // The middle too: the body lets a little through, and without it the tile's inner edges would show.
+    // The middle too: a colour that covers all but a little would show the tile's inner edges without it.
     for (int j = 0; j < 3; ++j) {
         for (int i = 0; i < 3; ++i) {
             const D2D1_RECT_F dst{x + dstX[i] * px, y + dstY[j] * px, x + dstX[i + 1] * px, y + dstY[j + 1] * px};
@@ -146,9 +148,9 @@ void Canvas::Shadow(const Rect& r, float radius, const ui::Shadow& shadow) {
 }
 
 void Canvas::Body(const Rect& r, float radius, Color fill, const ui::Shadow& shadow) {
-    Shadow(r, radius, shadow);
+    Shadow(r, radius, shadow, fill.a >= 1);
     Fill(r, radius, fill);
-    Border(r, radius, theme::kEdge);
+    Border(r, radius, theme::Surface().edge);
 }
 
 void Canvas::Text(TextBlock& text, Point at, float width, Color c) {

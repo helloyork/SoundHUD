@@ -39,7 +39,7 @@ protected:
     void Paint(Canvas& canvas) override {
         const Rect r = LocalBounds();
         const float radius = r.h / 2 - kRingLine / 2;
-        canvas.D2D()->DrawEllipse({{r.Center().x, r.Center().y}, radius, radius}, canvas.Brush(theme::kTrack), kRingLine);
+        canvas.D2D()->DrawEllipse({{r.Center().x, r.Center().y}, radius, radius}, canvas.Brush(theme::Surface().track), kRingLine);
         if (ink_) PaintRing(canvas, r.Center(), radius, kRingLine, left_, *ink_);
         // The sizes the icons are drawn for.
         const float size = r.h >= 100 ? 40.0f : r.h >= 72 ? 32.0f : 24.0f;
@@ -142,7 +142,7 @@ protected:
     }
     void Paint(Canvas& canvas) override {
         const Rect r = LocalBounds().Inset({0, 4, 0, theme::kPadding});
-        canvas.Fill({canvas.Snap(r.w / 2), r.y, canvas.Hairline(), r.h}, 0, theme::kDivider);
+        canvas.Fill({canvas.Snap(r.w / 2), r.y, canvas.Hairline(), r.h}, 0, theme::Surface().divider);
     }
 };
 

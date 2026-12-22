@@ -102,7 +102,7 @@ Color SteadyBar(Color accentFill) {
     Color c = accentFill;
     // Several such bars together are a large area, so none of them is as strong as a button. Light accents go further down.
     for (float dark = 0.5f; dark < 1; dark += 0.02f) {
-        c = Mix(accentFill, theme::kBody, dark);
+        c = Mix(accentFill, theme::Surface().solid, dark);
         if (Contrast(White(1), c) >= 4.5f) break;
     }
     return c;
@@ -144,12 +144,12 @@ void BarRow::OnReset() {
 void BarRow::Paint(Canvas& canvas) {
     const Rect r = LocalBounds();
     constexpr float kRadius = theme::kRadiusControl - 2;
-    canvas.Fill(r, kRadius, White(0.045f));
+    canvas.Fill(r, kRadius, theme::Surface().rowHover);
     const float end = End();
     if (end <= 0) return;
     // Round where the row is round, and cut off straight where the sound ends.
     canvas.PushClip({0, 0, end, r.h});
-    canvas.Fill(r, kRadius, steady_ ? SteadyBar(theme::Accent().fill) : White(0.11f));
+    canvas.Fill(r, kRadius, steady_ ? SteadyBar(theme::Accent().fill) : theme::Surface().track);
     canvas.PopClip();
 }
 
@@ -178,6 +178,7 @@ StateWords::StateWords(On on) : on_(on) {
 
 void StateWords::Set(std::wstring text) {
     SetVisible(!text.empty());
+    if (text != text_->Text()) Invalidate();  // the picture leaves other room for them
     text_->SetText(std::move(text));
 }
 
@@ -186,10 +187,21 @@ void StateWords::OnLayout() {
     text_->Arrange({(size.w - words.w) / 2, (size.h - words.h) / 2, words.w, words.h});
 }
 
-void StateWords::Paint(Canvas& canvas) {
+void StateWords::Beside(Canvas& canvas, const View& picture, const Rect& all, const std::function<void()>& paint) const {
+    if (!Visible()) return paint();
     const Rect& t = text_->Bounds();
     const bool wave = on_ == On::Wave;
-    canvas.Fill(canvas.Snap(Rect{t.x - 10, wave ? 0 : t.y - 4, t.w + 20, wave ? GetSize().h : t.h + 8}), wave ? 0 : theme::kRadiusSmall, theme::kBody);
+    const Rect room = canvas.Snap(Rect{t.x - 10, wave ? 0 : t.y - 4, t.w + 20, wave ? GetSize().h : t.h + 8}.Offset(ToWindow({}) - picture.ToWindow({})));
+    const Rect parts[] = {{all.x, all.y, room.x - all.x, all.h},
+                          {room.Right(), all.y, all.Right() - room.Right(), all.h},
+                          {room.x, all.y, room.w, room.y - all.y},
+                          {room.x, room.Bottom(), room.w, all.Bottom() - room.Bottom()}};
+    for (const Rect& part : parts) {
+        if (part.Empty()) continue;
+        canvas.PushClip(part);
+        paint();
+        canvas.PopClip();
+    }
 }
 
 void SayingButton::Say(const std::wstring& words) {

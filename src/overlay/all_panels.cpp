@@ -35,7 +35,7 @@ protected:
         const Rect r = LocalBounds();
         const Color accent = theme::Accent().bright;
         if (state_ == Star::Full) return canvas.Glyph(kStarGlyph, r, theme::kIcon, White(0.16f));
-        canvas.Fill(r, theme::kRadiusControl, Surface(White(0), theme::kHover, theme::kPress));
+        canvas.Fill(r, theme::kRadiusControl, Surface(White(0), theme::Surface().hover, theme::Surface().press));
         Color ink = state_ == Star::On       ? accent
                     : state_ == Star::NoRoom ? Mix(accent.Alpha(0.40f), accent.Alpha(0.7f), Light())
                                              : Mix(theme::kTextFaint, theme::kText, Light());
@@ -75,7 +75,7 @@ private:
     Label* name_;
 };
 
-AllPanels::AllPanels(const std::vector<Line>& lines) : Card(theme::kBodyRaised, theme::kRadiusControl + 3, theme::kPopupShadow) {
+AllPanels::AllPanels(const std::vector<Line>& lines) : Card(&theme::Surfaces::raised, theme::kRadiusControl + 3, theme::kPopupShadow) {
     SetPadding(kAround);
     SetMinWidth(kWidth);
     list_ = &Add<ScrollView>();

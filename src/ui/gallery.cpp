@@ -140,7 +140,7 @@ bool RenderControls(const std::wstring& folder, int dpi) {
     if (!out.Ok()) return false;
     out.Backdrop();
     Canvas& canvas = out.GetCanvas();
-    canvas.Body({24, 24, 832, 1048}, theme::kRadiusPanel, theme::kBody, theme::kPanelShadow);
+    canvas.Body({24, 24, 832, 1048}, theme::kRadiusPanel, theme::Surface().body, theme::kPanelShadow);
 
     constexpr float kColumns[] = {150, 320, 490, 660};
     constexpr State kStates[] = {State::Rest, State::Hover, State::Press, State::Disabled};
@@ -409,7 +409,7 @@ bool RenderAccents(const std::wstring& folder, int dpi) {
     Offscreen out({980, 40 + 24 + kRowHeight * std::size(accents)}, dpi / 96.0f);
     if (!out.Ok()) return false;
     out.Backdrop();
-    out.GetCanvas().Body({20, 16, 940, 24 + kRowHeight * std::size(accents)}, theme::kRadiusPanel, theme::kBody, theme::kPanelShadow);
+    out.GetCanvas().Body({20, 16, 940, 24 + kRowHeight * std::size(accents)}, theme::kRadiusPanel, theme::Surface().body, theme::kPanelShadow);
     float y = 36;
     for (uint32_t accent : accents) {
         if (accent != accents[0] || y > 36) theme::SetAccent(Rgb(accent));

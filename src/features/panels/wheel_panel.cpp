@@ -50,7 +50,7 @@ public:
     };
     // Groups with nothing in them are left out.
     FunctionCard(const std::vector<std::vector<Function>>& groups, bool remove)
-        : Card(theme::kBodyRaised, theme::kRadiusControl + 3, theme::kPopupShadow) {
+        : Card(&theme::Surfaces::raised, theme::kRadiusControl + 3, theme::kPopupShadow) {
         SetPadding(kAround);
         SetWidth(2 * kCell + kGapBetween + 2 * kAround);
         list_ = &Add<ScrollView>();
@@ -188,7 +188,7 @@ protected:
         if (held_ < 0 || !GetPainter(canvas)) return;
         const float w = kHeldWidth * k_, h = kHeldHeight * k_;
         const Point at{canvas.Snap(inHand_.x), canvas.Snap(inHand_.y)};
-        canvas.Body(canvas.Snap(Rect{at.x - w / 2, at.y - h / 2, w, h}), theme::kRadiusControl, theme::kBodyRaised, theme::kPopupShadow);
+        canvas.Body(canvas.Snap(Rect{at.x - w / 2, at.y - h / 2, w, h}), theme::kRadiusControl, theme::Surface().raised, theme::kPopupShadow);
         InItsSize(canvas, at, [&](ID2D1DeviceContext* dc) { painter_.PaintItem(dc, {0, 0}, items_[static_cast<size_t>(held_)], true); });
     }
     float PaintOutset() const override { return theme::kPopupShadow.Extent(); }
@@ -249,7 +249,7 @@ private:
     protected:
         void Paint(Canvas& canvas) override {
             const Rect r = LocalBounds();
-            canvas.Circle(r.Center(), r.w / 2, Surface(White(0), theme::kHover, theme::kPress));
+            canvas.Circle(r.Center(), r.w / 2, Surface(White(0), theme::Surface().hover, theme::Surface().press));
             Color ink = Mix(theme::kTextDim, theme::kText, Light());
             if (Down()) ink.a *= 0.7f;
             canvas.Glyph(kPlus, r, 24, ink);

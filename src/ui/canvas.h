@@ -44,7 +44,8 @@ public:
     void Border(const Rect& r, float radius, Color c);
     void Border(const Rect& r, float radius, Color top, Color bottom);
     void Circle(Point center, float radius, Color c);
-    void Shadow(const Rect& r, float radius, const ui::Shadow& shadow);
+    // `under`: also where the box itself is. Not under one that is seen through, which it would darken.
+    void Shadow(const Rect& r, float radius, const ui::Shadow& shadow, bool under = true);
     // The body of a panel, a popup or a card: shadow, fill, a hairline.
     void Body(const Rect& r, float radius, Color fill, const ui::Shadow& shadow);
 

@@ -96,7 +96,7 @@ protected:
         if (e.clicks == 1) Pressable::OnRelease(e);
     }
     void Paint(Canvas& canvas) override {
-        PaintPlace(canvas, LocalBounds(), Light(), Down(), Surface(White(0), theme::kRowHover, theme::kPress), theme::kIcon, removes_ ? kMinus : kPlus);
+        PaintPlace(canvas, LocalBounds(), Light(), Down(), Surface(White(0), theme::Surface().rowHover, theme::Surface().press), theme::kIcon, removes_ ? kMinus : kPlus);
     }
 
 private:

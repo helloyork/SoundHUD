@@ -34,6 +34,24 @@ TEST(TextIsReadOnEverySurfaceInEveryLook) {
     });
 }
 
+// Behind glass there may be anything: a white page and a black one are the ends of it, both under the veil of the blur.
+TEST(TextAndTheAccentAreReadOnGlassOverAWhitePageAndABlackOne) {
+    for (const uint32_t accent : {0x000000u, 0xFFFFFFu, 0x808080u, 0x0078D4u, 0x001A5Eu, 0xD9775Fu, 0xE81123u, 0xFFF100u, 0x10893Eu, 0x8764B8u, 0x00FF00u}) {
+        const theme::Surfaces s = theme::MakeSurfaces(theme::Look::Glass, Rgb(accent));
+        const Color bright = theme::MakeAccent(Rgb(accent)).bright;
+        for (const Color page : {White(1), Black(1)}) {
+            const Color body = Over(Over(page, Black(0.30f)), s.body);
+            for (const Color on : {body, Over(body, s.control), Over(body, s.controlHover), Over(body, s.rowHover), Over(body, s.current), Over(body, s.chosen)}) {
+                CHECK(Contrast(Over(on, theme::kText), on) >= 6.5f);
+                CHECK(Contrast(Over(on, theme::kTextDim), on) >= 3.8f);
+                CHECK(Contrast(Over(on, theme::kTextFaint), on) >= 2.5f);
+            }
+            CHECK(Contrast(bright, body) >= 3.5f);
+            for (const Color on : {Over(body, s.control), Over(body, s.current), Over(body, s.chosen)}) CHECK(Contrast(bright, on) >= 2.85f);
+        }
+    }
+}
+
 TEST(ATileStandsOutFromThePanelAndTheChosenOneFromTheOthers) {
     WithEveryLook([](const theme::Surfaces& s, Color accent, theme::Look, bool) {
         const Color body = Over(Rgb(0x101010), s.body), tile = Over(body, s.control);

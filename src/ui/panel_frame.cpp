@@ -80,8 +80,7 @@ protected:
     }
 };
 
-// Nothing shines through: panels lie on each other, and what is written on the one below would show as dirt.
-PanelFrame::PanelFrame(std::wstring title) : Card(theme::kBody, theme::kRadiusPanel, theme::kPanelShadow) {
+PanelFrame::PanelFrame(std::wstring title) {
     auto& line = Add<Row>(2.0f);
     line.SetPadding({16, 0, 6, 0});
     line.SetHeight(kTitleHeight);

@@ -76,7 +76,7 @@ private:
 class AddTile : public MenuButton {
 protected:
     void Paint(Canvas& canvas) override {
-        PaintPlace(canvas, LocalBounds(), Light(), Down(), Surface(White(0), theme::kRowHover, theme::kPress));
+        PaintPlace(canvas, LocalBounds(), Light(), Down(), Surface(White(0), theme::Surface().rowHover, theme::Surface().press));
     }
 };
 

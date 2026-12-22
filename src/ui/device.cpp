@@ -163,10 +163,10 @@ ID2D1Bitmap1* Device::Bitmap(ID2D1DeviceContext* dc, const std::shared_ptr<const
     return copy.bitmap.Get();
 }
 
-ID2D1Bitmap1* Device::ShadowTile(ID2D1DeviceContext* dc, int radius, float sigma, int margin, int insideX, int insideY) {
+ID2D1Bitmap1* Device::ShadowTile(ID2D1DeviceContext* dc, int radius, float sigma, int margin, int insideX, int insideY, int cut) {
     // A panel being resized below its natural size asks for a new one each time.
     if (shadows_.size() > 16) shadows_.clear();
-    Tile& tile = shadows_[{radius, sigma, margin, insideX, insideY}];
+    Tile& tile = shadows_[{radius, sigma, margin, insideX, insideY, cut}];
     if (tile.bitmap) return tile.bitmap.Get();
     const int nx = margin + insideX, ny = margin + insideY, w = 2 * nx + 1, h = 2 * ny + 1;
     if (tile.quarter.empty()) {
@@ -180,8 +180,12 @@ ID2D1Bitmap1* Device::ShadowTile(ID2D1DeviceContext* dc, int radius, float sigma
     std::vector<uint32_t> data(static_cast<size_t>(w) * h);
     for (int y = 0; y < h; ++y) {
         const uint8_t* row = &tile.quarter[static_cast<size_t>(std::min(y, h - 1 - y)) * (nx + 1)];
-        for (int x = 0; x < w; ++x)
-            data[static_cast<size_t>(y) * w + x] = static_cast<uint32_t>(row[std::min(x, w - 1 - x)]) << 24;  // black, premultiplied
+        for (int x = 0; x < w; ++x) {
+            float dark = row[std::min(x, w - 1 - x)];
+            if (cut != kWhole)
+                dark *= 1 - BoxCover(static_cast<float>(x - nx), static_cast<float>(y - ny + cut), insideX + 0.5f, insideY + 0.5f, static_cast<float>(radius));
+            data[static_cast<size_t>(y) * w + x] = static_cast<uint32_t>(dark + 0.5f) << 24;  // black, premultiplied
+        }
     }
     tile.bitmap = MakeBitmap(dc, w, h, data.data());
     return tile.bitmap.Get();

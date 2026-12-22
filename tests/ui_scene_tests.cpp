@@ -616,3 +616,55 @@ TEST(UiCallbackMayReplaceItself) {
     s.Click({50, 20});
     CHECK(ran == "12");
 }
+
+// Behind the bodies of a glass look only the screen is blurred, and not a panel below: over one, a panel is solid.
+TEST(UiABodyIsSeenThroughOnlyWhereItLiesOnNothing) {
+    theme::SetLook(theme::Look::Glass);
+    Stage s;
+    s.scene.AddLayer().SetFill(Black(0.3f));  // the veil, which is not something to lie on
+    s.scene.Layers().front()->SetBounds({0, 0, 400, 300});
+    Layer& below = s.Add({10, 10, 100, 100});
+    Layer& above = s.Add({200, 10, 100, 100});
+    auto& under = below.SetRoot<Card>();
+    auto& over = above.SetRoot<Card>();
+    s.Drawn();
+    CHECK(!below.LiesOnAnother() && !above.LiesOnAnother() && under.Filled().a < 1 && over.Filled().a < 1);
+    // Pushed onto the other, and that one brought in front of it.
+    above.SetBounds({90, 10, 100, 100});
+    s.scene.Layout();
+    CHECK(!below.LiesOnAnother() && above.LiesOnAnother() && !above.Dirty().Empty() && below.Dirty().Empty());
+    CHECK(over.Filled() == theme::Surface().solid && under.Filled().a < 1);
+    s.Drawn();
+    s.scene.Layout();
+    CHECK(above.Dirty().Empty());  // nothing changed since
+    s.scene.BringToFront(below);
+    s.Drawn();
+    CHECK(below.LiesOnAnother() && !above.LiesOnAnother());
+    // The other one goes away: there is nothing under it from the moment it starts to.
+    above.FadeTo(0, 0.09f);
+    s.scene.Layout();
+    CHECK(!below.LiesOnAnother() && !below.Dirty().Empty());
+    // In the other looks nobody asks.
+    theme::SetLook(theme::Look::Layers);
+    above.FadeTo(1, 0);
+    s.Drawn();
+    below.SetBounds({12, 10, 100, 100});
+    s.scene.Layout();
+    CHECK(below.Dirty().Empty() && under.Filled() == theme::Surface().body && under.Filled().a == 1);
+}
+
+TEST(UiWhatIsSeenIsDrawnAgainInAnotherLook) {
+    Stage s;
+    Layer& layer = s.Add({10, 10, 100, 100});
+    auto& card = layer.SetRoot<Card>();
+    s.Drawn();
+    const Color before = card.Filled();
+    CHECK(theme::SetLook(theme::Look::Tinted));
+    const int changes = s.changes;
+    s.scene.PaintAgain();
+    CHECK(s.changes > changes && !layer.Dirty().Empty());
+    theme::SetAccent(Rgb(0xD9775F));
+    CHECK(card.Filled() != before && card.Filled() == theme::Surface().body);
+    theme::SetLook(theme::Look::Layers);
+    theme::Refresh();
+}
