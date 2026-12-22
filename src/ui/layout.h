@@ -91,6 +91,8 @@ private:
 class Card : public Column {
 public:
     Card(Color fill, float radius, const Shadow& shadow) : fill_(fill), radius_(radius), shadow_(shadow) {}
+    // Filled with one of the surfaces of the look there is while it is painted.
+    Card(Color theme::Surfaces::* fill, float radius, const Shadow& shadow) : surface_(fill), radius_(radius), shadow_(shadow) {}
     Card() : Card(theme::kBody, theme::kRadiusPanel, theme::kPanelShadow) {}
     const Shadow& GetShadow() const { return shadow_; }
 
@@ -102,6 +104,7 @@ protected:
 
 private:
     Color fill_;
+    Color theme::Surfaces::* surface_ = nullptr;  // instead of `fill_`
     float radius_;
     Shadow shadow_;
 };

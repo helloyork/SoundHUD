@@ -154,7 +154,7 @@ void Grid::OnLayout() {
 }
 
 void Card::Paint(Canvas& canvas) {
-    canvas.Body(LocalBounds(), radius_, fill_, shadow_);
+    canvas.Body(LocalBounds(), radius_, surface_ ? theme::Surface().*surface_ : fill_, shadow_);
 }
 
 }  // namespace soundhud::ui

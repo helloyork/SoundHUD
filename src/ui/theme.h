@@ -6,6 +6,7 @@
 #pragma once
 
 #include <cstdint>
+#include <string_view>
 
 #include "ui/geometry.h"
 
@@ -104,6 +105,41 @@ struct AccentColors {
 };
 AccentColors MakeAccent(Color accent);
 const AccentColors& Accent();
+// The looks of the overlay's panels, one of which the user chooses in Settings.
+enum class Look : uint8_t {
+    Layers,  // a dark grey body, and what lies on it a step lighter with a hairline of its own. The default
+    Glass,   // bodies that let the blurred screen through
+    Tinted,  // as Layers, with a little of the accent in every grey
+};
+inline constexpr Look kLooks[] = {Look::Layers, Look::Glass, Look::Tinted};
+// Its name in settings.json, "overlay": { "look": "layers" }, and back. A name nobody knows is the default.
+const wchar_t* NameOf(Look look);
+Look LookNamed(std::wstring_view name);
+
+// What the panels, the rail and the notices are made of, in one look. Text on all of it is kText, kTextDim and kTextFaint.
+// Take it while painting and keep no copy: another look can be chosen while a panel is open. Widgets do not take part:
+// their backgrounds are the user's own, and theirs are the constants above.
+struct Surfaces {
+    Color body;    // panels and the rail
+    Color solid;   // the same where nothing is blurred behind it, which nothing may be seen through: notices, the installer
+    Color raised;  // what opens over a panel: a list, a tip. Never seen through
+    Color edge;    // the hairline round all three
+    Color divider;
+    Color control, controlHover, controlPress;  // a button, a tile, a field
+    Color controlEdge;                          // the hairline round one
+    Color hover, press, rowHover;               // of what has no fill at rest
+    Color current;                              // the one among several that is meant: the program in front
+    Color track;                                // of a fader, a slider, a switch that is off
+    Color chosen, chosenHover, chosenPress;     // the one in use among several, a tile: a breath of the accent
+    Color chosenEdge;
+};
+// `seeThrough`: whether something blurred is behind the bodies. Without, those of Glass are as solid as the others.
+Surfaces MakeSurfaces(Look look, Color accent, bool seeThrough = true);
+const Surfaces& Surface();
+Look CurrentLook();
+// True when something changed, and then everything that is shown has to be painted again.
+bool SetLook(Look look, bool seeThrough = true);
+
 // Reads the accent again, and whether animations are on. True when something changed. Windows call
 // this when the system says its colours changed.
 bool Refresh();
