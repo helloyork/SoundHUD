@@ -46,6 +46,7 @@ struct Model {
         scene.clock = [this] { return time; };
         scene.Resize(screen.InDips(), screen.Scale());
         desk = std::make_unique<Desk>(scene, state, panels);
+        desk->SetVeil(LookOf(ui::theme::Surface().body.a < 1 ? Background::Blur : Background::Dim).veil);
         desk->Show(screen);
     }
     void Wait(double seconds) {
@@ -269,7 +270,7 @@ void TimeOverlay(Overlay& overlay, const Panels& panels, int count) {
     measure::LogHeld(L"panels running, before the first opening");
 
     // Until Show returns everything is drawn and handed to DWM. `taken` is when DWM has it, for its next frame.
-    std::vector<double> shown, ran, taken, whileShown;
+    std::vector<double> shown, ran, taken, whileShown, away;
     const std::shared_ptr<ui::Device> device = ui::Device::Get(ui::Renderer::Software);
     for (int i = 0; i < count; ++i) {
         const double ranBefore = measure::ThreadMilliseconds();
@@ -280,7 +281,9 @@ void TimeOverlay(Overlay& overlay, const Panels& panels, int count) {
         if (device->Compositor()) device->Compositor()->WaitForCommitCompletion();
         taken.push_back(measure::Milliseconds() - start);
         Pump(300, &whileShown);
-        overlay.Hide();
+        const double leaving = measure::Milliseconds();
+        overlay.Hide();  // which draws all of it once more when the bodies were seen through
+        away.push_back(measure::Milliseconds() - leaving);
         Pump(300);
         if (i == 0) measure::LogHeld(L"after the first opening");
         if (i == count / 2) measure::LogHeld(L"after half of the openings");
@@ -290,6 +293,7 @@ void TimeOverlay(Overlay& overlay, const Panels& panels, int count) {
     measure::LogTimes(L"  the thread ran for", ran);
     measure::LogTimes(L"opening, until DWM has it", taken);
     measure::LogTimes(L"messages over 0.5 ms while it stands there", whileShown);
+    measure::LogTimes(L"putting it away, until it begins to fade", away);
     measure::LogHeld(L"after the last opening");
 
     overlay.Show();

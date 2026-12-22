@@ -10,10 +10,11 @@
 //        the spectrum in all of its styles and more sizes, on black, on white and on a page of text (spectra-black-96.png,
 //        ...), the tiles these are chosen by (spectra-tiles-96.png, ...), and ten pictures in a row, also of music that has
 //        just ended (spectra-frames-tone.png, ...)
-//   widgets screens <folder> [--lang en|zh-CN]
+//   widgets screens <folder> [--lang en|zh-CN] [--look layers|glass|tinted]
 //        whole screens, with made-up music: two waveforms on the overlay with the settings of one, one of them being
 //        dragged, and both after the overlay has gone (card-1920-96.png, drag-, alone-, and on three other screens); the
-//        panel in all its states (panels-96.png, -144, -192), and the settings card (cards-96.png, ...)
+//        panel in all its states (panels-96.png, -144, -192), and the settings card (cards-96.png, ...). --look, which the
+//        others take as well, is that of the panels and of the settings card: the widgets themselves have none
 //   widgets countdown <folder> [--lang en|zh-CN]
 //        the countdown in all its states and several sizes, on dark, on white, on a page full of text and on a picture
 //        (countdown-96.png, ...); with the others in "screens"
@@ -485,6 +486,8 @@ int Live(const std::wstring& file) {
 int wmain(int argc, wchar_t** argv) {
     g_args.assign(argv + 1, argv + argc);
     SetLanguage(LanguageArgument(g_args));  // what the pictures say: English unless --lang zh-CN
+    for (size_t i = 0; i + 1 < g_args.size(); ++i)
+        if (g_args[i] == L"--look") ui::theme::SetLook(ui::theme::LookNamed(g_args[i + 1]));
     if (FAILED(CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED))) return 1;
     ui_thread::Init();
     int result = 2;

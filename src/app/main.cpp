@@ -549,7 +549,8 @@ void TimeWheel(App& app, int n) {
     }
 }
 
-// --render-ui <folder> [--dpi N] [--lang en|zh-CN]: paints the controls, a sample panel and the notices into PNGs.
+// --render-ui <folder> [--dpi N] [--lang en|zh-CN] [--look layers|glass|tinted]: paints the controls, a sample panel and the
+// notices into PNGs.
 int RenderUi(const std::vector<std::wstring>& args) {
     const std::wstring& folder = *Arg(args, L"--render-ui");
     const std::wstring* text = Arg(args, L"--dpi");
@@ -557,8 +558,8 @@ int RenderUi(const std::vector<std::wstring>& args) {
     return ui::RenderGallery(folder, dpi) && ui::RenderNotices(folder, dpi, words::All()) && ui::RenderOngoing(folder, dpi) ? 0 : 3;
 }
 
-// --render-overlay <folder> [--screen WxH@DPI] [--lang en|zh-CN]: paints the whole overlay with the sample panels into PNGs, for this
-// screen or for three usual ones.
+// --render-overlay <folder> [--screen WxH@DPI] [--lang en|zh-CN] [--look layers|glass|tinted]: paints the whole overlay with the
+// sample panels into PNGs, for this screen or for three usual ones.
 int RenderOverlay(const std::vector<std::wstring>& args, const std::optional<overlay::Screen>& screen) {
     std::vector<overlay::Screen> screens{{1920, 1080, 96}, {2560, 1440, 144}, {3840, 2160, 192}};
     if (screen) screens = {*screen};
@@ -793,6 +794,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     // The pictures are in English, or in the language --lang names.
     const bool picture = Arg(args, L"--render-wheel") || Arg(args, L"--render-ui") || Arg(args, L"--render-overlay");
     if (picture) SetLanguage(LanguageArgument(args));
+    if (const std::wstring* look = Arg(args, L"--look"); look && picture) ui::theme::SetLook(ui::theme::LookNamed(*look));
     if (Arg(args, L"--render-wheel")) rc = RenderWheel(instance, args);
     else if (Arg(args, L"--show-wheel")) rc = ShowWheel(instance, args, renderer);
     else if (Arg(args, L"--render-ui")) rc = RenderUi(args);

@@ -4,7 +4,8 @@
 //   SoundHUDSetup.exe --uninstall           the window that removes it; Settings > Apps starts it so
 //   SoundHUDSetup.exe --elevated ...        the part that does the work, started by the window through UAC (install.h)
 //   SoundHUDSetup.exe --render <folder>     the window in every state, as PNGs, with nothing shown and nothing changed;
-//                                         --lang zh-CN for the Chinese (English without it)
+//                                         --lang zh-CN for the Chinese (English without it), --look glass|tinted for
+//                                         another look than the one it has when it is started, which is always the first
 //
 // The window is in the language Windows is displayed in: Chinese for Chinese of any kind, English otherwise. There is no
 // settings file to ask, before SoundHUD is installed or after it is gone. --lang en|zh-CN puts the window in that language
@@ -514,6 +515,7 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
     } else if (const std::wstring* folder = Arg(args, L"--render")) {
         // --lang en|zh-CN, English unless it says otherwise.
         SetLanguage(LanguageArgument(args));
+        if (const std::wstring* look = Arg(args, L"--look")) ui::theme::SetLook(ui::theme::LookNamed(*look), false);
         rc = Render(*folder);
     } else {
         // Elevated, no log: the user's temp folder is the user's to point elsewhere.

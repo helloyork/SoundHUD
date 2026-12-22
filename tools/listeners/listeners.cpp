@@ -2,9 +2,9 @@
 //
 // All of it in English, or in Chinese with --lang zh-CN: what the panels say, and the made-up names.
 //
-//   listeners draw <folder> [--dpi N] [--only <part of a name>] [--lang en|zh-CN]
-//       Each panel in many states, with made-up sounds, as <panel>-<state>-<dpi>.png. Shows nothing and
-//       records nothing. Look at these after changing anything in src/features/panels.
+//   listeners draw <folder> [--dpi N] [--only <part of a name>] [--lang en|zh-CN] [--look layers|glass|tinted]
+//       Each panel in many states, with made-up sounds, as <panel>-<state>-<dpi>.png, in one of the looks of the
+//       panels. Shows nothing and records nothing. Look at these after changing anything in src/features/panels.
 //
 //   listeners live <panel> <seconds> --data <folder> --in <folder> [--program <path>] [--keep s] [--do <s> <what>]...
 //       The real panel (`who`, `noise` or `replay`) in a window of its own for so long. Prints what it shows when
@@ -773,6 +773,7 @@ int wmain(int argc, wchar_t** argv) {
     ui_thread::Init();
     int result = -1;
     const std::wstring what = g_args.empty() ? L"" : g_args[0];
+    if (const std::wstring* look = Option(L"--look"); look && what == L"draw") ui::theme::SetLook(ui::theme::LookNamed(*look));
     if (what == L"draw") result = DrawAll();
     if (what == L"live") result = RunLive();
     if (what == L"cost") result = RunCost();
