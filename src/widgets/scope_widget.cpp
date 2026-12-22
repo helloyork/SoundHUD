@@ -32,8 +32,8 @@ constexpr wchar_t kGlyph = 0xE9D2;  // AreaChart: a curve on a pair of axes
 
 class ScopeWidget : public SoundWidget {
 public:
-    ScopeWidget(const SoundParts& parts, std::shared_ptr<ScopeSound> sound, const json::Value& settings, bool onBackground)
-        : SoundWidget(parts, sound, settings, onBackground), sound_(std::move(sound)) {
+    ScopeWidget(const SoundParts& parts, std::shared_ptr<ScopeSound> sound, const json::Value& settings, Ground ground)
+        : SoundWidget(parts, sound, settings, ground), sound_(std::move(sound)) {
         Take(settings);
     }
 
@@ -50,9 +50,9 @@ private:
         sound_->TakeAgain();
         return true;
     }
-    void ShowLook(const Inks& inks, bool bare) override {
-        view_->SetLook({.lineWidth = settings_.lineWidth, .seam = bare ? ScopeLook{}.seam : 0.0f});
-        view_->SetInks(inks);
+    void ShowLook(const Inks& inks, Ground ground) override {
+        view_->SetLook({.lineWidth = settings_.lineWidth, .seam = NeedsEdge(ground) ? ScopeLook{}.seam : 0.0f});
+        view_->SetInks(inks, ground);
     }
 
     const std::shared_ptr<ScopeSound> sound_;
@@ -62,11 +62,9 @@ private:
 
 class ScopeMiniature : public PixelMiniature {
 public:
-    void Show(const json::Value& settings) override {
-        const ScopeSettings now = LoadScope(settings);
-        if (now == settings_) return;
-        settings_ = now;
-        Again();
+    void Show(const json::Value& settings, Backing backing) override {
+        settings_ = LoadScope(settings);
+        ShowOn(GroundOf(backing));
     }
 
 private:
@@ -78,7 +76,7 @@ private:
             const double turn = 2 * std::numbers::pi * periods * (place - 0.5);
             return static_cast<float>(0.62 * std::sin(turn) + 0.3 * std::sin(2 * turn) + 0.16 * std::sin(5 * turn));
         });
-        ScopePicture().Paint(scope, {.lineWidth = settings_.lineWidth, .ink = shade, .seam = 0}, scale, out);
+        ScopePicture().Paint(scope, {.lineWidth = settings_.lineWidth, .ink = shade, .seam = NeedsEdge(On()) ? ScopeLook{}.seam : 0}, scale, out);
     }
 
     ScopeSettings settings_;
@@ -94,13 +92,13 @@ public:
     }
     std::vector<ReadyMade> ReadyMades() const override {
         return {{},
-                {R"({ "colour": "green", "lineWidth": 2 })", {.background = true, .corners = 10}},
-                {R"({ "colour": "violet", "gradient": "amber", "lineWidth": 3.5 })"},
-                {R"({ "colour": "white", "lineWidth": 1.5, "duration": 50 })", {.background = true, .corners = 48}}};
+                {R"({ "colour": "green", "lineWidth": 2 })", {.background = Backing::Tint, .corners = 14}},
+                {R"({ "colour": "violet", "gradient": "amber", "lineWidth": 3.5 })", {.background = Backing::Gradient, .corners = 24}},
+                {R"({ "colour": "white", "lineWidth": 1.5, "duration": 50 })", {.background = Backing::Light, .corners = 48}}};
     }
     std::unique_ptr<Miniature> CreateMiniature() const override { return std::make_unique<ScopeMiniature>(); }
-    std::unique_ptr<Widget> Start(const json::Value& settings, bool onBackground) override {
-        return std::make_unique<ScopeWidget>(Parts(), std::make_shared<ScopeSound>(Parts().hearing.now), settings, onBackground);
+    std::unique_ptr<Widget> Start(const json::Value& settings, Ground ground) override {
+        return std::make_unique<ScopeWidget>(Parts(), std::make_shared<ScopeSound>(Parts().hearing.now), settings, ground);
     }
 
 protected:

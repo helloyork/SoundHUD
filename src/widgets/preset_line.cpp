@@ -42,16 +42,15 @@ protected:
 PresetTile::PresetTile(const WidgetType& type, WidgetStyle style, Size size) : style_(std::move(style)), body_(&Add<WidgetBody>()) {
     SetSize(size.w, size.h);
     // As round as the background of a widget of the usual height is, in proportion.
-    body_->SetBackground(style_.look.background, style_.look.corners * (size.h / (2 * WidgetLook::kMostCorners)));
-    body_->SetOpacity(style_.look.opacity);
-    auto miniature = type.CreateMiniature();
+    WidgetLook look = style_.look;
+    look.corners *= size.h / (2 * WidgetLook::kMostCorners);
+    body_->SetOpacity(look.opacity);
     // The settings are complete but for what it shows, and no miniature says that.
-    miniature->Show(type.Complete(style_.settings));
-    body_->SetContent(std::move(miniature));
+    ShowSmall(type, look, type.Complete(style_.settings), body_);
 }
 
 void PresetTile::OnLayout() {
-    body_->Arrange(LocalBounds().Inset(style_.look.background ? 4.0f : 6.0f));
+    body_->Arrange(LocalBounds().Inset(style_.look.background != Backing::None ? 4.0f : 6.0f));
 }
 
 std::unique_ptr<View> PresetsBeside(const WidgetType& type, const std::vector<WidgetStyle>& presets,

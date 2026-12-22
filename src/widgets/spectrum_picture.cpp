@@ -19,6 +19,7 @@ constexpr float kMostRounding = 3;     // DIPs
 constexpr float kMark = 2;             // DIPs, how thick a mark is
 constexpr float kMarkGap = 1.5f;       // DIPs between a mark and a bar that is as high
 constexpr float kMarkWhite = 0.55f;    // how much paler it is than the top of the bars
+constexpr float kMarkBlack = 0.4f;     // and how much darker on a light background
 constexpr float kMarkLands = 0.04f;    // of the height: below this it gets thinner, until there is none
 constexpr float kGround = 0.67f;       // of the height, where the bars with a reflection stand
 constexpr float kReflected = 0.6f;     // of the height of a bar
@@ -72,7 +73,7 @@ void Trace(const std::vector<float>& heights, const Bars& bars, bool mirrored, f
 }
 
 CellsLook CellsOf(const SpectrumLook& look) {
-    return {.round = look.style == SpectrumStyle::Dots, .columns = look.bars, .mirrored = look.mirrored, .ink = look.ink, .seam = look.seam};
+    return {.round = look.style == SpectrumStyle::Dots, .columns = look.bars, .mirrored = look.mirrored, .ink = look.ink, .seam = look.seam, .onLight = look.onLight};
 }
 
 struct Ring {
@@ -157,7 +158,7 @@ void SpectrumPicture::PaintPeaks(const std::vector<float>& heights, const std::v
     }
     const ui::Color top = look.ink.At(1);
     strips_.Fill({.shade = look.ink, .base = base, .room = room, .seam = look.seam, .reflect = look.mirrored,
-                  .marks = ui::Mix(top, ui::White(top.a), kMarkWhite)}, out);
+                  .marks = look.onLight ? ui::Mix(top, ui::Black(top.a), kMarkBlack) : ui::Mix(top, ui::White(top.a), kMarkWhite)}, out);
 }
 
 void SpectrumPicture::PaintReflection(const std::vector<float>& heights, const SpectrumLook& look, float scale, ui::Pixels& out) {

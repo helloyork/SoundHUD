@@ -119,6 +119,49 @@ void WordButton::OnReset() {
     if (Scene* scene = GetScene()) scene->Cancel(std::exchange(saying_, 0));
 }
 
+// A background, shown by putting the widget on it, on a piece of a screen that is made up: the evening at the left, and a page
+// with writing at the right. So one that lets that through can be told from one that does not, and from none.
+class SettingsCard::BackingTile : public Tile {
+public:
+    explicit BackingTile(Backing backing) : backing_(backing), body_(&Add<WidgetBody>()) {
+        SetHeight(kHeight);
+        SetGrow(1);
+        SetTip(Tr(NameOf(backing)));
+    }
+    Backing Its() const { return backing_; }
+    void Show(const WidgetType& type, WidgetLook look, const json::Value& settings) {
+        SetMark(look.background == backing_ ? Mark::Selected : Mark::None);
+        look.background = backing_;
+        look.corners *= kHeight / (2 * WidgetLook::kMostCorners);
+        ShowSmall(type, look, settings, body_);
+        // Here it does have a screen behind it.
+        static_cast<Miniature&>(*body_->Children().front()).Show(settings, backing_);
+    }
+
+protected:
+    void OnLayout() override { body_->Arrange(LocalBounds().Inset(backing_ == Backing::None ? 10.0f : 7.0f)); }
+    void Paint(Canvas& canvas) override {
+        Tile::Paint(canvas);
+        constexpr float kIn = 3, kRound = theme::kRadiusControl - kIn;  // what marks the chosen one is round it
+        const Rect r = canvas.Snap(LocalBounds().Inset(kIn));
+        canvas.FillVertical(r, kRound, Rgb(0x4F6187), Rgb(0xA8705F));
+        const Rect page = canvas.Snap(Rect{r.x + r.w * 0.52f, r.y + 4, r.w * 0.48f, r.h - 4});
+        // Up to the corner of the screen, which is round.
+        canvas.Fill(page, kRound, Rgb(0xF1F0EC));
+        canvas.Fill(Rect{page.x, page.y, page.w, page.h - kRound}, 0, Rgb(0xF1F0EC));
+        canvas.Fill(Rect{page.x, page.y, page.w - kRound, page.h}, 0, Rgb(0xF1F0EC));
+        const float line = 2, each = 5;
+        for (int i = 0; page.y + 4 + i * each + line < page.Bottom(); ++i)
+            canvas.Fill(Rect{page.x + 4, page.y + 4 + i * each, (page.w - 8) * (i % 3 == 2 ? 0.55f : i % 3 ? 0.9f : 1.0f), line}, 0, Rgb(0x7E818C));
+        if (const float light = Light(); light > 0) canvas.Fill(r, kRound, White(0.10f * light));
+    }
+
+private:
+    static constexpr float kHeight = 48;
+    const Backing backing_;
+    WidgetBody* const body_;
+};
+
 SettingsCard::SettingsCard(WidgetType& type, const WidgetLook& look, json::Value settings)
     : type_(type), look_(look), settings_(std::move(settings)) {
     bar_ = &Add<Bar>(Tr(type.Info().name));
@@ -161,17 +204,7 @@ void SettingsCard::AddControls() {
             Changed(true);
         };
     };
-    // How round the background is, on the same line while there is one.
-    auto& behind = AddSwitch(background, Tr(Str::Background), look_.background, nullptr);
-    auto& corners = AddCorners(behind, look_.corners, WidgetLook::kMostCorners, [this](float v, bool done) {
-        look_.corners = v;
-        Changed(done);
-    });
-    corners.SetVisible(look_.background);
-    behind.onChange = [&corners, flipped = flip(&WidgetLook::background)](bool on) {
-        corners.SetVisible(on);
-        flipped(on);
-    };
+    AddBackgrounds(background);
     // With the colours; for a type that has none, not on a page of its own.
     AddSlider(pages_->Has(Page::Color) ? color : background, Tr(Str::Opacity),
               {0.1f, 1, 0.01f, [](float v) { return Fmt(L"%d%%", static_cast<int>(std::lround(v * 100))); }}, look_.opacity, [this](float v, bool done) {
@@ -184,7 +217,36 @@ void SettingsCard::AddControls() {
     pages_->Fill();
 }
 
+// Four in a row, as the styles are, and under them how round they are: grey where there is none.
+void SettingsCard::AddBackgrounds(Column& to) {
+    constexpr size_t kInARow = 4;
+    backings_.clear();
+    auto& rows = to.Add<Column>(theme::kGap);
+    rows.SetMargin({0, 0, 0, 4});
+    Row* row = nullptr;
+    for (const Backing backing : kBackings) {
+        if (backing == Backing::Cover && !type_.Info().covers) continue;
+        if (backings_.size() % kInARow == 0) row = &rows.Add<Row>(theme::kGap);
+        auto& tile = row->Add<BackingTile>(backing);
+        backings_.push_back(&tile);
+        tile.Show(type_, look_, settings_);
+    }
+    for (size_t i = backings_.size(); i % kInARow; ++i) row->Add<Spacer>();
+    auto& corners = AddCorners(to, look_.corners, WidgetLook::kMostCorners, [this](float v, bool done) {
+        look_.corners = v;
+        Changed(done);
+    });
+    corners.SetEnabled(look_.background != Backing::None);
+    for (BackingTile* tile : backings_)
+        tile->onClick = [this, tile, &corners] {
+            look_.background = tile->Its();
+            corners.SetEnabled(look_.background != Backing::None);
+            Changed(true);
+        };
+}
+
 void SettingsCard::Changed(bool done) {
+    for (BackingTile* tile : backings_) tile->Show(type_, look_, settings_);
     presets_->SetNow(Style());
     Call(onChange, look_, settings_, done);
 }
@@ -193,6 +255,7 @@ void SettingsCard::Show(const WidgetLook& look, json::Value settings) {
     look_ = look;
     settings_ = std::move(settings);
     bar_->More().RemoveAll();
+    backings_.clear();
     pages_->Clear();
     AddControls();
     presets_->SetNow(Style());

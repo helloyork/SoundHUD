@@ -1,7 +1,9 @@
 #include "widgets/inks.h"
 
 #include <cmath>
+#include <iterator>
 #include <string>
+#include <utility>
 
 namespace soundhud::widgets {
 
@@ -11,6 +13,19 @@ std::optional<Spot> SpotOf(const std::wstring& id) {
     for (const Spot spot : kSpots)
         if (id == IdOf(spot)) return spot;
     return {};
+}
+
+// Asked for with every picture, and it takes some work: so the last few are remembered. UI thread only, as all that is drawn.
+ui::Color OnLight(const ui::Color& ink) {
+    static struct {
+        bool there = false;
+        ui::Color of, is;
+    } known[8];
+    static size_t next = 0;
+    for (const auto& k : known)
+        if (k.there && k.of == ink) return k.is;
+    known[next] = {true, ink, ui::InkOnLight(ink)};
+    return known[std::exchange(next, (next + 1) % std::size(known))].is;
 }
 
 }  // namespace
@@ -55,8 +70,20 @@ const wchar_t* IdOf(Spot spot) {
     return L"accent";
 }
 
-Shade Inks::Now() const {
-    const auto now = [](Spot spot) { return ColorOf(spot).value_or(ui::theme::Accent().bright); };
+Shade Inks::Own() const {
+    const auto own = [](Spot spot) { return ColorOf(spot).value_or(ui::theme::Accent().fill); };
+    Shade shade(own(ink));
+    if (into) shade.into = own(*into);
+    return shade;
+}
+
+Shade Inks::Now(Ground ground) const {
+    const auto now = [ground](Spot spot) {
+        const std::optional<ui::Color> color = ColorOf(spot);
+        const ui::theme::AccentColors& accent = ui::theme::Accent();
+        if (ground != Ground::Light) return color.value_or(accent.bright);
+        return color ? OnLight(*color) : accent.onLight;
+    };
     if (!into || *into == ink) return now(ink);
     return {now(ink), now(*into)};
 }

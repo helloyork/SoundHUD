@@ -7,6 +7,7 @@
 #include "ui/controls.h"
 #include "ui/layout.h"
 #include "ui/scroll.h"
+#include "widgets/frame.h"
 #include "widgets/preset_line.h"
 
 namespace soundhud::widgets {
@@ -16,7 +17,7 @@ namespace {
 using namespace ui;
 
 constexpr wchar_t kPin = 0xE718, kMonitor = 0xE7F4;
-constexpr float kTileWidth = 150, kTileHeight = 84;
+constexpr float kTileWidth = 150, kTileHeight = 84, kLook = 46;
 
 // One widget: what it looks like, and whose sound it shows.
 class WidgetTile : public Tile {
@@ -32,12 +33,9 @@ public:
     std::function<void()> onBring;
 
     void Bind(const Host::Entry& entry, bool shown) {
-        if (!miniature_) {
-            auto miniature = entry.type->CreateMiniature();
-            miniature_ = miniature.get();
-            look_->SetContent(std::move(miniature));
-        }
-        miniature_->Show(entry.settings);
+        WidgetLook look = entry.look;
+        look.corners *= kLook / (2 * WidgetLook::kMostCorners);  // as round as at the usual height, in proportion
+        ShowSmall(*entry.type, look, entry.settings, look_);
         about_->SetText(entry.summary);
         SetMark(entry.selected ? Mark::Selected : Mark::None);
         // On another monitor: faint, with a monitor on it that brings it here.
@@ -51,7 +49,7 @@ public:
 
 protected:
     void OnLayout() override {
-        constexpr float kSide = 10, kTop = 10, kLook = 46, kButton = 28;
+        constexpr float kSide = 10, kTop = 10, kButton = 28;
         const Size size = GetSize();
         const float line = LineHeight(TextStyle::Caption), end = bring_->Visible() ? size.w - 4 - kButton : size.w - kSide;
         look_->Arrange({kSide, kTop, size.w - 2 * kSide, kLook});
@@ -70,7 +68,6 @@ protected:
 
 private:
     WidgetBody* look_;
-    Miniature* miniature_ = nullptr;
     Label* about_;
     IconButton* bring_;
 };

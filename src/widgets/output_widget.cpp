@@ -87,8 +87,11 @@ struct Volume {
     float opacity = 0;     // 0: not there at the moment
     Inks inks;
     bool operator==(const Volume&) const = default;
-    Shade Now() const { return muted ? Shade(theme::kOff) : inks.Now(); }
+    Shade Now(Ground ground) const { return muted ? Shade(PaletteOf(ground).off) : inks.Now(ground); }
 };
+
+// What is on the disc of the sign has that behind it.
+constexpr Ground OnDisc(Ground ground) { return NeedsEdge(ground) ? Ground::Dark : ground; }
 
 // The volume as the scale of a knob, which is open at the bottom: from the left of there round to the right.
 void PaintScale(Canvas& canvas, Point middle, float radius, float width, float from, float to, Color color) {
@@ -111,10 +114,10 @@ void PaintScale(Canvas& canvas, Point middle, float radius, float width, float f
     factory->CreateStrokeStyle(D2D1::StrokeStyleProperties(D2D1_CAP_STYLE_ROUND, D2D1_CAP_STYLE_ROUND), nullptr, 0, &round);
     canvas.D2D()->DrawGeometry(path.Get(), canvas.Brush(color), width, round.Get());
 }
-void PaintRingOf(Canvas& canvas, Point middle, float radius, float width, const Volume& volume) {
+void PaintRingOf(Canvas& canvas, Point middle, float radius, float width, const Volume& volume, Ground ground) {
     canvas.PushOpacity(volume.opacity);
-    PaintScale(canvas, middle, radius, width, 0, 1, White(0.2f));
-    const Shade shade = volume.Now();
+    PaintScale(canvas, middle, radius, width, 0, 1, ground == Ground::Light ? PaletteOf(ground).track : White(0.2f));
+    const Shade shade = volume.Now(ground);
     if (volume.level > 0) {
         if (!shade.into) {
             PaintScale(canvas, middle, radius, width, 0, volume.level, shade.ink);
@@ -131,63 +134,65 @@ void PaintRingOf(Canvas& canvas, Point middle, float radius, float width, const 
     canvas.PopOpacity();
 }
 
-// The sign of the device on a dark disc, so that it is the same on whatever there is behind it.
-void PaintSign(Canvas& canvas, const Rect& r, wchar_t glyph, const Volume* ring, bool muted, float halo) {
+// The sign of the device on a disc: a dark one where nobody knows what there is behind it.
+void PaintSign(Canvas& canvas, const Rect& r, wchar_t glyph, const Volume* ring, bool muted, float halo, Ground ground) {
     const Point middle = r.Center();
+    const Palette& palette = PaletteOf(ground);
     const float radius = r.w / 2;
     if (halo > 0) HaloOf(halo, [&](float wider, Color dark) { canvas.Circle(middle, radius + wider / 2, dark); });
-    canvas.Circle(middle, radius, Rgb(0x1D1F23));
-    canvas.GlyphInTheMiddle(muted ? kMuteGlyph : glyph, r, r.w * (ring ? 0.42f : 0.5f), muted ? theme::kOff : White(1));
+    canvas.Circle(middle, radius, palette.disc);
+    canvas.GlyphInTheMiddle(muted ? kMuteGlyph : glyph, r, r.w * (ring ? 0.42f : 0.5f), muted ? palette.off : palette.words);
     const float width = r.w * kRingWidth;
-    if (ring && ring->opacity > 0) PaintRingOf(canvas, middle, radius - width * 1.1f, width, *ring);
+    if (ring && ring->opacity > 0) PaintRingOf(canvas, middle, radius - width * 1.1f, width, *ring, OnDisc(ground));
 }
 
 class SignView : public View {
 public:
-    void Show(wchar_t glyph, Volume volume, bool ring, bool bare) {
+    void Show(wchar_t glyph, Volume volume, bool ring, Ground ground) {
         if (!ring) volume = {.muted = volume.muted};  // the rest is not seen here
-        if (glyph == glyph_ && volume == volume_ && ring == ring_ && bare == bare_) return;
-        bare_ = bare_ || bare;  // the larger one of the two, to clear the halo
-        Invalidate();
+        if (glyph == glyph_ && volume == volume_ && ring == ring_ && ground == ground_) return;
+        Invalidate();  // with the halo that it had
         glyph_ = glyph;
         volume_ = volume;
         ring_ = ring;
-        bare_ = bare;
+        ground_ = ground;
+        Invalidate();
     }
 
 protected:
     float PaintOutset() const override { return Halo(); }
-    void Paint(Canvas& canvas) override { PaintSign(canvas, LocalBounds(), glyph_, ring_ ? &volume_ : nullptr, volume_.muted, Halo()); }
+    void Paint(Canvas& canvas) override { PaintSign(canvas, LocalBounds(), glyph_, ring_ ? &volume_ : nullptr, volume_.muted, Halo(), ground_); }
 
 private:
-    float Halo() const { return bare_ ? std::clamp(GetSize().w * 0.06f, 2.0f, 6.0f) : 0; }
+    float Halo() const { return NeedsEdge(ground_) ? std::clamp(GetSize().w * 0.06f, 2.0f, 6.0f) : 0; }
     wchar_t glyph_ = 0;
     Volume volume_;
-    bool ring_ = false, bare_ = false;
+    bool ring_ = false;
+    Ground ground_ = Ground::Dark;
 };
 
 class VolumeView : public View {
 public:
-    void Show(const Volume& volume, bool bare) {
-        if (volume == volume_ && bare == bare_) return;
-        bare_ = bare_ || bare;
+    void Show(const Volume& volume, Ground ground) {
+        if (volume == volume_ && ground == ground_) return;
         Invalidate();
         volume_ = volume;
-        bare_ = bare;
+        ground_ = ground;
+        Invalidate();
     }
 
 protected:
-    float PaintOutset() const override { return bare_ ? kBarHalo : 0; }
+    float PaintOutset() const override { return NeedsEdge(ground_) ? kBarHalo : 0; }
     void Paint(Canvas& canvas) override {
         if (volume_.opacity <= 0) return;
         canvas.PushOpacity(volume_.opacity);
-        PaintBar(canvas, LocalBounds(), volume_.level, volume_.Now(), bare_);
+        PaintBar(canvas, LocalBounds(), volume_.level, volume_.Now(ground_), ground_);
         canvas.PopOpacity();
     }
 
 private:
     Volume volume_;
-    bool bare_ = false;
+    Ground ground_ = Ground::Dark;
 };
 
 struct Look {
@@ -209,15 +214,15 @@ public:
     }
 
     // Cheap when only the volume is another one: while somebody drags it, this comes many times a second.
-    void Show(const OutputNow& device, const Look& look, bool bare) {
+    void Show(const OutputNow& device, const Look& look, Ground ground) {
         const bool there = !device.id.empty(), was = !device_.id.empty();
         device_ = device;
         name_->SetText(there ? device.name : Tr(Str::NoOutputDevices));
-        name_->SetLook(White(1), bare);
+        name_->SetLook(PaletteOf(ground).words, NeedsEdge(ground));
         if (there != was) Invalidate();
-        if (look.ring != look_.ring || bare != bare_) InvalidateLayout();
+        if (look.ring != look_.ring || ground != ground_) InvalidateLayout();
         look_ = look;
-        bare_ = bare;
+        ground_ = ground;
         Update();
     }
     // At once, or away in a moment.
@@ -230,7 +235,7 @@ public:
 protected:
     void OnLayout() override {
         const Size size = GetSize();
-        const float edge = bare_ ? std::clamp(std::min(size.w, size.h) * 0.05f, 2.0f, 6.0f) : 0;
+        const float edge = !HasMargin(ground_) ? std::clamp(std::min(size.w, size.h) * 0.05f, 2.0f, 6.0f) : 0;
         const Rect room = LocalBounds().Inset(edge);
         const OutputPlan plan = PlanOutput({room.w, room.h}, look_.ring);
         const auto place = [&](View* view, const Rect& at) {
@@ -255,8 +260,8 @@ private:
     void Update() {
         const bool any = device_.percent >= 0;
         const Volume now{static_cast<float>(std::max(0, device_.percent)) / 100, device_.muted, any ? volume_.At(Now()) : 0, look_.inks};
-        sign_->Show(audio::Glyph(device_.form), now, look_.ring, bare_);
-        bar_->Show(now, bare_);
+        sign_->Show(audio::Glyph(device_.form), now, look_.ring, ground_);
+        bar_->Show(now, ground_);
         bar_->SetVisible(hasBar_ && now.opacity > 0);
     }
 
@@ -266,7 +271,7 @@ private:
     bool hasBar_ = false;  // there is room for it
     OutputNow device_;
     Look look_;
-    bool bare_ = false;
+    Ground ground_ = Ground::Dark;
     Transition volume_{0};  // how much of it is to be seen
 };
 
@@ -274,14 +279,14 @@ private:
 
 class OutputWidget : public Widget {
 public:
-    OutputWidget(const WatchOutput& watch, const json::Value& settings, bool onBackground) : look_(LookOf(settings)), onBackground_(onBackground) {
+    OutputWidget(const WatchOutput& watch, const json::Value& settings, Ground ground) : look_(LookOf(settings)), ground_(ground) {
         watch_ = watch([this](const OutputNow& now) { Changed(now); });
     }
 
     std::unique_ptr<View> CreateView(bool) override {
         auto view = std::make_unique<OutputView>();
         view_ = view.get();
-        view_->Show(device_, look_, !onBackground_);
+        view_->Show(device_, look_, ground_);
         view_->ShowVolume(look_.always);
         return view;
     }
@@ -290,11 +295,11 @@ public:
         timer_ = 0;
         view_ = nullptr;
     }
-    void Apply(const json::Value& settings, bool onBackground) override {
+    void Apply(const json::Value& settings, Ground ground) override {
         const bool other = std::exchange(look_, LookOf(settings)) != look_;
-        onBackground_ = onBackground;
+        ground_ = ground;
         if (!view_) return;
-        view_->Show(device_, look_, !onBackground_);
+        view_->Show(device_, look_, ground_);
         if (other) ShowVolume();  // or nobody would see what has been chosen
     }
     // For the few milliseconds until the device is known.
@@ -306,7 +311,7 @@ private:
         const bool first = !std::exchange(known_, true);
         const OutputNow before = std::exchange(device_, now);
         if (!first && before == device_) return;
-        if (view_) view_->Show(device_, look_, !onBackground_);
+        if (view_) view_->Show(device_, look_, ground_);
         // Another device has a volume of its own, and with that another one is heard.
         if (!first) ShowVolume();
         if (first || before.id.empty() != device_.id.empty()) Call(onChanged);
@@ -325,7 +330,7 @@ private:
     }
 
     Look look_;
-    bool onBackground_;
+    Ground ground_;
     bool known_ = false;
     OutputNow device_;
 
@@ -340,11 +345,10 @@ private:
 // A line stands for the name.
 class OutputMiniature : public Miniature {
 public:
-    void Show(const json::Value& settings) override {
-        if (const Look look = LookOf(settings); look != look_) {
-            look_ = look;
-            Invalidate();
-        }
+    void Show(const json::Value& settings, Backing backing) override {
+        look_ = LookOf(settings);
+        ground_ = GroundOf(backing);
+        Invalidate();
     }
 
 protected:
@@ -352,14 +356,15 @@ protected:
         const Size size = GetSize();
         const float h = std::min(size.h, size.w / 2.2f), y = (size.h - h) / 2;
         const Volume volume{0.6f, false, 1, look_.inks};
-        PaintSign(canvas, {0, y, h, h}, audio::Glyph(audio::DeviceForm::Speakers), look_.ring ? &volume : nullptr, false, 0);
+        PaintSign(canvas, {0, y, h, h}, audio::Glyph(audio::DeviceForm::Speakers), look_.ring ? &volume : nullptr, false, 0, ground_);
         const float x = h * 1.22f, w = size.w - x, line = std::max(3.0f, h * 0.14f);
-        canvas.Fill({x, y + (h - line) / 2, w * 0.8f, line}, line / 2, White(0.8f));
-        if (!look_.ring) PaintBar(canvas, {x, y + h * 0.82f - line / 2, w, line}, volume.level, volume.Now(), false);
+        canvas.Fill({x, y + (h - line) / 2, w * 0.8f, line}, line / 2, MiniatureWords(ground_, 0.8f));
+        if (!look_.ring) PaintBar(canvas, {x, y + h * 0.82f - line / 2, w, line}, volume.level, volume.Now(ground_), ground_);
     }
 
 private:
     Look look_;
+    Ground ground_ = Ground::Dark;
 };
 
 class OutputType : public WidgetType {
@@ -381,12 +386,12 @@ public:
     std::vector<ReadyMade> ReadyMades() const override {
         return {{},
                 {R"({ "style": "ring" })"},
-                {R"({ "always": true, "colour": "violet", "gradient": "amber" })", {.background = true, .corners = 14}},
-                {R"({ "style": "ring", "always": true, "colour": "green", "gradient": "amber" })", {.background = true, .corners = 48}}};
+                {R"({ "always": true, "colour": "violet", "gradient": "amber" })", {.background = Backing::Gradient, .corners = 14}},
+                {R"({ "style": "ring", "always": true })", {.background = Backing::Light, .corners = 48}}};
     }
     std::unique_ptr<Miniature> CreateMiniature() const override { return std::make_unique<OutputMiniature>(); }
-    std::unique_ptr<Widget> Start(const json::Value& settings, bool onBackground) override {
-        return std::make_unique<OutputWidget>(watch_, settings, onBackground);
+    std::unique_ptr<Widget> Start(const json::Value& settings, Ground ground) override {
+        return std::make_unique<OutputWidget>(watch_, settings, ground);
     }
     void AddControls(const CardParts& to, const json::Value& settings, Changed changed) override {
         const auto now = std::make_shared<CardSettings>(settings, std::move(changed));

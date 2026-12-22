@@ -18,6 +18,7 @@
 #include "fake_players.h"
 #include "fake_sessions.h"
 #include "fake_volume.h"
+#include "piece.h"
 #include "posted.h"
 #include "screens.h"
 #include "ui/canvas.h"
@@ -34,70 +35,11 @@ using ui::Rect;
 
 namespace {
 
-constexpr wchar_t kPlayer[] = L"Player.exe";
-
-media::Clock::time_point Noon() { return media::Clock::time_point(std::chrono::hours(500000)); }
-
-// A picture that could be a cover, as a bitmap file: hills under a low sun.
-std::shared_ptr<const media::Cover> MakeCover() {
-    constexpr int kSide = 300;
-    auto f = std::make_shared<media::Cover>(54 + kSide * kSide * 4);
-    const auto put = [&](size_t at, uint32_t v, int bytes) {
-        for (int i = 0; i < bytes; ++i) (*f)[at + i] = static_cast<uint8_t>(v >> (8 * i));
-    };
-    (*f)[0] = 'B', (*f)[1] = 'M';
-    put(2, static_cast<uint32_t>(f->size()), 4), put(10, 54, 4), put(14, 40, 4);
-    put(18, kSide, 4), put(22, kSide, 4), put(26, 1, 2), put(28, 32, 2), put(34, kSide * kSide * 4, 4);
-    for (int y = 0; y < kSide; ++y) {
-        for (int x = 0; x < kSide; ++x) {
-            const float u = static_cast<float>(x) / kSide, v = static_cast<float>(y) / kSide;  // from the bottom
-            const float hill = 0.28f + 0.07f * std::sin(u * 7), slope = 0.16f + 0.05f * std::sin(u * 11 + 1);
-            const float sun = std::hypot(u - 0.66f, v - 0.5f);
-            uint32_t c = (static_cast<uint32_t>(250 - 110 * v) << 16) | (static_cast<uint32_t>(150 - 70 * v) << 8) | static_cast<uint32_t>(90 + 80 * v);
-            if (sun < 0.13f) c = 0xFFE9B0;
-            if (v < hill) c = 0x4A3B62;
-            if (v < slope) c = 0x2A2340;
-            put(54 + (static_cast<size_t>(y) * kSide + x) * 4, c, 4);
-        }
-    }
-    return f;
-}
-
-media::Player Piece() {
-    media::Player p;
-    p.ref = {kPlayer, 0};
-    p.name = L"Player";
-    p.title = Sample(L"Sunset by the Sea", L"海边的日落");
-    p.artist = Sample(L"Morning Radio", L"晨间电台");
-    p.cover = MakeCover();
-    p.playback = media::Playback::Playing;
-    p.duration = 247s;
-    p.position = 103s;
-    p.asOf = Noon();
-    return p;
-}
-
-struct Surrounding {
-    Store settings, state;
-    FakeNotices notices;
-    FakeShell shell;
-    Services services{settings, state, notices, shell};
-};
-
-std::shared_ptr<FakePlayers> PlayersWith(const std::optional<media::Player>& piece) {
-    auto players = std::make_shared<FakePlayers>();
-    wchar_t windows[MAX_PATH] = L"";
-    GetWindowsDirectoryW(windows, MAX_PATH);
-    players->programs[kPlayer] = std::wstring(windows) + L"\\explorer.exe";
-    players->Set({.players = piece ? std::vector{*piece} : std::vector<media::Player>{}, .system = piece ? 0 : -1});
-    return players;
-}
-
 // Widgets on black, on white, on a page full of text and on the backdrop, each where it says.
 struct Placed {
     Rect at;
-    std::function<std::unique_ptr<Widget>(bool background)> start;
-    bool background = false;
+    std::function<std::unique_ptr<Widget>(Ground ground)> start;
+    Backing background = Backing::None;
     bool overlay = false;
 };
 
@@ -116,15 +58,16 @@ bool DrawOnEverything(const std::vector<Placed>& all, ui::Size column, const std
                 canvas.Fill({x, y, 5 - std::fmod(x * 0.37f + y, 4.0f), 6}, 0, ui::Rgb(std::fmod(y, 180.0f) < 90 ? 0x202020 : 0xE8E8E8));
         for (int i = 0; i < 4; ++i) {
             for (const Placed& p : all) {
-                const auto widget = p.start(p.background);
+                const auto widget = p.start(GroundOf(p.background));
                 double time = 100;
                 ui::Scene scene;
                 scene.clock = [&time] { return time; };
                 scene.Resize(sheet, scale);
                 ui::Layer& layer = scene.AddLayer();
                 auto& body = layer.SetRoot<WidgetBody>();
-                body.SetBackground(p.background);
                 body.SetContent(widget->CreateView(!p.overlay));
+                body.SetCover(widget->GetCover());
+                body.SetBackground(p.background);
                 layer.SetBounds(p.at.Offset({i * column.w, 0}));
                 scene.Layout();
                 // For covers and icons, which are read on other threads.
@@ -149,9 +92,9 @@ bool DrawMedia(const std::wstring& folder) {
     Surrounding around;
     std::vector<std::unique_ptr<WidgetType>> types;
     std::vector<Placed> all;
-    const auto add = [&](Rect at, const std::optional<media::Player>& piece, bool background = false, const char* settings = "{}", bool overlay = false) {
+    const auto add = [&](Rect at, const std::optional<media::Player>& piece, Backing background = Backing::None, const char* settings = "{}", bool overlay = false) {
         types.push_back(MakeMedia(std::make_shared<PlayerControl>(around.services, PlayersWith(piece)), Noon));
-        all.push_back({at, [type = types.back().get(), own = Own(settings)](bool on) { return type->Start(type->Complete(own), on); }, background, overlay});
+        all.push_back({at, [type = types.back().get(), own = Own(settings)](Ground on) { return type->Start(type->Complete(own), on); }, background, overlay});
     };
     const media::Player usual = Piece();
     media::Player english = usual, chinese = usual, radio = usual, paused = usual, nameless = usual;
@@ -168,18 +111,18 @@ bool DrawMedia(const std::wstring& folder) {
     add({20, 20, 300, 72}, usual);
     add({20, 112, 300, 72}, english);
     add({20, 204, 300, 72}, chinese);
-    add({20, 296, 300, 72}, radio, true);
+    add({20, 296, 300, 72}, radio, Backing::Dark);
     add({20, 388, 300, 72}, paused);
-    add({20, 480, 300, 72}, {}, false, "{}", true);
-    add({20, 572, 300, 72}, usual, true, R"({"colour": "amber", "gradient": "violet"})");
+    add({20, 480, 300, 72}, {}, Backing::None, "{}", true);
+    add({20, 572, 300, 72}, usual, Backing::Dark, R"({"colour": "amber", "gradient": "violet"})");
     add({340, 20, 130, 48}, usual);
     add({340, 88, 100, 40}, usual);
     add({340, 148, 64, 24}, usual);
     add({340, 192, 120, 80}, usual);
     add({340, 292, 130, 170}, chinese);
-    add({340, 482, 120, 150}, nameless, true);
+    add({340, 482, 120, 150}, nameless, Backing::Dark);
     add({20, 664, 160, 212}, usual);
-    add({200, 664, 200, 200}, english, false, R"({"colour": "green"})");
+    add({200, 664, 200, 200}, english, Backing::None, R"({"colour": "green"})");
     add({20, 896, 440, 110}, usual);
     return DrawOnEverything(all, {490, 1026}, folder + L"\\media");
 }
@@ -188,10 +131,10 @@ bool DrawOutput(const std::wstring& folder) {
     using audio::DeviceForm;
     std::vector<std::unique_ptr<WidgetType>> types;
     std::vector<Placed> all;
-    const auto add = [&](Rect at, const char* settings, const wchar_t* name, DeviceForm form = DeviceForm::Headphones, bool muted = false, bool background = false) {
+    const auto add = [&](Rect at, const char* settings, const wchar_t* name, DeviceForm form = DeviceForm::Headphones, bool muted = false, Backing background = Backing::None) {
         const OutputNow now{name, name, form, *name ? 62 : -1, muted};
         types.push_back(MakeOutput([now](const std::function<void(const OutputNow&)>& changed) { return changed(now), std::shared_ptr<void>(); }));
-        all.push_back({at, [type = types.back().get(), own = Own(settings)](bool on) { return type->Start(type->Complete(own), on); }, background, false});
+        all.push_back({at, [type = types.back().get(), own = Own(settings)](Ground on) { return type->Start(type->Complete(own), on); }, background, false});
     };
     const char* const bar = R"({"always": true})";
     const char* const ring = R"({"always": true, "style": "ring"})";
@@ -201,16 +144,16 @@ bool DrawOutput(const std::wstring& folder) {
     add({20, 92, 240, 56}, bar, usual);
     add({20, 164, 240, 56}, ring, other, DeviceForm::Speakers);
     add({20, 236, 240, 56}, bar, usual, DeviceForm::Headphones, true);
-    add({20, 308, 240, 56}, ring, other, DeviceForm::Speakers, true, true);
+    add({20, 308, 240, 56}, ring, other, DeviceForm::Speakers, true, Backing::Dark);
     add({20, 380, 240, 56}, bar, L"");
-    add({20, 452, 240, 56}, R"({"always": true, "colour": "violet", "gradient": "amber"})", Sample(L"The Amplifier in the Living Room (Digital Output)", L"客厅里的大功放（数字音频输出接口）"), DeviceForm::Other, false, true);
+    add({20, 452, 240, 56}, R"({"always": true, "colour": "violet", "gradient": "amber"})", Sample(L"The Amplifier in the Living Room (Digital Output)", L"客厅里的大功放（数字音频输出接口）"), DeviceForm::Other, false, Backing::Dark);
     add({20, 524, 340, 96}, R"({"always": true, "style": "ring", "colour": "green", "gradient": "amber"})", L"UHD Monitor", DeviceForm::Display);
     add({290, 20, 48, 48}, ring, usual);
     add({290, 92, 48, 56}, bar, usual);
     add({290, 164, 32, 32}, ring, other, DeviceForm::Speakers, true);
     add({290, 216, 32, 24}, bar, other, DeviceForm::Speakers);
     add({280, 260, 90, 110}, bar, usual);
-    add({280, 390, 90, 110}, ring, usual, DeviceForm::Headphones, false, true);
+    add({280, 390, 90, 110}, ring, usual, DeviceForm::Headphones, false, Backing::Dark);
     return DrawOnEverything(all, {380, 640}, folder + L"\\output");
 }
 
@@ -250,15 +193,18 @@ void Pump(double seconds, const std::function<void()>& now_and_then = {}) {
 struct Shown {
     std::unique_ptr<Widget> widget;
     std::unique_ptr<ui::Window> window = std::make_unique<ui::Window>();
-    Shown(WidgetType& type, const char* settings, int top) {
+    Shown(WidgetType& type, const char* settings, int top, Backing backing = Backing::None) {
         constexpr float kScale = 1.5f;
         const ui::Size size = type.Info().size;
-        widget = type.Start(type.Complete(Own(settings)), false);
+        widget = type.Start(type.Complete(Own(settings)), GroundOf(backing));
         LookUntil([&] { return !widget->WantsToFade(); });
         window->Create({.mouseThrough = true});
         window->SetBounds({100, top, 100 + std::lround(size.w * kScale), top + std::lround(size.h * kScale)}, kScale);
         ui::Layer& layer = window->GetScene().AddLayer();
-        layer.SetRoot<WidgetBody>().SetContent(widget->CreateView(true));
+        auto& body = layer.SetRoot<WidgetBody>();
+        body.SetContent(widget->CreateView(true));
+        body.SetCover(widget->GetCover());
+        body.SetBackground(backing);
         layer.SetBounds({0, 0, size.w, size.h});
         window->Show();
     }
@@ -310,6 +256,12 @@ bool MeasurePlaying(const std::wstring& file) {
         during("now playing, paused");
     }
     during("now playing, hidden");
+    tell(media::Playback::Playing);
+    for (const auto& [name, backing] : {std::pair{"now playing on the dark background", Backing::Dark}, {"now playing on the gradient", Backing::Gradient},
+                                        {"now playing on the cover", Backing::Cover}}) {
+        const Shown shown(*media, "{}", 100, backing);
+        during(name);
+    }
 
     // Through all there is of SoundHUD's own between Windows and the widget.
     const auto volume = Microsoft::WRL::Make<FakeVolume>();

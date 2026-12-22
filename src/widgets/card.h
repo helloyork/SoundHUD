@@ -79,7 +79,9 @@ public:
 
 private:
     class Bar;
+    class BackingTile;
     void AddControls();
+    void AddBackgrounds(ui::Column& to);
     void Changed(bool done);
 
     WidgetType& type_;
@@ -88,6 +90,7 @@ private:
     Bar* bar_;
     PresetLine* presets_;
     Pages* pages_;
+    std::vector<BackingTile*> backings_;
     WordButton *copy_, *paste_;
 };
 

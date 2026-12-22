@@ -51,8 +51,8 @@ void PaintMeter(Canvas& canvas, const Meter& meter, const MeterPlan& plan, const
     for (int i = 0; i < 2; ++i) {
         const Rect all = canvas.Snap(plan.bars[i]);
         const float length = plan.upright ? all.h : all.w, thick = plan.upright ? all.w : all.h, round = std::min(thick / 2, kRounding);
-        if (look.bare) canvas.Fill(all.Outset(kSeamWidth), round + kSeamWidth, Black(0.4f));
-        canvas.Fill(all, round, White(0.16f));
+        if (NeedsEdge(look.ground)) canvas.Fill(all.Outset(kSeamWidth), round + kSeamWidth, Black(0.4f));
+        canvas.Fill(all, round, look.ground == Ground::Light ? PaletteOf(look.ground).track : White(0.16f));
         const float level = PartOf(meter.Level(i)), peak = PartOf(meter.Peak(i));
         if (const float now = level * length; now > 0.5f) {
             const Rect bar = plan.upright ? Rect{all.x, all.Bottom() - now, all.w, now} : Rect{all.x, all.y, now, all.h};
@@ -63,7 +63,7 @@ void PaintMeter(Canvas& canvas, const Meter& meter, const MeterPlan& plan, const
             else canvas.FillHorizontal(bar, corner, look.ink.ink, *look.ink.into, all.x, all.Right());
         }
         if (const float at = peak * length; at > kPeak) {
-            const Color ink = Mix(look.ink.At(peak), White(1), 0.35f);
+            const Color ink = Mix(look.ink.At(peak), look.ground == Ground::Light ? Black(1) : White(1), 0.35f);
             if (plan.upright) canvas.Fill({all.x, all.Bottom() - at, all.w, kPeak}, kPeak / 2, ink);
             else canvas.Fill({all.x + at - kPeak, all.y, kPeak, all.h}, kPeak / 2, ink);
         }
@@ -75,30 +75,30 @@ void PaintMeter(Canvas& canvas, const Meter& meter, const MeterPlan& plan, const
 class MeterView::Bars : public SoundView {
 public:
     explicit Bars(std::shared_ptr<MeterSound> sound) : SoundView(sound), sound_(std::move(sound)) {}
-    void SetLook(const Inks& inks, bool bare) {
+    void SetLook(const Inks& inks, Ground ground) {
         inks_ = inks;
-        bare_ = bare;
+        ground_ = ground;
         Invalidate();
     }
     void SetPlan(const MeterPlan& plan) { plan_ = plan; }
 
 protected:
     bool Rests() const override { return sound_->meter.Flat(); }
-    void Paint(Canvas& canvas) override { PaintMeter(canvas, sound_->meter, plan_, {.ink = inks_.Now(), .bare = bare_}); }
+    void Paint(Canvas& canvas) override { PaintMeter(canvas, sound_->meter, plan_, {.ink = inks_.Now(ground_), .ground = ground_}); }
 
 private:
     const std::shared_ptr<MeterSound> sound_;
     MeterPlan plan_;
     Inks inks_;
-    bool bare_ = true;
+    Ground ground_ = Ground::Screen;
 };
 
 // The numbers. On whatever is on the screen they have a dark halo, as everything that is read there.
 class MeterView::Scale : public View {
 public:
-    void SetBare(bool bare) {
-        if (bare == bare_) return;
-        bare_ = bare;
+    void SetGround(Ground ground) {
+        if (ground == ground_) return;
+        ground_ = ground;
         Invalidate();
     }
     void SetPlan(const MeterPlan& plan) {
@@ -121,14 +121,14 @@ protected:
             } else {
                 at = {std::clamp(kEdge + mark.at - width / 2, kEdge, size.w - kEdge - width), size.h - kEdge};
             }
-            if (bare_) PaintHalo(canvas, words.shape.Get(), at, kType, 2);
-            PaintShape(canvas, words.shape.Get(), at, kType, bare_ ? White(0.92f) : theme::kTextDim);
+            if (NeedsEdge(ground_)) PaintHalo(canvas, words.shape.Get(), at, kType, 2);
+            PaintShape(canvas, words.shape.Get(), at, kType, NeedsEdge(ground_) ? White(0.92f) : ground_ == Ground::Light ? PaletteOf(ground_).second : theme::kTextDim);
         }
     }
 
 private:
     MeterPlan plan_;
-    bool bare_ = true;
+    Ground ground_ = Ground::Screen;
 };
 
 MeterView::MeterView(std::shared_ptr<MeterSound> sound) {
@@ -138,9 +138,9 @@ MeterView::MeterView(std::shared_ptr<MeterSound> sound) {
 
 SoundView& MeterView::Sound() { return *bars_; }
 
-void MeterView::SetLook(const Inks& inks, bool bare) {
-    bars_->SetLook(inks, bare);
-    scale_->SetBare(bare);
+void MeterView::SetLook(const Inks& inks, Ground ground) {
+    bars_->SetLook(inks, ground);
+    scale_->SetGround(ground);
 }
 
 void MeterView::OnLayout() {

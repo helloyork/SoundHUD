@@ -39,10 +39,10 @@ WaveSettings Of(const wchar_t* program) {
 
 TEST(WaveformListensToEverythingForAsLongAsItRuns) {
     Room room;
-    auto widget = room.type->Start(room.Settings(), false);
+    auto widget = room.type->Start(room.Settings(), Ground::Screen);
     CHECK(room.ears.size() == 1 && room.ears[0]->source.kind == CaptureSource::Kind::DefaultOutput);
     CHECK(room.sessions->Subscribers() == 0);
-    widget->Apply(room.Settings({.style = WaveStyle::Line, .smoothing = 0.9f}), true);
+    widget->Apply(room.Settings({.style = WaveStyle::Line, .smoothing = 0.9f}), Ground::Dark);
     CHECK(room.opened == 1);  // how it looks has nothing to do with it
     widget.reset();
     CHECK(room.ears.empty());
@@ -50,7 +50,7 @@ TEST(WaveformListensToEverythingForAsLongAsItRuns) {
 
 TEST(WaveformFollowsAProgramFromProcessToProcess) {
     Room room;
-    auto widget = room.type->Start(room.Settings(Of(L"player")), false);
+    auto widget = room.type->Start(room.Settings(Of(L"player")), Ground::Screen);
     int told = 0;
     widget->onChanged = [&] { ++told; };
     CHECK(room.ears.empty() && room.sessions->Subscribers() == 1);
@@ -79,20 +79,20 @@ TEST(WaveformFollowsAProgramFromProcessToProcess) {
     CHECK(room.ears.size() == 1 && room.ears[0]->source.pid == 9 && room.sessions->Subscribers() == 0);
 
     // Another source, and back to everything.
-    widget->Apply(room.Settings(Of(L"other")), false);
+    widget->Apply(room.Settings(Of(L"other")), Ground::Screen);
     CHECK(room.ears.empty() && room.sessions->Subscribers() == 1);
     room.sessions->Tell();
     CHECK(room.ears.size() == 1 && room.ears[0]->source.pid == 5);
-    widget->Apply(room.Settings(), false);
+    widget->Apply(room.Settings(), Ground::Screen);
     CHECK(room.ears.size() == 1 && room.ears[0]->source.kind == CaptureSource::Kind::DefaultOutput);
-    widget->Apply(room.Settings(Of(L"nobody")), false);
+    widget->Apply(room.Settings(Of(L"nobody")), Ground::Screen);
     widget.reset();
     CHECK(room.ears.empty() && room.sessions->Subscribers() == 0);
 }
 
 TEST(WaveformWantsToFadeInSilenceIfItIsSetTo) {
     Room room;
-    auto widget = room.type->Start(room.Settings(), false);
+    auto widget = room.type->Start(room.Settings(), Ground::Screen);
     int told = 0;
     widget->onChanged = [&] { ++told; };
     ui::Layer& layer = room.stage.Add({0, 0, 300, 60});
@@ -119,7 +119,7 @@ TEST(WaveformWantsToFadeInSilenceIfItIsSetTo) {
     room.stage.Run(4);
     CHECK(widget->WantsToFade() && room.stage.Run(0.5) > 20);
 
-    widget->Apply(room.Settings({.sound = {.fade = false}}), false);
+    widget->Apply(room.Settings({.sound = {.fade = false}}), Ground::Screen);
     CHECK(!widget->WantsToFade() && told == 4);
 }
 
@@ -127,7 +127,7 @@ TEST(WaveformWantsToFadeInSilenceIfItIsSetTo) {
 TEST(WaveformHearsWithoutFrames) {
     Room room;
     room.playing = false;
-    auto widget = room.type->Start(room.Settings(), false);
+    auto widget = room.type->Start(room.Settings(), Ground::Screen);
     ui::Layer& layer = room.stage.Add({0, 0, 300, 60});
     layer.Root().Insert(0, widget->CreateView(true));
     const auto wait = [&](double seconds) {
@@ -147,11 +147,11 @@ TEST(WaveformHearsWithoutFrames) {
 // belongs to: the widget stays, however quiet it is.
 TEST(WaveformListensToTheMicrophoneOnlyWhereItCanBeSeen) {
     Room room;
-    auto widget = room.type->Start(room.Settings(), false);
+    auto widget = room.type->Start(room.Settings(), Ground::Screen);
     CHECK(room.ears.size() == 1 && !room.ears[0]->source.FromMicrophone());
     ui::Layer& layer = room.stage.Add({0, 0, 300, 60});
     layer.Root().Insert(0, widget->CreateView(true));
-    widget->Apply(room.Settings({.sound = {.microphone = true}}), false);
+    widget->Apply(room.Settings({.sound = {.microphone = true}}), Ground::Screen);
     CHECK(room.ears.size() == 1 && room.ears[0]->source.kind == CaptureSource::Kind::DefaultInput && room.ears[0]->source.device.empty());
     room.stage.Run(1);
     CHECK(widget->GetStatus().text.empty());
@@ -165,7 +165,7 @@ TEST(WaveformListensToTheMicrophoneOnlyWhereItCanBeSeen) {
     };
     CHECK(says(CaptureState::Kind::NoDevice) == L"无麦克风" && says(CaptureState::Kind::InUse) == L"麦克风被独占");
     CHECK(says(CaptureState::Kind::NoPermission) == L"无麦克风权限");
-    widget->Apply(room.Settings(), false);
+    widget->Apply(room.Settings(), Ground::Screen);
     CHECK(room.ears.size() == 1 && room.ears[0]->source.kind == CaptureSource::Kind::DefaultOutput);
     widget.reset();
     CHECK(room.ears.empty());
@@ -173,7 +173,7 @@ TEST(WaveformListensToTheMicrophoneOnlyWhereItCanBeSeen) {
 
 TEST(WaveformSaysWhyThereIsNothing) {
     Room room;
-    auto widget = room.type->Start(room.Settings(), false);
+    auto widget = room.type->Start(room.Settings(), Ground::Screen);
     CHECK(widget->GetStatus().text.empty());  // as long as all is well
     int told = 0;
     widget->onChanged = [&] { ++told; };

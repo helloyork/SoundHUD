@@ -107,8 +107,6 @@ void SoundView::LookLater() {
 
 // ---------------------------------------------------------------- its pixels
 
-PixelView::~PixelView() = default;
-
 void PixelView::Again() {
     stale_ = true;
     Invalidate();
@@ -116,34 +114,14 @@ void PixelView::Again() {
 
 void PixelView::Paint(ui::Canvas& canvas) {
     const ui::Rect all = canvas.Snap(LocalBounds());
-    const int width = static_cast<int>(std::lround(all.w * canvas.Scale())), height = static_cast<int>(std::lround(all.h * canvas.Scale()));
-    if (width <= 0 || height <= 0) return;
-
-    Microsoft::WRL::ComPtr<ID2D1Device> device;
-    canvas.D2D()->GetDevice(&device);
-    if (!bitmap_ || device != device_ || width != pixels_.width || height != pixels_.height) {
-        pixels_.width = width;
-        pixels_.height = height;
-        pixels_.data.resize(static_cast<size_t>(width) * height);
-        bitmap_.Reset();
-        device_ = device;
-        const auto format = D2D1::PixelFormat(DXGI_FORMAT_B8G8R8A8_UNORM, D2D1_ALPHA_MODE_PREMULTIPLIED);
-        if (FAILED(canvas.D2D()->CreateBitmap(D2D1::SizeU(width, height), nullptr, 0,
-                                              D2D1::BitmapProperties1(D2D1_BITMAP_OPTIONS_NONE, format), &bitmap_)))
-            return;
-        stale_ = true;
-    }
-    if (const Shade shade = inks_ ? inks_->Now() : fixed_; shade != shade_) {
+    if (const Shade shade = inks_ ? inks_->Now(ground_) : fixed_; shade != shade_) {
         shade_ = shade;
         stale_ = true;
     }
     // A window paints once for each part of it that has to be drawn again.
-    if (stale_) {
-        Render(canvas.Scale(), shade_, pixels_);
-        if (FAILED(bitmap_->CopyFromMemory(nullptr, pixels_.data.data(), width * 4))) return;
-        stale_ = false;
-    }
-    canvas.Image(bitmap_.Get(), all);
+    if (!sheet_.Prepare(canvas, all, stale_, [&](ui::Pixels& out) { Render(canvas.Scale(), shade_, out); })) return;
+    stale_ = false;
+    sheet_.Draw(canvas, all);
 }
 
 }  // namespace soundhud::widgets

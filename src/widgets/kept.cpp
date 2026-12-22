@@ -40,7 +40,7 @@ json::Value SaveMonitors(const Monitors& monitors) {
 WidgetLook LoadLook(const json::Value& v) {
     WidgetLook look;
     look.opacity = std::clamp(static_cast<float>(v[L"opacity"].AsNumber(look.opacity)), kLeastOpacity, 1.0f);
-    look.background = v[L"background"].AsBool(look.background);
+    look.background = LoadBacking(v[L"background"]);
     look.corners = std::clamp(static_cast<float>(v[L"corners"].AsNumber(look.corners)), 0.0f, WidgetLook::kMostCorners);
     look.hideOverFullScreen = v[L"hideOverFullScreen"].AsBool(look.hideOverFullScreen);
     look.hideFromCapture = v[L"hideFromCapture"].AsBool(look.hideFromCapture);
@@ -50,7 +50,7 @@ WidgetLook LoadLook(const json::Value& v) {
 json::Value SaveLook(const WidgetLook& look) {
     json::Value v = json::Value::Object();
     v.Set(L"opacity", std::round(look.opacity * 1000.0) / 1000.0);
-    v.Set(L"background", look.background);
+    v.Set(L"background", IdOf(look.background));
     v.Set(L"corners", std::round(look.corners));
     v.Set(L"hideOverFullScreen", look.hideOverFullScreen);
     v.Set(L"hideFromCapture", look.hideFromCapture);

@@ -29,7 +29,7 @@ public:
     explicit StyleTile(std::unique_ptr<Miniature> picture) : picture_(picture.get()) { Insert(0, std::move(picture)); }
     void Show(const json::Value& settings, bool selected) {
         SetMark(selected ? Mark::Selected : Mark::None);
-        picture_->Show(settings);
+        picture_->Show(settings, Backing::Dark);
     }
 
 protected:

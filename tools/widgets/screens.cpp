@@ -189,6 +189,7 @@ struct Waveform {
     int monitor = 0;
     const wchar_t* other = nullptr;  // a widget of this type instead
     const char* settings = "{}";     // and what is different about it
+    Backing background = Backing::None;
 };
 
 WaveSettings From(const wchar_t* program, WaveSettings wave) {
@@ -228,7 +229,7 @@ struct PanelAlone : Clock {
         {
             KeptWidgets kept(state);
             for (const Waveform& w : all)
-                kept.Add(w.other ? w.other : L"waveform", w.other ? json::Parse(w.settings).value_or(json::Value::Object()) : SaveWave(w.wave), {}, monitors, {static_cast<size_t>(w.monitor), {300, 300, 360, 96}});
+                kept.Add(w.other ? w.other : L"waveform", w.other ? json::Parse(w.settings).value_or(json::Value::Object()) : SaveWave(w.wave), {.background = w.background}, monitors, {static_cast<size_t>(w.monitor), {300, 300, 360, 96}});
         }
         AddSounds(&types, HearingOf(sound, now));
         types.Add(MakeCountdown(timers.timers));
@@ -278,7 +279,7 @@ bool DrawScreens(const std::wstring& folder, const std::shared_ptr<const audio::
         s.Wait(0.5);
         json::Value other = s.types.All()[0]->Complete(json::Value::Object());
         other.Set(L"style", L"filled");
-        s.Find<SettingsCard>()->onChange({.opacity = 0.9f, .background = true}, other, true);
+        s.Find<SettingsCard>()->onChange({.opacity = 0.9f, .background = Backing::Dark}, other, true);
         const Point first{std::round(size.w * 0.45f), std::round(size.h * 0.22f)};
         s.Carry(s.Last(), first, true);
         s.host->Add(*s.types.All()[0]);
@@ -307,19 +308,19 @@ bool DrawPanels(const std::wstring& folder, const std::shared_ptr<const audio::R
                                      {.other = L"countdown"}};
     std::vector<Waveform> six = five;
     six.push_back({.other = L"microphone"});
-    // One of each kind and style, side by side.
+    // One of each kind and style, side by side, and most of the backgrounds.
     const std::vector<Waveform> each{{line},
                                      {filled},
                                      {bars},
                                      {.other = L"spectrum"},
-                                     {.other = L"spectrum", .settings = R"({"style": "line", "gradient": "violet"})"},
+                                     {.other = L"spectrum", .settings = R"({"style": "line", "gradient": "violet"})", .background = Backing::Gradient},
                                      {.other = L"spectrum", .settings = R"({"style": "ring", "bars": 32, "mirrored": true, "gradient": "amber"})"},
                                      {.other = L"scope"},
-                                     {.other = L"meter", .settings = R"({"microphone": true, "colour": "green", "gradient": "amber"})"},
-                                     {.other = L"countdown"},
-                                     {.other = L"microphone"},
-                                     {.other = L"media"},
-                                     {.other = L"output"},
+                                     {.other = L"meter", .settings = R"({"microphone": true, "colour": "green", "gradient": "amber"})", .background = Backing::Light},
+                                     {.other = L"countdown", .background = Backing::Tint},
+                                     {.other = L"microphone", .background = Backing::Outline},
+                                     {.other = L"media", .background = Backing::Cover},
+                                     {.other = L"output", .background = Backing::Clear},
                                      {.other = L"output", .settings = R"({"style": "ring", "colour": "green", "gradient": "amber"})"}};
     const std::vector<Waveform> apart{{filled}, {From(kLongName.c_str(), bars), 1}, {From(L"Spotify", line), 1}};
 
@@ -405,7 +406,7 @@ bool DrawCards(const std::wstring& folder) {
     const std::vector<State> states{
         {{}, {}, {}},
         {.wave = From(L"Spotify", {.sound = {.inks = {Spot::White}, .fade = false}, .style = WaveStyle::Line, .lineWidth = 6, .mirrored = false}),
-         .look = {.opacity = 0.4f, .background = true, .hideOverFullScreen = true, .hideFromCapture = true},
+         .look = {.opacity = 0.4f, .background = Backing::Dark, .hideOverFullScreen = true, .hideFromCapture = true},
          .status = {Tr(Str::WaitingForPlayback)}, .pointer = {220, 157}, .page = Page::Background},
         {From(kLongName.c_str(), {.style = WaveStyle::Filled}), {}, {Tr(Str::WaitingForPlayback)}, 0xFFB900, 0, {240, 20}},
         {From(kLongName.c_str(), {.style = WaveStyle::Filled}), {}, {Tr(Str::CannotCaptureOneApp)}},
@@ -462,7 +463,7 @@ bool DrawMicrophones(const std::wstring& folder) {
         uint32_t key = 0;
         bool muted = false, held = false;
         int recording = 0;
-        bool background = false;
+        Backing background = Backing::None;
         bool overlay = false;
         const wchar_t* show = L"always";
     };
@@ -472,8 +473,8 @@ bool DrawMicrophones(const std::wstring& folder) {
         {{136, 48}, VK_RCONTROL},
         {{136, 48}, VK_RCONTROL, false, true, 2},
         {{136, 48}, 0, false, false, 2},
-        {{136, 48}, 0, true, false, 1, true},
-        {{136, 48}, 0, false, false, 0, false, true, L"muted"},
+        {{136, 48}, 0, true, false, 1, Backing::Dark},
+        {{136, 48}, 0, false, false, 0, Backing::None, true, L"muted"},
         {{300, 48}, 0, false, false, 6},
         {{48, 48}, VK_RCONTROL, false, true, 2},
         {{32, 32}, 0, true},
@@ -513,7 +514,7 @@ bool DrawMicrophones(const std::wstring& folder) {
                 const auto type = MakeMicrophone(at.microphone, std::make_shared<audio::Recorders>(recording));
                 json::Value own = json::Value::Object();
                 own.Set(L"show", o.show);
-                const auto widget = type->Start(type->Complete(own), o.background);
+                const auto widget = type->Start(type->Complete(own), GroundOf(o.background));
                 if (o.muted) at.microphone->SetMuted(true);
                 at.Until(o.muted ? State::Muted : o.key ? State::Waiting : State::Open);
                 if (o.held) keyboard.Press(o.key);
@@ -548,7 +549,7 @@ bool DrawCountdowns(const std::wstring& folder) {
     struct State {
         ui::Size size;
         std::function<void(TimersAt&)> set;
-        bool background = false;
+        Backing background = Backing::None;
         bool overlay = false;
     };
     const auto sleep = [](TimersAt& t) { t.Start(TimerKind::Sleep, 30), t.Pass(16 * 60); };
@@ -558,8 +559,8 @@ bool DrawCountdowns(const std::wstring& folder) {
     const auto nothing = [](TimersAt&) {};
     const std::vector<State> states{
         {{216, 72}, sleep}, {{216, 72}, mute},           {{216, 72}, both},      {{440, 72}, both},
-        {{216, 72}, muted}, {{216, 72}, nothing, false, true}, {{72, 28}, sleep}, {{90, 60}, both},
-        {{216, 72}, sleep, true}, {{160, 120}, both, true}, {{480, 150}, mute}};
+        {{216, 72}, muted}, {{216, 72}, nothing, Backing::None, true}, {{72, 28}, sleep}, {{90, 60}, both},
+        {{216, 72}, sleep, Backing::Dark}, {{160, 120}, both, Backing::Dark}, {{480, 150}, mute}};
     bool good = true;
     for (const float scale : kScales) {
         constexpr float kAround = 20, kColumn = 500;
@@ -586,7 +587,7 @@ bool DrawCountdowns(const std::wstring& folder) {
                 TimersAt world(services, kept);
                 state.set(world);
                 const auto type = MakeCountdown(world.timers);
-                const auto widget = type->Start(json::Value::Object(), state.background);
+                const auto widget = type->Start(json::Value::Object(), GroundOf(state.background));
                 Clock clock;
                 ui::Scene scene;
                 scene.clock = [&clock] { return clock.time; };
@@ -635,7 +636,7 @@ bool DrawPages(const std::wstring& folder) {
                     scene.clock = [&clock] { return clock.time; };
                     scene.Resize(sheet, scale);
                     ui::Layer& layer = scene.AddLayer();
-                    auto& card = layer.SetRoot<SettingsCard>(*type, WidgetLook{.background = true}, type->Complete(json::Value::Object()));
+                    auto& card = layer.SetRoot<SettingsCard>(*type, WidgetLook{.background = Backing::Dark}, type->Complete(json::Value::Object()));
                     if (!card.HasPage(page)) continue;
                     card.SetPage(page);
                     layer.SetOutset(card.GetShadow().Extent());
@@ -669,13 +670,13 @@ bool DrawPresets(const std::wstring& folder) {
         WidgetLook look;
     };
     const std::vector<Preset> waves{{R"({ "style": "filled", "colour": "green", "gradient": "amber" })"},
-                                    {R"({ "style": "line", "lineWidth": 5, "colour": "white" })", {.background = true, .corners = 30}},
+                                    {R"({ "style": "line", "lineWidth": 5, "colour": "white" })", {.background = Backing::Dark, .corners = 30}},
                                     {R"({ "mirrored": false, "colour": "white" })", {.opacity = 0.5f}}};
-    std::vector<Preset> spectra{{R"({ "style": "ring", "colour": "violet" })"}, {R"({ "style": "line", "gradient": "green" })", {.background = true}}, {R"({ "bars": 64 })"}};
+    std::vector<Preset> spectra{{R"({ "style": "ring", "colour": "violet" })"}, {R"({ "style": "line", "gradient": "green" })", {.background = Backing::Tint}}, {R"({ "bars": 64 })"}};
     for (int i = 0; i < 9; ++i) spectra.push_back({i % 2 ? R"({ "style": "ring", "gradient": "amber" })" : R"({ "colour": "green" })", {.opacity = 0.2f + 0.08f * i}});
-    const std::vector<Preset> media{{}, {R"({ "colour": "amber" })", {.background = true}}, {R"({ "colour": "green" })", {.background = true, .corners = 48}}};
-    const std::vector<Preset> outputs{{R"({ "style": "ring", "colour": "green" })"}, {R"({ "gradient": "violet" })", {.background = true}}, {},
-                                      {R"({ "colour": "amber" })", {.background = true, .corners = 48}}, {R"({ "style": "ring" })", {.opacity = 0.4f}}};
+    const std::vector<Preset> media{{}, {R"({ "colour": "amber" })", {.background = Backing::Dark}}, {R"({ "colour": "green" })", {.background = Backing::Cover, .corners = 48}}};
+    const std::vector<Preset> outputs{{R"({ "style": "ring", "colour": "green" })"}, {R"({ "gradient": "violet" })", {.background = Backing::Dark}}, {},
+                                      {R"({ "colour": "amber" })", {.background = Backing::Light, .corners = 48}}, {R"({ "style": "ring" })", {.opacity = 0.4f}}};
     const auto styles = [&](const wchar_t* id, const std::vector<Preset>& presets) {
         std::vector<WidgetStyle> all;
         for (const Preset& p : presets) all.push_back(StyleOf(*every.types.Find(id), p.look, *json::Parse(p.settings)));
@@ -700,8 +701,8 @@ bool DrawPresets(const std::wstring& folder) {
         {.type = L"meter", .now = {R"({ "colour": "green" })"}, .pasted = Tr(Str::NotAWidgetStyle)},
         {.type = L"media", .presets = styles(L"media", media), .now = media[1], .copied = Tr(Str::StyleCopied)},
         {.type = L"output", .presets = styles(L"output", outputs), .copied = Tr(Str::CouldNotCopy)},
-        {.type = L"microphone", .presets = styles(L"microphone", {{"{}", {.background = true}}}), .now = {"{}", {.background = true}}},
-        {.type = L"countdown", .now = {"{}", {.background = true, .corners = 0}}, .pointer = {286, 260}},
+        {.type = L"microphone", .presets = styles(L"microphone", {{"{}", {.background = Backing::Dark}}}), .now = {"{}", {.background = Backing::Dark}}},
+        {.type = L"countdown", .now = {"{}", {.background = Backing::Outline, .corners = 0}}},
     };
     const auto sound = std::make_shared<audio::Ring>(1.0, 0);
 
@@ -768,9 +769,9 @@ bool DrawPresets(const std::wstring& folder) {
                 scene.Resize(sheet, scale);
                 ui::Layer& layer = scene.AddLayer();
                 auto& frame = layer.SetRoot<WidgetFrame>();
-                frame.Body().SetBackground(true, round);
+                frame.Body().SetBackground(Backing::Dark, round);
                 auto picture = every.types.Find(L"spectrum")->CreateMiniature();
-                picture->Show(every.types.Find(L"spectrum")->Complete(json::Value::Object()));
+                picture->Show(every.types.Find(L"spectrum")->Complete(json::Value::Object()), Backing::Dark);
                 frame.Body().SetContent(std::move(picture));
                 frame.SetSelected(size.w == 160);
                 layer.SetOutset(12);
@@ -791,10 +792,7 @@ bool DrawPresets(const std::wstring& folder) {
                 scene.Resize(sheet, scale);
                 ui::Layer& layer = scene.AddLayer();
                 auto& body = layer.SetRoot<WidgetBody>();
-                body.SetBackground(look.look.background, look.look.corners);
-                auto picture = type->CreateMiniature();
-                picture->Show(type->Complete(look.settings));
-                body.SetContent(std::move(picture));
+                ShowSmall(*type, look.look, type->Complete(look.settings), &body);
                 layer.SetBounds({x, y, type->Info().size.w, type->Info().size.h});
                 scene.Layout();
                 out.Draw(scene, {0, 0});

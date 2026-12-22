@@ -45,7 +45,7 @@ constexpr Monitor kSide{1920, 0, 2560, 1440, 144};
 // header promises.
 struct DotType : WidgetType {
     struct Dot : Widget {
-        Dot(DotType& type, const json::Value& settings) : type(type), settings(settings) { type.running.push_back(this), type.log += 'S'; }
+        Dot(DotType& type, const json::Value& settings, Ground ground) : type(type), settings(settings), ground(ground) { type.running.push_back(this), type.log += 'S'; }
         ~Dot() override {
             CHECK(!viewed);
             std::erase(type.running, this);
@@ -62,7 +62,7 @@ struct DotType : WidgetType {
             viewed = false;
             type.log += 'v';
         }
-        void Apply(const json::Value& now, bool background) override { settings = now, onBackground = background, type.log += 'A'; }
+        void Apply(const json::Value& now, Ground behind) override { settings = now, ground = behind, type.log += 'A'; }
         bool WantsToFade() const override { return quiet; }
         Status GetStatus() const override { return quiet ? Status{L"安静", L"很久了"} : Status{}; }
         void Become(bool q) {
@@ -71,11 +71,12 @@ struct DotType : WidgetType {
         }
         DotType& type;
         json::Value settings;
-        bool viewed = false, quiet = false, onBackground = false;
+        Ground ground;
+        bool viewed = false, quiet = false;
     };
 
     struct Small : Miniature {
-        void Show(const json::Value& settings) override { colour = settings[L"colour"].AsString(); }
+        void Show(const json::Value& settings, Backing) override { colour = settings[L"colour"].AsString(); }
         std::wstring colour;
     };
 
@@ -87,7 +88,7 @@ struct DotType : WidgetType {
     }
     std::vector<std::wstring> NotStyle() const override { return {L"whose"}; }
     std::wstring Summary(const json::Value& settings) const override { return Complete(settings)[L"colour"].AsString(); }
-    std::unique_ptr<Widget> Start(const json::Value& settings, bool) override { return std::make_unique<Dot>(*this, settings); }
+    std::unique_ptr<Widget> Start(const json::Value& settings, Ground behind) override { return std::make_unique<Dot>(*this, settings, behind); }
     std::unique_ptr<Miniature> CreateMiniature() const override { return std::make_unique<Small>(); }
     std::vector<ReadyMade> ReadyMades() const override { return ready; }
     // One line under Color, if it is to have that page, and under Style as many as it says for these settings.
@@ -444,8 +445,8 @@ TEST(WidgetHostTheCardChangesIt) {
     json::Value blue = d.dots.Complete(json::Value::Object());
     blue.Set(L"colour", L"blue");
     d.dots.Since();
-    d.Card()->onChange({.opacity = 0.5f, .background = true, .hideFromCapture = true}, blue, true);
-    CHECK(d.dots.Since() == "A" && d.dots.running[0]->onBackground);
+    d.Card()->onChange({.opacity = 0.5f, .background = Backing::Dark, .hideFromCapture = true}, blue, true);
+    CHECK(d.dots.Since() == "A" && d.dots.running[0]->ground == Ground::Dark);
     CHECK(d.dots.running[0]->settings[L"colour"].AsString() == L"blue" && d.host->Entries()[0].summary == L"blue");
     d.Go();
     CHECK(d.windows[0]->Opacity() == 0.5f && d.windows[0]->secret);
@@ -812,6 +813,12 @@ struct CardAlone {
         CHECK(all.size() == 1);
         return *all.at(0);
     }
+    // On the page: those of the presets are above it.
+    std::vector<ui::Tile*> Tiles() const {
+        std::vector<ui::Tile*> all;
+        PanelOnItsOwn::Collect<ui::Tile>(Scroll(), nullptr, &all);
+        return all;
+    }
     void Click(const ui::View& v) {
         stage.Run(1);
         stage.Click(v.WindowBounds().Center());
@@ -847,7 +854,7 @@ TEST(WidgetCardFitsASmallScreen) {
         const SpeakingIn speaking(language);
         for (WidgetType* type : types) {
             for (const float scale : {1.0f, 1.5f, 2.0f}) {
-                CardAlone c(*type, scale, {.background = true});
+                CardAlone c(*type, scale, {.background = Backing::Dark});
                 const float height = c.Height();
                 CHECK(height <= 768 - 48 - 2 * 12);
                 if (height > 768 - 48 - 2 * 12) std::printf("  %ls: %.0f\n", type->Info().id.c_str(), height);
@@ -900,8 +907,8 @@ TEST(WidgetCardHasThePagesThatHaveSomethingOnThem) {
         c.card.SetPage(page);
         return c.All<ui::Slider>().size();
     };
-    CHECK(sliders(L"meter", Page::Color) == 1 && sliders(L"meter", Page::Background) == 0);
-    CHECK(sliders(L"microphone", Page::Background) == 1);
+    CHECK(sliders(L"meter", Page::Color) == 1 && sliders(L"meter", Page::Background) == 1);
+    CHECK(sliders(L"microphone", Page::Background) == 2);
 
     // Nobody has a single page. There would be no line of names then.
     ui::Stage stage;
@@ -920,8 +927,7 @@ TEST(WidgetCardHasThePagesThatHaveSomethingOnThem) {
 TEST(WidgetCardHasFourStylesInARow) {
     EightStyles eight;
     CardAlone c(eight);
-    std::vector<ui::Tile*> tiles;
-    PanelOnItsOwn::Collect<ui::Tile>(c.Scroll(), nullptr, &tiles);
+    const auto tiles = c.Tiles();
     CHECK(tiles.size() == 8);
     for (size_t i = 0; i < tiles.size(); ++i) {
         const Rect r = tiles[i]->WindowBounds(), first = tiles[0]->WindowBounds();
@@ -944,25 +950,25 @@ TEST(WidgetCardChangesTheLook) {
 
     const auto labels = c.All<ui::Label>();
     CHECK(labels.at(0)->Text() == Tr(Str::Waveform));
-    const auto sliders = c.All<ui::Slider>();
-    CHECK(sliders.size() == 1 && sliders[0]->Tip() == L"100%");
-    ui::Call(sliders[0]->onChange, 0.0f);
-    CHECK(ui::Near(look.opacity, 0.1f) && !done && sliders[0]->Tip() == L"10%");  // never out of sight altogether
-    ui::Call(sliders[0]->onCommit, 0.5f);
-    CHECK(ui::Near(look.opacity, 0.55f) && done && sliders[0]->Tip() == L"55%");
-    const auto background = c.All<ui::Toggle>();
-    CHECK(background.size() == 1);
-    c.Click(*background[0]);
-    CHECK(look.background && !look.hideOverFullScreen && !look.hideFromCapture);
+    ui::Slider& opacity = *c.All<ui::Slider>().at(1);  // the first one is for the corners
+    CHECK(opacity.Tip() == L"100%");
+    ui::Call(opacity.onChange, 0.0f);
+    CHECK(ui::Near(look.opacity, 0.1f) && !done && opacity.Tip() == L"10%");  // never out of sight altogether
+    ui::Call(opacity.onCommit, 0.5f);
+    CHECK(ui::Near(look.opacity, 0.55f) && done && opacity.Tip() == L"55%");
+    const auto backgrounds = c.Tiles();
+    CHECK(backgrounds.size() == 7);
+    c.Click(*backgrounds.at(2));
+    CHECK(look.background == Backing::Light && done && !look.hideOverFullScreen && !look.hideFromCapture);
 
     ClickPage(c.stage, c.card, Page::Behavior);
     CHECK(c.card.GetPage() == Page::Behavior);
     const auto hiding = c.All<ui::Toggle>();
     CHECK(hiding.size() == 2);
     c.Click(*hiding[0]);
-    CHECK(look.background && look.hideOverFullScreen && !look.hideFromCapture);
+    CHECK(look.background == Backing::Light && look.hideOverFullScreen && !look.hideFromCapture);
     c.Click(*hiding[1]);
-    CHECK(look.background && look.hideOverFullScreen && look.hideFromCapture && ui::Near(look.opacity, 0.55f));
+    CHECK(look.background == Backing::Light && look.hideOverFullScreen && look.hideFromCapture && ui::Near(look.opacity, 0.55f));
     CHECK(hiding[1]->Parent()->Tip() == L"叠层打开时不生效");
 
     std::vector<ui::IconButton*> close;
@@ -1049,7 +1055,7 @@ TEST(WidgetCardStaysOnItsPage) {
     ClickPage(d.stage, *d.Card(), Page::Color);
     CHECK(d.Card()->GetPage() == Page::Color);
     // Another style is put on, the widget is moved, another one is selected.
-    const WidgetStyle blue = StyleOf(d.dots, {.background = true}, *json::Parse(R"({ "colour": "blue" })"));
+    const WidgetStyle blue = StyleOf(d.dots, {.background = Backing::Dark}, *json::Parse(R"({ "colour": "blue" })"));
     ui::Call(d.Card()->onUse, blue);
     d.Run();
     CHECK(d.host->Entries()[0].summary == L"blue" && d.Card()->GetPage() == Page::Color);
@@ -1068,7 +1074,7 @@ TEST(WidgetCardStaysOnItsPage) {
 // there is no room below it.
 TEST(WidgetCardGrowsWithTheStyle) {
     Desktop d;
-    d.dots.lines = [](const json::Value& settings) { return settings[L"colour"].AsString() == L"blue" ? 6 : 1; };
+    d.dots.lines = [](const json::Value& settings) { return settings[L"colour"].AsString() == L"blue" ? 9 : 1; };
     d.Come();
     d.host->Add(d.dots);
     d.Run();
@@ -1144,8 +1150,8 @@ TEST(WidgetCardKeepsAStyleAndUsesItAgain) {
     d.Run();
     CHECK(Line(d).tiles.empty() && Line(d).why == Str::KeepAsPreset && Line(d).PlusIsOn());
     const float height = d.Card()->GetLayer()->Bounds().h;
-    d.Card()->onChange({.background = true, .corners = 30}, Coloured(L"blue", L"mine"), true);
-    d.Card()->Show({.background = true, .corners = 30}, Coloured(L"blue", L"mine"));
+    d.Card()->onChange({.background = Backing::Dark, .corners = 30}, Coloured(L"blue", L"mine"), true);
+    d.Card()->Show({.background = Backing::Dark, .corners = 30}, Coloured(L"blue", L"mine"));
     Click(d, *Line(d).plus);
     CHECK(Line(d).tiles.size() == 1 && Line(d).Marked(0));
     CHECK(Line(d).why == Str::RemovePreset && Line(d).PlusIsOn());
@@ -1158,7 +1164,7 @@ TEST(WidgetCardKeepsAStyleAndUsesItAgain) {
     d.Card()->Show({}, Coloured(L"green", L"other"));
     CHECK(!Line(d).Marked(0) && Line(d).why == Str::KeepAsPreset && Line(d).PlusIsOn());
     Click(d, *Line(d).tiles[0]);
-    CHECK(d.dots.Since() == "AA" && d.dots.running[0]->onBackground && d.dots.running[0]->settings[L"colour"].AsString() == L"blue");
+    CHECK(d.dots.Since() == "AA" && d.dots.running[0]->ground == Ground::Dark && d.dots.running[0]->settings[L"colour"].AsString() == L"blue");
     CHECK(d.dots.running[0]->settings[L"whose"].AsString() == L"other" && Line(d).Marked(0));
     d.Go();
     d.Restart();
@@ -1283,7 +1289,7 @@ TEST(WidgetCardKeepsAStyleWhenThePlusIsClickedTwice) {
 // The ones that SoundHUD brings come first. They are used like the others, and are nobody's to keep or to remove.
 TEST(WidgetCardOffersTheReadyMadeLooksFirst) {
     Desktop d;
-    d.dots.ready = {{}, {R"({ "colour": "blue" })", {.background = true, .corners = 30}}, {R"({ "colour": "green" })"}};
+    d.dots.ready = {{}, {R"({ "colour": "blue" })", {.background = Backing::Dark, .corners = 30}}, {R"({ "colour": "green" })"}};
     CHECK(Presets(d.settings, d.types).Keep(StyleOf(d.dots, {.opacity = 0.5f}, Coloured(L"red"))));
     const std::string file = json::Dump(d.settings.Root());
     d.Come();
@@ -1293,7 +1299,7 @@ TEST(WidgetCardOffersTheReadyMadeLooksFirst) {
     // All of them and the plus are in sight without scrolling.
     CHECK(Line(d).tiles[3]->WindowBounds().Right() <= Line(d).plus->WindowBounds().x && Line(d).plus->WindowBounds().Right() == Line(d).line->WindowBounds().Right());
     Click(d, *Line(d).tiles[1]);
-    CHECK(d.host->Entries()[0].summary == L"blue" && d.dots.running[0]->onBackground && Line(d).Marked(1) && !Line(d).PlusIsOn());
+    CHECK(d.host->Entries()[0].summary == L"blue" && d.dots.running[0]->ground == Ground::Dark && Line(d).Marked(1) && !Line(d).PlusIsOn());
     Click(d, *Line(d).plus);
     CHECK(Line(d).tiles.size() == 4 && json::Dump(d.settings.Root()) == file);
     Click(d, *Line(d).tiles[3]);
@@ -1318,14 +1324,14 @@ TEST(WidgetStyleGoesFromOneToAnotherByTheClipboard) {
     Desktop d;
     d.Come();
     d.host->Add(d.dots);
-    d.Card()->onChange({.opacity = 0.5f, .background = true}, Coloured(L"blue", L"mine"), true);
-    d.Card()->Show({.opacity = 0.5f, .background = true}, Coloured(L"blue", L"mine"));
+    d.Card()->onChange({.opacity = 0.5f, .background = Backing::Dark}, Coloured(L"blue", L"mine"), true);
+    d.Card()->Show({.opacity = 0.5f, .background = Backing::Dark}, Coloured(L"blue", L"mine"));
     d.Run();
     const Rect paste = Line(d).paste->WindowBounds();
     Click(d, *Line(d).copy);
     CHECK(!d.clipboard->text && d.clipboard->Waiting() == 1 && Line(d).copy->Words() == Tr(Str::CopyStyle));
     d.clipboard->Answer();
-    CHECK(d.clipboard->text == L"soundhud-widget:{\"format\":1,\"type\":\"dot\",\"look\":{\"opacity\":0.5,\"background\":true,\"corners\":10},"
+    CHECK(d.clipboard->text == L"soundhud-widget:{\"format\":1,\"type\":\"dot\",\"look\":{\"opacity\":0.5,\"background\":\"dark\",\"corners\":10},"
                                L"\"settings\":{\"colour\":\"blue\"}}");
     // In place of the words that were pressed, and what is beside them stays where it is.
     CHECK(Line(d).copy->Words() == Tr(Str::StyleCopied) && Line(d).paste->WindowBounds() == paste);
@@ -1338,7 +1344,7 @@ TEST(WidgetStyleGoesFromOneToAnotherByTheClipboard) {
     Click(d, *Line(d).paste);
     CHECK(d.dots.Since().empty());
     d.clipboard->Answer();
-    CHECK(d.dots.Since() == "A" && d.host->Entries()[1].summary == L"blue" && d.dots.running[1]->onBackground);
+    CHECK(d.dots.Since() == "A" && d.host->Entries()[1].summary == L"blue" && d.dots.running[1]->ground == Ground::Dark);
     CHECK(!d.dots.running[1]->settings.Find(L"whose") && Line(d).paste->Words() == Tr(Str::PasteStyle));
     d.Go();
     CHECK(d.windows[1]->Opacity() == 0.5f);
@@ -1407,7 +1413,7 @@ TEST(WidgetCardSaysWhenWhatIsPastedIsNoStyle) {
 TEST(WidgetsPanelOffersThePresetsBesideTheirType) {
     Desktop d;
     for (int i = 0; i < 5; ++i) {
-        Presets(d.settings, d.types).Keep(StyleOf(d.dots, {.opacity = 0.5f + 0.1f * i, .background = i == 1}, Coloured(i == 1 ? L"blue" : L"green")));
+        Presets(d.settings, d.types).Keep(StyleOf(d.dots, {.opacity = 0.5f + 0.1f * i, .background = i == 1 ? Backing::Dark : Backing::None}, Coloured(i == 1 ? L"blue" : L"green")));
     }
     d.Come();
     PanelOnItsOwn p(*d.host);
@@ -1454,7 +1460,7 @@ struct ListOfTypes {
             for (size_t i = 0; i < counts.size(); ++i) menu.choices.push_back({L"Type"});
             menu.beside = [this, counts](int i) {
                 std::vector<WidgetStyle> presets;
-                for (int n = 1; n <= counts[i]; ++n) presets.push_back(StyleOf(type, {.background = true, .corners = static_cast<float>(n)}, Coloured(L"red")));
+                for (int n = 1; n <= counts[i]; ++n) presets.push_back(StyleOf(type, {.background = Backing::Dark, .corners = static_cast<float>(n)}, Coloured(L"red")));
                 return PresetsBeside(type, presets, [this](const WidgetStyle& style) { chosen.push_back(style.look.corners); });
             };
             return menu;
@@ -1558,7 +1564,63 @@ TEST(PresetsDoNotPushTheTypesOutOfSight) {
     }
 }
 
-// The slider is on the line of the switch, and only while there is a background.
+// SoundHUD 0.1.0 had one background or none. A cover is none that this type can have.
+TEST(WidgetsHaveTheBackgroundsThatAreInTheFile) {
+    const std::pair<const char*, Backing> written[] = {{"true", Backing::Dark}, {"false", Backing::None}, {"\"dark\"", Backing::Dark}, {"\"light\"", Backing::Light},
+                                                       {"\"clear\"", Backing::Clear}, {"\"outline\"", Backing::Outline}, {"\"tint\"", Backing::Tint},
+                                                       {"\"gradient\"", Backing::Gradient}, {"\"cover\"", Backing::Dark}, {"\"glass\"", Backing::None}, {"3", Backing::None}};
+    Desktop d;
+    d.host->Add(d.dots);
+    d.Restart();
+    const std::string before = json::Dump(d.state.Root()[L"widgets"]);
+    const std::string plain = "\"background\": \"none\"";
+    const size_t at = before.find(plain);
+    CHECK(at != std::string::npos);
+    if (at == std::string::npos) return;
+    for (const auto& [text, backing] : written) {
+        d.host->Stop();
+        d.host.reset();
+        d.state.Section(L"widgets") = *json::Parse(std::string(before).replace(at, plain.size(), std::string("\"background\": ") + text));
+        const std::string file = json::Dump(d.state.Root()[L"widgets"]);
+        d.Begin();
+        CHECK(d.dots.running.size() == 1 && d.dots.running[0]->ground == GroundOf(backing) && d.host->Entries()[0].look.background == backing);
+        // Being shown changes nothing in the file. From then on it has the name.
+        CHECK(json::Dump(d.state.Root()[L"widgets"]) == file);
+        d.Come();
+        d.Click(d.FrameBounds().Center());
+        CHECK(d.Card() != nullptr);
+        if (d.Card()) d.Card()->onChange({.background = Backing::Clear}, Coloured(L"red"), true);
+        CHECK(json::Value(d.state.Root()[L"widgets"][L"all"].Items().at(0)[L"look"])[L"background"].AsString() == L"clear");
+        d.Go();
+    }
+}
+
+// Each shows itself, four in a row like the styles. A cover is only for a widget that shows one.
+TEST(WidgetCardHasATileForEveryBackground) {
+    PanelWorld world;
+    const EveryWidget every(world.services);
+    for (const auto& type : every.types.All()) {
+        const bool covers = type->Info().id == L"media";
+        CHECK(type->Info().covers == covers);
+        CardAlone c(*type, 1, {.background = Backing::Cover});
+        c.card.SetPage(Page::Background);
+        c.stage.scene.Layout();
+        WidgetLook look;
+        int changes = 0;
+        c.card.onChange = [&](const WidgetLook& now, const json::Value&, bool done) { look = now, changes += done; };
+        const auto tiles = c.Tiles();
+        CHECK(tiles.size() == (covers ? 8u : 7u));
+        for (size_t i = 0; i < tiles.size(); ++i) {
+            const Rect r = tiles[i]->WindowBounds(), first = tiles[0]->WindowBounds();
+            CHECK(r.w == 66 && r.h == 48 && r.y == first.y + (i / 4) * 56 && r.x == 16 + (i % 4) * 74 && tiles[i]->Tip() == Tr(NameOf(kBackings[i])));
+            c.Click(*tiles[i]);
+            CHECK(look.background == kBackings[i] && changes == static_cast<int>(i) + 1);
+            for (const ui::Tile* other : tiles) CHECK((other->GetMark() == ui::Tile::Mark::Selected) == (other == tiles[i]));
+        }
+    }
+}
+
+// How round it is has a line of its own under them, and no effect without one.
 TEST(WidgetCardMakesTheBackgroundRounder) {
     DotType type;
     CardAlone c(type);
@@ -1566,25 +1628,27 @@ TEST(WidgetCardMakesTheBackgroundRounder) {
     WidgetLook look;
     c.card.onChange = [&](const WidgetLook& now, const json::Value&, bool) { look = now; };
     const float height = c.Height();
-    CHECK(c.card.GetPage() == Page::Background && c.All<ui::Slider>().size() == 1);
-    c.Click(*c.All<ui::Toggle>().at(0));
-    CHECK(look.background && look.corners == 10 && c.All<ui::Slider>().size() == 2 && c.Height() == height);
+    CHECK(c.card.GetPage() == Page::Background && c.All<ui::Slider>().size() == 2);
     ui::Slider& corners = *c.All<ui::Slider>()[0];
-    CHECK(corners.Tip() == Tr(Str::Corners, 10));
+    CHECK(!corners.Enabled() && corners.Tip() == L"10");
+    c.Click(*c.Tiles().at(1));
+    CHECK(look.background == Backing::Dark && look.corners == 10 && corners.Enabled() && c.Height() == height);
     const Rect at = corners.WindowBounds();
     s.Click({at.Right() - 1, at.Center().y});
-    CHECK(look.corners == WidgetLook::kMostCorners && corners.Tip() == Tr(Str::Corners, 48));
+    CHECK(look.corners == WidgetLook::kMostCorners && corners.Tip() == L"48");
     s.Click({at.x + 1, at.Center().y});
     CHECK(look.corners == 0);
+    c.Click(*c.Tiles().at(0));
+    CHECK(look.background == Backing::None && look.corners == 0 && !corners.Enabled());
 
     // However round, the view is on the background, and nothing is cut off by a small size.
     struct Inside : ui::View {};
     for (const ui::Size size : {ui::Size{360, 96}, {32, 32}, {80, 400}, {20, 20}}) {
-        for (const float round : {0.0f, 10.0f, 48.0f}) {
+        for (const auto& [backing, round] : {std::pair{Backing::Dark, 0.0f}, {Backing::Light, 10.0f}, {Backing::Outline, 48.0f}, {Backing::Gradient, 48.0f}}) {
             ui::Layer& other = s.scene.AddLayer();
             auto& body = other.SetRoot<WidgetBody>();
             body.SetContent(std::make_unique<Inside>());
-            body.SetBackground(true, round);
+            body.SetBackground(backing, round);
             other.SetBounds({0, 0, size.w, size.h});
             s.scene.Layout();
             const float radius = body.Radius();

@@ -21,6 +21,7 @@
 // UI thread only, and nothing here may wait.
 #pragma once
 
+#include <cstdint>
 #include <functional>
 #include <memory>
 #include <string>
@@ -32,6 +33,7 @@
 #include "ui/geometry.h"
 #include "ui/layout.h"
 #include "ui/view.h"
+#include "widgets/background.h"
 #include "widgets/kept.h"
 
 namespace soundhud::widgets {
@@ -42,6 +44,7 @@ struct WidgetInfo {
     wchar_t glyph = 0;       // a code point of Segoe Fluent Icons that Segoe MDL2 Assets (Windows 10) has as well
     ui::Size size{360, 96};  // of a new one, in DIPs
     ui::Size least{80, 32};  // the user cannot make it smaller
+    bool covers = false;     // it shows covers, and its background can be one (Backing::Cover)
 };
 
 class Widget {
@@ -55,8 +58,8 @@ public:
     virtual void DestroyView() = 0;
 
     // Other settings, complete ones (WidgetType::Complete). Often: with every step of a slider being dragged.
-    // `onBackground`: there is the dark body of a card behind it, and otherwise whatever is on the screen.
-    virtual void Apply(const json::Value& settings, bool onBackground) = 0;
+    // `ground`: what is behind it now, for which it has to choose its colours (Inks::Now, PaletteOf).
+    virtual void Apply(const json::Value& settings, Ground ground) = 0;
 
     // Whether there is nothing to see at the moment and the user wants it to fade away then.
     virtual bool WantsToFade() const { return false; }
@@ -67,14 +70,17 @@ public:
         bool operator==(const Status&) const = default;
     };
     virtual Status GetStatus() const { return {}; }
-    std::function<void()> onChanged;  // for the widget to call when one of these two answers is another
+    // The cover that is to be seen in it, if it is a type that shows some and there is one.
+    virtual std::shared_ptr<const std::vector<uint8_t>> GetCover() const { return nullptr; }
+    std::function<void()> onChanged;  // for the widget to call when one of these answers is another
 };
 
 // What a widget looks like, small and still: on the tile that stands for it on the panel. It runs nothing and shows no
 // sound of anybody's, so it is there also while the widgets are hidden. It fills whatever room it gets.
 class Miniature : public ui::View {
 public:
-    virtual void Show(const json::Value& settings) = 0;  // complete ones
+    // Complete ones, and what is behind it here, which is somebody else's to draw as well.
+    virtual void Show(const json::Value& settings, Backing backing) = 0;
 };
 
 // How long it takes to fade away, in seconds.
@@ -102,7 +108,7 @@ public:
     virtual std::wstring Summary(const json::Value& settings) const = 0;
     virtual std::unique_ptr<Miniature> CreateMiniature() const = 0;
 
-    virtual std::unique_ptr<Widget> Start(const json::Value& settings, bool onBackground) = 0;
+    virtual std::unique_ptr<Widget> Start(const json::Value& settings, Ground ground) = 0;
 
     // Looks that SoundHUD brings with it, three or four of them where there are styles or colours: the first thing on the
     // settings card, and beside the type in the list of those to add (presets.h). The first is that of a new widget. Each
@@ -130,6 +136,12 @@ public:
 private:
     const WidgetInfo info_;
 };
+
+// The look as this type can have it.
+inline WidgetLook LookOn(const WidgetType& type, WidgetLook look) {
+    if (look.background == Backing::Cover && !type.Info().covers) look.background = Backing::Dark;
+    return look;
+}
 
 // Every type there is, in the order they are offered in.
 class WidgetTypes {

@@ -18,8 +18,8 @@ constexpr wchar_t kGlyph = 0xE9D9;  // Diagnostic: a line that beats
 
 class Waveform : public SoundWidget {
 public:
-    Waveform(const SoundParts& parts, std::shared_ptr<WaveSound> sound, const json::Value& settings, bool onBackground)
-        : SoundWidget(parts, sound, settings, onBackground), sound_(std::move(sound)), settings_(LoadWave(settings)) {
+    Waveform(const SoundParts& parts, std::shared_ptr<WaveSound> sound, const json::Value& settings, Ground ground)
+        : SoundWidget(parts, sound, settings, ground), sound_(std::move(sound)), settings_(LoadWave(settings)) {
         sound_->wave.SetSmoothing(settings_.smoothing);
     }
 
@@ -35,12 +35,12 @@ private:
         sound_->wave.SetSmoothing(settings_.smoothing);
         return true;
     }
-    void ShowLook(const Inks& inks, bool bare) override {
+    void ShowLook(const Inks& inks, Ground ground) override {
         view_->SetLook({.style = settings_.style,
                         .lineWidth = settings_.lineWidth,
                         .mirrored = settings_.mirrored,
-                        .seam = bare ? WaveLook{}.seam : 0.0f});
-        view_->SetInks(inks);
+                        .seam = NeedsEdge(ground) ? WaveLook{}.seam : 0.0f});
+        view_->SetInks(inks, ground);
     }
 
     const std::shared_ptr<WaveSound> sound_;
@@ -58,13 +58,13 @@ public:
     }
     std::vector<ReadyMade> ReadyMades() const override {
         return {{},
-                {R"({ "style": "filled", "colour": "violet", "gradient": "amber" })"},
-                {R"({ "style": "line", "lineWidth": 3.5, "colour": "green" })", {.background = true, .corners = 24}},
-                {R"({ "mirrored": false, "lineWidth": 4, "colour": "amber" })", {.background = true, .corners = 48}}};
+                {R"({ "style": "filled", "colour": "violet", "gradient": "amber" })", {.background = Backing::Gradient, .corners = 24}},
+                {R"({ "style": "line", "lineWidth": 3.5, "colour": "green" })", {.background = Backing::Dark, .corners = 24}},
+                {R"({ "mirrored": false, "lineWidth": 4 })", {.background = Backing::Light, .corners = 24}}};
     }
     std::unique_ptr<Miniature> CreateMiniature() const override { return std::make_unique<WaveMiniature>(); }
-    std::unique_ptr<Widget> Start(const json::Value& settings, bool onBackground) override {
-        return std::make_unique<Waveform>(Parts(), std::make_shared<WaveSound>(Parts().hearing.now), settings, onBackground);
+    std::unique_ptr<Widget> Start(const json::Value& settings, Ground ground) override {
+        return std::make_unique<Waveform>(Parts(), std::make_shared<WaveSound>(Parts().hearing.now), settings, ground);
     }
 
 protected:

@@ -6,6 +6,8 @@
 #include "check.h"
 #include "fake_players.h"
 #include "panel_stage.h"
+#include "piece.h"
+#include "posted.h"
 #include "ui/picture.h"
 #include "ui_stage.h"
 #include "widgets/frame.h"
@@ -18,8 +20,6 @@ using media::Playback;
 using ui::Rect;
 
 namespace {
-
-media::Clock::time_point Noon() { return media::Clock::time_point(std::chrono::hours(500000)); }
 
 media::Player Song(const wchar_t* id = L"Spotify.exe") {
     media::Player p;
@@ -45,7 +45,7 @@ struct Bench {
     int changed = 0;
 
     explicit Bench(const char* settings = "{}") {
-        widget = type->Start(type->Complete(json::Parse(settings).value()), false);
+        widget = type->Start(type->Complete(json::Parse(settings).value()), Ground::Screen);
         widget->onChanged = [this] { ++changed; };
     }
     ~Bench() { Away(); }
@@ -232,11 +232,11 @@ TEST(MediaWidgetFadesAwayWhenPausedForAWhileIfThatIsWanted) {
     b.Play(Song());
     CHECK(!b.widget->WantsToFade() && b.changed == 3);
     // Somebody turns it on when it has been paused for long.
-    b.widget->Apply(b.type->Complete({}), false);
+    b.widget->Apply(b.type->Complete({}), Ground::Screen);
     b.Play(paused);
     b.Pass(60);
     CHECK(!b.widget->WantsToFade());
-    b.widget->Apply(b.type->Complete(json::Parse(R"({"fade": true})").value()), false);
+    b.widget->Apply(b.type->Complete(json::Parse(R"({"fade": true})").value()), Ground::Screen);
     CHECK(b.widget->WantsToFade());
 }
 
@@ -249,7 +249,7 @@ TEST(MediaWidgetOfAPlayerThatWasPausedLongAgoIsGoneFromTheStart) {
     b.Play(Song());
     CHECK(!b.widget->WantsToFade());
     // Made anew, as after the screen was locked, while somebody else follows the players: it knows at once.
-    const std::unique_ptr<Widget> another = b.type->Start(b.type->Complete({}), false);
+    const std::unique_ptr<Widget> another = b.type->Start(b.type->Complete({}), Ground::Screen);
     CHECK(!another->WantsToFade());
 }
 
@@ -283,6 +283,98 @@ TEST(MediaWidgetHasSomethingToTakeHoldOfOnTheOverlay) {
     CHECK(b.Words()[0] == L"Nocturne");
     b.Play(std::vector<media::Player>{});
     CHECK(b.Words() == Strings{Tr(Str::NothingPlaying)});
+}
+
+// The one that is to be seen: while the next piece has not brought its own yet, that is still the one before.
+TEST(MediaWidgetSaysWhichCoverItShows) {
+    Bench b;
+    const media::Player first = Song();
+    b.Play(first);
+    b.Look();
+    CHECK(b.widget->GetCover() == first.cover);
+    b.changed = 0;
+    media::Player next = Song();
+    next.title = L"Another";
+    next.cover = nullptr;
+    b.Play(next);
+    CHECK(b.widget->GetCover() == first.cover && b.changed == 0);
+    next.cover = std::make_shared<media::Cover>(media::Cover{4, 5});
+    b.Play(next);
+    CHECK(b.widget->GetCover() == next.cover && b.changed == 1);
+    // One that has none at all.
+    next.title = L"And another", next.cover = nullptr;
+    b.Play(next);
+    b.Pass(2);
+    CHECK(b.widget->GetCover() == nullptr && b.changed == 2);
+}
+
+namespace {
+
+std::shared_ptr<const media::Cover> Plain(uint32_t color) {
+    return CoverOf([color](float, float) { return color; });
+}
+
+bool Knows(const std::shared_ptr<const media::Cover>& cover) {
+    std::optional<Tones> now;
+    return cover_tones::Get(cover, &now, [](const auto&) {});
+}
+
+}  // namespace
+
+TEST(BackgroundGoesOverIntoTheColoursOfTheNextCover) {
+    const UiThread thread;
+    ui::Stage stage{1.0f, {300, 72}};
+    auto& body = stage.Add({0, 0, 300, 72}).SetRoot<WidgetBody>();
+    const auto red = Plain(0xC81E2D), blue = Plain(0x1F4FBF);
+    const auto hue = [&] { return body.CoverTones() ? ToLCh(body.CoverTones()->stops[1]).h : -1.0f; };
+    stage.Drawn();
+    // Nobody unpacks a cover for a background that is not made of it.
+    body.SetBackground(Backing::Dark);
+    body.SetCover(red);
+    CHECK(!body.CoverTones());
+    body.SetBackground(Backing::Cover);
+    CHECK(!body.CoverTones());  // that takes a moment, and until then it is dark
+    CHECK(LookUntil([&] { return body.CoverTones().has_value(); }));
+    CHECK(hue() > 10 && hue() < 40);
+    stage.Drawn();
+    CHECK(stage.scene.WantsFrame());
+    const int frames = stage.Run(2);
+    CHECK(frames > 10 && frames < 70 && stage.Still());  // 0.6 s, and then nothing
+
+    body.SetCover(blue);
+    CHECK(LookUntil([&] { return hue() > 200; }));
+    stage.Run(0.3);
+    CHECK(stage.scene.WantsFrame());
+    // Back to one that is known: at once, and from where it is.
+    body.SetCover(red);
+    CHECK(hue() < 40 && Knows(red) && Knows(blue));
+    body.SetCover(nullptr);
+    CHECK(!body.CoverTones());
+    stage.Run(2);
+    CHECK(stage.Still());
+
+    // One that nobody waits for any more changes nothing, and neither does one that is no picture.
+    const auto green = Plain(0x2E9E4F), broken = std::make_shared<const media::Cover>(media::Cover{1, 2, 3});
+    body.SetCover(green);
+    body.SetCover(broken);
+    CHECK(LookUntil([&] { return Knows(green) && Knows(broken); }));
+    CHECK(!body.CoverTones());
+    // The same picture again, as players send it with every change.
+    body.SetCover(std::make_shared<const media::Cover>(*blue));
+    CHECK(hue() > 200);
+}
+
+// A widget that has gone does not mind the colours that come for it.
+TEST(BackgroundMayGoBeforeItsColoursCome) {
+    const UiThread thread;
+    const auto cover = Plain(0x8040C0);
+    {
+        ui::Stage stage{1.0f, {300, 72}};
+        auto& body = stage.Add({0, 0, 300, 72}).SetRoot<WidgetBody>();
+        body.SetBackground(Backing::Cover);
+        body.SetCover(cover);
+    }
+    CHECK(LookUntil([&] { return Knows(cover); }));
 }
 
 TEST(MediaWidgetKeepsItsColoursAndWhetherItFades) {

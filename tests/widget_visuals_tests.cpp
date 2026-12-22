@@ -63,7 +63,7 @@ struct Card {
 TEST(VisualsDrawWhileThereIsSoundAndRestInSilence) {
     for (SoundRoom::Maker* make : kMakers) {
         SoundRoom room(make);
-        auto widget = room.type->Start(room.type->Complete(json::Value::Object()), false);
+        auto widget = room.type->Start(room.type->Complete(json::Value::Object()), Ground::Screen);
         CHECK(room.ears.size() == 1 && room.ears[0]->source.kind == CaptureSource::Kind::DefaultOutput);
         ui::Layer& layer = room.stage.Add({0, 0, 320, 120});
         layer.Root().Insert(0, widget->CreateView(false));
@@ -90,7 +90,7 @@ TEST(VisualsDrawWhileThereIsSoundAndRestInSilence) {
 TEST(VisualsStandStillInSilenceOnTheOverlay) {
     for (SoundRoom::Maker* make : kMakers) {
         SoundRoom room(make);
-        auto widget = room.type->Start(room.type->Complete(json::Value::Object()), true);
+        auto widget = room.type->Start(room.type->Complete(json::Value::Object()), Ground::Dark);
         room.stage.Add({0, 0, 60, 200}).Root().Insert(0, widget->CreateView(false));
         room.stage.Run(1);
         room.playing = false;
@@ -109,7 +109,7 @@ TEST(VisualsHaveAMicrophoneOnlyWhenItIsChosen) {
         CHECK(sources.size() == 1 && sources[0]->Selected() == 0 && sources[0]->Tip() == L"来源：系统音频");
         ui::Call(sources[0]->onSelect, 1);
         CHECK(sources[0]->Tip() == L"来源：麦克风" && LoadSound(card.last).microphone && card.done && room.type->Summary(card.last) == L"麦克风");
-        auto widget = room.type->Start(card.last, false);
+        auto widget = room.type->Start(card.last, Ground::Screen);
         CHECK(room.ears.size() == 1 && room.ears[0]->source.kind == CaptureSource::Kind::DefaultInput);
         widget.reset();
         card.layer.Root().RemoveAll();
@@ -176,19 +176,20 @@ TEST(VisualsHaveOnTheirCardsWhatAppliesToThem) {
 TEST(VisualsCanBeSetUpWhileTheyRun) {
     for (SoundRoom::Maker* make : kMakers) {
         SoundRoom room(make);
-        auto widget = room.type->Start(room.type->Complete(json::Value::Object()), false);
+        auto widget = room.type->Start(room.type->Complete(json::Value::Object()), Ground::Screen);
         ui::Layer& layer = room.stage.Add({0, 0, 320, 120});
         layer.Root().Insert(0, widget->CreateView(false));
         for (int i = 0; i < 60; ++i) {
             json::Value now = json::Value::Object();
             now.Set(L"bars", 8 + i);
             now.Set(L"duration", 10 + i % 41);
+            constexpr Ground kGrounds[] = {Ground::Screen, Ground::Glass, Ground::Dark, Ground::Light};
             constexpr const wchar_t* kStyles[] = {L"bars", L"line", L"ring", L"peaks", L"segments", L"halo", L"dots", L"reflection"};
             now.Set(L"style", kStyles[i % std::size(kStyles)]);
             now.Set(L"axis", i % 2 ? L"linear" : L"logarithmic");
             now.Set(L"smoothing", i / 60.0);
             now.Set(L"gradient", i % 5 ? L"green" : L"none");
-            widget->Apply(room.type->Complete(now), i % 7 == 0);
+            widget->Apply(room.type->Complete(now), kGrounds[i % 4]);
             layer.SetBounds({0, 0, 40.0f + 5 * i, 140.0f - 2 * i});
             room.stage.Run(1.0 / 60);
         }

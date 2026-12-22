@@ -38,9 +38,9 @@ When WhenOf(const json::Value& settings) {
 float Height(Size room) { return std::min(room.w, room.h); }
 Size SizeOf(const Rect& r) { return {r.w, r.h}; }
 // What there is to draw in.
-Rect RoomIn(Size view, bool onBackground) {
+Rect RoomIn(Size view, Ground ground) {
     const Rect all{0, 0, view.w, view.h};
-    return onBackground ? all.Outset(Height(view) * kInPadding) : all;
+    return HasMargin(ground) ? all.Outset(Height(view) * kInPadding) : all;
 }
 // Where the disc is: at the left, and alone in the middle where there is no room for anything beside it.
 Rect DiscIn(const Rect& room) {
@@ -48,36 +48,38 @@ Rect DiscIn(const Rect& room) {
     return {IconsBeside(SizeOf(room)) ? room.x : room.x + (room.w - h) / 2, room.y + (room.h - h) / 2, h, h};
 }
 
-void PaintSign(Canvas& canvas, const Rect& r, State state, bool onBackground) {
+void PaintSign(Canvas& canvas, const Rect& r, State state, Ground ground) {
     const float h = r.h, radius = h * kDisc / 2;
     const Point middle = r.Center();
     const bool on = state == State::Open || state == State::Talking, muted = state == State::Muted;
     const theme::AccentColors& accent = theme::Accent();
-    const Color fill = on ? accent.fill : Rgb(0x1D1F23);
-    const Color ink = on ? accent.onFill : muted ? theme::kOff : White(0.62f);
+    const Palette& palette = PaletteOf(ground);
+    const bool light = ground == Ground::Light;
+    const Color fill = on ? light ? accent.onLight : accent.fill : palette.disc;
+    const Color ink = on ? light ? White(1) : accent.onFill : muted ? palette.off : palette.sign;
     // On a picture nobody knows: a dark edge, so that the disc does not run into something of its own colour.
-    if (!onBackground) HaloOf(std::clamp(h * 0.07f, 2.0f, 8.0f), [&](float wider, Color dark) { canvas.Circle(middle, radius + wider / 2, dark); });
+    if (NeedsEdge(ground)) HaloOf(std::clamp(h * 0.07f, 2.0f, 8.0f), [&](float wider, Color dark) { canvas.Circle(middle, radius + wider / 2, dark); });
     canvas.Circle(middle, radius, fill);
-    if (state == State::Talking) PaintRing(canvas, middle, h * (0.5f - kRing / 2), h * kRing, 1, accent.bright);
-    if (!on) PaintRing(canvas, middle, radius - h * kRing / 2, h * kRing, 1, muted ? theme::kOff : White(0.26f));
+    if (state == State::Talking) PaintRing(canvas, middle, h * (0.5f - kRing / 2), h * kRing, 1, light ? accent.onLight : accent.bright);
+    if (!on) PaintRing(canvas, middle, radius - h * kRing / 2, h * kRing, 1, muted ? palette.off : light ? Black(0.24f) : White(0.26f));
     const float size = h * kGlyph;
     canvas.GlyphInTheMiddle(on ? kMicGlyph : kMicOffGlyph, {middle.x - size / 2, middle.y - size / 2, size, size}, size, ink);
 }
 
 class MicrophoneView : public View {
 public:
-    void Show(State state, const audio::RecorderList& who, bool onBackground, float opacity) {
+    void Show(State state, const audio::RecorderList& who, Ground ground, float opacity) {
         if (who != who_) {
             who_ = who;
             while (icons_.size() < who_.size()) icons_.push_back(&Add<Picture>());
             for (size_t i = 0; i < who_.size(); ++i) icons_[i]->SetProgram(who_[i].path);
             InvalidateLayout();
         }
-        if (std::exchange(onBackground_, onBackground) != onBackground) InvalidateLayout();
+        if (std::exchange(ground_, ground) != ground) InvalidateLayout();
         state_ = state;
         opacity_ = opacity;
         for (Picture* p : icons_) {
-            p->SetOnPicture(!onBackground_);
+            p->SetOnPicture(NeedsEdge(ground_) || ground_ == Ground::Light);
             p->SetOpacity(opacity_);
         }
         Invalidate();
@@ -85,7 +87,7 @@ public:
 
 protected:
     void OnLayout() override {
-        const Rect room = RoomIn(GetSize(), onBackground_);
+        const Rect room = RoomIn(GetSize(), ground_);
         const int fit = std::min(IconsBeside(SizeOf(room)), static_cast<int>(who_.size()));
         const float h = Height(SizeOf(room)), size = std::round(h * kIcon);
         float x = room.x + h + h * kGap;
@@ -97,10 +99,10 @@ protected:
         }
         Invalidate();
     }
-    float PaintOutset() const override { return onBackground_ ? Height(GetSize()) * kInPadding : 0; }
+    float PaintOutset() const override { return HasMargin(ground_) ? Height(GetSize()) * kInPadding : 0; }
     void Paint(Canvas& canvas) override {
         canvas.PushOpacity(opacity_);
-        PaintSign(canvas, DiscIn(RoomIn(GetSize(), onBackground_)), state_, onBackground_);
+        PaintSign(canvas, DiscIn(RoomIn(GetSize(), ground_)), state_, ground_);
         canvas.PopOpacity();
     }
 
@@ -108,15 +110,15 @@ private:
     State state_ = State::Unknown;
     audio::RecorderList who_;
     std::vector<Picture*> icons_;
-    bool onBackground_ = false;
+    Ground ground_ = Ground::Screen;
     float opacity_ = 1;
 };
 
 class MicrophoneWidget : public Widget {
 public:
     MicrophoneWidget(std::shared_ptr<soundhud::Microphone> microphone, const std::shared_ptr<audio::Recorders>& recorders, const json::Value& settings,
-                     bool onBackground)
-        : microphone_(std::move(microphone)), when_(WhenOf(settings)), onBackground_(onBackground) {
+                     Ground ground)
+        : microphone_(std::move(microphone)), when_(WhenOf(settings)), ground_(ground) {
         state_ = microphone_->Now();
         watches_.push_back(microphone_->Watch([this] { Changed(); }));
         watches_.push_back(recorders->Watch([this](const audio::RecorderList& list) {
@@ -135,8 +137,8 @@ public:
         return view;
     }
     void DestroyView() override { view_ = nullptr; }
-    void Apply(const json::Value& settings, bool onBackground) override {
-        onBackground_ = onBackground;
+    void Apply(const json::Value& settings, Ground ground) override {
+        ground_ = ground;
         when_ = WhenOf(settings);
         Changed();
     }
@@ -162,14 +164,14 @@ private:
     void Show() {
         if (!view_) return;
         const bool gone = WantsToFade();
-        if (!gone) view_->Show(state_, who_, onBackground_, 1);
+        if (!gone) view_->Show(state_, who_, ground_, 1);
         // On the overlay something has to be there to take hold of. Elsewhere what was there last fades away.
-        else if (!fades_) view_->Show(state_ == State::Unknown ? State::Open : state_, who_, onBackground_, 0.5f);
+        else if (!fades_) view_->Show(state_ == State::Unknown ? State::Open : state_, who_, ground_, 0.5f);
     }
 
     const std::shared_ptr<soundhud::Microphone> microphone_;
     When when_;
-    bool onBackground_;
+    Ground ground_;
     State state_ = State::Unknown;
     audio::RecorderList who_;
     bool faded_ = false;  // what was last told
@@ -181,14 +183,20 @@ private:
 
 class MicrophoneMiniature : public Miniature {
 public:
-    void Show(const json::Value&) override {}
+    void Show(const json::Value&, Backing backing) override {
+        ground_ = GroundOf(backing);
+        Invalidate();
+    }
 
 protected:
     void Paint(Canvas& canvas) override {
         const Size room = GetSize();
         const float h = std::min(room.w, room.h);
-        PaintSign(canvas, {(room.w - h) / 2, (room.h - h) / 2, h, h}, State::Open, true);
+        PaintSign(canvas, {(room.w - h) / 2, (room.h - h) / 2, h, h}, State::Open, ground_);
     }
+
+private:
+    Ground ground_ = Ground::Dark;
 };
 
 class MicrophoneType : public WidgetType {
@@ -209,10 +217,13 @@ public:
         const When when = WhenOf(settings);
         return when == When::Always ? std::wstring(Tr(Str::Microphone)) : Words(when);
     }
-    std::vector<ReadyMade> ReadyMades() const override { return {{}, {.look = {.background = true, .corners = 48}}}; }
+    std::vector<ReadyMade> ReadyMades() const override {
+        return {{}, {.look = {.background = Backing::Dark, .corners = 48}}, {.look = {.background = Backing::Tint, .corners = 48}},
+                {.look = {.background = Backing::Light, .corners = 48}}};
+    }
     std::unique_ptr<Miniature> CreateMiniature() const override { return std::make_unique<MicrophoneMiniature>(); }
-    std::unique_ptr<Widget> Start(const json::Value& settings, bool onBackground) override {
-        return std::make_unique<MicrophoneWidget>(microphone_, recorders_, settings, onBackground);
+    std::unique_ptr<Widget> Start(const json::Value& settings, Ground ground) override {
+        return std::make_unique<MicrophoneWidget>(microphone_, recorders_, settings, ground);
     }
     void AddControls(const CardParts& to, const json::Value& settings, Changed changed) override {
         std::vector<Choice> choices;

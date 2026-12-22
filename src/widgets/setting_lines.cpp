@@ -33,30 +33,6 @@ protected:
     bool TakesPointer() const override { return true; }
 };
 
-// One corner, as round as the slider beside it says.
-class CornerSign : public View {
-public:
-    explicit CornerSign(float round) : round_(round) { SetClips(true); }
-    void SetRound(float round) {
-        round_ = round;
-        Invalidate();
-    }
-
-protected:
-    Size OnMeasure(Size) override { return {kSize, kSize}; }
-    void Paint(Canvas& canvas) override {
-        // The rest of the rectangle that it belongs to is outside.
-        constexpr float kLine = 1.5f, kFar = 3 * kSize;
-        const float radius = round_ * (kSize - kLine);
-        if (ID2D1SolidColorBrush* brush = canvas.Brush(theme::kTextDim))
-            canvas.D2D()->DrawRoundedRectangle({{kLine / 2, kLine / 2, kFar, kFar}, radius, radius}, brush, kLine);
-    }
-
-private:
-    static constexpr float kSize = 12;
-    float round_;  // 0 to 1
-};
-
 Label& AddName(Row& line, std::wstring name) {
     auto& label = line.Add<Label>(std::move(name));
     label.SetColor(theme::kTextDim);
@@ -100,22 +76,6 @@ Slider& AddSlider(Column& to, std::wstring name, Scale scale, float value, Slid 
     return slider;
 }
 
-View& AddCorners(Toggle& beside, float value, float most, Slid changed) {
-    View& line = *beside.Parent();
-    auto both = std::make_unique<Row>(8.0f);
-    Row& added = *both;
-    both->SetWidth(132);
-    auto& sign = both->Add<CornerSign>(value / most);
-    auto& slider = both->Add<Slider>(value / most);
-    SetUp(slider, {0, most, 1, [](float v) { return Tr(Str::Corners, static_cast<int>(std::lround(v))); }}, value,
-          [&sign, most, changed = std::move(changed)](float v, bool done) {
-              sign.SetRound(v / most);
-              changed(v, done);
-          });
-    line.Insert(line.Children().size() - 1, std::move(both));
-    return added;
-}
-
 Slider& AddThickness(Column& to, float value, Scale scale, Slid changed) {
     scale.words = [](float v) { return Fmt(L"%.1f", v); };
     return AddSlider(to, Tr(Str::Thickness), std::move(scale), value, std::move(changed));
@@ -124,6 +84,10 @@ Slider& AddThickness(Column& to, float value, Scale scale, Slid changed) {
 Slider& AddSmoothing(Column& to, float value, Slid changed) {
     return AddSlider(to, Tr(Str::Smoothing), {0, 1, 0.01f, [](float v) { return Fmt(L"%d%%", static_cast<int>(std::lround(v * 100))); }}, value,
                      std::move(changed));
+}
+
+Slider& AddCorners(Column& to, float value, float most, Slid changed) {
+    return AddSlider(to, Tr(Str::Corners), {0, most, 1, [](float v) { return Fmt(L"%d", static_cast<int>(std::lround(v))); }}, value, std::move(changed));
 }
 
 void InkSpot::SetChosen(bool chosen) {

@@ -22,7 +22,7 @@ struct Bench {
     Surroundings around;
     TimersAt at{around.services, around.state};
     std::unique_ptr<WidgetType> type = MakeCountdown(at.timers);
-    std::unique_ptr<Widget> widget = type->Start(type->Complete({}), false);
+    std::unique_ptr<Widget> widget = type->Start(type->Complete({}), Ground::Screen);
     ui::Stage stage{1.0f, {216, 72}};
     ui::Layer* layer = nullptr;
     int changed = 0;

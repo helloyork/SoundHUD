@@ -7,6 +7,7 @@
 #include "core/log.h"
 #include "core/tr.h"
 #include "ui/theme.h"
+#include "widgets/inks.h"
 
 namespace soundhud::widgets {
 
@@ -109,9 +110,11 @@ void Host::Update() {
 void Host::StartItem(Item& item) {
     const KeptWidget& kept = *kept_.Find(item.id);
     Log(L"widget %d, %ls, starts", item.id, kept.type.c_str());
-    item.widget = item.type->Start(item.type->Complete(kept.settings), kept.look.background);
+    item.widget = item.type->Start(item.type->Complete(kept.settings), GroundOf(LookOf(item).background));
     item.widget->onChanged = [this, &item] {
         if (item.body) Fade(item, theme::Seconds(item.widget->WantsToFade() ? kFadeAway : kAppear));
+        for (WidgetBody* body : {item.body, item.frame ? &item.frame->Body() : nullptr})
+            if (body) body->SetCover(item.widget->GetCover());
         if (card_ && selected_ == item.id) card_->SetStatus(item.widget->GetStatus());
     };
     item.window = outside_.open();
@@ -181,14 +184,18 @@ void Host::ClearWindow(Item& item) {
 }
 
 void Host::ShowLook(Item& item) {
-    const WidgetLook& look = LookOf(item);
+    const WidgetLook look = LookOf(item);
+    const auto show = [&](WidgetBody& body) {
+        body.SetCover(item.widget->GetCover());
+        body.SetBackground(look.background, look.corners, LoadInks(kept_.Find(item.id)->settings));
+    };
     if (item.body) {
-        item.body->SetBackground(look.background, look.corners);
+        show(*item.body);
         item.window->SetHiddenFromCapture(look.hideFromCapture);
         if (item.visible) item.floating->FadeTo(look.opacity, 0);
     }
     if (item.frame) {
-        item.frame->Body().SetBackground(look.background, look.corners);
+        show(item.frame->Body());
         item.frame->Body().SetOpacity(look.opacity);
         item.frame->Invalidate();  // the outline goes round the background
     }
@@ -351,7 +358,7 @@ void Host::OpenCard() {
     Item& item = *Find(selected_);
     const KeptWidget& kept = *kept_.Find(item.id);
     cardLayer_ = &scene_->AddLayer();
-    card_ = &cardLayer_->SetRoot<SettingsCard>(*item.type, kept.look, item.type->Complete(kept.settings));
+    card_ = &cardLayer_->SetRoot<SettingsCard>(*item.type, LookOf(item), item.type->Complete(kept.settings));
     cardLayer_->SetOutset(card_->GetShadow().Extent());
     card_->SetStatus(item.widget->GetStatus());
     cardOpen_ = std::make_shared<int>();
@@ -411,7 +418,7 @@ void Host::GrowCard() {
 void Host::Change(Item& item, const WidgetLook& look, const json::Value& settings, bool done) {
     const bool minded = LookOf(item).hideOverFullScreen;
     kept_.Update(item.id, look, settings, done);
-    item.widget->Apply(settings, look.background);
+    item.widget->Apply(settings, GroundOf(LookOf(item).background));
     ShowLook(item);
     if (look.hideOverFullScreen != minded) Update();
     else Tell();
@@ -467,7 +474,7 @@ std::vector<Host::Entry> Host::Entries() const {
     for (const auto& item : items_) {
         json::Value settings = item->type->Complete(kept_.Find(item->id)->settings);
         std::wstring summary = item->type->Summary(settings);
-        entries.push_back({item->id, item->type, std::move(summary), std::move(settings), here_ && item->place.monitor == *here_,
+        entries.push_back({item->id, item->type, std::move(summary), std::move(settings), LookOf(*item), here_ && item->place.monitor == *here_,
                            item->id == selected_});
     }
     return entries;

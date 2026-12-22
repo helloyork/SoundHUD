@@ -56,6 +56,7 @@ public:
         const WidgetType* type = nullptr;
         std::wstring summary;
         json::Value settings;  // complete
+        WidgetLook look;
         bool here = false;  // on the monitor that the overlay is on
         bool selected = false;
     };
@@ -99,7 +100,7 @@ private:
     };
 
     Item* Find(int id) const;
-    const WidgetLook& LookOf(const Item& item) const { return kept_.Find(item.id)->look; }
+    WidgetLook LookOf(const Item& item) const { return LookOn(*item.type, kept_.Find(item.id)->look); }
     void Tell() { ui::Call(onChanged); }
 
     // Brings everything to where it belongs, whatever has changed.

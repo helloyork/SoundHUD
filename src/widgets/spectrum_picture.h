@@ -31,6 +31,7 @@ struct SpectrumLook {
     bool mirrored = false;
     Shade ink;               // a gradient goes up from the bottom, or from the top of the ring to its bottom on either side
     float seam = 0.4f;       // as of a waveform
+    bool onLight = false;    // what is paler than the bars on anything else is darker on a light background
 };
 
 class SpectrumPicture {

@@ -43,8 +43,10 @@ void HaloOf(float halo, const F& line) {
 }
 
 // A bar with round ends that is full from the left up to `full`, which is from 0 to 1.
-void PaintBar(ui::Canvas& canvas, const ui::Rect& all, float full, const Shade& shade, bool halo);
+void PaintBar(ui::Canvas& canvas, const ui::Rect& all, float full, const Shade& shade, Ground ground);
 inline constexpr float kBarHalo = 3;
+// The colour of the lines that stand for words in a miniature, so strong.
+ui::Color MiniatureWords(Ground ground, float strength);
 
 // One line of text, in the middle of the height it is given, and cut short where there is no more room.
 class OutlinedText : public ui::View {

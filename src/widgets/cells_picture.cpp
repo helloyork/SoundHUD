@@ -22,9 +22,9 @@ constexpr int kLeastRows = 4, kLeastRowsMirrored = 3;  // of all, and of each ha
 
 constexpr float kSeam = 1.25f;  // DIPs, and no more than half of the gap
 
-// A cell that is off. On a background a trace of white; without one there may be anything behind it, and a grey that is
-// between black and white can just be seen on both.
-constexpr ui::Color kOffOnBackground = ui::White(0.075f), kOffAlone{0.5f, 0.5f, 0.5f, 0.17f};
+// A cell that is off. On a background a trace of white, or of black on a light one; without one there may be anything behind it,
+// and a grey that is between black and white can just be seen on both.
+constexpr ui::Color kOffOnDark = ui::White(0.075f), kOffOnLight = ui::Black(0.07f), kOffAlone{0.5f, 0.5f, 0.5f, 0.17f};
 
 struct Ink {  // premultiplied
     float r = 0, g = 0, b = 0, a = 0;
@@ -134,7 +134,7 @@ void CellsPicture::Paint(const std::vector<float>& heights, const CellsLook& loo
     const auto [columns, rows, wide, high, left, foot] = grid_;
     const size_t cell = static_cast<size_t>(wide) * high;
     const auto color = [&](int row) { return Of(look.ink.At(rows > 1 ? static_cast<float>(row) / (rows - 1) : 0)); };
-    const Ink off = Of(look.seam > 0 ? kOffAlone : kOffOnBackground);
+    const Ink off = Of(look.seam > 0 ? kOffAlone : look.onLight ? kOffOnLight : kOffOnDark);
     for (size_t i = 0; i < cell; ++i) off_[i] = Pack(off, faint_[i], 0);
     for (int row = 0; row < rows; ++row) {
         const Ink ink = color(row);

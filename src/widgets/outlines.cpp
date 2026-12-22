@@ -129,15 +129,20 @@ void PaintShape(Canvas& canvas, ID2D1Geometry* shape, Point at, float size, Colo
     At(canvas, at, size, [&](ID2D1DeviceContext* dc) { dc->FillGeometry(shape, canvas.Brush(ink)); });
 }
 
-void PaintBar(Canvas& canvas, const Rect& all, float full, const Shade& shade, bool halo) {
+void PaintBar(Canvas& canvas, const Rect& all, float full, const Shade& shade, Ground ground) {
     const float radius = all.h / 2;
-    if (halo) HaloOf(kBarHalo, [&](float wider, Color dark) { canvas.Fill(all.Outset(wider / 2), radius + wider / 2, dark); });
-    canvas.Fill(all, radius, White(halo ? 0.34f : 0.16f));
+    if (NeedsEdge(ground)) HaloOf(kBarHalo, [&](float wider, Color dark) { canvas.Fill(all.Outset(wider / 2), radius + wider / 2, dark); });
+    canvas.Fill(all, radius, PaletteOf(ground).track);
     if (full <= 0) return;
     // A little of something is still a dot, and round.
     const Rect part{all.x, all.y, std::clamp(all.w * full, std::min(all.h, all.w), all.w), all.h};
     if (shade.into) canvas.FillHorizontal(part, radius, shade.ink, *shade.into, all.x, all.Right());
     else canvas.Fill(part, radius, shade.ink);
+}
+
+Color MiniatureWords(Ground ground, float strength) {
+    const Color words = PaletteOf(ground).words;
+    return words.Alpha(words.a * strength);
 }
 
 void OutlinedText::SetText(std::wstring text) {

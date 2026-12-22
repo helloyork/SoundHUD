@@ -1,5 +1,8 @@
 #include "widgets/media_widget.h"
 
+#include <d2d1_1.h>
+#include <wrl/client.h>
+
 #include <algorithm>
 #include <cmath>
 #include <optional>
@@ -11,6 +14,7 @@
 #include "ui/picture.h"
 #include "ui/scene.h"
 #include "ui/theme.h"
+#include "widgets/backdrop.h"
 #include "widgets/card_settings.h"
 #include "widgets/inks.h"
 #include "widgets/outlines.h"
@@ -118,17 +122,20 @@ public:
         art_->SetVisible(false);
     }
 
-    void SetBare(bool bare) {
-        if (bare == bare_) return;
-        bare_ = true;  // the larger one of the two, to clear the halo
+    std::function<void()> onCover;  // Cover is another one
+
+    void SetGround(Ground ground) {
+        if (ground == ground_) return;
+        Invalidate();  // with the halo that it had
+        ground_ = ground;
         Invalidate();
-        bare_ = bare;
     }
     void SetCover(std::shared_ptr<const media::Cover> cover) {
         if (cover) {
             leaving_.reset();
-            art_->SetSource(std::move(cover));
+            art_->SetSource(cover);
             art_->SetVisible(true);
+            Tell(std::move(cover));
             return;
         }
         if (!art_->Visible() || leaving_) return;
@@ -145,7 +152,9 @@ public:
         art_->SetSource(nullptr);
         art_->SetVisible(false);
         Invalidate();
+        Tell(nullptr);
     }
+    const std::shared_ptr<const media::Cover>& Cover() const { return cover_; }  // that is to be seen
     // Where the icon is to be had. Nothing: that is not known yet. Empty: nowhere.
     void SetProgram(std::optional<std::wstring> program) {
         if (program == program_) return;
@@ -162,21 +171,28 @@ protected:
         art_->Arrange(LocalBounds());
         Ask();
     }
-    float PaintOutset() const override { return bare_ ? kCoverHalo : 0; }
+    float PaintOutset() const override { return NeedsEdge(ground_) ? kCoverHalo : 0; }
     void Paint(Canvas& canvas) override {
         const Rect all = LocalBounds();
-        if (bare_) {
+        const bool light = ground_ == Ground::Light;
+        if (NeedsEdge(ground_)) {
             HaloOf(kCoverHalo, [&](float wider, Color dark) { canvas.Fill(all.Outset(wider / 2), kRadius + wider / 2, dark); });
-            canvas.Fill(all, kRadius, Rgb(0x1D1F23));
+            canvas.Fill(all, kRadius, PaletteOf(ground_).disc);
         }
         if (art_->Visible()) return;
-        canvas.Fill(all, kRadius, theme::kControl);
+        canvas.Fill(all, kRadius, light ? PaletteOf(ground_).disc : theme::kControl);
         if (!icon_) return;
         if (*icon_) canvas.Image(*icon_, canvas.Snap(IconIn(all)));
-        else canvas.GlyphInTheMiddle(kNote, all, std::max(12.0f, std::round(all.w * 0.4f / 4) * 4), White(0.6f));
+        else canvas.GlyphInTheMiddle(kNote, all, std::max(12.0f, std::round(all.w * 0.4f / 4) * 4), light ? PaletteOf(ground_).sign : White(0.6f));
     }
 
 private:
+    void Tell(std::shared_ptr<const media::Cover> cover) {
+        // Players send the same picture again with every change of anything.
+        if (cover == cover_ || (cover && cover_ && *cover == *cover_)) return;
+        cover_ = std::move(cover);
+        Call(onCover);
+    }
     static Rect IconIn(const Rect& all) {
         const float side = std::round(all.w * 0.56f);
         return {all.x + (all.w - side) / 2, all.y + (all.h - side) / 2, side, side};
@@ -196,7 +212,8 @@ private:
     }
 
     Artwork* art_;
-    bool bare_ = false;
+    std::shared_ptr<const media::Cover> cover_;
+    Ground ground_ = Ground::Dark;
     std::optional<std::wstring> program_;
     std::optional<std::shared_ptr<const Pixels>> icon_;  // nothing: it is still being read
     int asked_ = 0;                                      // the size in pixels
@@ -209,13 +226,13 @@ class ProgressView : public View {
 public:
     explicit ProgressView(std::function<media::Clock::time_point()> clock) : clock_(std::move(clock)) {}
 
-    void Show(const media::Player* player, const Inks& inks, bool bare) {
+    void Show(const media::Player* player, const Inks& inks, Ground ground) {
         player_.reset();
         if (player && player->duration.count() > 0) player_ = *player;
-        bare_ = bare_ || bare;  // the larger one of the two, to clear the halo
-        Invalidate();
-        bare_ = bare;
+        Invalidate();  // with the halo that it had
+        ground_ = ground;
         inks_ = inks;
+        Invalidate();
         Wait();
     }
     // Stays where it is.
@@ -229,9 +246,9 @@ public:
 protected:
     void OnAttached() override { Wait(); }
     void OnLayout() override { Wait(); }
-    float PaintOutset() const override { return bare_ ? kBarHalo : 0; }
+    float PaintOutset() const override { return NeedsEdge(ground_) ? kBarHalo : 0; }
     void Paint(Canvas& canvas) override {
-        if (player_) PaintBar(canvas, LocalBounds(), static_cast<float>(full_) / std::max(1, Pixels()), inks_.Now(), bare_);
+        if (player_) PaintBar(canvas, LocalBounds(), static_cast<float>(full_) / std::max(1, Pixels()), inks_.Now(ground_), ground_);
     }
 
 private:
@@ -253,7 +270,7 @@ private:
     const std::shared_ptr<int> alive_ = std::make_shared<int>(0);
     std::optional<media::Player> player_;  // only one that says how long its piece is
     Inks inks_;
-    bool bare_ = false;
+    Ground ground_ = Ground::Dark;
     int full_ = 0;
     Scene::Timer timer_ = 0;
 };
@@ -268,29 +285,30 @@ public:
     }
     std::function<void()> onAttached;
 
-    void Show(const media::Player& p, const std::optional<std::wstring>& program, const Inks& inks, bool bare) {
-        ShowWords(!p.title.empty() ? p.title : !p.artist.empty() ? p.artist : p.name, p.title.empty() ? L"" : p.artist, bare);
+    void Show(const media::Player& p, const std::optional<std::wstring>& program, const Inks& inks, Ground ground) {
+        ShowWords(!p.title.empty() ? p.title : !p.artist.empty() ? p.artist : p.name, p.title.empty() ? L"" : p.artist, ground);
         cover_->SetProgram(program);
         cover_->SetCover(p.cover);
-        bar_->Show(&p, inks, bare);
+        bar_->Show(&p, inks, ground);
         Dim(Rests(p) ? kPausedOpacity : 1);
     }
     // On the overlay something has to be there to take hold of.
-    void ShowNothing(const Inks& inks, bool bare) {
-        ShowWords(Tr(Str::NothingPlaying), L"", bare);
+    void ShowNothing(const Inks& inks, Ground ground) {
+        ShowWords(Tr(Str::NothingPlaying), L"", ground);
         cover_->SetProgram(L"");
         cover_->Drop();
-        bar_->Show(nullptr, inks, bare);
+        bar_->Show(nullptr, inks, ground);
         Dim(kPausedOpacity);
     }
     void Hold() { bar_->Hold(); }
+    CoverView& Cover() const { return *cover_; }
 
 protected:
     void OnAttached() override { Call(onAttached); }
     void OnLayout() override {
         // What lies on the screen itself has a halo, and the window ends where the widget does.
         const Size size = GetSize();
-        const float edge = bare_ ? std::clamp(std::min(size.w, size.h) * 0.05f, 2.0f, 6.0f) : 0;
+        const float edge = !HasMargin(ground_) ? std::clamp(std::min(size.w, size.h) * 0.05f, 2.0f, 6.0f) : 0;
         const Rect room = LocalBounds().Inset(edge);
         const MediaPlan plan = PlanMedia({room.w, room.h}, !artist_->Text().empty());
         const auto place = [&](View* view, const Rect& at) {
@@ -313,13 +331,13 @@ protected:
     void PaintOver(Canvas& canvas) override { canvas.PopOpacity(); }
 
 private:
-    void ShowWords(const std::wstring& title, const std::wstring& artist, bool bare) {
+    void ShowWords(const std::wstring& title, const std::wstring& artist, Ground ground) {
         title_->SetText(title);
         artist_->SetText(artist);
-        title_->SetLook(White(1), bare);
-        artist_->SetLook(White(bare ? 0.86f : 0.66f), bare);
-        cover_->SetBare(bare);
-        bare_ = bare;
+        title_->SetLook(PaletteOf(ground).words, NeedsEdge(ground));
+        artist_->SetLook(PaletteOf(ground).second, NeedsEdge(ground));
+        cover_->SetGround(ground);
+        ground_ = ground;
         InvalidateLayout();
     }
     void Dim(float to) {
@@ -332,7 +350,7 @@ private:
     OutlinedText* title_;
     OutlinedText* artist_;
     ProgressView* bar_;
-    bool bare_ = false;
+    Ground ground_ = Ground::Dark;
     Transition dim_{1};
 };
 
@@ -342,8 +360,8 @@ bool Fades(const json::Value& settings) { return settings[L"fade"].AsBool(false)
 
 class MediaWidget : public Widget {
 public:
-    MediaWidget(std::shared_ptr<PlayerControl> players, std::function<media::Clock::time_point()> clock, const json::Value& settings, bool onBackground)
-        : players_(std::move(players)), clock_(std::move(clock)), inks_(LoadInks(settings)), fade_(Fades(settings)), onBackground_(onBackground) {
+    MediaWidget(std::shared_ptr<PlayerControl> players, std::function<media::Clock::time_point()> clock, const json::Value& settings, Ground ground)
+        : players_(std::move(players)), clock_(std::move(clock)), inks_(LoadInks(settings)), fade_(Fades(settings)), ground_(ground) {
         subscription_ = players_->Subscribe(media::Detail::Covers, [this](const media::State&) {
             Look();
             Settle();
@@ -359,21 +377,28 @@ public:
         fades_ = fades;
         gone_ = Gone();
         Show();
+        cover_ = view_->Cover().Cover();
+        view_->Cover().onCover = [this] {
+            cover_ = view_->Cover().Cover();
+            Call(onChanged);
+        };
         return view;
     }
     void DestroyView() override {
         if (Scene* scene = view_->GetScene()) scene->Cancel(timer_);
         timer_ = 0;
         view_->onAttached = nullptr;
+        view_->Cover().onCover = nullptr;
         view_ = nullptr;
     }
-    void Apply(const json::Value& settings, bool onBackground) override {
+    void Apply(const json::Value& settings, Ground ground) override {
         inks_ = LoadInks(settings);
         fade_ = Fades(settings);
-        onBackground_ = onBackground;
+        ground_ = ground;
         Settle();
     }
     bool WantsToFade() const override { return gone_; }
+    std::shared_ptr<const media::Cover> GetCover() const override { return cover_; }
 
 private:
     void Look() {
@@ -398,9 +423,9 @@ private:
     void Show() {
         if (!view_) return;
         if (gone_ && fades_) return view_->Hold();  // what was there last fades away
-        if (!player_) return view_->ShowNothing(inks_, !onBackground_);
+        if (!player_) return view_->ShowNothing(inks_, ground_);
         FindIcon();
-        view_->Show(*player_, program_, inks_, !onBackground_);
+        view_->Show(*player_, program_, inks_, ground_);
     }
     // Until it has been paused for long enough.
     void Wait() {
@@ -420,7 +445,7 @@ private:
         players_->FindProgram(playerOf_, [this, id = playerOf_, alive = std::weak_ptr<int>(alive_)](const std::wstring& path) {
             if (alive.expired() || id != playerOf_) return;
             program_ = path;
-            if (view_ && player_ && !gone_) view_->Show(*player_, program_, inks_, !onBackground_);
+            if (view_ && player_ && !gone_) view_->Show(*player_, program_, inks_, ground_);
         });
     }
 
@@ -428,7 +453,7 @@ private:
     const std::function<media::Clock::time_point()> clock_;
     Inks inks_;
     bool fade_;
-    bool onBackground_;
+    Ground ground_;
 
     bool known_ = false;
     std::optional<media::Player> player_;    // the one that commands go to
@@ -440,6 +465,7 @@ private:
     const std::shared_ptr<int> alive_ = std::make_shared<int>(0);
     std::shared_ptr<void> subscription_;
     MediaView* view_ = nullptr;
+    std::shared_ptr<const media::Cover> cover_;  // in it: a moment longer than that of the piece
     bool fades_ = false;
     Scene::Timer timer_ = 0;
 };
@@ -449,11 +475,10 @@ private:
 // Lines stand for the words: nobody's music.
 class MediaMiniature : public Miniature {
 public:
-    void Show(const json::Value& settings) override {
-        if (const Inks inks = LoadInks(settings); inks != inks_) {
-            inks_ = inks;
-            Invalidate();
-        }
+    void Show(const json::Value& settings, Backing backing) override {
+        inks_ = LoadInks(settings);
+        backing_ = backing;
+        Invalidate();
     }
 
 protected:
@@ -462,22 +487,55 @@ protected:
         const float h = std::min(size.h, size.w / 2.6f);
         const Rect all{0, (size.h - h) / 2, size.w, h};
         const Rect cover = canvas.Snap(Rect{all.x, all.y, h, h});
-        canvas.Fill(cover, kRadius, White(0.16f));
-        canvas.GlyphInTheMiddle(kNote, cover, std::max(12.0f, std::round(h * 0.45f / 4) * 4), White(0.8f));
+        const Ground ground = GroundOf(backing_);
+        if (backing_ == Backing::Cover) {
+            PaintSunset(canvas, cover);
+        } else {
+            canvas.Fill(cover, kRadius, NeedsEdge(ground) ? PaletteOf(ground).disc : PaletteOf(ground).track);
+            canvas.GlyphInTheMiddle(kNote, cover, std::max(12.0f, std::round(h * 0.45f / 4) * 4), MiniatureWords(ground, 0.8f));
+        }
         const float x = cover.Right() + h * 0.24f, w = all.Right() - x, line = std::max(3.0f, h * 0.12f);
-        canvas.Fill({x, all.y + h * 0.16f, w * 0.78f, line}, line / 2, White(0.8f));
-        canvas.Fill({x, all.y + h * 0.42f, w * 0.5f, line}, line / 2, White(0.4f));
-        PaintBar(canvas, {x, all.Bottom() - line, w, line}, 0.4f, inks_.Now(), false);
+        canvas.Fill({x, all.y + h * 0.16f, w * 0.78f, line}, line / 2, MiniatureWords(ground, 0.8f));
+        canvas.Fill({x, all.y + h * 0.42f, w * 0.5f, line}, line / 2, MiniatureWords(ground, 0.4f));
+        PaintBar(canvas, {x, all.Bottom() - line, w, line}, 0.4f, inks_.Now(ground), ground);
     }
 
 private:
+    // A cover that is made up, whose colours are those of TonesOfSunset.
+    static void PaintSunset(Canvas& canvas, const Rect& r) {
+        using Microsoft::WRL::ComPtr;
+        ComPtr<ID2D1Factory> factory;
+        ComPtr<ID2D1RoundedRectangleGeometry> shape;
+        canvas.Fill(r, kRadius, kSunset[0]);
+        canvas.D2D()->GetFactory(&factory);
+        const float radius = std::min(kRadius, r.h / 2);
+        if (FAILED(factory->CreateRoundedRectangleGeometry({{r.x, r.y, r.Right(), r.Bottom()}, radius, radius}, &shape))) return;
+        // Hills and the sea, each a straight edge that falls to the left, and nothing beyond the cover.
+        const auto below = [&](float left, float right, Color color) {
+            ComPtr<ID2D1PathGeometry> path, part;
+            ComPtr<ID2D1GeometrySink> sink;
+            if (FAILED(factory->CreatePathGeometry(&path)) || FAILED(path->Open(&sink))) return;
+            sink->BeginFigure({r.x, r.y + r.h * left}, D2D1_FIGURE_BEGIN_FILLED);
+            const D2D1_POINT_2F rest[] = {{r.Right(), r.y + r.h * right}, {r.Right(), r.Bottom()}, {r.x, r.Bottom()}};
+            sink->AddLines(rest, 3);
+            sink->EndFigure(D2D1_FIGURE_END_CLOSED);
+            if (FAILED(sink->Close()) || FAILED(factory->CreatePathGeometry(&part)) || FAILED(part->Open(&sink))) return;
+            if (FAILED(path->CombineWithGeometry(shape.Get(), D2D1_COMBINE_MODE_INTERSECT, nullptr, sink.Get())) || FAILED(sink->Close())) return;
+            canvas.D2D()->FillGeometry(part.Get(), canvas.Brush(color));
+        };
+        canvas.Circle({r.x + r.w * 0.68f, r.y + r.h * 0.32f}, r.w * 0.13f, kSunset[3]);
+        below(0.53f, 0.36f, kSunset[1]);
+        below(0.74f, 0.6f, kSunset[2]);
+    }
+
     Inks inks_;
+    Backing backing_ = Backing::Dark;
 };
 
 class MediaType : public WidgetType {
 public:
     MediaType(std::shared_ptr<PlayerControl> players, std::function<media::Clock::time_point()> clock)
-        : WidgetType({.id = L"media", .name = Str::NowPlaying, .glyph = kNote, .size = {300, 72}, .least = {64, 24}}),
+        : WidgetType({.id = L"media", .name = Str::NowPlaying, .glyph = kNote, .size = {300, 72}, .least = {64, 24}, .covers = true}),
           players_(std::move(players)),
           clock_(std::move(clock)) {}
 
@@ -491,12 +549,13 @@ public:
     std::wstring Summary(const json::Value&) const override { return Tr(Str::NowPlaying); }
     std::vector<ReadyMade> ReadyMades() const override {
         return {{},
-                {.look = {.background = true, .corners = 14}},
-                {R"({ "colour": "violet", "gradient": "amber" })", {.background = true, .corners = 48}}};
+                {R"({ "colour": "white" })", {.background = Backing::Cover, .corners = 14}},
+                {.look = {.background = Backing::Light, .corners = 14}},
+                {R"({ "colour": "violet", "gradient": "amber" })", {.background = Backing::Gradient, .corners = 24}}};
     }
     std::unique_ptr<Miniature> CreateMiniature() const override { return std::make_unique<MediaMiniature>(); }
-    std::unique_ptr<Widget> Start(const json::Value& settings, bool onBackground) override {
-        return std::make_unique<MediaWidget>(players_, clock_, settings, onBackground);
+    std::unique_ptr<Widget> Start(const json::Value& settings, Ground ground) override {
+        return std::make_unique<MediaWidget>(players_, clock_, settings, ground);
     }
     void AddControls(const CardParts& to, const json::Value& settings, Changed changed) override {
         const auto now = std::make_shared<CardSettings>(settings, std::move(changed));

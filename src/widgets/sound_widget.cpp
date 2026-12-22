@@ -14,8 +14,8 @@ namespace soundhud::widgets {
 
 // ---------------------------------------------------------------- one that runs
 
-SoundWidget::SoundWidget(const SoundParts& parts, std::shared_ptr<SoundFollower> sound, const json::Value& settings, bool onBackground)
-    : parts_(parts), sound_(std::move(sound)), settings_(LoadSound(settings)), onBackground_(onBackground) {
+SoundWidget::SoundWidget(const SoundParts& parts, std::shared_ptr<SoundFollower> sound, const json::Value& settings, Ground ground)
+    : parts_(parts), sound_(std::move(sound)), settings_(LoadSound(settings)), ground_(ground) {
     Listen();
 }
 
@@ -39,13 +39,13 @@ void SoundWidget::DestroyView() {
 
 void SoundWidget::Show() {
     if (!view_) return;
-    ShowLook(settings_.inks, !onBackground_);
+    ShowLook(settings_.inks, ground_);
     view_->SetGone(fades_ && settings_.Fades() ? SoundView::kQuiet + kFadeAway + 0.1 : 1e9);
 }
 
-void SoundWidget::Apply(const json::Value& settings, bool onBackground) {
+void SoundWidget::Apply(const json::Value& settings, Ground ground) {
     const SoundSettings before = std::exchange(settings_, LoadSound(settings));
-    onBackground_ = onBackground;
+    ground_ = ground;
     if (Take(settings) && view_) view_->SoundChanged();
     Show();
     if (settings_.program != before.program || settings_.microphone != before.microphone) Listen();

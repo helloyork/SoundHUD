@@ -14,6 +14,7 @@ namespace {
 using namespace ui;
 
 constexpr float kPadding = 10;  // from its edge to the view
+constexpr float kGoesOver = 0.6f;  // seconds, from the colours of one cover to those of the next
 // The outline runs round the widget, so that it covers nothing of it.
 constexpr float kOutline = 3;
 constexpr float kHandle = 4;  // the radius of the dots at the corners of the one that is selected
@@ -25,12 +26,56 @@ void WidgetBody::SetContent(std::unique_ptr<View> content) {
     Insert(0, std::move(content));
 }
 
-void WidgetBody::SetBackground(bool background, float corners) {
-    if (background == background_ && corners == corners_) return;
-    background_ = background;
+void WidgetBody::SetBackground(Backing backing, float corners, const Inks& inks) {
+    if (backing == backing_ && corners == corners_ && inks == inks_) return;
+    backing_ = backing;
     corners_ = corners;
+    inks_ = inks;
     InvalidateLayout();
     Invalidate();
+    AskForTones();
+}
+
+void WidgetBody::SetCover(std::shared_ptr<const cover_tones::Cover> cover) {
+    if (cover == cover_) return;
+    cover_ = std::move(cover);
+    asked_.reset();
+    AskForTones();
+}
+
+void WidgetBody::SetCoverTones(const std::optional<Tones>& tones) {
+    from_ = to_ = tones;
+    over_.Set(1);
+    Invalidate();
+}
+
+// Only for a background that has them: a cover has to be unpacked for that.
+void WidgetBody::AskForTones() {
+    if (backing_ != Backing::Cover || asked_) return;
+    if (!cover_) return GoOverTo({});
+    asked_ = std::make_shared<int>(0);
+    std::optional<Tones> now;
+    if (cover_tones::Get(cover_, &now, [this, asked = std::weak_ptr<int>(asked_)](const std::optional<Tones>& tones) {
+            if (!asked.expired()) GoOverTo(tones);
+        }))
+        GoOverTo(now);
+}
+
+void WidgetBody::GoOverTo(const std::optional<Tones>& tones) {
+    if (tones == to_) return;
+    // A view that nobody has seen yet begins with them.
+    if (!GetScene() || GetSize().w <= 0) return SetCoverTones(tones);
+    const float at = over_.At(Now());
+    from_ = at < 1 ? Mix(from_.value_or(DarkTones()), to_.value_or(DarkTones()), at) : to_;
+    to_ = tones;
+    over_.Set(0);
+    Animate(over_, 1, kGoesOver, {0, 3, -2});
+}
+
+void WidgetBody::OnFrame(double now) {
+    if (over_.Moving(now) && !pace_.Due(now)) return RequestFrame();
+    Invalidate();
+    if (over_.Moving(now)) RequestFrame();
 }
 
 void WidgetBody::SetOpacity(float opacity) {
@@ -40,25 +85,73 @@ void WidgetBody::SetOpacity(float opacity) {
 }
 
 float WidgetBody::Radius() const {
-    return std::min({background_ ? corners_ : WidgetLook{}.corners, LocalBounds().w / 2, LocalBounds().h / 2});
+    return std::min({backing_ != Backing::None ? corners_ : WidgetLook{}.corners, LocalBounds().w / 2, LocalBounds().h / 2});
 }
 
 void WidgetBody::OnLayout() {
     // Where it is very round, so far in that the corners of the view are still on the background: a circle leaves 0.29 of its
     // radius between it and the corner of its square.
-    const Rect room = background_ ? LocalBounds().Inset(std::max(std::min(kPadding, LocalBounds().h / 5), 0.3f * Radius())) : LocalBounds();
+    const Rect room = backing_ != Backing::None ? LocalBounds().Inset(std::max(std::min(kPadding, LocalBounds().h / 5), 0.3f * Radius())) : LocalBounds();
     for (auto& c : Children()) c->Arrange(room);
 }
 
 void WidgetBody::Paint(Canvas& canvas) {
     canvas.PushOpacity(opacity_);
-    if (!background_) return;
-    canvas.Fill(LocalBounds(), Radius(), theme::kBody);
-    canvas.Border(LocalBounds(), Radius(), theme::kEdge);
+    const Rect all = LocalBounds();
+    const float radius = Radius();
+    const auto card = [&](Color body, Color edge) {
+        canvas.Fill(all, radius, body);
+        canvas.Border(all, radius, edge);
+    };
+    switch (backing_) {
+    case Backing::None: return;
+    case Backing::Dark: return card(theme::kBody, theme::kEdge);
+    case Backing::Light: return card(theme::kLight, Black(0.12f));
+    case Backing::Clear: return card(Rgb(0x0A0B0E, 0.58f), White(0.17f));
+    case Backing::Outline: {
+        // White, and dark on both sides, so that it is seen on a white page too.
+        const float pixel = canvas.Pixel(), line = std::round(1.6f * canvas.Scale()) * pixel, seam = std::max(1.0f, std::round(0.75f * canvas.Scale())) * pixel;
+        const float in = seam + line / 2, round = std::max(0.0f, radius - in);
+        const Rect path = all.Inset(in);
+        if (path.w <= 0 || path.h <= 0) return;
+        const D2D1_ROUNDED_RECT way{{path.x, path.y, path.Right(), path.Bottom()}, round, round};
+        canvas.D2D()->DrawRoundedRectangle(way, canvas.Brush(Black(0.38f)), line + 2 * seam);
+        canvas.D2D()->DrawRoundedRectangle(way, canvas.Brush(White(0.88f)), line);
+        return;
+    }
+    case Backing::Tint: return PaintTones(canvas, TintOf(inks_.Own()), false);
+    case Backing::Gradient: return PaintTones(canvas, GradientOf(inks_.Own()), false);
+    case Backing::Cover: {
+        const double now = Now();
+        if (over_.Moving(now)) return PaintTones(canvas, Mix(from_.value_or(DarkTones()), to_.value_or(DarkTones()), over_.At(now)), true);
+        if (to_) return PaintTones(canvas, *to_, false);
+        return card(theme::kBody, theme::kEdge);
+    }
+    }
+}
+
+void WidgetBody::PaintTones(Canvas& canvas, const Tones& tones, bool moving) {
+    const Rect all = canvas.Snap(LocalBounds());
+    const float radius = Radius() * canvas.Scale();
+    const bool again = painted_ != tones || radius != paintedRadius_;
+    const bool there = sheet_.Prepare(canvas, all, again, [&](Pixels& out) { PaintBackdrop(tones, radius, canvas.Hairline() * canvas.Scale(), out); });
+    if (!moving) sheet_.Rest();
+    if (!there) return painted_.reset();
+    painted_ = tones;
+    paintedRadius_ = radius;
+    sheet_.Draw(canvas, all);
 }
 
 void WidgetBody::PaintOver(Canvas& canvas) {
     canvas.PopOpacity();
+}
+
+void ShowSmall(const WidgetType& type, const WidgetLook& look, const json::Value& settings, WidgetBody* body) {
+    if (body->Children().empty()) body->SetContent(type.CreateMiniature());
+    // One without a background has the tile behind it.
+    static_cast<Miniature&>(*body->Children().front()).Show(settings, look.background == Backing::None ? Backing::Dark : look.background);
+    body->SetBackground(look.background, look.corners, LoadInks(settings));
+    body->SetCoverTones(TonesOfSunset());
 }
 
 WidgetFrame::WidgetFrame() : body_(&Add<WidgetBody>()) {}

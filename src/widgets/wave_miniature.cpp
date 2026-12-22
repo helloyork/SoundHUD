@@ -26,9 +26,10 @@ float HeightAt(float x, float width) {
 
 }  // namespace
 
-void WaveMiniature::SetWave(const WaveSettings& wave) {
-    if (wave == wave_) return;
+void WaveMiniature::SetWave(const WaveSettings& wave, Ground ground) {
+    if (wave == wave_ && ground == ground_) return;
     wave_ = wave;
+    ground_ = ground;
     pixels_.reset();
     Invalidate();
 }
@@ -38,8 +39,8 @@ void WaveMiniature::Paint(ui::Canvas& canvas) {
     const ui::Rect all = canvas.Snap(LocalBounds());
     int width = static_cast<int>(std::lround(all.w * scale));
     const int height = static_cast<int>(std::lround(all.h * scale));
-    const Shade shade = wave_.sound.inks.Now();
-    const WaveLook look{.style = wave_.style, .ink = shade, .lineWidth = wave_.lineWidth, .mirrored = wave_.mirrored, .seam = 0, .moves = false};
+    const Shade shade = wave_.sound.inks.Now(ground_);
+    const WaveLook look{.style = wave_.style, .ink = shade, .lineWidth = wave_.lineWidth, .mirrored = wave_.mirrored, .seam = NeedsEdge(ground_) ? WaveLook{}.seam : 0, .moves = false};
     if (look.style == WaveStyle::Bars) {
         // As many whole ones as fit, in the middle.
         const int pitch = static_cast<int>(WavePicture::PitchOfBars(look, scale));

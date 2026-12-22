@@ -4,6 +4,8 @@ add_library(soundhud_widgets STATIC
     places.cpp kept.cpp
     # How they look, apart from what they show: kept as presets, and passed on as text.
     style.cpp presets.cpp
+    # What can be behind one, and the colours of that; no window needed but for cover_tones.cpp, which unpacks covers.
+    background.cpp backdrop.cpp cover_tones.cpp pixel_sheet.cpp
     # What several types have: their colours, and the lines on their settings cards.
     inks.cpp setting_lines.cpp card_settings.cpp preset_line.cpp
     # What all widgets have that show a sound: how loud it is, the moment they show, painting; whom they listen to.

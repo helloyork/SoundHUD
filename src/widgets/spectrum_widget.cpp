@@ -20,8 +20,9 @@ constexpr std::pair<SpectrumStyle, const wchar_t*> kStyles[] = {
     {SpectrumStyle::Bars, L"bars"},             {SpectrumStyle::Peaks, L"peaks"}, {SpectrumStyle::Segments, L"segments"}, {SpectrumStyle::Dots, L"dots"},
     {SpectrumStyle::Reflection, L"reflection"}, {SpectrumStyle::Line, L"line"},   {SpectrumStyle::Ring, L"ring"},         {SpectrumStyle::Halo, L"halo"}};
 
-SpectrumLook LookOf(const SpectrumSettings& s) {
-    return {.style = s.style, .bars = s.bars, .lineWidth = s.lineWidth, .mirrored = s.mirrored};
+SpectrumLook LookOf(const SpectrumSettings& s, Ground ground) {
+    return {.style = s.style, .bars = s.bars, .lineWidth = s.lineWidth, .mirrored = s.mirrored,
+            .seam = NeedsEdge(ground) ? SpectrumLook{}.seam : 0, .onLight = ground == Ground::Light};
 }
 
 }  // namespace
@@ -70,8 +71,8 @@ namespace {
 
 class SpectrumWidget : public SoundWidget {
 public:
-    SpectrumWidget(const SoundParts& parts, std::shared_ptr<SpectrumSound> sound, const json::Value& settings, bool onBackground)
-        : SoundWidget(parts, sound, settings, onBackground), sound_(std::move(sound)) {
+    SpectrumWidget(const SoundParts& parts, std::shared_ptr<SpectrumSound> sound, const json::Value& settings, Ground ground)
+        : SoundWidget(parts, sound, settings, ground), sound_(std::move(sound)) {
         Take(settings);
     }
 
@@ -86,11 +87,9 @@ private:
         sound_->spectrum.SetSmoothing(settings_.smoothing);
         return false;  // the view takes the rest, and what is different about it shows by itself
     }
-    void ShowLook(const Inks& inks, bool bare) override {
-        SpectrumLook look = LookOf(settings_);
-        if (!bare) look.seam = 0;
-        view_->SetLook(look, settings_.axis);
-        view_->SetInks(inks);
+    void ShowLook(const Inks& inks, Ground ground) override {
+        view_->SetLook(LookOf(settings_, ground), settings_.axis);
+        view_->SetInks(inks, ground);
     }
 
     const std::shared_ptr<SpectrumSound> sound_;
@@ -100,19 +99,16 @@ private:
 
 class SpectrumMiniature : public PixelMiniature {
 public:
-    void Show(const json::Value& settings) override {
-        const SpectrumSettings now = LoadSpectrum(settings);
-        if (now == settings_) return;
-        settings_ = now;
-        Again();
+    void Show(const json::Value& settings, Backing backing) override {
+        settings_ = LoadSpectrum(settings);
+        ShowOn(GroundOf(backing));
     }
 
 private:
     Inks InksNow() const override { return settings_.sound.inks; }
     void Render(float scale, const Shade& shade, ui::Pixels& out) const override {
-        SpectrumLook look = LookOf(settings_);
+        SpectrumLook look = LookOf(settings_, On());
         look.ink = shade;
-        look.seam = 0;
         std::vector<float> heights(static_cast<size_t>(SpectrumPicture::BandsIn(look, scale, out.width, out.height))), marks(heights.size());
         // Like music: a lot of bass, less and less towards the top, and a few tones that stand out.
         for (size_t i = 0; i < heights.size(); ++i) {
@@ -139,13 +135,13 @@ public:
     }
     std::vector<ReadyMade> ReadyMades() const override {
         return {{},
-                {R"({ "style": "segments", "bars": 32, "colour": "green", "gradient": "amber" })"},
-                {R"({ "style": "line", "colour": "violet", "gradient": "accent" })", {.background = true, .corners = 24}},
+                {R"({ "style": "segments", "bars": 32, "colour": "green", "gradient": "amber" })", {.background = Backing::Tint, .corners = 12}},
+                {R"({ "style": "line", "colour": "violet", "gradient": "accent" })", {.background = Backing::Gradient, .corners = 24}},
                 {R"({ "style": "halo", "colour": "amber", "gradient": "violet" })"}};
     }
     std::unique_ptr<Miniature> CreateMiniature() const override { return std::make_unique<SpectrumMiniature>(); }
-    std::unique_ptr<Widget> Start(const json::Value& settings, bool onBackground) override {
-        return std::make_unique<SpectrumWidget>(Parts(), std::make_shared<SpectrumSound>(Parts().hearing.now), settings, onBackground);
+    std::unique_ptr<Widget> Start(const json::Value& settings, Ground ground) override {
+        return std::make_unique<SpectrumWidget>(Parts(), std::make_shared<SpectrumSound>(Parts().hearing.now), settings, ground);
     }
 
 protected:

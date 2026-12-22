@@ -2,9 +2,6 @@
 // otherwise only looks now and then whether there is sound again.
 #pragma once
 
-#include <d2d1_1.h>
-#include <wrl/client.h>
-
 #include <algorithm>
 #include <functional>
 #include <memory>
@@ -14,6 +11,7 @@
 #include "audio/ring.h"
 #include "ui/pixels.h"
 #include "ui/view.h"
+#include "widgets/pixel_sheet.h"
 #include "widgets/playhead.h"
 #include "widgets/sound_settings.h"
 
@@ -122,9 +120,8 @@ private:
 class PixelView : public SoundView {
 public:
     using SoundView::SoundView;
-    ~PixelView() override;
 
-    void SetInks(const Inks& inks) { inks_ = inks; }
+    void SetInks(const Inks& inks, Ground ground) { inks_ = inks, ground_ = ground; }
     void SetShade(const Shade& shade) { fixed_ = shade, inks_.reset(); }  // instead, whatever the accent is
 
 protected:
@@ -138,12 +135,11 @@ protected:
 
 private:
     std::optional<Inks> inks_;
+    Ground ground_ = Ground::Screen;  // that they are for
     Shade fixed_;
     Shade shade_;  // that the pixels were made with
-    ui::Pixels pixels_;
+    PixelSheet sheet_;
     bool stale_ = true;  // the pixels are not those of the sound as it is now
-    Microsoft::WRL::ComPtr<ID2D1Device> device_;  // that the bitmap belongs to
-    Microsoft::WRL::ComPtr<ID2D1Bitmap1> bitmap_;
 };
 
 }  // namespace soundhud::widgets

@@ -1,6 +1,7 @@
 // Styles: what is in one, what strangers may write into the text of one, and the presets in settings.json.
 #include "widgets/style.h"
 
+#include <algorithm>
 #include <string>
 #include <vector>
 
@@ -32,7 +33,7 @@ json::Value Json(const char* text) { return *json::Parse(text); }
 std::string Line(const json::Value& v) { return json::DumpLine(v); }
 
 constexpr WidgetLook kHides{.hideOverFullScreen = true, .hideFromCapture = true};
-constexpr WidgetLook kLook{.opacity = 0.42f, .background = true, .corners = 24, .hideOverFullScreen = true, .hideFromCapture = true};
+constexpr WidgetLook kLook{.opacity = 0.42f, .background = Backing::Light, .corners = 24, .hideOverFullScreen = true, .hideFromCapture = true};
 
 }  // namespace
 
@@ -96,6 +97,28 @@ TEST(StyleNeverSaysOrChangesWhatIsShown) {
     }
 }
 
+// A background has a name. In SoundHUD 0.1.0 there was one, or none, and what was written then still looks as it did.
+TEST(StyleHasTheBackgroundThatIsWritten) {
+    Styles s;
+    const auto read = [&](const WidgetType& type, const std::wstring& written) {
+        const std::wstring plain = StyleText(StyleOf(type, {}, json::Value::Object()));
+        const auto style = s.Read(Styles::With(plain, L"\"background\":\"none\"", written));
+        CHECK(style.has_value());
+        return style ? *style : WidgetStyle{};
+    };
+    for (const auto& type : s.types.All()) {
+        for (const Backing backing : kBackings) {
+            const WidgetStyle style = read(*type, std::wstring(L"\"background\":\"") + IdOf(backing) + L"\"");
+            CHECK(style.look.background == (backing == Backing::Cover && !type->Info().covers ? Backing::Dark : backing));
+            CHECK(style == StyleOf(*type, {.background = backing}, json::Value::Object()) && s.Read(StyleText(style)) == style);
+        }
+        CHECK(read(*type, L"\"background\":true").look.background == Backing::Dark && read(*type, L"\"background\":false").look.background == Backing::None);
+        CHECK(read(*type, L"\"back\":true").look.background == Backing::None);
+        for (const wchar_t* odd : {L"null", L"0", L"1", L"\"\"", L"\"true\"", L"\"Dark\"", L"\"dark \"", L"\"blur\"", L"[\"dark\"]", L"{\"dark\":true}"})
+            CHECK(read(*type, std::wstring(L"\"background\":") + odd).look.background == Backing::None);
+    }
+}
+
 // Somebody has written into it that the widget is to hide, or is not to.
 TEST(StyleNeverChangesWhenAWidgetHides) {
     Styles s;
@@ -150,7 +173,7 @@ TEST(StyleTextsThatAreNone) {
 // Whatever the values are, what comes out is something that the type itself could have written.
 TEST(StyleValuesOfStrangersAreBroughtIntoTheirLimits) {
     Styles s;
-    constexpr const wchar_t* kOdd[] = {L"null", L"true", L"-1e300", L"1e300", L"0.1234567890123", L"\"\"", L"\"C:\\\\Windows\\\\evil\"", L"[1,2]", L"{\"a\":{\"b\":1}}"};
+    constexpr const wchar_t* kOdd[] = {L"null", L"true", L"-1e300", L"1e300", L"0.1234567890123", L"\"\"", L"\"C:\\\\Windows\\\\evil\"", L"[1,2]", L"{\"a\":{\"b\":1}}", L"\"cover\"", L"\"DARK\""};
     for (const auto& type : s.types.All()) {
         const WidgetStyle plain = StyleOf(*type, {}, json::Value::Object());
         for (const wchar_t* odd : kOdd) {
@@ -163,6 +186,7 @@ TEST(StyleValuesOfStrangersAreBroughtIntoTheirLimits) {
             CHECK(style.has_value());
             if (!style) continue;
             CHECK(style->look.opacity >= 0.1f && style->look.opacity <= 1 && style->look.corners >= 0 && style->look.corners <= WidgetLook::kMostCorners);
+            CHECK(style->look.background != Backing::Cover || type->Info().covers);
             CHECK(style->settings.Members().size() == plain.settings.Members().size());
             const std::wstring out = StyleText(*style);
             CHECK(out.find(L"unknown") == out.npos && out.find(L"evil") == out.npos && out.find(L"1e+300") == out.npos && out.size() < 1024);
@@ -182,8 +206,7 @@ TEST(ReadyMadeLooksAreCompleteStylesOfTheirType) {
     for (const auto& type : s.types.All()) {
         const auto given = type->ReadyMades();
         const std::vector<WidgetStyle> all = ReadyMade(*type);
-        const bool plain = type->Info().id == L"countdown" || type->Info().id == L"microphone";  // no styles, no colours
-        CHECK(all.size() == given.size() && (plain ? all.size() == 2 : all.size() >= 3 && all.size() <= 4));
+        CHECK(all.size() == given.size() && all.size() >= 3 && all.size() <= 4);
         CHECK(!all.empty() && all[0] == StyleOf(*type, {}, json::Value::Object()));  // that of a new widget
         for (size_t i = 0; i < all.size(); ++i) {
             CHECK(StyleOf(*type, all[i].look, all[i].settings) == all[i] && s.Read(StyleText(all[i])) == all[i]);
@@ -194,6 +217,9 @@ TEST(ReadyMadeLooksAreCompleteStylesOfTheirType) {
             for (const auto& [key, value] : settings->Members()) CHECK(Line(all[i].settings[key]) == Line(value));
             for (size_t k = 0; k < i; ++k) CHECK(!(all[i] == all[k]));
         }
+        // Two or three with a background that SoundHUD 0.1.0 did not have.
+        const auto later = std::ranges::count_if(all, [](const WidgetStyle& s) { return s.look.background != Backing::None && s.look.background != Backing::Dark; });
+        CHECK(later >= 2 && later <= 3);
     }
 }
 
@@ -231,7 +257,7 @@ TEST(PresetsOfTheFirstReleaseAreAllThere) {
     const auto kept = presets.Of(wave);
     CHECK(kept.size() == 11);
     for (size_t i = 0; i < kept.size(); ++i) {
-        CHECK(kept[i].look == (WidgetLook{.opacity = 0.8f, .background = true, .corners = 2.0f * (i + 1)}));
+        CHECK(kept[i].look == (WidgetLook{.opacity = 0.8f, .background = Backing::Dark, .corners = 2.0f * (i + 1)}));
         CHECK(kept[i].settings[L"style"].AsString() == L"filled" && kept[i].settings[L"smoothing"].AsNumber() == 0.25 && !kept[i].settings[L"fade"].AsBool(true));
     }
     // The first one is offered too, once. There is room for one more, and nothing in the file has changed until then.

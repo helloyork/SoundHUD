@@ -34,7 +34,7 @@ struct Bench {
         type = MakeMicrophone(at.microphone, std::make_shared<audio::Recorders>(recording));
         json::Value settings = json::Value::Object();
         settings.Set(L"show", show);
-        widget = type->Start(type->Complete(settings), false);
+        widget = type->Start(type->Complete(settings), Ground::Screen);
         widget->onChanged = [this] { ++changed; };
         CHECK(LookUntil([&] { return at.Now() != State::Unknown; }));
         recording->Pump();

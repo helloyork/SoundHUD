@@ -34,13 +34,13 @@ class SoundWidget : public Widget {
 public:
     std::unique_ptr<ui::View> CreateView(bool fades) final;
     void DestroyView() final;
-    void Apply(const json::Value& settings, bool onBackground) final;
+    void Apply(const json::Value& settings, Ground ground) final;
     bool WantsToFade() const final { return settings_.Fades() && quiet_; }
     Status GetStatus() const final;
 
 protected:
     // `settings`: as Load returns them.
-    SoundWidget(const SoundParts& parts, std::shared_ptr<SoundFollower> sound, const json::Value& settings, bool onBackground);
+    SoundWidget(const SoundParts& parts, std::shared_ptr<SoundFollower> sound, const json::Value& settings, Ground ground);
 
     // The views there are: what is seen, and the one in it that follows the sound, which may be the same.
     struct Views {
@@ -50,8 +50,8 @@ protected:
     virtual Views MakeView() = 0;
     // Takes other settings. True when the sound is to be looked at in another way from now on, and not only drawn so.
     virtual bool Take(const json::Value& settings) = 0;
-    // Gives the view the look that was chosen. `bare`: there is no background, and what is white needs a dark edge.
-    virtual void ShowLook(const Inks& inks, bool bare) = 0;
+    // Gives the view the look that was chosen, for what is behind it.
+    virtual void ShowLook(const Inks& inks, Ground ground) = 0;
 
 private:
     void Show();
@@ -64,7 +64,7 @@ private:
     const SoundParts parts_;
     const std::shared_ptr<SoundFollower> sound_;
     SoundSettings settings_;
-    bool onBackground_;
+    Ground ground_;
 
     std::unique_ptr<audio::Subscription> listing_;  // while a process is being looked for
     std::unique_ptr<Ear> ear_;

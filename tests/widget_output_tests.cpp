@@ -32,7 +32,7 @@ struct Bench {
     int changed = 0;
 
     explicit Bench(const char* settings = "{}") {
-        widget = type->Start(type->Complete(json::Parse(settings).value()), false);
+        widget = type->Start(type->Complete(json::Parse(settings).value()), Ground::Screen);
         widget->onChanged = [this] { ++changed; };
     }
     ~Bench() {
@@ -139,17 +139,17 @@ TEST(OutputWidgetCanShowTheVolumeAlways) {
     b.Pass(5);
     CHECK(b.ShowsBar() && b.Rests());
     // Turned off it goes, after it has been seen; another colour shows it for as long.
-    b.widget->Apply(b.type->Complete({}), false);
+    b.widget->Apply(b.type->Complete({}), Ground::Screen);
     CHECK(b.ShowsBar());
     b.Pass(3);
     CHECK(!b.ShowsBar() && b.Rests());
-    b.widget->Apply(b.type->Complete(json::Parse(R"({"colour": "amber"})").value()), false);
+    b.widget->Apply(b.type->Complete(json::Parse(R"({"colour": "amber"})").value()), Ground::Screen);
     CHECK(b.ShowsBar());
     b.Pass(3);
-    b.widget->Apply(b.type->Complete(json::Parse(R"({"colour": "amber"})").value()), true);  // only the background
+    b.widget->Apply(b.type->Complete(json::Parse(R"({"colour": "amber"})").value()), Ground::Dark);  // only the background
     CHECK(!b.ShowsBar());
     // As a ring it is round the sign.
-    b.widget->Apply(b.type->Complete(json::Parse(R"({"style": "ring", "always": true})").value()), false);
+    b.widget->Apply(b.type->Complete(json::Parse(R"({"style": "ring", "always": true})").value()), Ground::Screen);
     b.stage.scene.Layout();
     CHECK(!b.ShowsBar() && b.Rests());
 }

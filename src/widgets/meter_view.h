@@ -28,8 +28,8 @@ struct MeterPlan {
 MeterPlan PlanOf(ui::Size room);
 
 struct MeterLook {
-    Shade ink;         // a gradient goes along the bars: what is loud has the second colour
-    bool bare = true;  // there is no background
+    Shade ink;  // a gradient goes along the bars: what is loud has the second colour
+    Ground ground = Ground::Screen;
 };
 
 class MeterSound : public MomentFollower {
@@ -47,7 +47,7 @@ class MeterView : public ui::View {
 public:
     explicit MeterView(std::shared_ptr<MeterSound> sound);
     SoundView& Sound();
-    void SetLook(const Inks& inks, bool bare);
+    void SetLook(const Inks& inks, Ground ground);
 
 protected:
     void OnLayout() override;

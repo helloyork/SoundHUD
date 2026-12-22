@@ -476,8 +476,8 @@ SOUNDHUD_STR(PasteStyle, L"Paste style", L"粘贴样式")
 SOUNDHUD_STR(StyleCopied, L"Copied", L"已复制")
 SOUNDHUD_STR(CouldNotCopy, L"Couldn't copy", L"复制失败")
 SOUNDHUD_STR(NotAWidgetStyle, L"Not a widget style", L"不是挂件样式")
-// How round the background of a widget is, with the number.
-SOUNDHUD_STR(Corners, L"Corners: {0}", L"圆角：{0}")
+// How round the background of a widget is.
+SOUNDHUD_STR(Corners, L"Corners", L"圆角")
 
 // ---- The rail, and the list of all panels
 
@@ -519,3 +519,17 @@ SOUNDHUD_STR(HaloStyle, L"Halo", L"光环")
 SOUNDHUD_STR(Style, L"Style", L"样式")
 // Color and Background, the names of the two between them, are above.
 SOUNDHUD_STR(Behavior, L"Behavior", L"行为")
+
+// ---- What a widget can have behind it, on the page Background
+
+SOUNDHUD_STR(BackgroundNone, L"None", L"无")
+SOUNDHUD_STR(BackgroundDark, L"Dark", L"深色")
+SOUNDHUD_STR(BackgroundLight, L"Light", L"浅色")
+SOUNDHUD_STR(BackgroundTranslucent, L"Translucent", L"半透明")
+// A dark shade of the widget's own colour, and two of them that go over into each other.
+SOUNDHUD_STR(BackgroundTinted, L"Tinted", L"染色")
+SOUNDHUD_STR(BackgroundGradient, L"Gradient", L"渐变")
+// Nothing but a line round it.
+SOUNDHUD_STR(BackgroundOutline, L"Outline", L"描边")
+// The colours of the cover, of Now playing only.
+SOUNDHUD_STR(BackgroundCover, L"Cover", L"封面")

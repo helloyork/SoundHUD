@@ -8,6 +8,7 @@
 #include "core/json.h"
 #include "core/tr.h"
 #include "ui/theme.h"
+#include "widgets/background.h"
 
 namespace soundhud::widgets {
 
@@ -31,7 +32,10 @@ const wchar_t* IdOf(Spot spot);  // in state.json
 struct Inks {
     Spot ink = Spot::Accent;
     std::optional<Spot> into;  // a gradient that ends in this one
-    Shade Now() const;         // with the accent as it is now
+    // With the accent as it is now, and such that they can be seen on what is behind them.
+    Shade Now(Ground ground = Ground::Dark) const;
+    // As they were chosen, for a background that is made of them (backdrop.h).
+    Shade Own() const;
     bool operator==(const Inks&) const = default;
 };
 

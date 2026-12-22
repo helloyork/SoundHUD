@@ -32,7 +32,7 @@ WidgetStyle StyleOf(const WidgetType& type, const WidgetLook& look, const json::
     const std::vector<std::wstring> left = type.NotStyle();
     const json::Value all = type.Complete(Without(left, settings));
     const json::Value fresh = type.Complete(json::Value::Object());  // has every member there is, and those in their order
-    WidgetStyle style{type.Info().id, InStyle({.look = LoadLook(SaveLook(look))}, {})};
+    WidgetStyle style{type.Info().id, InStyle({.look = LookOn(type, LoadLook(SaveLook(look)))}, {})};
     for (const auto& [key, value] : fresh.Members())
         if (!Has(left, key)) style.settings.Set(key, all[key]);
     return style;

@@ -28,7 +28,8 @@ struct CellsLook {
     int columns = 48;       // there are fewer where there is no room for so many
     bool mirrored = false;  // the same upwards and downwards from the middle; otherwise they stand on the bottom edge
     Shade ink;              // a gradient goes up from the bottom, one colour to a row
-    float seam = 0.4f;      // of what is lit; 0: there is a dark background
+    float seam = 0.4f;      // of what is lit; 0: there is a background
+    bool onLight = false;   // a light one
 };
 
 class CellsPicture {

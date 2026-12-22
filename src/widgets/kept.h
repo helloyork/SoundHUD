@@ -4,7 +4,7 @@
 //   "hidden": false,
 //   "all": [
 //     { "id": 1, "type": "waveform",
-//       "look": { "opacity": 1, "background": false, "corners": 10, "hideOverFullScreen": false, "hideFromCapture": false },
+//       "look": { "opacity": 1, "background": "none", "corners": 10, "hideOverFullScreen": false, "hideFromCapture": false },
 //       "settings": { ... the type's own ... } }, ...
 //   ],
 //   "arrangements": [
@@ -25,6 +25,7 @@
 
 #include "core/json.h"
 #include "core/store.h"
+#include "widgets/background.h"
 #include "widgets/places.h"
 
 namespace soundhud::widgets {
@@ -34,7 +35,7 @@ struct WidgetLook {
     static constexpr float kMostCorners = 48;  // a half circle at each end of a widget as high as most are
 
     float opacity = 1;                // 0.1 to 1: one that cannot be seen at all could not be found again
-    bool background = false;
+    Backing background = Backing::None;
     float corners = 10;               // how round the background is, in DIPs: 0 to kMostCorners
     bool hideOverFullScreen = false;  // while a full-screen program is in front on its monitor
     bool hideFromCapture = false;     // not in screenshots, recordings and shared screens

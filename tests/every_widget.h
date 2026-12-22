@@ -59,8 +59,8 @@ public:
     std::vector<std::wstring> NotStyle() const override { return spectrum_->NotStyle(); }
     std::wstring Summary(const soundhud::json::Value& settings) const override { return spectrum_->Summary(settings); }
     std::unique_ptr<soundhud::widgets::Miniature> CreateMiniature() const override { return spectrum_->CreateMiniature(); }
-    std::unique_ptr<soundhud::widgets::Widget> Start(const soundhud::json::Value& settings, bool onBackground) override {
-        return spectrum_->Start(settings, onBackground);
+    std::unique_ptr<soundhud::widgets::Widget> Start(const soundhud::json::Value& settings, soundhud::widgets::Ground ground) override {
+        return spectrum_->Start(settings, ground);
     }
     void AddControls(const CardParts& to, const soundhud::json::Value& settings, Changed changed) override {
         using namespace soundhud;

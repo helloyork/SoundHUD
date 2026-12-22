@@ -84,7 +84,7 @@ TEST(WidgetsComeBackAfterARestart) {
     CHECK(kept.All().empty() && !kept.Hidden());
     json::Value settings = json::Value::Object();
     settings.Set(L"style", L"bars");
-    const WidgetLook look{0.65f, true, true, true};
+    const WidgetLook look{.opacity = 0.65f, .background = Backing::Tint, .corners = 1, .hideOverFullScreen = true};
     const Monitors monitors{kMain, kSide};
     const int a = kept.Add(L"waveform", settings, look, monitors, {1, {100, 50, 360, 96}});
     const int b = kept.Add(L"waveform", json::Value::Object(), {}, monitors, {0, {10, 20, 300, 80}});
@@ -189,7 +189,7 @@ TEST(WidgetsReadWhatMakesSenseInTheFile) {
     KeptWidgets kept(state);
     CHECK(!kept.Hidden() && kept.All().size() == 2);
     const KeptWidget* w = kept.Find(3);
-    CHECK(w && w->type == L"waveform" && w->look.opacity == 0.1f && !w->look.background && w->settings.IsObject());
+    CHECK(w && w->type == L"waveform" && w->look.opacity == 0.1f && w->look.background == Backing::None && w->settings.IsObject());
     // Far outside in the file, inside on the screen.
     CHECK(Inside(kept.PlaceOf(3, {kLaptop}, kSize), {kLaptop}));
     // One without any place gets one.
