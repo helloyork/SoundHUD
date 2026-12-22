@@ -1,4 +1,4 @@
-#include "widgets/cover_tones.h"
+#include "ui/cover_tones.h"
 
 #include <windows.h>
 #include <objbase.h>
@@ -10,7 +10,7 @@
 #include "core/ui_thread.h"
 #include "ui/picture.h"
 
-namespace soundhud::widgets::cover_tones {
+namespace soundhud::ui::cover_tones {
 
 namespace {
 
@@ -32,7 +32,7 @@ std::list<std::shared_ptr<Known>>& All() {
 
 std::optional<Tones> Read(const Cover& cover) {
     const HRESULT com = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
-    const std::shared_ptr<const ui::Pixels> pixels = ui::Artwork::Decode(cover, kSize);
+    const std::shared_ptr<const Pixels> pixels = Artwork::Decode(cover, kSize);
     if (SUCCEEDED(com)) CoUninitialize();
     return pixels ? TonesOf(*pixels) : std::nullopt;
 }
@@ -69,4 +69,4 @@ bool Get(const std::shared_ptr<const Cover>& cover, std::optional<Tones>* now, R
     return true;
 }
 
-}  // namespace soundhud::widgets::cover_tones
+}  // namespace soundhud::ui::cover_tones

@@ -1,5 +1,5 @@
 // What is behind widgets, and that everything on it can be read, whatever colours somebody has.
-#include "widgets/backdrop.h"
+#include "ui/backdrop.h"
 
 #include <algorithm>
 #include <cmath>
@@ -7,12 +7,18 @@
 
 #include "check.h"
 #include "ui/theme.h"
+#include "widgets/inks.h"
 
 using namespace soundhud;
 using namespace soundhud::widgets;
 using ui::Color;
 using ui::Contrast;
+using ui::DarkTones;
+using ui::GradientOf;
 using ui::Rgb;
+using ui::TintOf;
+using ui::Tones;
+using ui::TonesOf;
 
 namespace {
 
@@ -109,7 +115,7 @@ TEST(WordsCanBeReadOnTheColoursOfAWidget) {
         shades.push_back(Shade(all[i], all[(i * 7 + 3) % all.size()]));
     }
     for (const Shade& shade : shades) {
-        for (const Tones& tones : {TintOf(shade), GradientOf(shade)}) {
+        for (const Tones& tones : {TintOf(shade.ink), GradientOf(shade.ink, shade.into)}) {
             const float words = LeastOn(tones, on.words), second = LeastOn(tones, on.second);
             CHECK(words >= 7 && second >= 4.5f);
             // And the widget can be seen: its accent as it is on dark ones.
@@ -121,15 +127,15 @@ TEST(WordsCanBeReadOnTheColoursOfAWidget) {
 
 TEST(ABackgroundHasTheColourOfItsWidget) {
     for (const Color& c : {Rgb(0x0078D4), Rgb(0x5BD68A), Rgb(0xB38CFF), Rgb(0xE3242B), Rgb(0xD6409F)}) {
-        const Tones tint = TintOf(Shade(c)), gradient = GradientOf(Shade(c));
+        const Tones tint = TintOf(c), gradient = GradientOf(c);
         for (const ui::Lab& stop : tint.stops) CHECK(HueApart(ToLCh(stop).h, Hue(c)) < 1 && ToLCh(stop).c > 0.06f);
         CHECK(HueApart(ToLCh(gradient.stops[0]).h, Hue(c)) < 1 && HueApart(ToLCh(gradient.stops[4]).h, Hue(c)) > 30);
         CHECK(tint.stops[0].l > tint.stops[4].l && gradient.stops[0].l > gradient.stops[4].l + 0.1f);
     }
     // White and black have no colour to give, and it is not made up.
     for (const Color& c : {ui::White(1), ui::Black(1), Rgb(0x777777)})
-        for (const ui::Lab& stop : TintOf(Shade(c)).stops) CHECK(ToLCh(stop).c < 0.005f);
-    const Tones two = GradientOf(Shade(ui::White(1), Rgb(0x0078D4)));
+        for (const ui::Lab& stop : TintOf(c).stops) CHECK(ToLCh(stop).c < 0.005f);
+    const Tones two = GradientOf(ui::White(1), Rgb(0x0078D4));
     CHECK(ToLCh(two.stops[0]).c < 0.005f && HueApart(ToLCh(two.stops[4]).h, Hue(Rgb(0x0078D4))) < 1);
 }
 
@@ -164,11 +170,11 @@ TEST(ABackgroundHasTheColoursOfItsCover) {
         const Tones between = Mix(*tones, *both, 0.5f);
         CHECK(LeastOn(between, on.second) >= 4.5f);
     }
-    CHECK(LeastOn(DarkTones(), on.second) >= 4.5f && LeastOn(TonesOfSunset(), on.second) >= 4.5f);
+    CHECK(LeastOn(DarkTones(), on.second) >= 4.5f && LeastOn(ui::TonesOfSunset(), on.second) >= 4.5f);
 }
 
 TEST(ABackgroundInColoursIsPaintedWithRoundCorners) {
-    const Tones tones = GradientOf(Shade(Rgb(0x0078D4)));
+    const Tones tones = GradientOf(Rgb(0x0078D4));
     const ui::Pixels all = Painted(tones, 200, 80, 20, 1);
     const auto at = [&](int x, int y) { return all.data[static_cast<size_t>(y) * 200 + x]; };
     CHECK(at(0, 0) == 0 && at(199, 0) == 0 && at(0, 79) == 0 && at(199, 79) == 0 && at(3, 3) == 0);

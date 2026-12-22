@@ -9,9 +9,9 @@
 
 #include "check.h"
 #include "sound_room.h"
+#include "ui/backdrop.h"
 #include "ui/controls.h"
 #include "ui/oklab.h"
-#include "widgets/backdrop.h"
 #include "widgets/ink_lines.h"
 #include "widgets/meter_widget.h"
 #include "widgets/mixture.h"
@@ -176,7 +176,7 @@ TEST(OwnColoursCanBeSeenOnEveryGround) {
         const Shade light = inks.Now(Ground::Light);
         CHECK(Contrast(light.ink, ui::theme::kLight) >= 3 && Contrast(*light.into, ui::theme::kLight) >= 3);
         // And on dark shades of itself.
-        for (const Tones& tones : {TintOf(inks.Own()), GradientOf(inks.Own())})
+        for (const ui::Tones& tones : {ui::TintOf(inks.Own().ink), ui::GradientOf(inks.Own().ink, inks.Own().into)})
             for (const ui::Lab& stop : tones.stops) CHECK(Contrast(inks.Now(Ground::Dark).ink, FromLab(stop)) >= 2.8f);
     }
     for (const Spot spot : kSpots)

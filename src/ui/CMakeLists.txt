@@ -6,6 +6,8 @@ add_library(soundhud_ui STATIC
     # Drawing and composition.
     device.cpp canvas.cpp ring.cpp window.cpp
     notice_card.cpp
+    # Grounds made of colours, those of a cover among them.
+    backdrop.cpp cover_tones.cpp pixel_sheet.cpp
     # For checking: PNGs and measurements.
     offscreen.cpp gallery.cpp notice_check.cpp)
 target_link_libraries(soundhud_ui

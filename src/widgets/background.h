@@ -15,7 +15,7 @@ enum class Backing {
     Dark,
     Light,
     Clear,     // darkened, and what is on the screen is seen through it
-    Tint,      // a dark shade of the widget's own colour (backdrop.h)
+    Tint,      // a dark shade of the widget's own colour (ui/backdrop.h)
     Gradient,  // two of them
     Outline,   // nothing but a line round it
     Cover,     // the colours of the cover, for a widget that shows one; Dark while there is none

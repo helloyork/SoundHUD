@@ -1,10 +1,10 @@
-#include "widgets/pixel_sheet.h"
+#include "ui/pixel_sheet.h"
 
 #include <cmath>
 
-namespace soundhud::widgets {
+namespace soundhud::ui {
 
-bool PixelSheet::Prepare(ui::Canvas& canvas, const ui::Rect& at, bool again, const std::function<void(ui::Pixels& out)>& paint) {
+bool PixelSheet::Prepare(Canvas& canvas, const Rect& at, bool again, const std::function<void(Pixels& out)>& paint) {
     const int width = static_cast<int>(std::lround(at.w * canvas.Scale())), height = static_cast<int>(std::lround(at.h * canvas.Scale()));
     if (width <= 0 || height <= 0) return false;
     Microsoft::WRL::ComPtr<ID2D1Device> device;
@@ -29,4 +29,4 @@ bool PixelSheet::Prepare(ui::Canvas& canvas, const ui::Rect& at, bool again, con
     return false;
 }
 
-}  // namespace soundhud::widgets
+}  // namespace soundhud::ui

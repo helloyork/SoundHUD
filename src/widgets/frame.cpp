@@ -119,8 +119,11 @@ void WidgetBody::Paint(Canvas& canvas) {
         canvas.D2D()->DrawRoundedRectangle(way, canvas.Brush(White(0.88f)), line);
         return;
     }
-    case Backing::Tint: return PaintTones(canvas, TintOf(inks_.Own()), false);
-    case Backing::Gradient: return PaintTones(canvas, GradientOf(inks_.Own()), false);
+    case Backing::Tint: return PaintTones(canvas, TintOf(inks_.Own().ink), false);
+    case Backing::Gradient: {
+        const Shade own = inks_.Own();
+        return PaintTones(canvas, GradientOf(own.ink, own.into), false);
+    }
     case Backing::Cover: {
         const double now = Now();
         if (over_.Moving(now)) return PaintTones(canvas, Mix(from_.value_or(DarkTones()), to_.value_or(DarkTones()), over_.At(now)), true);

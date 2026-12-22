@@ -23,9 +23,9 @@
 #include "posted.h"
 #include "screens.h"
 #include "timers_at.h"
+#include "ui/backdrop.h"
 #include "ui/canvas.h"
 #include "ui/offscreen.h"
-#include "widgets/backdrop.h"
 #include "widgets/countdown.h"
 #include "widgets/frame.h"
 #include "widgets/media_widget.h"
@@ -321,11 +321,11 @@ bool DrawFrames(const std::wstring& folder) {
     layer.SetBounds({0, 0, kOne.w, kOne.h});
     auto& body = layer.SetRoot<WidgetBody>();
     const auto covers = MadeUpCovers();
-    std::optional<Tones> now;
+    std::optional<ui::Tones> now;
     const auto change = [&](const std::shared_ptr<const media::Cover>& cover) {
         body.SetCover(cover);
         HandlePosted();
-        LookUntil([&] { return cover_tones::Get(cover, &now, [](const auto&) {}); });
+        LookUntil([&] { return ui::cover_tones::Get(cover, &now, [](const auto&) {}); });
     };
     body.SetBackground(Backing::Cover, 14);
     change(covers[0]);
@@ -426,7 +426,7 @@ bool MeasureBackgrounds() {
     // Once for each size and for each colour.
     ui::Pixels out{static_cast<int>(kSize.w * kScale), static_cast<int>(kSize.h * kScale), {}};
     out.data.resize(static_cast<size_t>(out.width) * out.height);
-    const Tones tones = TonesOfSunset();
+    const ui::Tones tones = ui::TonesOfSunset();
     const auto from = std::chrono::steady_clock::now();
     for (int i = 0; i < 100; ++i) PaintBackdrop(tones, 18, 1, out);
     std::printf("a background in colours, once: %.3f ms\n", std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - from).count() / 100);
