@@ -1,25 +1,22 @@
-#include "widgets/backdrop.h"
+#include "ui/backdrop.h"
 
 #include <algorithm>
 #include <cmath>
 #include <vector>
 
-namespace soundhud::widgets {
+namespace soundhud::ui {
 
 namespace {
 
-using ui::Lab;
-using ui::LCh;
-
 constexpr float kNoColour = 0.02f, kColoured = 0.07f;  // what counts as grey, and from where on all of the colour is there
 
-float Coloured(float chroma) { return ui::SmoothStep((chroma - kNoColour) / (kColoured - kNoColour)); }
+float Coloured(float chroma) { return SmoothStep((chroma - kNoColour) / (kColoured - kNoColour)); }
 
 // The shade of a colour that is as light as this, and as strong, or less where the colour itself is hardly one. What is between
 // yellow and orange has still to become warm, once nothing more is done to the hue.
 LCh ShadeOf(const LCh& own, float light, float strong) { return {light, strong * Coloured(own.c), own.h}; }
-Lab Warm(const LCh& c) { return ToLab(LCh{c.l, c.c, ui::WarmWhenDark(std::fmod(c.h + 360, 360.0f))}); }
-LCh Own(const ui::Color& c) { return ToLCh(ui::ToLab(c)); }
+Lab Warm(const LCh& c) { return ToLab(LCh{c.l, c.c, WarmWhenDark(std::fmod(c.h + 360, 360.0f))}); }
+LCh Own(const Color& c) { return ToLCh(ToLab(c)); }
 
 // The shorter way round from one hue to the other, from -180 to 180.
 float Turn(float from, float to) { return std::remainder(to - from, 360.0f); }
@@ -34,42 +31,75 @@ Tones Edged(Tones tones) {
 
 Tones Mix(const Tones& a, const Tones& b, float t) {
     Tones tones;
-    for (int i = 0; i < Tones::kStops; ++i) tones.stops[i] = ui::Mix(a.stops[i], b.stops[i], t);
-    tones.edge = ui::Mix(a.edge, b.edge, t);
+    for (int i = 0; i < Tones::kStops; ++i) tones.stops[i] = Mix(a.stops[i], b.stops[i], t);
+    tones.edge = Mix(a.edge, b.edge, t);
     return tones;
+}
+
+theme::Paints PaintsOn(const Tones& tones) {
+    theme::Paints on{theme::Surface(), theme::Accent()};
+    theme::Surfaces& s = on.surfaces;
+    s.edge = FromLab(tones.edge);
+    s.solid = FromLab(tones.stops[Tones::kStops - 1]);  // the darkest there is
+    s.divider = White(0.12f);
+    s.control = s.current = White(0.10f);
+    s.controlHover = White(0.17f);
+    s.controlPress = White(0.08f);
+    s.controlEdge = White(0.05f);
+    s.hover = White(0.13f);
+    s.press = White(0.07f);
+    s.rowHover = White(0.08f);
+    s.track = White(0.20f);
+    s.chosen = White(0.18f);
+    s.chosenHover = White(0.24f);
+    s.chosenPress = White(0.14f);
+    s.chosenEdge = White(0.55f);
+    on.accent.fill = on.accent.bright = White(1);
+    on.accent.onFill = s.solid;
+    return on;
+}
+
+Tones SeenThrough(const Tones& tones) {
+    constexpr float kMost = 0.33f;
+    float lightest = 0;
+    for (const Lab& stop : tones.stops) lightest = std::max(lightest, stop.l);
+    if (lightest <= kMost) return tones;
+    Tones darker = Mix(Tones{}, tones, kMost / lightest);  // from black, so that they stay as strong for how light they are
+    darker.edge = tones.edge;
+    return darker;
 }
 
 Tones DarkTones() {
     Tones tones;
-    tones.stops.fill(ui::ToLab(ui::theme::kBody));
-    tones.edge = ui::ToLab(ui::Mix(ui::theme::kBody, ui::White(1), ui::theme::kEdge.a));
+    tones.stops.fill(ToLab(theme::kBody));
+    tones.edge = ToLab(Mix(theme::kBody, White(1), theme::kEdge.a));
     return tones;
 }
 
-Tones TintOf(const Shade& shade) {
+Tones TintOf(const Color& color) {
     // One colour, a little lighter where the light comes from: that is what keeps a large flat area from looking dull.
     constexpr float kLight = 0.325f, kDeep = 0.265f, kStrong = 0.078f;
-    const LCh own = Own(shade.ink);
+    const LCh own = Own(color);
     Tones tones;
     for (int i = 0; i < Tones::kStops; ++i) tones.stops[i] = Warm(ShadeOf(own, kLight + (kDeep - kLight) * i / (Tones::kStops - 1), kStrong));
     return Edged(tones);
 }
 
-Tones GradientOf(const Shade& shade) {
+Tones GradientOf(const Color& color, const std::optional<Color>& into) {
     constexpr float kLight = 0.37f, kDeep = 0.225f, kStrong = 0.105f, kStrongDeep = 0.075f;
     constexpr float kNight = 270, kTurn = 62, kClose = 45;  // the hue that dark things lean to, and how far a single colour goes there
-    const LCh own = Own(shade.ink);
+    const LCh own = Own(color);
     LCh from = ShadeOf(own, kLight, kStrong), to;
-    const bool two = shade.into.has_value();
+    const bool two = into.has_value();
     if (two) {
-        to = ShadeOf(Own(*shade.into), kDeep + 0.03f, kStrongDeep);
+        to = ShadeOf(Own(*into), kDeep + 0.03f, kStrongDeep);
         // Grey has no hue: it takes that of the other, and there is no detour on the way.
         if (Coloured(own.c) < 0.05f) from.h = to.h;
-        if (Coloured(Own(*shade.into).c) < 0.05f) to.h = from.h;
+        if (Coloured(Own(*into).c) < 0.05f) to.h = from.h;
     } else {
         // As the sky does in the evening: from yellow by way of red, and not of green. What is close to the night already goes
         // past it.
-        from.h = ui::WarmWhenDark(from.h);
+        from.h = WarmWhenDark(from.h);
         const float left = Turn(from.h, kNight), turn = std::fabs(left) < kClose ? (left < 0 ? -kTurn : kTurn) : std::clamp(left, -kTurn, kTurn);
         to = {kDeep, kStrongDeep * Coloured(own.c), from.h + turn};
     }
@@ -135,12 +165,12 @@ std::vector<Group> GroupsIn(const std::vector<Lab>& all) {
 Lab Darkened(const Lab& c) {
     constexpr float kLeast = 0.19f, kMost = 0.40f, kMostGrey = 0.31f, kStrong = 0.105f, kPale = 0.055f;
     LCh own = ToLCh(c);
-    own.l = kLeast + (kMostGrey + (kMost - kMostGrey) * Coloured(own.c) - kLeast) * ui::SmoothStep((c.l - 0.1f) / 0.75f);
+    own.l = kLeast + (kMostGrey + (kMost - kMostGrey) * Coloured(own.c) - kLeast) * SmoothStep((c.l - 0.1f) / 0.75f);
     // Pastels are pale because they are light. As dark as this they would be mud, so they get more than they had, and what has
     // much of it already hardly any less. White is none of them, however cream it may be.
     const float more = kStrong * (1 - std::exp(-own.c / kPale));
-    own.c += (more - own.c) * std::max(ui::SmoothStep((own.c - 0.005f) / 0.02f), own.c > kStrong ? 1.0f : 0.0f);
-    own.h = ui::WarmWhenDark(own.h);
+    own.c += (more - own.c) * std::max(SmoothStep((own.c - 0.005f) / 0.02f), own.c > kStrong ? 1.0f : 0.0f);
+    own.h = WarmWhenDark(own.h);
     return ToLab(own);
 }
 
@@ -163,13 +193,13 @@ Tones Through(const Lab& first, const Lab& middle, const Lab& last) {
 
 }  // namespace
 
-std::optional<Tones> TonesOf(const ui::Pixels& cover) {
+std::optional<Tones> TonesOf(const Pixels& cover) {
     std::vector<Lab> all;
     all.reserve(cover.data.size());
     for (const uint32_t p : cover.data) {
         const float a = static_cast<float>(p >> 24);
         if (a < 128) continue;
-        all.push_back(ui::ToLab(ui::Color{(p >> 16 & 255) / a, (p >> 8 & 255) / a, (p & 255) / a, 1}));
+        all.push_back(ToLab(Color{(p >> 16 & 255) / a, (p >> 8 & 255) / a, (p & 255) / a, 1}));
     }
     if (all.empty()) return {};
     const std::vector<Group> groups = GroupsIn(all);
@@ -202,11 +232,11 @@ std::optional<Tones> TonesOf(const ui::Pixels& cover) {
     if (dark.size() == 1) dark.push_back({dark[0].l - kFalls, dark[0].a * 0.8f, dark[0].b * 0.8f});
     // Of a cover in one shade both would be the same, and it would lie there like a sheet of paper.
     if (dark.front().l - dark.back().l < kFalls) dark.back().l = std::max(0.17f, dark.front().l - kFalls);
-    if (dark.size() == 2) return Through(dark[0], ui::Mix(dark[0], dark[1], 0.5f), dark[1]);
+    if (dark.size() == 2) return Through(dark[0], Mix(dark[0], dark[1], 0.5f), dark[1]);
     return Through(dark[0], dark[1], dark[2]);
 }
 
-Tones TonesOfSunset() { return Through(Darkened(ui::ToLab(kSunset[0])), Darkened(ui::ToLab(kSunset[1])), Darkened(ui::ToLab(kSunset[2]))); }
+Tones TonesOfSunset() { return Through(Darkened(ToLab(kSunset[0])), Darkened(ToLab(kSunset[1])), Darkened(ToLab(kSunset[2]))); }
 
 // ---------------------------------------------------------------- as pixels
 
@@ -223,7 +253,7 @@ Lab Between(const Tones& tones, int k, float t) {
 
 }  // namespace
 
-void PaintBackdrop(const Tones& tones, float radius, float line, ui::Pixels& out) {
+void PaintBackdrop(const Tones& tones, float radius, float line, Pixels& out) {
     const int width = out.width, height = out.height;
     if (width <= 0 || height <= 0) return;
     // The colour is the same along each diagonal. One after the other in memory, those of a row can be worked on several at once.
@@ -231,14 +261,14 @@ void PaintBackdrop(const Tones& tones, float radius, float line, ui::Pixels& out
     std::vector<float> reds(ways), greens(ways), blues(ways);
     // There are fewer colours than that on a large one, and each takes a while.
     constexpr int kSteps = 512;
-    std::array<ui::Color, kSteps + 1> colors;
+    std::array<Color, kSteps + 1> colors;
     for (int i = 0; i <= kSteps; ++i) {
         const float at = static_cast<float>(i) / kSteps * (Tones::kStops - 1);
         const int k = std::min(static_cast<int>(at), Tones::kStops - 2);
-        colors[i] = ui::FromLab(Between(tones, k, at - k));
+        colors[i] = FromLab(Between(tones, k, at - k));
     }
     for (int i = 0; i < ways; ++i) {
-        const ui::Color& c = colors[static_cast<size_t>((i + 1) * static_cast<float>(kSteps) / ways)];
+        const Color& c = colors[static_cast<size_t>((i + 1) * static_cast<float>(kSteps) / ways)];
         reds[i] = c.r * 255, greens[i] = c.g * 255, blues[i] = c.b * 255;
     }
     // Whichever of the two nearest steps, in the proportion in which the colour lies between them: noise that is even in every
@@ -256,7 +286,7 @@ void PaintBackdrop(const Tones& tones, float radius, float line, ui::Pixels& out
     }
 
     // The line, and the corners.
-    const ui::Color edge = ui::FromLab(tones.edge);
+    const Color edge = FromLab(tones.edge);
     radius = std::clamp(radius, 0.0f, std::min(width, height) / 2.0f);
     const auto finish = [&](int x, int y) {
         const float fromTop = std::min(y + 0.5f, height - y - 0.5f), fromSide = std::min(x + 0.5f, width - x - 0.5f);
@@ -276,4 +306,4 @@ void PaintBackdrop(const Tones& tones, float radius, float line, ui::Pixels& out
     }
 }
 
-}  // namespace soundhud::widgets
+}  // namespace soundhud::ui

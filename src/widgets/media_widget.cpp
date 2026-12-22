@@ -10,11 +10,11 @@
 #include <utility>
 
 #include "core/tr.h"
+#include "ui/backdrop.h"
 #include "ui/canvas.h"
 #include "ui/picture.h"
 #include "ui/scene.h"
 #include "ui/theme.h"
-#include "widgets/backdrop.h"
 #include "widgets/card_settings.h"
 #include "widgets/ink_lines.h"
 #include "widgets/inks.h"
@@ -109,7 +109,6 @@ constexpr float kRadius = 6;       // of the cover
 constexpr float kCoverHalo = 3;
 constexpr float kPausedOpacity = 0.5f;
 constexpr double kPausedFor = 10;    // seconds until it goes: a gap between two pieces, or a word with somebody, is shorter
-constexpr double kCoverComes = 0.7;  // many players tell the title first and have the cover a moment later
 
 bool Rests(const media::Player& p) { return p.playback == media::Playback::Paused || p.playback == media::Playback::Stopped; }
 
@@ -144,7 +143,7 @@ public:
         Scene* scene = GetScene();
         if (!scene) return Drop();
         leaving_ = std::make_shared<int>(0);
-        scene->After(kCoverComes, [this, leaving = std::weak_ptr<int>(leaving_)] {
+        scene->After(media::kCoverComes, [this, leaving = std::weak_ptr<int>(leaving_)] {
             if (!leaving.expired()) Drop();
         });
     }

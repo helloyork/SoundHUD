@@ -142,6 +142,16 @@ Look CurrentLook();
 // True when something changed, and then everything that is shown has to be painted again.
 bool SetLook(Look look, bool seeThrough = true);
 
+// What lies on a ground of other colours than the look's: there its greys would be patches, and the accent would quarrel
+// with them.
+struct Paints {
+    Surfaces surfaces;
+    AccentColors accent;
+};
+// Surface and Accent are these from here on, until it is called with null. For whoever paints such a ground, round what lies
+// on it.
+void PaintWith(const Paints* paints);
+
 // Reads the accent again, and whether animations are on. True when something changed. Windows call
 // this when the system says its colours changed.
 bool Refresh();

@@ -315,8 +315,8 @@ std::shared_ptr<const media::Cover> Plain(uint32_t color) {
 }
 
 bool Knows(const std::shared_ptr<const media::Cover>& cover) {
-    std::optional<Tones> now;
-    return cover_tones::Get(cover, &now, [](const auto&) {});
+    std::optional<ui::Tones> now;
+    return ui::cover_tones::Get(cover, &now, [](const auto&) {});
 }
 
 }  // namespace

@@ -54,7 +54,7 @@ struct Inks {
     bool across = false;           // from left to right, for the types that can (SaveDirection)
     // With the accent as it is now, and such that they can be seen on what is behind them.
     Shade Now(Ground ground = Ground::Dark) const;
-    // As they were chosen, for a background that is made of them (backdrop.h).
+    // As they were chosen, for a background that is made of them (ui/backdrop.h).
     Shade Own() const;
     bool operator==(const Inks&) const = default;
 };

@@ -4,13 +4,13 @@
 #include <functional>
 #include <memory>
 
+#include "ui/cover_tones.h"
 #include "ui/grip.h"
 #include "ui/motion.h"
+#include "ui/pixel_sheet.h"
 #include "ui/view.h"
-#include "widgets/cover_tones.h"
 #include "widgets/inks.h"
 #include "widgets/kept.h"
-#include "widgets/pixel_sheet.h"
 #include "widgets/sound_view.h"
 #include "widgets/widget.h"
 
@@ -23,9 +23,9 @@ public:
     // `inks`: the colours of the widget, for those that are made of them.
     void SetBackground(Backing backing, float corners = WidgetLook{}.corners, const Inks& inks = {});
     // For Backing::Cover: the cover that is to be seen, or none. Its colours come a moment later, and go over into each other.
-    void SetCover(std::shared_ptr<const cover_tones::Cover> cover);
-    void SetCoverTones(const std::optional<Tones>& tones);  // instead, at once
-    const std::optional<Tones>& CoverTones() const { return to_; }  // that it has, or is going over to
+    void SetCover(std::shared_ptr<const ui::cover_tones::Cover> cover);
+    void SetCoverTones(const std::optional<ui::Tones>& tones);  // instead, at once
+    const std::optional<ui::Tones>& CoverTones() const { return to_; }  // that it has, or is going over to
     float Radius() const;  // of the background, as round as it can be at this size; without one, of the usual one
     // Of everything in it. For where the layer has to stay opaque because there is more on it.
     void SetOpacity(float opacity);
@@ -38,23 +38,23 @@ protected:
 
 private:
     void AskForTones();
-    void GoOverTo(const std::optional<Tones>& tones);
-    void PaintTones(ui::Canvas& canvas, const Tones& tones, bool moving);
+    void GoOverTo(const std::optional<ui::Tones>& tones);
+    void PaintTones(ui::Canvas& canvas, const ui::Tones& tones, bool moving);
 
     Backing backing_ = Backing::None;
     float corners_ = WidgetLook{}.corners;
     float opacity_ = 1;
     Inks inks_;
 
-    std::shared_ptr<const cover_tones::Cover> cover_;
+    std::shared_ptr<const ui::cover_tones::Cover> cover_;
     std::shared_ptr<int> asked_;      // while the colours of it are being worked out
-    std::optional<Tones> from_, to_;  // of the cover before and of this one; none: there is none, and it is dark
+    std::optional<ui::Tones> from_, to_;  // of the cover before and of this one; none: there is none, and it is dark
     ui::Transition over_{1};          // from the one to the other
     Pace pace_{60};
 
     // A background in several colours is made once and then only drawn.
-    PixelSheet sheet_;
-    std::optional<Tones> painted_;  // what is on it, and how round
+    ui::PixelSheet sheet_;
+    std::optional<ui::Tones> painted_;  // what is on it, and how round
     float paintedRadius_ = 0;
 };
 

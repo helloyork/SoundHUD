@@ -1,48 +1,30 @@
 // What is behind widgets, and that everything on it can be read, whatever colours somebody has.
-#include "widgets/backdrop.h"
+#include "ui/backdrop.h"
 
 #include <algorithm>
 #include <cmath>
 #include <vector>
 
 #include "check.h"
+#include "colours.h"
 #include "ui/theme.h"
+#include "widgets/inks.h"
 
 using namespace soundhud;
 using namespace soundhud::widgets;
 using ui::Color;
 using ui::Contrast;
+using ui::DarkTones;
+using ui::GradientOf;
 using ui::Rgb;
+using ui::TintOf;
+using ui::Tones;
+using ui::TonesOf;
 
 namespace {
 
-// All round the circle of hues, pale and strong, dark and light; and those that people really have: a yellow, what is nearly
-// white, black, navy.
-std::vector<Color> EveryColour() {
-    std::vector<Color> all{Rgb(0xF7E600), Rgb(0xFFFF00), Rgb(0xFFFFFF), Rgb(0xF4F2FA), Rgb(0xFFFDE8), Rgb(0x000000), Rgb(0x00003C), Rgb(0x101820),
-                           Rgb(0x808080), Rgb(0x0078D4), Rgb(0xFFB84D), Rgb(0x5BD68A), Rgb(0xB38CFF), Rgb(0x0000FF), Rgb(0x00FF00), Rgb(0xFF0000)};
-    for (float light = 0.2f; light < 1; light += 0.15f)
-        for (const float strong : {0.03f, 0.1f, 0.25f})
-            for (float hue = 0; hue < 360; hue += 24) all.push_back(FromLab(ToLab(ui::LCh{light, strong, hue})));
-    return all;
-}
-
-Color On(const Color& ink, const Color& ground) { return Mix(ground, ink.Alpha(1), ink.a).Alpha(1); }
-float ContrastOn(const Color& ink, const Color& ground) { return Contrast(On(ink, ground), ground); }
-
-uint32_t Packed(const Color& c) {
-    const auto byte = [](float v) { return static_cast<uint32_t>(std::lround(v * 255)); };
-    return 0xFF000000u | byte(c.r) << 16 | byte(c.g) << 8 | byte(c.b);
-}
-
 float Hue(const Color& c) { return ToLCh(ui::ToLab(c)).h; }
 float HueApart(float a, float b) { return std::fabs(std::remainder(a - b, 360.0f)); }
-
-ui::Pixels Painted(const Tones& tones, int width = 180, int height = 60, float radius = 0, float line = 0) {
-    ui::Pixels out{width, height, std::vector<uint32_t>(static_cast<size_t>(width) * height, 0x12345678)};
-    PaintBackdrop(tones, radius, line, out);
-    return out;
-}
 
 // The least contrast that there is with this ink anywhere on it.
 float LeastOn(const Tones& tones, const Color& ink) {
@@ -50,19 +32,6 @@ float LeastOn(const Tones& tones, const Color& ink) {
     const ui::Pixels all = Painted(tones, 120, 40);
     for (size_t i = 0; i < all.data.size(); i += 7) least = std::min(least, ContrastOn(ink, Rgb(all.data[i] & 0xFFFFFF)));
     return least;
-}
-
-// A cover of stripes, each as wide as it says.
-ui::Pixels Striped(const std::vector<std::pair<Color, int>>& stripes) {
-    ui::Pixels out;
-    out.height = 24;
-    for (const auto& [color, width] : stripes) out.width += width;
-    out.data.reserve(static_cast<size_t>(out.width) * out.height);
-    for (int y = 0; y < out.height; ++y)
-        for (const auto& [color, width] : stripes)
-            for (int x = 0; x < width; ++x)
-                out.data.push_back(Packed(color));
-    return out;
 }
 
 }  // namespace
@@ -109,7 +78,7 @@ TEST(WordsCanBeReadOnTheColoursOfAWidget) {
         shades.push_back(Shade(all[i], all[(i * 7 + 3) % all.size()]));
     }
     for (const Shade& shade : shades) {
-        for (const Tones& tones : {TintOf(shade), GradientOf(shade)}) {
+        for (const Tones& tones : {TintOf(shade.ink), GradientOf(shade.ink, shade.into)}) {
             const float words = LeastOn(tones, on.words), second = LeastOn(tones, on.second);
             CHECK(words >= 7 && second >= 4.5f);
             // And the widget can be seen: its accent as it is on dark ones.
@@ -121,15 +90,15 @@ TEST(WordsCanBeReadOnTheColoursOfAWidget) {
 
 TEST(ABackgroundHasTheColourOfItsWidget) {
     for (const Color& c : {Rgb(0x0078D4), Rgb(0x5BD68A), Rgb(0xB38CFF), Rgb(0xE3242B), Rgb(0xD6409F)}) {
-        const Tones tint = TintOf(Shade(c)), gradient = GradientOf(Shade(c));
+        const Tones tint = TintOf(c), gradient = GradientOf(c);
         for (const ui::Lab& stop : tint.stops) CHECK(HueApart(ToLCh(stop).h, Hue(c)) < 1 && ToLCh(stop).c > 0.06f);
         CHECK(HueApart(ToLCh(gradient.stops[0]).h, Hue(c)) < 1 && HueApart(ToLCh(gradient.stops[4]).h, Hue(c)) > 30);
         CHECK(tint.stops[0].l > tint.stops[4].l && gradient.stops[0].l > gradient.stops[4].l + 0.1f);
     }
     // White and black have no colour to give, and it is not made up.
     for (const Color& c : {ui::White(1), ui::Black(1), Rgb(0x777777)})
-        for (const ui::Lab& stop : TintOf(Shade(c)).stops) CHECK(ToLCh(stop).c < 0.005f);
-    const Tones two = GradientOf(Shade(ui::White(1), Rgb(0x0078D4)));
+        for (const ui::Lab& stop : TintOf(c).stops) CHECK(ToLCh(stop).c < 0.005f);
+    const Tones two = GradientOf(ui::White(1), Rgb(0x0078D4));
     CHECK(ToLCh(two.stops[0]).c < 0.005f && HueApart(ToLCh(two.stops[4]).h, Hue(Rgb(0x0078D4))) < 1);
 }
 
@@ -164,11 +133,11 @@ TEST(ABackgroundHasTheColoursOfItsCover) {
         const Tones between = Mix(*tones, *both, 0.5f);
         CHECK(LeastOn(between, on.second) >= 4.5f);
     }
-    CHECK(LeastOn(DarkTones(), on.second) >= 4.5f && LeastOn(TonesOfSunset(), on.second) >= 4.5f);
+    CHECK(LeastOn(DarkTones(), on.second) >= 4.5f && LeastOn(ui::TonesOfSunset(), on.second) >= 4.5f);
 }
 
 TEST(ABackgroundInColoursIsPaintedWithRoundCorners) {
-    const Tones tones = GradientOf(Shade(Rgb(0x0078D4)));
+    const Tones tones = GradientOf(Rgb(0x0078D4));
     const ui::Pixels all = Painted(tones, 200, 80, 20, 1);
     const auto at = [&](int x, int y) { return all.data[static_cast<size_t>(y) * 200 + x]; };
     CHECK(at(0, 0) == 0 && at(199, 0) == 0 && at(0, 79) == 0 && at(199, 79) == 0 && at(3, 3) == 0);

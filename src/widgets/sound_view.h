@@ -9,9 +9,9 @@
 #include <utility>
 
 #include "audio/ring.h"
+#include "ui/pixel_sheet.h"
 #include "ui/pixels.h"
 #include "ui/view.h"
-#include "widgets/pixel_sheet.h"
 #include "widgets/playhead.h"
 #include "widgets/sound_settings.h"
 
@@ -140,7 +140,7 @@ private:
     Ground ground_ = Ground::Screen;  // that they are for
     Shade fixed_;
     Shade shade_;  // that the pixels were made with
-    PixelSheet sheet_;
+    ui::PixelSheet sheet_;
     bool stale_ = true;  // the pixels are not those of the sound as it is now
 };
 

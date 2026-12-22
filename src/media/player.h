@@ -35,6 +35,8 @@ struct Abilities {
 
 // A picture as the player handed it over, still encoded (PNG, JPEG, ...).
 using Cover = std::vector<uint8_t>;
+// Many players tell the title first and have the cover a moment later: for so many seconds that of the last piece may stay.
+inline constexpr double kCoverComes = 0.7;
 
 // Names one player for a command. `id` is the application user model id that Windows knows the program
 // by ("Spotify.exe", "MSEdge", "Microsoft.ZuneMusic_8wekyb3d8bbwe!Microsoft.ZuneMusic"). It outlives the
