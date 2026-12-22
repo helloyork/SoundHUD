@@ -275,7 +275,7 @@ function StripPoint([int]$strip, [string]$part, [double]$value = 0) {
     $left = $px + 101 + 78 * ($strip - 1)
     switch ($part) {
         'name' { return @(($left + 38), ($py + 92)) }
-        'fader' { return @(($left + 38), [int][Math]::Round($py + $faderBottom - 6 - ($faderHeight - 12) * $value)) }  # with a cap of 12
+        'fader' { return @(($left + 38), [int][Math]::Round($py + $faderBottom - 3.5 - ($faderHeight - 7) * $value)) }  # with a cap of 7
         'mute' { return @(($left + 20), ($py + 368)) }
         'solo' { return @(($left + 56), ($py + 368)) }
         'device' { return @(($left + 20), ($py + 399)) }

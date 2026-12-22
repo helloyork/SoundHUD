@@ -1,0 +1,155 @@
+// What a scene looks like, pixel by pixel, for tests that ask for the colour of something. It is painted by the processor
+// alone, into memory: like the rest of the tests, that needs no window, no desktop and no graphics card.
+#pragma once
+
+#include <d2d1_1.h>
+#include <wincodec.h>
+#include <wrl/client.h>
+
+#include <algorithm>
+#include <cmath>
+#include <initializer_list>
+#include <memory>
+#include <vector>
+
+#include "check.h"
+#include "ui/canvas.h"
+#include "ui/device.h"
+#include "ui/scene.h"
+#include "ui/theme.h"
+
+namespace soundhud::ui {
+
+// `top` painted over `ground`, as the screen shows it.
+inline Color OnGround(Color ground, Color top) { return Mix(ground, top.Alpha(1), top.a).Alpha(1); }
+
+// How different two colours are, from 0 to 1, in the channel in which they differ most.
+inline float Apart(Color a, Color b) { return std::max({std::fabs(a.r - b.r), std::fabs(a.g - b.g), std::fabs(a.b - b.b)}); }
+
+// How much colour there is in one: 0 for grey, 1 for pure red.
+inline float Colourful(Color c) { return std::max({c.r, c.g, c.b}) - std::min({c.r, c.g, c.b}); }
+
+class Painted {
+public:
+    // All of the scene, on this ground.
+    explicit Painted(Scene& scene, Color ground = theme::Surface().solid) : scale_(scene.Scale()), ground_(ground) {
+        const Size size = scene.GetSize();
+        const UINT w = static_cast<UINT>(std::ceil(size.w * scale_)), h = static_cast<UINT>(std::ceil(size.h * scale_));
+        ComPtr<IWICImagingFactory> wic;
+        ComPtr<ID2D1Factory1> d2d;
+        ComPtr<ID2D1RenderTarget> target;
+        CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
+        const auto properties = D2D1::RenderTargetProperties(D2D1_RENDER_TARGET_TYPE_SOFTWARE, {DXGI_FORMAT_B8G8R8A8_UNORM, D2D1_ALPHA_MODE_PREMULTIPLIED});
+        const bool ready = SUCCEEDED(CoCreateInstance(CLSID_WICImagingFactory, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&wic))) &&
+                           SUCCEEDED(wic->CreateBitmap(w, h, GUID_WICPixelFormat32bppPBGRA, WICBitmapCacheOnLoad, &bitmap_)) &&
+                           SUCCEEDED(D2D1CreateFactory(D2D1_FACTORY_TYPE_SINGLE_THREADED, d2d.GetAddressOf())) &&
+                           SUCCEEDED(d2d->CreateWicBitmapRenderTarget(bitmap_.Get(), properties, &target)) && SUCCEEDED(target.As(&dc_));
+        CHECK(ready);
+        if (!ready) return;
+        width_ = static_cast<int>(w);
+        height_ = static_cast<int>(h);
+        pixels_.resize(static_cast<size_t>(w) * h);
+        scene.Layout();
+        dc_->BeginDraw();
+        dc_->Clear(D2D1::ColorF(ground_.r, ground_.g, ground_.b));
+        for (const auto& layer : scene.Layers()) {
+            Paint(*layer, Rect{0, 0, layer->Bounds().w, layer->Bounds().h}.Outset(layer->Outset()), false);
+            layer->ClearDirty();
+        }
+        Take();
+    }
+    // Only what has changed since, over what is there already, as a window does it. For a scene of one layer.
+    void Again(Scene& scene) {
+        scene.Layout();
+        dc_->BeginDraw();
+        for (const auto& layer : scene.Layers()) {
+            for (const Rect& r : layer->Dirty().Rects()) {
+                const auto out = [&](float at, bool up) { return (up ? std::ceil(at * scale_ - 0.01f) : std::floor(at * scale_ + 0.01f)) / scale_; };
+                const float x = out(r.x, false), y = out(r.y, false);
+                Paint(*layer, {x, y, out(r.Right(), true) - x, out(r.Bottom(), true) - y}, true);
+            }
+            layer->ClearDirty();
+        }
+        Take();
+    }
+    // How many pixels are not the same in the two, by more than the eye could see.
+    int Differences(const Painted& other) const {
+        int count = 0;
+        for (size_t i = 0; i < pixels_.size(); ++i) count += Apart(Rgb(pixels_[i] & 0xFFFFFF), Rgb(other.pixels_[i] & 0xFFFFFF)) > 0.02f;
+        return count;
+    }
+
+    // The pixel at this place in the window.
+    Color At(Point p) const {
+        const int x = static_cast<int>(std::floor(p.x * scale_)), y = static_cast<int>(std::floor(p.y * scale_));
+        if (x < 0 || y < 0 || x >= width_ || y >= height_) return {};
+        return Rgb(pixels_[static_cast<size_t>(y) * width_ + x] & 0xFFFFFF);
+    }
+    // How many pixels in there have this colour, or nearly.
+    int Count(const Rect& in, Color c, float by = 0.03f) const {
+        int count = 0;
+        Each(in, [&](Color at) { count += Apart(at, c) <= by; });
+        return count;
+    }
+    // The most colour there is in any of them: 0 for grey, 1 for pure red.
+    float MostColour(const Rect& in) const {
+        float most = 0;
+        Each(in, [&](Color at) { most = std::max(most, Colourful(at)); });
+        return most;
+    }
+    // Whether a thing with this fill and this edge lies there, on a body of that colour. Its left part has to be without a word.
+    bool Has(const Rect& r, Color body, Color fill, Color edge) const {
+        const Color in = OnGround(body, fill), line = OnGround(in, edge);
+        return Apart(At({r.x + 5, r.Center().y}), in) < 0.012f && Apart(At({r.x + 0.5f / scale_, r.Center().y}), line) < 0.012f;
+    }
+
+private:
+    template <class T>
+    using ComPtr = Microsoft::WRL::ComPtr<T>;
+
+    void Paint(Layer& layer, const Rect& area, bool afresh) {
+        Canvas canvas(dc_.Get(), *brushes_, scale_, {0, 0});
+        canvas.PushOrigin(layer.Bounds().Origin());
+        canvas.PushClip(area);
+        if (afresh) canvas.D2D()->Clear(D2D1::ColorF(ground_.r, ground_.g, ground_.b));
+        if (layer.Fill()) canvas.Fill(area, 0, *layer.Fill());
+        else layer.Paint(canvas, area);
+        canvas.PopClip();
+        canvas.PopOrigin();
+    }
+    void Take() {
+        CHECK(SUCCEEDED(dc_->EndDraw()));
+        CHECK(SUCCEEDED(bitmap_->CopyPixels(nullptr, width_ * 4, width_ * height_ * 4, reinterpret_cast<BYTE*>(pixels_.data()))));
+    }
+
+    template <class Do>
+    void Each(const Rect& in, Do&& look) const {
+        for (float y = in.y + 0.5f / scale_; y < in.Bottom(); y += 1 / scale_)
+            for (float x = in.x + 0.5f / scale_; x < in.Right(); x += 1 / scale_) look(At({x, y}));
+    }
+
+    const float scale_;
+    const Color ground_;
+    // Not built: it only keeps the brushes here.
+    const std::shared_ptr<Device> brushes_ = std::make_shared<Device>(Renderer::Software);
+    ComPtr<IWICBitmap> bitmap_;
+    ComPtr<ID2D1DeviceContext> dc_;
+    int width_ = 0, height_ = 0;
+    std::vector<uint32_t> pixels_;
+};
+
+// Calls this in each look with each of these accents, and leaves everything as it was.
+template <class Do>
+void InEveryLook(std::initializer_list<uint32_t> accents, Do&& check) {
+    for (const theme::Look look : theme::kLooks) {
+        theme::SetLook(look);
+        for (const uint32_t accent : accents) {
+            theme::SetAccent(Rgb(accent));
+            check();
+        }
+    }
+    theme::SetLook(theme::Look::Layers);
+    theme::Refresh();
+}
+
+}  // namespace soundhud::ui

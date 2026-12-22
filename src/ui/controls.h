@@ -116,6 +116,10 @@ public:
     // both.
     void SetFilled(bool filled);
     bool Filled() const { return filled_; }
+    // The one in use among several, or something that is on for one of them: as a tile that is (Tile::Mark::Chosen). Wins over
+    // the others but Filled.
+    void SetChosen(bool chosen);
+    bool Chosen() const { return chosen_; }
     void SetRound(bool round);
 
 protected:
@@ -130,7 +134,7 @@ private:
     std::wstring text_;
     float glyphSize_;
     std::optional<Color> tint_, ink_;
-    bool quiet_ = false, filled_ = false, round_ = false;
+    bool quiet_ = false, filled_ = false, chosen_ = false, round_ = false;
 };
 
 class Button : public Pressable {
@@ -181,6 +185,7 @@ private:
 struct SliderTrack {
     float start = 0, length = 0;  // the whole track
     float cap = 0;                // how long the cap is: its middle travels the track less half a cap at each end
+    float grab = 0;               // a press this far from its middle still takes hold of the cap where it is
 
     float Travel() const { return std::max(0.0f, length - cap); }
     float CapCenter(float value) const { return start + cap / 2 + value * Travel(); }
@@ -193,7 +198,7 @@ struct SliderTrack {
 // one notch up is 43%, and one down 41%. Parts of a notch are collected in `remainder`.
 float StepByPercent(float value, float notches, float* remainder);
 
-// From 0 at the left to 1 at the right. Pressing the cap takes hold of it where it was touched; pressing beside it brings
+// From 0 at the left to 1 at the right. Pressing the cap takes hold of it where it was touched; pressing anywhere else brings
 // it there and goes on as a drag. While it is held, the value is exactly where the pointer is, and
 // SetValue does nothing: what the system reports back from a moment ago does not pull it out of the hand.
 class Slider : public View {
@@ -231,6 +236,7 @@ protected:
     virtual Rect TrackRect() const;
     // Draws the part of the track below the value; `r` is what there is room for.
     virtual void PaintFill(Canvas& canvas, const Rect& r);
+    float FillEnd() const;  // where that part ends, before the cap
     float Light() const { return light_.At(Now()); }  // 0 at rest, 1 under the pointer
     float Hold() const { return hold_.At(Now()); }    // 1 while it is in the hand
 
@@ -268,6 +274,8 @@ protected:
     void OnFrame(double now) override;
     void OnReset() override;
     float Level() const { return level_; }  // how much of the part below the cap is lit
+    // What looks different when the level goes from one to the other: only this is drawn again. May be empty.
+    virtual Rect LevelRect(float from, float to) const;
 
 private:
     float target_ = 0, level_ = 0;
@@ -275,8 +283,8 @@ private:
     bool levelMoving_ = false;
 };
 
-// The same standing up, as on a mixing desk: nothing at the bottom, a cap wide enough to take hold of, and the sound
-// rising towards it. It is as high as it is given: let it grow in a Column.
+// The same standing up, as on a mixing desk: nothing at the bottom, a bar across it for the cap, and the sound rising towards
+// that, as wide as the track. All of its width can be pressed. It is as high as it is given: let it grow in a Column.
 class Fader : public LevelSlider {
 public:
     using LevelSlider::LevelSlider;
@@ -292,8 +300,11 @@ protected:
     void Paint(Canvas& canvas) override;
     float Along(Point p) const override { return Bounds().h - p.y; }
     Rect TrackRect() const override;
+    Rect LevelRect(float from, float to) const override;
 
 private:
+    float LevelTop(float level) const;  // where that level ends; at 1 in the middle of the cap
+
     bool metered_ = true;
 };
 
@@ -342,7 +353,7 @@ class Tile : public Pressable {
 public:
     enum class Mark {
         None,
-        Chosen,   // the one that is in use: filled with the accent. What is on it takes Ink() for its colour
+        Chosen,    // the one that is in use: a breath of the accent with an edge of it, and the icon on it in the accent
         Selected,  // the one whose settings are open: outlined
     };
     void SetMark(Mark mark);
@@ -351,9 +362,10 @@ public:
 
 protected:
     void Paint(Canvas& canvas) override;
-    // For text and icons on it, the main ones and the rest.
+    // For what is on it: its name, the text below that, and its icon.
     Color Ink() const;
     Color InkDim() const;
+    Color InkIcon() const;
     // The mark or the faintness is another: colour again what is on it.
     virtual void OnLook() {}
 

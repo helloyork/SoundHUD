@@ -262,8 +262,9 @@ void ListRow::OnFrame(double now) {
 
 void ListRow::Paint(Canvas& canvas) {
     const Rect r = LocalBounds();
-    if (current_) canvas.Fill(r, theme::kRadiusControl, theme::kCurrent);
-    const Color light = down_ ? White(0.02f) : onClick ? White(0.065f) : theme::kRowHover;
+    const theme::Surfaces& s = theme::Surface();
+    if (current_) canvas.Fill(r, theme::kRadiusControl, s.current);
+    const Color light = down_ ? s.press : onClick ? s.hover : s.rowHover;
     canvas.Fill(r, theme::kRadiusControl, light.Alpha(light.a * light_.At(Now())));
 }
 

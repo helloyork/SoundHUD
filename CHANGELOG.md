@@ -8,6 +8,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 - The panels, the rail and the notices have three looks to choose from: Panel look, in the Settings panel. Layers, the one it starts with, is lighter than before, and what lies on a panel stands out from it. Glass shows the screen behind through the panels, blurred. Tinted has a little of the accent color in every gray.
 - The Media panel is in the colors of the cover of what is playing, as the widget Now playing is on the background Cover, and goes over into those of the next one. Without a cover it looks like the other panels. The play button is white.
+- The faders of App volume are wide, and all of that width shows the level: bright up to what is heard now, dim up to the setting, and gray while an app is muted. The sliders are a little thicker.
+- Switches that are on are bright, with a dark knob. With a dark accent color they looked much like those that are off.
 
 ### Widgets
 
@@ -53,7 +55,7 @@ The first release; everything below is new.
 - Scene: turns on the scene that was on last, or turns off the one that is on; scroll on the sector to choose another one. A scene can have a sector of its own as well, from the moment it is made. Not on the wheel at first.
 - The Wheel panel arranges the wheel, two to eight sectors: select a sector to give it another function or to remove it, drag it onto another one to swap the two, and select the plus in the middle to add one. Next and Previous can be chosen as well. The wheel has the change the next time it opens. Reset brings back the wheel as it comes, and Undo what there was. Edit in the first line of the Settings panel opens it; `wheel.sectors` in `settings.json` has the same list.
 
-### Overlay and panels
+### Overlay
 
 - Win+Shift+X, a click on the tray icon or the Overlay sector opens the overlay; pressing it again, Esc or a click on an empty spot puts it away. The focus then goes back to the app it came from. `overlay.hotkey` in `settings.json` changes the hotkey, and `none` means no hotkey.
 - The rail on the left has eight panels at first, All and the settings, each with an icon and a name on every size of screen. All opens the list of every panel: select a name to open or close that panel, and the star beside it to put it on the rail or take it off. Drag a button of the rail up or down to change the order; Esc puts it back. What is on the rail is kept across restarts; on a screen that is too low for all of it, the last panels are in the list only.
