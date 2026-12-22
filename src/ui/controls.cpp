@@ -327,10 +327,11 @@ void Tile::Paint(Canvas& canvas) {
     }
 }
 
-void PaintPlace(Canvas& canvas, const Rect& r, float light, bool down, Color fill, float size, wchar_t sign) {
-    canvas.Fill(r, theme::kRadiusControl, fill);
-    const float line = canvas.Hairline(), radius = theme::kRadiusControl - line / 2, dashes[] = {4 / line, 4 / line};
+void PaintPlace(Canvas& canvas, const Rect& r, float light, bool down, Color fill, float size, wchar_t sign, float radius) {
+    canvas.Fill(r, radius, fill);
+    const float line = canvas.Hairline(), dashes[] = {4 / line, 4 / line};
     const Rect path = r.Inset(line / 2);
+    radius -= line / 2;
     Microsoft::WRL::ComPtr<ID2D1Factory> factory;
     Microsoft::WRL::ComPtr<ID2D1StrokeStyle> dashed;
     canvas.D2D()->GetFactory(&factory);

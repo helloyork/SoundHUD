@@ -7,7 +7,7 @@ add_library(soundhud_widgets STATIC
     # What can be behind one, and the colours of that; no window needed but for cover_tones.cpp, which unpacks covers.
     background.cpp backdrop.cpp cover_tones.cpp pixel_sheet.cpp
     # What several types have: their colours, and the lines on their settings cards.
-    inks.cpp setting_lines.cpp card_settings.cpp preset_line.cpp
+    inks.cpp mixture.cpp ink_lines.cpp setting_lines.cpp card_settings.cpp preset_line.cpp
     # What all widgets have that show a sound: how loud it is, the moment they show, painting; whom they listen to.
     level.cpp playhead.cpp strips.cpp sound_settings.cpp sound_view.cpp sound_widget.cpp
     # The waveform: from sound to heights to pixels, all of it without Windows, and the same on the screen.

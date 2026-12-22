@@ -41,7 +41,5 @@ struct Style {
 // the row. `plain` takes out of the settings whatever would make two of them look alike.
 void AddStyles(ui::Column& to, const WidgetType& type, const std::shared_ptr<CardSettings>& now, const std::vector<Style>& styles,
                std::function<void(json::Value*)> plain = {});
-// The colours in inks.h.
-void AddInkLines(ui::Column& to, const std::shared_ptr<CardSettings>& now);
 
 }  // namespace soundhud::widgets

@@ -3,9 +3,7 @@
 #pragma once
 
 #include <functional>
-#include <optional>
 #include <string>
-#include <vector>
 
 #include "ui/controls.h"
 #include "ui/layout.h"
@@ -30,28 +28,5 @@ ui::Slider& AddSlider(ui::Column& to, std::wstring name, Scale scale, float valu
 ui::Slider& AddThickness(ui::Column& to, float value, Scale scale, Slid changed);  // in DIPs
 ui::Slider& AddSmoothing(ui::Column& to, float value, Slid changed);               // from 0 to 1
 ui::Slider& AddCorners(ui::Column& to, float value, float most, Slid changed);     // how round something is, in DIPs
-
-// Colours to choose from, as round spots. The name of each is its tip.
-struct Ink {
-    std::optional<ui::Color> color;  // none: the system's accent, whatever that is at the time
-    std::wstring name;
-    bool none = false;  // instead of a colour: that there is to be none
-};
-class InkSpot : public ui::Pressable {
-public:
-    explicit InkSpot(const Ink& ink) : color_(ink.color), none_(ink.none) { SetTip(ink.name); }
-    void SetChosen(bool chosen);
-    bool Chosen() const { return chosen_; }
-
-protected:
-    ui::Size OnMeasure(ui::Size) override { return {ui::theme::kControlHeight, ui::theme::kControlHeight}; }
-    void Paint(ui::Canvas& canvas) override;
-
-private:
-    const std::optional<ui::Color> color_;
-    const bool none_;
-    bool chosen_ = false;
-};
-void AddInks(ui::Column& to, std::wstring name, const std::vector<Ink>& inks, size_t chosen, std::function<void(size_t chosen)> changed);
 
 }  // namespace soundhud::widgets

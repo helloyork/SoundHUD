@@ -11,7 +11,7 @@
 #include "sound_room.h"
 #include "ui/controls.h"
 #include "ui/scroll.h"
-#include "widgets/setting_lines.h"
+#include "widgets/ink_lines.h"
 #include "widgets/wave_miniature.h"
 #include "widgets/wave_settings.h"
 #include "widgets/wave_view.h"
@@ -234,12 +234,12 @@ TEST(WaveformIsSetUpOnItsCard) {
     CHECK(LoadWave(last).style == WaveStyle::Line && done && marked() == "x.." && last[L"later"].AsInt() == 5);
 
     const auto inks = All<InkSpot>(color);
-    CHECK(inks.size() == 13 && inks[0]->Chosen() && inks[0]->Tip() == L"强调色" && inks[1]->Tip() == L"白色");
-    CHECK(inks[6]->Tip() == L"强调色" && inks[8]->Tip() == L"琥珀色" && inks[12]->Tip() == L"无" && inks[12]->Chosen());
+    CHECK(inks[0]->Chosen() && inks[0]->Tip() == L"强调色" && inks[1]->Tip() == L"白色");
     click(*inks[1]);
     CHECK(LoadWave(last).sound.inks == Inks{Spot::White} && inks[1]->Chosen() && !inks[0]->Chosen() && pictures[1]->Shown().sound.inks == Inks{Spot::White});
-    click(*inks[8]);
-    CHECK((LoadWave(last).sound.inks == Inks{Spot::White, Spot::Amber}) && inks[8]->Chosen() && !inks[12]->Chosen() && inks[1]->Chosen());
+    click(*inks[7]);
+    CHECK((LoadWave(last).sound.inks == Inks{Spot::Accent, Spot::Amber}) && inks[7]->Chosen() && !inks[1]->Chosen());
+    click(*inks[1]);
 
     const auto mirrored = All<ui::Toggle>(style), fade = All<ui::Toggle>(behavior);
     CHECK(mirrored.size() == 1 && fade.size() == 1 && background.Children().empty());

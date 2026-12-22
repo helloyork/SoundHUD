@@ -364,7 +364,8 @@ private:
 
 // The place among tiles where the next one will be, for a button of that size: a dashed outline with a plus. `light` as
 // Pressable::Light, `fill` what is behind it all, and `size` how large the plus is, or whatever sign is there instead.
-void PaintPlace(Canvas& canvas, const Rect& r, float light, bool down, Color fill, float size = 24, wchar_t sign = 0xE710);
+void PaintPlace(Canvas& canvas, const Rect& r, float light, bool down, Color fill, float size = 24, wchar_t sign = 0xE710,
+                float radius = theme::kRadiusControl);
 
 // One of many. The list opens in the same window, on the press: the button can be held, dragged to an
 // entry and let go there, or clicked and an entry clicked after it.

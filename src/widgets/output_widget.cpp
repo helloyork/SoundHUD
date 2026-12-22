@@ -13,6 +13,7 @@
 #include "ui/scene.h"
 #include "ui/theme.h"
 #include "widgets/card_settings.h"
+#include "widgets/ink_lines.h"
 #include "widgets/inks.h"
 #include "widgets/outlines.h"
 #include "widgets/setting_lines.h"

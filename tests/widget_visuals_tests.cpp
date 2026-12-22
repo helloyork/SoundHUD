@@ -9,9 +9,9 @@
 #include "check.h"
 #include "sound_room.h"
 #include "ui/controls.h"
+#include "widgets/ink_lines.h"
 #include "widgets/meter_widget.h"
 #include "widgets/scope_widget.h"
-#include "widgets/setting_lines.h"
 #include "widgets/spectrum_widget.h"
 
 using namespace soundhud;
@@ -121,7 +121,7 @@ TEST(VisualsHaveOnTheirCardsWhatAppliesToThem) {
     {
         SoundRoom room(MakeScope);
         Card card(room, room.type->Complete(json::Value::Object()));
-        CHECK(card.Lines() == L"粗细 时长 | 颜色 渐变 | | 无声时淡出 | ");
+        CHECK(card.Lines() == L"粗细 时长 | 方向 | | 无声时淡出 | ");
         const auto sliders = All<ui::Slider>(*card.style);
         CHECK(sliders.size() == 2 && sliders[1]->Tip() == L"20 毫秒");
         ui::Call(sliders[1]->onCommit, 1.0f);
@@ -130,21 +130,19 @@ TEST(VisualsHaveOnTheirCardsWhatAppliesToThem) {
     {
         SoundRoom room(MakeMeter);
         Card card(room, room.type->Complete(json::Value::Object()));
-        CHECK(card.Lines() == L"| 颜色 渐变 | | 无声时淡出 | ");
+        CHECK(card.Lines() == L"| | | 无声时淡出 | ");
         const auto inks = All<InkSpot>(*card.color);
-        CHECK(inks.size() == 13);
-        card.Click(*inks[3]);
         card.Click(*inks[8]);
         CHECK((LoadSound(card.last).inks == Inks{Spot::Green, Spot::Amber}));
-        card.Click(*inks[12]);
+        card.Click(*inks[3]);
         CHECK(LoadSound(card.last).inks == Inks{Spot::Green});
     }
     SoundRoom room(MakeSpectrum);
     json::Value settings = room.type->Complete(json::Value::Object());
     settings.Set(L"later", 5);
     Card card(room, settings);
-    const std::wstring bars = L"柱数 平滑 频率轴 镜像 | 颜色 渐变 | | 无声时淡出 | ", line = L"粗细 平滑 频率轴 镜像 | 颜色 渐变 | | 无声时淡出 | ",
-                       halo = L"平滑 频率轴 镜像 | 颜色 渐变 | | 无声时淡出 | ";
+    const std::wstring bars = L"柱数 平滑 频率轴 镜像 | 方向 | | 无声时淡出 | ", line = L"粗细 平滑 频率轴 镜像 | 方向 | | 无声时淡出 | ",
+                       halo = L"平滑 频率轴 镜像 | 方向 | | 无声时淡出 | ";
     const std::pair<const wchar_t*, SpectrumStyle> all[] = {{L"柱状", SpectrumStyle::Bars}, {L"峰值线", SpectrumStyle::Peaks}, {L"分段", SpectrumStyle::Segments},
                                                             {L"点阵", SpectrumStyle::Dots}, {L"倒影", SpectrumStyle::Reflection}, {L"线条", SpectrumStyle::Line},
                                                             {L"圆环", SpectrumStyle::Ring}, {L"光环", SpectrumStyle::Halo}};

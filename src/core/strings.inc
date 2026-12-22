@@ -429,7 +429,6 @@ SOUNDHUD_STR(Duration, L"Duration", L"时长")
 SOUNDHUD_STR(Milliseconds, L"{0} ms", L"{0} 毫秒")
 // That a second colour is added.
 SOUNDHUD_STR(Gradient, L"Gradient", L"渐变")
-SOUNDHUD_STR(NoGradient, L"None", L"无")
 SOUNDHUD_STR(Amber, L"Amber", L"琥珀色")
 SOUNDHUD_STR(Green, L"Green", L"绿色")
 SOUNDHUD_STR(Violet, L"Violet", L"紫色")

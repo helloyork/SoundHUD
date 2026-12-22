@@ -8,6 +8,7 @@
 #include "core/log.h"
 #include "ui/layout.h"
 #include "ui/theme.h"
+#include "widgets/ink_lines.h"
 #include "widgets/setting_lines.h"
 
 namespace soundhud::widgets {

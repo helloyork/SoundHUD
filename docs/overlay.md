@@ -94,7 +94,11 @@ Four widgets show a sound. What they show is never kept, and they fade out in si
 - **Oscilloscope**: the last 10 to 50 milliseconds as one curve, which stands still while the sound is steady. Duration sets how much.
 - **Level meter**: how loud the left channel (above) and the right one are, in dB below full scale; the mark is the peak of the last moments. Make it higher than it is wide and it stands, with the left channel at the left. The scale appears when there is room for it.
 
-The source of each, on the title bar of its settings card, is System audio, one app, or the default microphone. With the microphone as the source, Windows shows that SoundHUD is using it for as long as the widget is on the screen, and the widget doesn't fade out; hidden, it doesn't listen, and neither does it while the screen is locked: no widget runs then, and they come back when you sign in again. While the microphone is muted the widget shows silence. Color is the accent color or one of four others, and Gradient adds a second one: it goes up with the height, along a level meter, and round a ring or a halo.
+The source of each, on the title bar of its settings card, is System audio, one app, or the default microphone. With the microphone as the source, Windows shows that SoundHUD is using it for as long as the widget is on the screen, and the widget doesn't fade out; hidden, it doesn't listen, and neither does it while the screen is locked: no widget runs then, and they come back when you sign in again. While the microphone is muted the widget shows silence.
+
+The first two rows on the page **Color** are colors and gradients to put on with one click: the accent color, white, amber, green, violet and blue, and five gradients of them. Direction sets whether a gradient goes up with the height (Vertical; round a ring or a halo, from the top down on both sides) or from the left end to the right one (Horizontal): from the bass to the treble, or from what was heard before to what is heard now. A level meter has no Direction: its gradient goes along the bars.
+
+The last spot, +, is for a color of your own. The upper strip sets its hue, the lower one how light it is, from black to white, with the strongest colors in the middle; the widget changes while you drag. The + beside them adds a second color to make a gradient: select an end to mix that one, and − removes it. The arrow leads back to the colors, where the spot now has your own. On a dark background, and without one, a color that is too dark to be seen is shown lighter, and on a light one darker.
 
 **Countdown** shows how long the device stays muted, and how long it is to the end of the sleep timer. It is there while a timer runs; while the overlay is open it shows an example, so it can be moved. Make it larger to read it from further away.
 
@@ -104,7 +108,7 @@ The source of each, on the title bar of its settings card, is System audio, one 
 
 **Output device** shows the default device with its sign and its name, the new one at once when it changes. The volume joins them for two seconds when it changes, as a bar or as a ring round the sign, or stays there with Always show volume. While the device is muted the sign is a crossed-out speaker in red.
 
-Both have the colors and gradients of the widgets above, for the progress and for the volume.
+Both have the colors and gradients of the widgets above, for the progress and for the volume, along the bar or the ring.
 
 Every widget can have a **Background**, and Corners makes it rounder:
 

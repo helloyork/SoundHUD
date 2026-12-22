@@ -1,12 +1,7 @@
 #include "widgets/card_settings.h"
 
-#include <iterator>
-#include <string>
-
 #include "ui/controls.h"
 #include "ui/theme.h"
-#include "widgets/inks.h"
-#include "widgets/setting_lines.h"
 
 namespace soundhud::widgets {
 
@@ -65,21 +60,6 @@ void AddStyles(ui::Column& to, const WidgetType& type, const std::shared_ptr<Car
     }
     // Those in the last of several rows are as wide as the ones above them.
     for (size_t i = styles.size(); i > kInARow && i % kInARow; ++i) row->Add<ui::Spacer>();
-}
-
-// The same colours under each other, so that the two of a gradient are in sight together.
-void AddInkLines(ui::Column& to, const std::shared_ptr<CardSettings>& now) {
-    const Inks chosen = LoadInks(now->All());
-    std::vector<Ink> inks;
-    size_t ink = 0, into = std::size(kSpots);
-    for (const Spot spot : kSpots) {
-        if (spot == chosen.ink) ink = inks.size();
-        if (spot == chosen.into) into = inks.size();
-        inks.push_back({ColorOf(spot), Tr(NameOf(spot))});
-    }
-    AddInks(to, Tr(Str::Color), inks, ink, [now](size_t i) { now->Set(L"colour", IdOf(kSpots[i])); });
-    inks.push_back({.name = Tr(Str::NoGradient), .none = true});
-    AddInks(to, Tr(Str::Gradient), inks, into, [now](size_t i) { now->Set(L"gradient", i < std::size(kSpots) ? IdOf(kSpots[i]) : L"none"); });
 }
 
 }  // namespace soundhud::widgets

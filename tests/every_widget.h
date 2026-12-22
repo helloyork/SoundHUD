@@ -13,6 +13,7 @@
 #include "timers_at.h"
 #include "ui/controls.h"
 #include "widgets/card_settings.h"
+#include "widgets/ink_lines.h"
 #include "widgets/countdown.h"
 #include "widgets/media_widget.h"
 #include "widgets/meter_widget.h"

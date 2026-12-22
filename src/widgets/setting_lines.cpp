@@ -4,13 +4,9 @@
 #include <cmath>
 #include <utility>
 
-#include <d2d1_1.h>
-#include <wrl/client.h>
-
 #include "core/language.h"
 #include "core/log.h"
 #include "core/tr.h"
-#include "ui/canvas.h"
 
 namespace soundhud::widgets {
 
@@ -88,43 +84,6 @@ Slider& AddSmoothing(Column& to, float value, Slid changed) {
 
 Slider& AddCorners(Column& to, float value, float most, Slid changed) {
     return AddSlider(to, Tr(Str::Corners), {0, most, 1, [](float v) { return Fmt(L"%d", static_cast<int>(std::lround(v))); }}, value, std::move(changed));
-}
-
-void InkSpot::SetChosen(bool chosen) {
-    if (chosen == chosen_) return;
-    chosen_ = chosen;
-    Invalidate();
-}
-
-void InkSpot::Paint(Canvas& canvas) {
-    constexpr float kSpot = 10.5f, kRing = 15, kRingLine = 2;
-    const Point middle = LocalBounds().Center();
-    const float ring = chosen_ ? 1.0f : 0.35f * Light();
-    if (ring > 0) {
-        canvas.Circle(middle, kRing, White(ring));
-        canvas.Circle(middle, kRing - kRingLine, theme::kBody);
-    }
-    const float spot = Down() ? kSpot - 1 : kSpot;
-    if (!none_) return canvas.Circle(middle, spot, color_.value_or(theme::Accent().bright));
-    // An empty ring with a stroke through it.
-    const Color ink = chosen_ || Hovered() ? theme::kText : theme::kTextDim;
-    const D2D1_POINT_2F across{spot * 0.7071f, spot * 0.7071f};
-    Microsoft::WRL::ComPtr<ID2D1SolidColorBrush> brush;
-    if (FAILED(canvas.D2D()->CreateSolidColorBrush(D2D1::ColorF(ink.r, ink.g, ink.b, ink.a), &brush))) return;
-    canvas.D2D()->DrawEllipse(D2D1::Ellipse({middle.x, middle.y}, spot - 0.75f, spot - 0.75f), brush.Get(), 1.5f);
-    canvas.D2D()->DrawLine({middle.x - across.x, middle.y + across.y}, {middle.x + across.x, middle.y - across.y}, brush.Get(), 1.5f);
-}
-
-void AddInks(Column& to, std::wstring name, const std::vector<Ink>& inks, size_t chosen, std::function<void(size_t)> changed) {
-    auto& spots = AddLine(to, std::move(name)).Add<Row>(4.0f);
-    for (size_t i = 0; i < inks.size(); ++i) {
-        auto& spot = spots.Add<InkSpot>(inks[i]);
-        spot.SetChosen(i == chosen);
-        spot.onClick = [&spots, i, changed] {
-            for (size_t k = 0; k < spots.Children().size(); ++k) static_cast<InkSpot&>(*spots.Children()[k]).SetChosen(k == i);
-            changed(i);
-        };
-    }
 }
 
 }  // namespace soundhud::widgets
