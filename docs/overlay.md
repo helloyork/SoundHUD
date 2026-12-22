@@ -106,7 +106,14 @@ The source of each, on the title bar of its settings card, is System audio, one 
 
 Both have the colors and gradients of the widgets above, for the progress and for the volume.
 
-Every widget can have a background; the slider beside the switch makes its corners rounder.
+Every widget can have a **Background**, and Corners makes it rounder:
+
+- **None**: only the widget, with a dark edge so that it can be read on anything.
+- **Dark** and **Light**: on Light, words and signs are dark, and so are the colors, as far as they have to be to be seen.
+- **Translucent**: darkened, with what is on the screen seen through it.
+- **Tinted** and **Gradient**: dark shades of the colors of the widget, or of the accent color for a widget without colors. With a single color, Gradient goes over into one that is close to it.
+- **Outline**: only a line round the widget.
+- **Cover**, for Now playing only: the colors of the cover, which go over into those of the next one. Without a cover it is dark.
 
 **Presets** keep the style of a widget: everything on its settings card but the source, Hide in full screen and Hide from screen capture. Select + after the looks to keep the present style, and any of them to use it; the one the widget looks like is outlined. While that is one of your own, a − takes the place of the +, and removes it. The looks that come with SoundHUD can't be removed. There can be 12 presets of your own for each type of widget. In the list for adding a widget all of them are beside the name of their type.
 

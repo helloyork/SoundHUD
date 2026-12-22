@@ -292,7 +292,7 @@ function Add-Widget([int]$after, [int]$type = 0, [string]$name = '') {
 function Click-Switch { Click ($panel.x + 250) ($panel.y + 20) }
 # A settings card is 320 wide and as high as its type needs, 12 to the right of its widget, and as far up as half of the
 # difference in height, unless the screen ends before that.
-$high = @{ waveform = 350; meter = 292 }
+$high = @{ waveform = 350; meter = 330 }
 function Card($widget, [string]$type = 'waveform') { @(($widget.x + $widget.w + 12), [int][Math]::Max(12, [Math]::Min($widget.y + $widget.h / 2 - $high[$type] / 2, 1068 - $high[$type]))) }
 # From the upper left corner of that of a waveform, in either language. On the title bar what it shows, and the fourth in the
 # list of that. Below it four ready-made looks fill the line, up to the place with the plus or the minus; with one of the user
@@ -300,7 +300,7 @@ function Card($widget, [string]$type = 'waveform') { @(($widget.x + $widget.w + 
 # of its page is the third number. From the bottom up the words at the foot.
 $on = @{ source = 262, 20; fourth = 220, 162; ready = 101, 62; last = 219, 62; place = 278, 62
     style = 45, 110; color = 109, 110; background = 190, 110; behavior = 268, 110
-    filled = 160, 160, 'style'; white = 143, 152, 'color'; behind = 284, 152, 'background'; capture = 284, 228, 'behavior'
+    filled = 160, 160, 'style'; white = 143, 152, 'color'; dark = 123, 160, 'background'; light = 197, 160, 'background'; capture = 284, 228, 'behavior'
     copy = 45, -24; paste = 120, -24; remove = 279, -24 }
 function Click-Card($widget, [string]$what, [string]$type = 'waveform') {
     $c = Card $widget $type
@@ -390,9 +390,12 @@ function Test-Widgets {
     [Win]::Shot($h, "$Work\6-alone.png", 0, 0, 0, 0)
     Hook 5
     Click 690 500
-    Click-Card $w 'capture'; Click-Card $w 'behind'
+    Click-Card $w 'capture'; Click-Card $w 'light'
+    Check 'its card gives it a light background' (@((State).widgets.all)[0].look.background -eq 'light')
+    Leave; Picture '7-light'
+    Click-Card $w 'dark'
     $look = @((State).widgets.all)[0].look
-    Check 'its card keeps it out of them, and gives it a background' ($look.hideFromCapture -and $look.background)
+    Check 'its card keeps it out of them, and gives it a dark background' ($look.hideFromCapture -and $look.background -eq 'dark')
     Leave; Picture '7-background'
     Hook 6; Hook 6
     $h = (ShownWindows)[0]
@@ -716,7 +719,7 @@ function Test-Presets {
     Hook 5
     Click-Tile 1; Click-Card $one 'ready'
     $w = @((State).widgets.all)[0]
-    Check 'a ready-made look is put on with one click, and the program stays' ($w.settings.colour -eq 'violet' -and $w.settings.gradient -eq 'amber' -and -not $w.look.background -and $w.settings.programName -eq 'one') ($w | ConvertTo-Json -Compress -Depth 5)
+    Check 'a ready-made look is put on with one click, and the program stays' ($w.settings.colour -eq 'violet' -and $w.settings.gradient -eq 'amber' -and $w.look.background -eq 'gradient' -and $w.settings.programName -eq 'one') ($w | ConvertTo-Json -Compress -Depth 5)
     Click-Card $one 'place'
     Check 'it is there already: the plus does nothing' ((Presets).Count -eq 1)
     Leave; Picture '26-ready-made'
@@ -736,7 +739,7 @@ function Test-Presets {
     Check 'and then the plus again' ((Presets).Count -eq 2)
     Click-Tile 2; Scroll-Presets $two -3; Click-Card $two 'last'
     $w = @((State).widgets.all)[1]
-    Check 'another widget takes it, and listens to whom it did and hides when it did' ($w.look.hideFromCapture -and $w.settings.style -eq 'filled' -and $w.settings.colour -eq 'white' -and $w.look.background -and $w.look.corners -eq 30 -and
+    Check 'another widget takes it, and listens to whom it did and hides when it did' ($w.look.hideFromCapture -and $w.settings.style -eq 'filled' -and $w.settings.colour -eq 'white' -and $w.look.background -eq 'dark' -and $w.look.corners -eq 30 -and
         $w.look.opacity -eq 0.8 -and $w.settings.programName -eq 'two') ($w | ConvertTo-Json -Compress -Depth 5)
 
     Click-Card $two 'copy'

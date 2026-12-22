@@ -8,6 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 - Spectrum has five more styles. Peaks: bars with a mark above each, which shows for half a second how high the bar was and then falls. Segments: cells like the lights of an amplifier. Dots: round points in a square grid. Reflection: bars above their own reflection. Halo: a soft shape round a circle, with the bass at the top and the treble at the bottom.
 - The line of the spectrum glows, and what is under it fades out downwards.
+- A widget has a choice of backgrounds, shown as small pictures on the page Background: Dark, Light, Translucent, Tinted and Gradient in the colors of the widget, Outline, and for Now playing Cover, in the colors of the cover. On the light one words, signs and colors are dark. Widgets, presets and copied styles that had the background of 0.1.0 have Dark.
 - Each type of widget comes with ready-made looks, at the top of its settings card and beside its name in the list for adding a widget: one click puts one on. Your own presets follow them.
 - The settings of a widget are on pages, Style, Color, Background and Behavior, so the card takes up much less of the screen and nothing on it has to be scrolled to. It stays on the page you chose when you select another widget.
 - The source of a widget is on the title bar of its settings card. The reason why a widget can't show anything is under its name, in full also beside an app with a long name.
