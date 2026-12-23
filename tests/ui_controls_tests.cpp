@@ -186,7 +186,7 @@ void MovesWithoutATrace() {
                 for (int i = 0; i < 4; ++i) {
                     s.Run(0.03);
                     moved.Again(s.scene);
-                    CHECK(moved.Differences(Painted(s.scene)) == 0);
+                    CHECK(moved.Same(Painted(s.scene)));
                 }
             }
         }
@@ -473,7 +473,7 @@ TEST(UiWhatIsSetBeforeItIsSeenDoesNotMoveThere) {
     const auto check = [](auto& view, Stage& s, Stage& meant, auto&& set, auto&& setAgain) {
         set(view);
         CHECK(s.Still());
-        CHECK(Painted(s.scene).Differences(Painted(meant.scene)) == 0);
+        CHECK(Painted(s.scene).Same(Painted(meant.scene)));
         setAgain(view);
         CHECK(s.scene.WantsFrame());
         const Painted before(s.scene);
@@ -507,7 +507,7 @@ TEST(UiWhatIsSetBeforeItIsSeenDoesNotMoveThere) {
         Layer& other = meant.Add({10, 10, 60, 200});
         if (upright) other.SetRoot<Fader>(0.7f);
         else other.SetRoot<Slider>(0.7f);
-        CHECK(p.Differences(Painted(meant.scene)) == 0);
+        CHECK(p.Same(Painted(meant.scene)));
     }
 }
 

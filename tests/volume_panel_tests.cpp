@@ -1207,6 +1207,6 @@ TEST(VolumePanelGoesWithTheLook) {
             b.stage->scene.PointerLeave();
             b.stage->Run(1);
             scene(b.stage->scene);
-        });
+        }, {kChat, kGame, kMusic});
     }
 }

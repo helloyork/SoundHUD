@@ -364,5 +364,5 @@ TEST(PathsPanelGoesWithTheLook) {
         b.Open();
         b.stage->Run(0.3);
         scene(b.stage->scene);
-    });
+    }, {L"c:\\music.exe", L"c:\\film.exe", L"c:\\chat.exe"});
 }

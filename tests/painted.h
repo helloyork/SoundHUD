@@ -8,16 +8,19 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdio>
 #include <functional>
 #include <initializer_list>
 #include <memory>
 #include <optional>
+#include <string>
 #include <utility>
 #include <vector>
 
 #include "check.h"
 #include "ui/canvas.h"
 #include "ui/device.h"
+#include "ui/picture.h"
 #include "ui/scene.h"
 #include "ui/theme.h"
 
@@ -90,6 +93,27 @@ public:
         return count;
     }
 
+    // Whether nothing is different. If something is, says how much, where, and what the first of it is in this one and in the
+    // other: often that is all there is to go by, from a computer that nobody can look at.
+    bool Same(const Painted& other) const {
+        if (width_ != other.width_ || height_ != other.height_) {
+            std::printf("    %d x %d pixels here, %d x %d there\n", width_, height_, other.width_, other.height_);
+            return false;
+        }
+        const int count = Differences(other);
+        if (!count) return true;
+        int left = width_, top = height_, right = 0, bottom = 0, first = -1;
+        for (int i = 0; i < width_ * height_; ++i) {
+            if (Apart(Rgb(pixels_[i] & 0xFFFFFF), Rgb(other.pixels_[i] & 0xFFFFFF)) <= 0.02f) continue;
+            if (first < 0) first = i;
+            left = std::min(left, i % width_), right = std::max(right, i % width_ + 1);
+            top = std::min(top, i / width_), bottom = std::max(bottom, i / width_ + 1);
+        }
+        std::printf("    %d of %d x %d pixels differ, all within %d,%d to %d,%d; the first at %d,%d: #%06X here, #%06X there\n", count, width_, height_, left, top,
+                    right, bottom, first % width_, first / width_, pixels_[first] & 0xFFFFFF, other.pixels_[first] & 0xFFFFFF);
+        return false;
+    }
+
     // The pixel at this place in the window.
     Color At(Point p) const {
         const int x = static_cast<int>(std::floor(p.x * scale_)), y = static_cast<int>(std::floor(p.y * scale_));
@@ -155,6 +179,26 @@ private:
     std::vector<uint32_t> pixels_;
 };
 
+// Reads the icons of these programs in each size in which there is a picture in the scene, and returns how many pictures that
+// are. Left alone, icons are read in the background and fade in when they come, which is sooner or later depending on the
+// computer. What is opened after this has them from the start.
+inline int ReadIcons(const View& in, const std::vector<std::wstring>& programs) {
+    int pictures = 0;
+    const float side = std::min(in.Bounds().w, in.Bounds().h);
+    if (dynamic_cast<const Picture*>(&in) && side > 0) {
+        for (const std::wstring& program : programs) program_icons::Load(program, static_cast<int>(std::lround(side * in.Scale())));
+        ++pictures;
+    }
+    for (const auto& child : in.Children()) pictures += ReadIcons(*child, programs);
+    return pictures;
+}
+inline int ReadIcons(Scene& scene, const std::vector<std::wstring>& programs) {
+    int pictures = 0;
+    scene.Layout();
+    for (const auto& layer : scene.Layers()) pictures += ReadIcons(layer->Root(), programs);
+    return pictures;
+}
+
 // Calls this in each look with each of these accents, and leaves everything as it was.
 template <class Do>
 void InEveryLook(std::initializer_list<uint32_t> accents, Do&& check) {
@@ -171,10 +215,12 @@ void InEveryLook(std::initializer_list<uint32_t> accents, Do&& check) {
 
 // Checks that something that is open while the user chooses another look and another accent is then, pixel by pixel, what it
 // would be had it been opened in those: nothing on it has kept a colour of the ones before. `open` builds it and hands over its
-// scene; it is called several times, and has to come to the same each time.
-inline void GoesWithTheLook(const std::function<void(const std::function<void(Scene&)>& scene)>& open) {
+// scene; it is called several times, and has to come to the same each time. `programs` are the ones whose icons it shows.
+inline void GoesWithTheLook(const std::function<void(const std::function<void(Scene&)>& scene)>& open, const std::vector<std::wstring>& programs = {}) {
     const auto wear = [](theme::Look look, uint32_t accent) { theme::SetLook(look), theme::SetAccent(Rgb(accent)); };
     const Color page = Rgb(0xB2B2B2);  // white under the veil of the overlay
+    // Once for nothing but the icons: every other time all of them are there. Whoever shows some has to say which.
+    open([&](Scene& scene) { CHECK((ReadIcons(scene, programs) > 0) == !programs.empty()); });
     for (const auto& [look, accent] : {std::pair{theme::Look::Glass, 0xE81123u}, std::pair{theme::Look::Tinted, 0xFFB900u}, std::pair{theme::Look::Layers, 0x00CC6Au}}) {
         wear(look, accent);
         std::optional<Painted> meant;
@@ -188,7 +234,7 @@ inline void GoesWithTheLook(const std::function<void(const std::function<void(Sc
             wear(look, accent);
             scene.PaintAgain();
             for (const auto& layer : scene.Layers()) CHECK(!layer->Dirty().Empty());
-            CHECK(Painted(scene, page).Differences(*meant) == 0);
+            CHECK(Painted(scene, page).Same(*meant));
         });
         CHECK(opened == 1);
     }

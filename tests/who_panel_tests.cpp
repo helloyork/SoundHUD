@@ -303,5 +303,5 @@ TEST(WhoPanelGoesWithTheLook) {
         b.Look();
         b.stage.Run(0.5);
         scene(b.stage.Scene().scene);
-    });
+    }, {L"music", L"mail"});
 }

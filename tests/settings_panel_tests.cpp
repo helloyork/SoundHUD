@@ -285,7 +285,7 @@ TEST(SettingsPanelOpensWithItsChoicesInPlace) {
         CHECK(!b.stage->scene.WantsFrame());
         const ui::Painted opened(b.stage->scene);
         b.stage->Run(0.5);
-        CHECK(opened.Differences(ui::Painted(b.stage->scene)) == 0);
+        CHECK(opened.Same(ui::Painted(b.stage->scene)));
     }
 }
 
