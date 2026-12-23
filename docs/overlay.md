@@ -47,7 +47,7 @@ Sound history, Live sources and Replay buffer listen only while their panel is o
 **Panel look** in the Settings panel changes the panels, the rail and the notices, at once:
 
 - **Layers**: dark gray, with what lies on a panel a step lighter. This is the look SoundHUD starts with.
-- **Glass**: the screen behind shows through the panels and the rail, blurred. The background of the overlay is then always Blur; what you have chosen for it comes back with another look. A panel that lies on another one is solid, so that the two aren't mixed up, and so are lists, tips and notices. Without a discrete GPU you are asked first, as for Blur. Where Windows doesn't blur, the panels are solid: with Transparency effects off in the settings of Windows, for one, and the Settings panel says so then.
+- **Glass**: the screen behind shows through the panels and the rail, blurred. The background of the overlay is then always Blur; what you have chosen for it comes back with another look. A panel that lies on another one is solid, so that the two aren't mixed up, and so are lists, tips and notices. Without a discrete GPU you are asked first, as for Blur. Where Windows doesn't blur, the panels are solid: with Transparency effects off in the settings of Windows, or while its energy saver is on, and the Settings panel says which it is then.
 - **Tinted**: as Layers, with a little of the accent color of Windows in every gray.
 
 The backgrounds of widgets are chosen in the settings of each widget and stay as they are.

@@ -15,7 +15,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Another accent color chosen in Windows is taken at once by every widget and by the panels. Until now only one of them took it, and the others when something else on them changed.
 - The Media panel is in the colors of the cover of what is playing, as the widget Now playing is on the background Cover, and goes over into those of the next one. Without a cover it looks like the other panels. The play button is white.
 - Choices and switches stand where they belong when a panel opens, instead of sliding there each time.
-- With Transparency effects off in Windows, the background Blur no longer turns the whole screen black: it is dimmed instead, until they are on again. The Settings panel says why, for Blur and for Glass.
+- With Transparency effects off in Windows, or its energy saver on, the background Blur no longer turns the whole screen black: it is dimmed instead, until Windows shows transparency again. The Settings panel says which of the two it is, for Blur and for Glass.
 
 ### Widgets
 

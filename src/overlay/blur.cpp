@@ -1,7 +1,5 @@
 #include "overlay/blur.h"
 
-#include <winrt/Windows.UI.ViewManagement.h>
-
 #include "core/log.h"
 
 namespace soundhud::overlay {
@@ -32,14 +30,6 @@ CompositionCall Find(const char* name) {
 }
 
 }  // namespace
-
-bool ShowsTransparency() {
-    try {
-        return winrt::Windows::UI::ViewManagement::UISettings().AdvancedEffectsEnabled();
-    } catch (...) {
-        return true;  // nobody to ask: then as if it had not been asked
-    }
-}
 
 bool SetBlurBehind(HWND window, bool on, std::wstring* why) {
     static const CompositionCall set = Find("SetWindowCompositionAttribute");

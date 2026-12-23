@@ -256,6 +256,8 @@ SOUNDHUD_STR(NoDiscreteGpu, L"No discrete GPU found; blur keeps the GPU busy whi
            L"未检测到独立显卡　模糊背景在叠层显示期间持续占用显卡")
 SOUNDHUD_STR(NoTransparencySolid, L"Transparency effects are off in Windows; the panels are solid", L"Windows 的透明效果已关闭　面板不透明")
 SOUNDHUD_STR(NoTransparencyDimmed, L"Transparency effects are off in Windows; the background is dimmed", L"Windows 的透明效果已关闭　背景变暗")
+SOUNDHUD_STR(EnergySaverSolid, L"Energy saver is on in Windows; the panels are solid", L"Windows 的节能模式已开启　面板不透明")
+SOUNDHUD_STR(EnergySaverDimmed, L"Energy saver is on in Windows; the background is dimmed", L"Windows 的节能模式已开启　背景变暗")
 SOUNDHUD_STR(UseBlur, L"Use blur", L"使用模糊")
 SOUNDHUD_STR(Cancel, L"Cancel", L"取消")
 SOUNDHUD_STR(ReplayBufferLength, L"Replay buffer length", L"回放缓冲时长")

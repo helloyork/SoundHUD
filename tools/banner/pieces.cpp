@@ -504,7 +504,7 @@ float DrawSettings(Sheet& sheet, Point at, Size size, float scale) {
         around.settings.Section(L"overlay").Set(L"background", L"blur");
         return MakeSettingsPanel(around.services, chosen.emplace_back(), std::make_shared<FakeReplay>(around.settings),
                                  IdleMicrophone(around.services), {.hasDiscreteGpu = [] { return true; }, .displayLanguage = [] { return std::wstring(L"en-US"); },
-                                  .showsTransparency = [] { return true; }});
+                                  .transparency = [] { return overlay::Transparency::Shown; }});
     });
 }
 

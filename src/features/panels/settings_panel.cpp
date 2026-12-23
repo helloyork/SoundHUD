@@ -89,7 +89,7 @@ public:
           outside_(std::move(outside)) {
         if (!outside_.hasDiscreteGpu) outside_.hasDiscreteGpu = AskDxgi;
         if (!outside_.displayLanguage) outside_.displayLanguage = DisplayLanguage;
-        if (!outside_.showsTransparency) outside_.showsTransparency = overlay::ShowsTransparency;
+        if (!outside_.transparency) outside_.transparency = [] { return overlay::WindowsTransparency().Now(); };
         background_.Set(overlay::ReadBackground(services.settings.Root()));
         background_.SetLook(overlay::ReadLook(services.settings.Root()));
     }
@@ -152,8 +152,11 @@ public:
         choice_->SetSelected((aboutBackground ? asked_->background : background_.Behind()) == Background::Blur ? 1 : 0);
         choice_->Parent()->SetEnabled(look != Look::Glass);
         aboutBackground_->SetVisible(aboutBackground);
-        const bool nothingBlurred = background_.Behind() == Background::Blur && !outside_.showsTransparency();
+        const overlay::Transparency there = background_.Behind() == Background::Blur ? outside_.transparency() : overlay::Transparency::Shown;
+        const bool nothingBlurred = there != overlay::Transparency::Shown, saver = there == overlay::Transparency::EnergySaver;
+        solid_->SetText(Tr(saver ? Str::EnergySaverSolid : Str::NoTransparencySolid));
         solid_->SetVisible(nothingBlurred && look == Look::Glass);
+        dimmed_->SetText(Tr(saver ? Str::EnergySaverDimmed : Str::NoTransparencyDimmed));
         dimmed_->SetVisible(nothingBlurred && look != Look::Glass);
         ShowLength();
         key_->SetKey(microphone_->TalkKey());

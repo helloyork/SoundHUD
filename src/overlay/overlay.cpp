@@ -9,6 +9,7 @@
 
 #include "core/log.h"
 #include "overlay/blur.h"
+#include "overlay/transparency.h"
 #include "ui/theme.h"
 
 namespace soundhud::overlay {
@@ -97,15 +98,7 @@ Overlay::Overlay(Store& state, Panels& panels) : panels_(panels), desk_(window_.
     window_.onActivating = [this] { behind_ = WorkedIn(GetForegroundWindow()); };
     window_.onCloseAsked = [this] { Hide(); };
     window_.onMonitorsChanged = [this] { MonitorsChanged(); };
-    window_.onSettingsChanged = [this] {
-        // Transparency may have been switched off or on in Windows, and with it what can be blurred.
-        const bool before = blurred_;
-        if (!Shown()) return;
-        ApplyBackground();
-        if (blurred_ == before) return;
-        Log(L"overlay %ls: Windows' settings have changed", blurred_ ? L"blurred again" : L"no longer blurred");
-        if (Panel* settings = panels_.Find(kSettingsPanel)) settings->Refresh();  // it says so
-    };
+    window_.onSettingsChanged = [this] { TransparencyChanged(); };  // one of them may have been the effects
 }
 
 Overlay::~Overlay() {
@@ -230,15 +223,27 @@ void Overlay::Wear(bool seeThrough) {
 
 bool Overlay::Blur(bool on) {
     std::wstring why;
+    if (on) WindowsTransparency().Start([this] { TransparencyChanged(); });
+    else WindowsTransparency().Stop();
     // Asked for one all the same, DWM would paint the screen behind the panels black and say nothing.
-    if (on && !ShowsTransparency()) {
-        why = L"Windows shows no transparency at the moment";
+    if (const Transparency now = on ? WindowsTransparency().Now() : Transparency::Shown; now != Transparency::Shown) {
+        why = now == Transparency::EffectsOff ? L"transparency effects are off in Windows" : L"the energy saver of Windows is on";
         on = false;
     }
     if (on != blurred_ && SetBlurBehind(window_.Handle(), on, &why)) blurred_ = on;
     if (blurred_) whyNot_.clear();
     else if (!why.empty() && why != std::exchange(whyNot_, why)) Log(L"overlay: no blur behind it: %ls", why.c_str());  // once for each reason, not each time it comes up
     return blurred_;
+}
+
+void Overlay::TransparencyChanged() {
+    if (!Shown()) return;
+    const bool before = blurred_;
+    const std::wstring reason = whyNot_;
+    ApplyBackground();
+    if (blurred_ != before) Log(L"overlay %ls: Windows' settings have changed", blurred_ ? L"blurred again" : L"no longer blurred");
+    else if (whyNot_ == reason) return;
+    if (Panel* settings = panels_.Find(kSettingsPanel)) settings->Refresh();  // it says why
 }
 
 bool Overlay::JustShown() const {

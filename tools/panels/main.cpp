@@ -927,12 +927,13 @@ bool DrawRecordSectors(const std::wstring& folder, int dpi) {
 // The blur chosen or not, the question that comes first where there is no discrete GPU, a length of the replay buffer
 // from settings.json that is none of those offered, with the list of them open, and the list of the languages.
 std::vector<Shot> SettingsShots() {
-    // With `opaque`, on a Windows that shows no transparency, and in this look.
-    const auto make = [](const wchar_t* name, const wchar_t* background, bool discrete, int seconds = 0, std::optional<ui::theme::Look> opaque = {}) {
+    // With `opaque`, on a Windows that shows no transparency, for this reason, and in this look.
+    const auto make = [](const wchar_t* name, const wchar_t* background, bool discrete, int seconds = 0, std::optional<ui::theme::Look> opaque = {},
+                         overlay::Transparency why = overlay::Transparency::EffectsOff) {
         Shot shot;
         shot.name = std::wstring(L"settings-") + name;
         shot.large = {520, 420};
-        shot.make = [background, discrete, seconds, opaque](Surroundings& around) {
+        shot.make = [background, discrete, seconds, opaque, why](Surroundings& around) {
             static std::deque<overlay::BackgroundChoice> chosen;  // for as long as the panels that tell them
             if (background) around.settings.Section(L"overlay").Set(L"background", background);
             overlay::WriteLook(around.settings.Section(L"overlay"), opaque.value_or(ui::theme::CurrentLook()));  // it shows the look it has
@@ -941,7 +942,7 @@ std::vector<Shot> SettingsShots() {
                                      IdleMicrophone(around.services),
                                      {.hasDiscreteGpu = [discrete] { return discrete; },
                                       .displayLanguage = [] { return std::wstring(L"en-US"); },
-                                      .showsTransparency = [opaque] { return !opaque; }});
+                                      .transparency = [opaque, why] { return opaque ? why : overlay::Transparency::Shown; }});
         };
         return shot;
     };
@@ -954,6 +955,8 @@ std::vector<Shot> SettingsShots() {
     shots.back().pose = [](PanelStage& stage) { stage.Click(*FindView<ui::Segmented>(*stage.content)); };
     shots.push_back(make(L"glass-solid", nullptr, false, 0, ui::theme::Look::Glass));
     shots.push_back(make(L"blur-dimmed", L"blur", false, 0, ui::theme::Look::Layers));
+    shots.push_back(make(L"glass-solid-saver", nullptr, false, 0, ui::theme::Look::Glass, overlay::Transparency::EnergySaver));
+    shots.push_back(make(L"blur-dimmed-saver", L"blur", false, 0, ui::theme::Look::Layers, overlay::Transparency::EnergySaver));
     shots.push_back(make(L"length", nullptr, false, 45));
     shots.back().pose = [](PanelStage& stage) { stage.Click(*FindView<ui::DropDown>(*stage.content)); };
     shots.push_back(make(L"language", nullptr, false));
@@ -983,7 +986,7 @@ std::vector<Shot> SettingsShots() {
             auto panel = MakeSettingsPanel(*services, *background, std::make_shared<FakeReplay>(around.settings), microphone,
                                            {.hasDiscreteGpu = [] { return false; },
                                             .displayLanguage = [] { return std::wstring(L"en-US"); },
-                                            .showsTransparency = [] { return true; }});
+                                            .transparency = [] { return overlay::Transparency::Shown; }});
             return std::make_unique<Keyed>(std::move(services), std::move(panel), background);
         };
         if (key != VK_RCONTROL) {

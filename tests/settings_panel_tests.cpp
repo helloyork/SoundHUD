@@ -36,7 +36,7 @@ struct Bench {
             return discrete;
         };
         outside.displayLanguage = [this] { return display; };
-        outside.showsTransparency = [this] { return transparent; };
+        outside.transparency = [this] { return transparency; };
         panel = MakeSettingsPanel(around.services, background, replay, microphone = IdleMicrophone(around.services), outside);
         told = 0;  // what it read from the file is not a change the overlay has to follow
     }
@@ -116,7 +116,7 @@ struct Bench {
     std::unique_ptr<PanelStage> stage;
     std::wstring path;
     std::wstring display = L"zh-CN";  // the language Windows is displayed in, as the panel is told
-    bool transparent = true;          // whether Windows shows any transparency
+    overlay::Transparency transparency = overlay::Transparency::Shown;          // whether Windows shows any transparency
     int told = 0, asked = 0;
 };
 
@@ -357,7 +357,7 @@ TEST(SettingsPanelSaysWhyNothingIsSeenThrough) {
         const std::wstring solid = chinese ? L"Windows 的透明效果已关闭　面板不透明" : L"Transparency effects are off in Windows; the panels are solid";
         const std::wstring dimmed = chinese ? L"Windows 的透明效果已关闭　背景变暗" : L"Transparency effects are off in Windows; the background is dimmed";
         Bench b(true);
-        b.transparent = false;
+        b.transparency = overlay::Transparency::EffectsOff;
         b.Open();
         const auto says = [&](const std::wstring& text) { return Says(*b.stage->content, text); };
         const auto line = [&](const std::wstring& text) {
@@ -372,11 +372,11 @@ TEST(SettingsPanelSaysWhyNothingIsSeenThrough) {
         CHECK(line(solid).y > b.LookLine().WindowBounds().Bottom() && line(solid).Bottom() < b.Choice().WindowBounds().y);
         // There is transparency again while the panel is open, and then none.
         const float below = b.Choice().WindowBounds().y;
-        b.transparent = true;
+        b.transparency = overlay::Transparency::Shown;
         b.panel->Refresh();
         b.stage->Run(0.1);
         CHECK(!says(solid) && !says(dimmed) && b.Choice().WindowBounds().y < below);
-        b.transparent = false;
+        b.transparency = overlay::Transparency::EffectsOff;
         b.panel->Refresh();
         b.stage->Run(0.1);
         CHECK(says(solid) && b.Choice().WindowBounds().y == below);
@@ -394,9 +394,26 @@ TEST(SettingsPanelSaysWhyNothingIsSeenThrough) {
         b.Choose(Background::Dim);
         CHECK(!says(solid) && !says(dimmed));
 
+        // The energy saver is another reason, and has a line of its own in either place. It can come and go while the panel is open.
+        const std::wstring solidToSave = chinese ? L"Windows 的节能模式已开启　面板不透明" : L"Energy saver is on in Windows; the panels are solid";
+        const std::wstring dimmedToSave = chinese ? L"Windows 的节能模式已开启　背景变暗" : L"Energy saver is on in Windows; the background is dimmed";
+        b.transparency = overlay::Transparency::EnergySaver;
+        b.Choose(Background::Blur);
+        CHECK(says(dimmedToSave) && !says(solidToSave) && !says(dimmed) && !says(solid));
+        b.Choose(Look::Glass);
+        CHECK(says(solidToSave) && !says(dimmedToSave) && !says(dimmed) && !says(solid));
+        b.transparency = overlay::Transparency::EffectsOff;
+        b.panel->Refresh();
+        b.stage->Run(0.1);
+        CHECK(says(solid) && !says(solidToSave));
+        b.transparency = overlay::Transparency::Shown;
+        b.panel->Refresh();
+        b.stage->Run(0.1);
+        CHECK(!says(solid) && !says(solidToSave) && !says(dimmed) && !says(dimmedToSave));
+
         // Without a discrete GPU the question comes first. What there is meanwhile is no blur, and nothing is said about it.
         Bench asks(false);
-        asks.transparent = false;
+        asks.transparency = overlay::Transparency::EffectsOff;
         asks.Open();
         asks.Choose(Look::Glass);
         CHECK(asks.Asking() && !Says(*asks.stage->content, solid) && !Says(*asks.stage->content, dimmed));
@@ -407,26 +424,32 @@ TEST(SettingsPanelSaysWhyNothingIsSeenThrough) {
 
 // As with the question, the line is whole at the least size, wrapped, and what it has pushed down can be scrolled to.
 TEST(SettingsPanelTheReasonFitsTheLeastSize) {
+    const auto check = [](const char* file, float scale, overlay::Transparency why, Str text) {
+        Bench b(true, file);
+        b.transparency = why;
+        b.stage = std::make_unique<PanelStage>(*b.panel, b.panel->Info().least, scale);
+        const ui::Rect panel = b.stage->content->WindowBounds();
+        int found = 0;
+        for (ui::Label* l : FindViews<ui::Label>(*b.stage->content)) {
+            CHECK(!l->Trimmed());
+            if (l->Text() != Tr(text)) continue;
+            ++found;
+            const ui::Rect r = l->WindowBounds();
+            CHECK(r.Right() <= panel.Right() - ui::theme::kPadding + 0.5f && r.Bottom() <= panel.Bottom() - ui::theme::kPadding + 0.5f);
+        }
+        CHECK(found == 1);
+        const auto* lines = FindView<ui::ScrollView>(*b.stage->content);
+        CHECK(lines && lines->MaxOffset() > 0);
+    };
+    const char* const glass = R"({"overlay": {"look": "glass"}})";
+    const char* const blur = R"({"overlay": {"background": "blur"}})";
     for (const Language language : {Language::Chinese, Language::English}) {
         SpeakingIn speaking(language);
-        for (const char* file : {R"({"overlay": {"look": "glass"}})", R"({"overlay": {"background": "blur"}})"}) {
-            for (const float scale : {1.0f, 1.5f, 2.0f}) {
-                Bench b(true, file);
-                b.transparent = false;
-                b.stage = std::make_unique<PanelStage>(*b.panel, b.panel->Info().least, scale);
-                const ui::Rect panel = b.stage->content->WindowBounds();
-                int found = 0;
-                for (ui::Label* l : FindViews<ui::Label>(*b.stage->content)) {
-                    CHECK(!l->Trimmed());
-                    if (l->Text() != Tr(Str::NoTransparencySolid) && l->Text() != Tr(Str::NoTransparencyDimmed)) continue;
-                    ++found;
-                    const ui::Rect r = l->WindowBounds();
-                    CHECK(r.Right() <= panel.Right() - ui::theme::kPadding + 0.5f && r.Bottom() <= panel.Bottom() - ui::theme::kPadding + 0.5f);
-                }
-                CHECK(found == 1);
-                const auto* lines = FindView<ui::ScrollView>(*b.stage->content);
-                CHECK(lines && lines->MaxOffset() > 0);
-            }
+        for (const float scale : {1.0f, 1.5f, 2.0f}) {
+            check(glass, scale, overlay::Transparency::EffectsOff, Str::NoTransparencySolid);
+            check(blur, scale, overlay::Transparency::EffectsOff, Str::NoTransparencyDimmed);
+            check(glass, scale, overlay::Transparency::EnergySaver, Str::EnergySaverSolid);
+            check(blur, scale, overlay::Transparency::EnergySaver, Str::EnergySaverDimmed);
         }
     }
 }

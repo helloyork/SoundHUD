@@ -78,8 +78,10 @@ private:
     void ApplyBackground();
     // The chosen look. What it changes is drawn again: with another look everything there is, notices too.
     void Wear(bool seeThrough);
-    // Has DWM blur what is under the window, or stop. Returns whether it does now.
+    // Has DWM blur what is under the window, or stop. Returns whether it does now. While it is meant to, it hears when Windows shows
+    // nothing transparent any more, or does again.
     bool Blur(bool on);
+    void TransparencyChanged();
     void TakeFocus();
     void GiveFocusBack();
     void PutAway();
