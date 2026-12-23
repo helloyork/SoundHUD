@@ -27,7 +27,7 @@ enum class Piece {
     Timers,        // Timers, with the sleep timer running
     Scenes,        // Scenes, with the one for games on
     Settings,      // Settings
-    Widgets,       // Widgets with five waveforms
+    Widgets,       // Widgets with a waveform, spectra and Now playing, on several backgrounds
 };
 
 // The photo the media panels show as the cover (any picture WIC reads), instead of the drawn one. Never checked in.

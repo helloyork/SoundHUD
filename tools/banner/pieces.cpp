@@ -46,7 +46,9 @@
 #include "ui/picture.h"
 #include "wheel/wheel.h"
 #include "widgets/host.h"
+#include "widgets/media_widget.h"
 #include "widgets/panel.h"
+#include "widgets/spectrum_widget.h"
 #include "widgets/wave.h"
 #include "widgets/wave_settings.h"
 #include "widgets/waveform.h"
@@ -242,7 +244,12 @@ float DrawScenes(Sheet& sheet, Point at, Size size, float scale) {
         world->sessions->Play(kMusic, 2).name = L"Spotify";
         world->Start();
         world->scenes->TurnOn(L"game", nullptr);
-        world->Run();
+        // Part of it is done in the background, however long that takes on a busy computer.
+        for (int i = 0; i < 20 && world->scenes->On() != L"game"; ++i) {
+            HandleBackground();
+            world->Run();
+        }
+        if (world->scenes->On() != L"game") std::printf("the scene for games is not on\n");
         std::unique_ptr<Panel> panel = MakeScenesPanel(around.services, world->scenes);
         return std::make_unique<PanelOf<ScenesAt>>(around.services, std::move(world), std::move(panel));
     });
@@ -557,12 +564,13 @@ widgets::Hearing HearingOf(const Sound& sound) {
             [end = sound.end] { return end; }};
 }
 
-widgets::WaveSettings From(const wchar_t* program, widgets::WaveSettings wave) {
-    wave.sound.program = wave.sound.programName = program;
-    return wave;
+template <class Settings>
+Settings From(const wchar_t* program, Settings settings) {
+    settings.sound.program = settings.sound.programName = program;
+    return settings;
 }
 
-// The panel with five waveforms, in a frame as the overlay gives it, and nothing else of the overlay.
+// The panel with five widgets, in a frame as the overlay gives it, and nothing else of the overlay.
 float DrawWidgets(Sheet& sheet, Point at, Size size, float scale) {
     using namespace widgets;
     struct NoWindow : Float {
@@ -578,10 +586,21 @@ float DrawWidgets(Sheet& sheet, Point at, Size size, float scale) {
         bool Shown() const override { return shown; }
     };
     const Sound sound = MadeUpSound();
-    const WaveSettings bars, filled{.style = WaveStyle::Filled, .lineWidth = 1.5f}, line{.style = WaveStyle::Line, .lineWidth = 2};
-    const WaveSettings five[] = {filled, From(L"Spotify", bars), From(L"Microsoft Edge", line),
-                                 From(L"Racing Game", {.sound = {.inks = {Spot::White}}, .style = WaveStyle::Bars, .lineWidth = 4, .mirrored = false}),
-                                 From(L"Windows Media Player", {.sound = {.inks = {Spot::White}}, .style = WaveStyle::Filled, .lineWidth = 1, .mirrored = false})};
+    // Several kinds of picture, and the backgrounds that have a colour, in few colours: they are small here.
+    struct Shown {
+        const wchar_t* type;
+        json::Value settings;
+        WidgetLook look;
+    };
+    const Inks fire{.ink = Spot::Accent, .into = InkColor(Spot::Amber)}, dusk{.ink = Spot::Accent, .into = InkColor(Spot::Violet), .across = true};
+    const Shown five[] = {
+        {L"waveform", SaveWave({.style = WaveStyle::Filled, .lineWidth = 1.5f}), {}},
+        {L"spectrum", SaveSpectrum(From(L"Spotify", SpectrumSettings{.sound = {.inks = fire}, .style = SpectrumStyle::Segments, .bars = 24})),
+         {.background = Backing::Tint, .corners = 16}},
+        {L"spectrum", SaveSpectrum(From(L"Microsoft Edge", SpectrumSettings{.sound = {.inks = dusk}, .style = SpectrumStyle::Line})),
+         {.background = Backing::Gradient, .corners = 24}},
+        {L"spectrum", SaveSpectrum(From(L"Racing Game", SpectrumSettings{.sound = {.inks = {Spot::White}}, .style = SpectrumStyle::Reflection, .bars = 28})), {}},
+        {L"media", json::Value::Object(), {.background = Backing::Cover, .corners = 16}}};
     Store settings, state;
     FakeNotices notices;
     FakeShell shell;
@@ -589,10 +608,12 @@ float DrawWidgets(Sheet& sheet, Point at, Size size, float scale) {
     const Monitors monitors{{0, 0, 1920, 1080, 96}};
     {
         KeptWidgets kept(state);
-        for (const WaveSettings& w : five) kept.Add(L"waveform", SaveWave(w), {}, monitors, {0, {300, 300, 360, 96}});
+        for (const Shown& w : five) kept.Add(w.type, w.settings, w.look, monitors, {0, {300, 300, 360, 96}});
     }
     WidgetTypes types;
     types.Add(MakeWaveform(std::make_shared<FakeSessions>(), HearingOf(sound)));
+    types.Add(MakeSpectrum(std::make_shared<FakeSessions>(), HearingOf(sound)));
+    types.Add(MakeMedia(std::make_shared<PlayerControl>(services, std::make_shared<FakePlayers>()), MediaTime));
     Host host(settings, state, types,
               Outside{.open = [] { return std::make_unique<NoWindow>(); },
                       .monitors = [monitors] { return monitors; },
