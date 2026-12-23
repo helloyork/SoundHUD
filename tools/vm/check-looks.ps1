@@ -3,12 +3,12 @@
 # next, the question before a blur, and what is left of it when Windows shows no transparency. For a virtual machine with a screen of
 # 1920x1080, Windows in English and no discrete GPU (see desk.ps1). Run it as the user, not elevated.
 #
-#   check-looks.ps1 -Bin <programs> -Out <folder> [-Part behind,motion,drag,change,ask,effects,rest]
+#   check-looks.ps1 -Bin <programs> -Out <folder> [-Part behind,motion,drag,change,ask,effects,saver,rest]
 #
 # Each part takes about a minute, and all of them are run without -Part. The numbers are read off the screen: contrast is WCAG's,
 # "sharp" is by how much a pixel differs from the one beside it (Desk.Sharp). What a film showed, frame by frame, is in <name>.txt.
 # ASCII only: Windows PowerShell reads a file without a byte order mark in the code page of the machine.
-param([Parameter(Mandatory)][string]$Bin, [Parameter(Mandatory)][string]$Out, [string]$Part = 'behind,motion,drag,change,ask,effects,rest')
+param([Parameter(Mandatory)][string]$Bin, [Parameter(Mandatory)][string]$Out, [string]$Part = 'behind,motion,drag,change,ask,effects,saver,rest')
 . "$PSScriptRoot\desk.ps1" -Bin $Bin -Out $Out
 . "$PSScriptRoot\settings.ps1"
 Add-Type -Namespace Looks -Name Power -MemberDefinition @'
@@ -25,7 +25,7 @@ $settingsAt = 1400, 40, 380, 430
 $volumeAt = 100, 12, 574, 430
 $outputAt = 960, 40, 344, 290
 $mediaAt = 700, 480, 380, 199
-$empty = 1420, 345, 330, 112          # that part of the settings
+$empty = 1420, 372, 330, 88           # that part of the settings, also while a line has a note under it
 $beside = 1170, 60, 210, 380          # of the screen beside them, where no panel is
 $below = 700, 720, 400, 200           # and further down
 $lookLine = 96; $backgroundLine = 136  # the lines of the settings, from the top of the panel
@@ -200,9 +200,12 @@ function Test-Drag {
             $jump = $null
             for ($i = 1; $i -lt $rows.Count; $i++) { $by = [Math]::Abs($rows[$i].light - $rows[$i - 1].light); if (-not $jump -or $by -gt $jump.by) { $jump = [pscustomobject]@{ by = $by; row = $i } } }
             [IO.File]::WriteAllText("$Out\drag-$which-$($way[0]).txt", (($rows | ForEach-Object { '{0,5} {1,6:0} ms  light {2,6:0.0}  sharp {3:0.00}' -f $_.frame, $_.at, $_.light, $_.sharp }) -join "`r`n"))
-            $a = $rows[$jump.row - 1]; $b = $rows[$jump.row]
-            Note ('over {0}, {1}: {2:0} copies a second, {3} frames; the panel goes from {4:0.0} to {5:0.0} between {6:0} and {7:0} ms' -f $which, $way[0], ([Film]::Copies / [Film]::Seconds), $rows.Count, $a.light, $b.light, $a.at, $b.at)
-            [Film]::Sheet("$Out\drag-$which-$($way[0]).png", [int[]](@(-3, -1, 0, 1, 2, 5) | ForEach-Object { [Math]::Max(0, [Math]::Min([Film]::Count - 1, $b.frame + $_)) }), 3, 0.7)
+            $a = $rows[0]; $b = $rows[-1]; $far = [Math]::Abs($b.light - $a.light)
+            $between = @($rows | Where-Object { [Math]::Abs($_.light - $a.light) -gt 0.7 -and [Math]::Abs($_.light - $b.light) -gt 0.7 })
+            $first = if ($between) { $between[0] } else { $rows[$jump.row] }
+            Note ('over {0}, {1}: {2:0} copies a second, {3} frames' -f $which, $way[0], ([Film]::Copies / [Film]::Seconds), $rows.Count)
+            Check "over $which, $($way[0]): the panel goes over from one body to the other" ($far -gt 4 -and $jump.by -lt 0.7 * $far) ('light {0:0.0} to {1:0.0}, {2} frames between from {3:0} ms on, the widest step {4:0.0}' -f $a.light, $b.light, $between.Count, $first.at, $jump.by)
+            [Film]::Sheet("$Out\drag-$which-$($way[0]).png", [int[]](@(-1, 0, 1, 2, 3, 6) | ForEach-Object { [Math]::Max(0, [Math]::Min([Film]::Count - 1, $first.frame + $_)) }), 3, 0.7)
         }
         [Desk]::Button($false)
         Start-Sleep -Milliseconds 400
@@ -347,7 +350,15 @@ function Test-Without([string]$name, [string]$settingsPage, [string]$which) {
             $switch = Find-Switch $which 4000
         }
     }
-    if (-not $switch) { Dump-Ui $script:settings $name; Check "${name}: there is a switch" $false; return }
+    if (-not $switch) {
+        Dump-Ui $script:settings $name
+        $power = New-Object Looks.Power+STATUS
+        $null = [Looks.Power]::GetSystemPowerStatus([ref]$power)
+        # Windows 10 has a battery saver only where there is a battery.
+        if ($name -eq 'saver' -and [Environment]::OSVersion.Version.Build -lt 22000 -and ($power.flag -band 128)) { Note 'no battery, so no battery saver here'; return }
+        Check "${name}: there is a switch" $false
+        return
+    }
     Note "$name : '$($switch.Current.Name)' is $(Get-Switch $switch)"
     $null = Show-Overlay
     See-Through "$name-before" 'Glass, blurred'
@@ -367,8 +378,10 @@ function Test-Without([string]$name, [string]$settingsPage, [string]$which) {
 function Test-Effects {
     Note "at first: $(Read-Effects)"
     Test-Without 'transparency' 'colors' '^Transparency effects$'
+}
+function Test-Saver {
+    Note "at first: $(Read-Effects)"
     Test-Without 'saver' 'powersleep' '^Always use energy saver$|^Energy saver$'
-    Copy-Item "$Out\page.txt" "$Out\effects-messages.txt" -ErrorAction SilentlyContinue  # what Windows told the programs meanwhile
 }
 
 # ---- 8: the rest
