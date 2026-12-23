@@ -1,3 +1,4 @@
+#include <string>
 #include <vector>
 
 #include "check.h"
@@ -106,6 +107,27 @@ TEST(BehindGlassThereIsABlurWhateverHasBeenChosen) {
     CHECK(told == 1);
     choice.SetLook(Look::Tinted);
     CHECK(told == 2 && choice.Look() == Look::Tinted && choice.Behind() == Background::Dim);
+}
+
+// Otherwise there is a moment in which what is behind them is sharp in them.
+TEST(BodiesAreSolidBeforeTheBlurBehindThemGoes) {
+    std::string done;
+    bool refuses = false;
+    const auto change = [&](bool there, bool wanted, bool seenThrough) {
+        done.clear();
+        return overlay::ChangeBlur(there, wanted, seenThrough, [&] { done += "solid "; }, [&](bool on) {
+            done += on ? "blur " : "sharp ";
+            return !refuses;
+        });
+    };
+    CHECK(!change(true, false, true) && done == "solid sharp ");
+    CHECK(!change(true, false, false) && done == "sharp ");  // they are solid already
+    CHECK(change(false, true, false) && done == "blur ");
+    CHECK(change(true, true, true) && done.empty());
+    CHECK(!change(false, false, false) && done.empty());
+    refuses = true;  // then it is as it was
+    CHECK(change(true, false, true) && done == "solid sharp ");
+    CHECK(!change(false, true, false) && done == "blur ");
 }
 
 TEST(BodiesAreSeenThroughOnlyOverABlurThatIsThere) {

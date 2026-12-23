@@ -173,11 +173,6 @@ void Overlay::Hide() {
     ui::Call(onTakeEscape, nullptr, nullptr);
     GiveFocusBack();
     const float seconds = theme::Seconds(theme::kClose);
-    // Before the blur goes, and in a picture of its own: what is behind the bodies would be sharp for as long as they fade.
-    if (theme::Surface().body.a < 1 && seconds > 0) {
-        Wear(false);
-        window_.Prepare();
-    }
     Blur(false);  // at once: a blur cannot fade, and one that stayed until the veil had gone would linger
     desk_.Leave(seconds);
     Log(L"overlay put away");
@@ -230,7 +225,11 @@ bool Overlay::Blur(bool on) {
         why = now == Transparency::EffectsOff ? L"transparency effects are off in Windows" : L"the energy saver of Windows is on";
         on = false;
     }
-    if (on != blurred_ && SetBlurBehind(window_.Handle(), on, &why)) blurred_ = on;
+    const auto paintSolid = [this] {
+        Wear(false);
+        window_.Prepare();
+    };
+    blurred_ = ChangeBlur(blurred_, on, theme::Surface().body.a < 1, paintSolid, [&](bool to) { return SetBlurBehind(window_.Handle(), to, &why); });
     if (blurred_) whyNot_.clear();
     else if (!why.empty() && why != std::exchange(whyNot_, why)) Log(L"overlay: no blur behind it: %ls", why.c_str());  // once for each reason, not each time it comes up
     return blurred_;

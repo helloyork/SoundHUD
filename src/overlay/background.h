@@ -110,4 +110,14 @@ inline Worn PutOn(const BackgroundChoice& chosen, const std::function<bool(bool 
     return {look.blur && !blurred ? std::max(look.veil, LookOf(Background::Dim).veil) : look.veil, blurred};
 }
 
+// Has the window blur what is behind it from now on, or not any more, where that is not so already. `set` does it and returns
+// whether Windows did. A blur goes with the next picture of the screen, and what is painted comes with one after that: so
+// `paintSolid` is called before, where the bodies are seen through, or the screen would be sharp in them for a moment.
+// Returns whether there is a blur now.
+inline bool ChangeBlur(bool there, bool wanted, bool seenThrough, const std::function<void()>& paintSolid, const std::function<bool(bool on)>& set) {
+    if (there == wanted) return there;
+    if (there && seenThrough) paintSolid();
+    return set(wanted) ? wanted : there;
+}
+
 }  // namespace soundhud::overlay
