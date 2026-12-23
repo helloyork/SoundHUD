@@ -36,6 +36,7 @@ struct Bench {
             return discrete;
         };
         outside.displayLanguage = [this] { return display; };
+        outside.showsTransparency = [this] { return transparent; };
         panel = MakeSettingsPanel(around.services, background, replay, microphone = IdleMicrophone(around.services), outside);
         told = 0;  // what it read from the file is not a change the overlay has to follow
     }
@@ -115,6 +116,7 @@ struct Bench {
     std::unique_ptr<PanelStage> stage;
     std::wstring path;
     std::wstring display = L"zh-CN";  // the language Windows is displayed in, as the panel is told
+    bool transparent = true;          // whether Windows shows any transparency
     int told = 0, asked = 0;
 };
 
@@ -343,6 +345,90 @@ TEST(SettingsPanelWithoutADiscreteGpuGlassAsksFirst) {
     CHECK(b.Answers()[0]->WindowBounds().y > b.Choice().WindowBounds().Bottom());
     b.Answer(true);
     CHECK(b.background.Get() == Background::Blur && b.background.Look() == Look::Tinted);
+}
+
+// ---- no transparency in Windows
+
+// Nothing is blurred then, and what is chosen looks like something else: one line under the choice says why.
+TEST(SettingsPanelSaysWhyNothingIsSeenThrough) {
+    for (const Language language : {Language::Chinese, Language::English}) {
+        SpeakingIn speaking(language);
+        const bool chinese = language == Language::Chinese;
+        const std::wstring solid = chinese ? L"Windows 的透明效果已关闭　面板不透明" : L"Transparency effects are off in Windows; the panels are solid";
+        const std::wstring dimmed = chinese ? L"Windows 的透明效果已关闭　背景变暗" : L"Transparency effects are off in Windows; the background is dimmed";
+        Bench b(true);
+        b.transparent = false;
+        b.Open();
+        const auto says = [&](const std::wstring& text) { return Says(*b.stage->content, text); };
+        const auto line = [&](const std::wstring& text) {
+            for (ui::Label* l : FindViews<ui::Label>(*b.stage->content))
+                if (l->Text() == text) return l->WindowBounds();
+            return ui::Rect{};
+        };
+        CHECK(!says(solid) && !says(dimmed));  // nothing is meant to be blurred
+
+        b.Choose(Look::Glass);
+        CHECK(says(solid) && !says(dimmed) && b.Answers().empty() && b.background.Look() == Look::Glass);
+        CHECK(line(solid).y > b.LookLine().WindowBounds().Bottom() && line(solid).Bottom() < b.Choice().WindowBounds().y);
+        // There is transparency again while the panel is open, and then none.
+        const float below = b.Choice().WindowBounds().y;
+        b.transparent = true;
+        b.panel->Refresh();
+        b.stage->Run(0.1);
+        CHECK(!says(solid) && !says(dimmed) && b.Choice().WindowBounds().y < below);
+        b.transparent = false;
+        b.panel->Refresh();
+        b.stage->Run(0.1);
+        CHECK(says(solid) && b.Choice().WindowBounds().y == below);
+
+        b.Choose(Look::Tinted);
+        CHECK(!says(solid) && !says(dimmed));
+        b.Choose(Background::Blur);
+        CHECK(says(dimmed) && !says(solid) && line(dimmed).y > b.Choice().WindowBounds().Bottom() && line(dimmed).Bottom() < b.Length().WindowBounds().y);
+        b.Choose(Look::Glass);
+        CHECK(says(solid) && !says(dimmed));  // one of the two
+        b.stage = nullptr;
+        b.Open();
+        CHECK(says(solid));
+        b.Choose(Look::Layers);
+        b.Choose(Background::Dim);
+        CHECK(!says(solid) && !says(dimmed));
+
+        // Without a discrete GPU the question comes first. What there is meanwhile is no blur, and nothing is said about it.
+        Bench asks(false);
+        asks.transparent = false;
+        asks.Open();
+        asks.Choose(Look::Glass);
+        CHECK(asks.Asking() && !Says(*asks.stage->content, solid) && !Says(*asks.stage->content, dimmed));
+        asks.Answer(true);
+        CHECK(!asks.Asking() && Says(*asks.stage->content, solid));
+    }
+}
+
+// As with the question, the line is whole at the least size, wrapped, and what it has pushed down can be scrolled to.
+TEST(SettingsPanelTheReasonFitsTheLeastSize) {
+    for (const Language language : {Language::Chinese, Language::English}) {
+        SpeakingIn speaking(language);
+        for (const char* file : {R"({"overlay": {"look": "glass"}})", R"({"overlay": {"background": "blur"}})"}) {
+            for (const float scale : {1.0f, 1.5f, 2.0f}) {
+                Bench b(true, file);
+                b.transparent = false;
+                b.stage = std::make_unique<PanelStage>(*b.panel, b.panel->Info().least, scale);
+                const ui::Rect panel = b.stage->content->WindowBounds();
+                int found = 0;
+                for (ui::Label* l : FindViews<ui::Label>(*b.stage->content)) {
+                    CHECK(!l->Trimmed());
+                    if (l->Text() != Tr(Str::NoTransparencySolid) && l->Text() != Tr(Str::NoTransparencyDimmed)) continue;
+                    ++found;
+                    const ui::Rect r = l->WindowBounds();
+                    CHECK(r.Right() <= panel.Right() - ui::theme::kPadding + 0.5f && r.Bottom() <= panel.Bottom() - ui::theme::kPadding + 0.5f);
+                }
+                CHECK(found == 1);
+                const auto* lines = FindView<ui::ScrollView>(*b.stage->content);
+                CHECK(lines && lines->MaxOffset() > 0);
+            }
+        }
+    }
 }
 
 // ---- 回放缓冲时长

@@ -503,7 +503,8 @@ float DrawSettings(Sheet& sheet, Point at, Size size, float scale) {
         static std::deque<overlay::BackgroundChoice> chosen;  // for as long as the panels that tell them
         around.settings.Section(L"overlay").Set(L"background", L"blur");
         return MakeSettingsPanel(around.services, chosen.emplace_back(), std::make_shared<FakeReplay>(around.settings),
-                                 IdleMicrophone(around.services), {.hasDiscreteGpu = [] { return true; }, .displayLanguage = [] { return std::wstring(L"en-US"); }});
+                                 IdleMicrophone(around.services), {.hasDiscreteGpu = [] { return true; }, .displayLanguage = [] { return std::wstring(L"en-US"); },
+                                  .showsTransparency = [] { return true; }});
     });
 }
 

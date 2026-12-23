@@ -15,6 +15,9 @@
 // a replay buffer that is recording. Another language is spoken at once too: Services::languageChanged has everything that
 // can be seen made again.
 //
+// Where Windows shows no transparency (overlay/blur.h), Glass and Blur look like something else than what is chosen: a line
+// under the choice says why, until there is some again.
+//
 // It is a panel like the others, and nothing in it runs: there is no Start and nothing is held without a view.
 #pragma once
 
@@ -33,6 +36,7 @@ namespace soundhud {
 struct SettingsOutside {
     std::function<bool()> hasDiscreteGpu;            // when Blur or Glass is chosen; DXGI
     std::function<std::wstring()> displayLanguage;   // when Auto is chosen; core/language.h
+    std::function<bool()> showsTransparency;         // with each Refresh while Blur or Glass is chosen; overlay/blur.h
 };
 
 // `background` is Panels::ChosenBackground(); the panel sets it from settings.json right away. `replay` is the buffer

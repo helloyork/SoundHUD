@@ -102,7 +102,9 @@ Overlay::Overlay(Store& state, Panels& panels) : panels_(panels), desk_(window_.
         const bool before = blurred_;
         if (!Shown()) return;
         ApplyBackground();
-        if (blurred_ != before) Log(L"overlay %ls: Windows' settings have changed", blurred_ ? L"blurred again" : L"no longer blurred");
+        if (blurred_ == before) return;
+        Log(L"overlay %ls: Windows' settings have changed", blurred_ ? L"blurred again" : L"no longer blurred");
+        if (Panel* settings = panels_.Find(kSettingsPanel)) settings->Refresh();  // it says so
     };
 }
 

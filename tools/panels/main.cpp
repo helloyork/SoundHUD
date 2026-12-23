@@ -927,18 +927,21 @@ bool DrawRecordSectors(const std::wstring& folder, int dpi) {
 // The blur chosen or not, the question that comes first where there is no discrete GPU, a length of the replay buffer
 // from settings.json that is none of those offered, with the list of them open, and the list of the languages.
 std::vector<Shot> SettingsShots() {
-    const auto make = [](const wchar_t* name, const wchar_t* background, bool discrete, int seconds = 0) {
+    // With `opaque`, on a Windows that shows no transparency, and in this look.
+    const auto make = [](const wchar_t* name, const wchar_t* background, bool discrete, int seconds = 0, std::optional<ui::theme::Look> opaque = {}) {
         Shot shot;
         shot.name = std::wstring(L"settings-") + name;
         shot.large = {520, 420};
-        shot.make = [background, discrete, seconds](Surroundings& around) {
+        shot.make = [background, discrete, seconds, opaque](Surroundings& around) {
             static std::deque<overlay::BackgroundChoice> chosen;  // for as long as the panels that tell them
             if (background) around.settings.Section(L"overlay").Set(L"background", background);
-            overlay::WriteLook(around.settings.Section(L"overlay"), ui::theme::CurrentLook());  // it shows the look it has
+            overlay::WriteLook(around.settings.Section(L"overlay"), opaque.value_or(ui::theme::CurrentLook()));  // it shows the look it has
             if (seconds) around.settings.Section(L"replay").Set(L"seconds", seconds);
             return MakeSettingsPanel(around.services, chosen.emplace_back(), std::make_shared<FakeReplay>(around.settings),
                                      IdleMicrophone(around.services),
-                                     {.hasDiscreteGpu = [discrete] { return discrete; }, .displayLanguage = [] { return std::wstring(L"en-US"); }});
+                                     {.hasDiscreteGpu = [discrete] { return discrete; },
+                                      .displayLanguage = [] { return std::wstring(L"en-US"); },
+                                      .showsTransparency = [opaque] { return !opaque; }});
         };
         return shot;
     };
@@ -949,6 +952,8 @@ std::vector<Shot> SettingsShots() {
     };
     shots.push_back(make(L"look-ask", nullptr, false));  // about Glass, which has to be another look than the one there is
     shots.back().pose = [](PanelStage& stage) { stage.Click(*FindView<ui::Segmented>(*stage.content)); };
+    shots.push_back(make(L"glass-solid", nullptr, false, 0, ui::theme::Look::Glass));
+    shots.push_back(make(L"blur-dimmed", L"blur", false, 0, ui::theme::Look::Layers));
     shots.push_back(make(L"length", nullptr, false, 45));
     shots.back().pose = [](PanelStage& stage) { stage.Click(*FindView<ui::DropDown>(*stage.content)); };
     shots.push_back(make(L"language", nullptr, false));
@@ -976,7 +981,9 @@ std::vector<Shot> SettingsShots() {
             const auto microphone = IdleMicrophone(*services);
             if (key == VK_RCONTROL) microphone->SetTalkKey(VK_RCONTROL);
             auto panel = MakeSettingsPanel(*services, *background, std::make_shared<FakeReplay>(around.settings), microphone,
-                                           {.hasDiscreteGpu = [] { return false; }, .displayLanguage = [] { return std::wstring(L"en-US"); }});
+                                           {.hasDiscreteGpu = [] { return false; },
+                                            .displayLanguage = [] { return std::wstring(L"en-US"); },
+                                            .showsTransparency = [] { return true; }});
             return std::make_unique<Keyed>(std::move(services), std::move(panel), background);
         };
         if (key != VK_RCONTROL) {

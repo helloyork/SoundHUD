@@ -15,6 +15,7 @@
 #include "features/panels/replay_panel.h"
 #include "features/panels/time_words.h"
 #include "features/panels/wheel_panel.h"
+#include "overlay/blur.h"
 #include "ui/controls.h"
 #include "ui/key_picker.h"
 #include "ui/layout.h"
@@ -88,6 +89,7 @@ public:
           outside_(std::move(outside)) {
         if (!outside_.hasDiscreteGpu) outside_.hasDiscreteGpu = AskDxgi;
         if (!outside_.displayLanguage) outside_.displayLanguage = DisplayLanguage;
+        if (!outside_.showsTransparency) outside_.showsTransparency = overlay::ShowsTransparency;
         background_.Set(overlay::ReadBackground(services.settings.Root()));
         background_.SetLook(overlay::ReadLook(services.settings.Root()));
     }
@@ -105,11 +107,13 @@ public:
         look_->SetChoices({{Tr(Str::LookLayers)}, {Tr(Str::LookGlass)}, {Tr(Str::LookTinted)}});
         look_->onSelect = [this](int selected) { Choose({background_.Get(), theme::kLooks[std::clamp(selected, 0, 2)]}); };
         aboutLook_ = &AddQuestion(lines);
+        solid_ = &AddNote(lines, Str::NoTransparencySolid);
 
         choice_ = &AddLine<Segmented>(lines, Str::OverlayBackground, names);
         choice_->SetChoices({{Tr(Str::Dim)}, {Tr(Str::Blur)}});
         choice_->onSelect = [this](int selected) { Choose({selected == 1 ? Background::Blur : Background::Dim, background_.Look()}); };
         aboutBackground_ = &AddQuestion(lines);
+        dimmed_ = &AddNote(lines, Str::NoTransparencyDimmed);
 
         length_ = &AddLine<DropDown>(lines, Str::ReplayBufferLength, names);
         length_->onSelect = [this](int selected) { ChooseLength(lengths_[static_cast<size_t>(selected)]); };
@@ -132,6 +136,7 @@ public:
         asked_.reset();
         look_ = choice_ = nullptr;
         aboutLook_ = aboutBackground_ = nullptr;
+        solid_ = dimmed_ = nullptr;
         length_ = nullptr;
         key_ = nullptr;
         language_ = nullptr;
@@ -147,6 +152,9 @@ public:
         choice_->SetSelected((aboutBackground ? asked_->background : background_.Behind()) == Background::Blur ? 1 : 0);
         choice_->Parent()->SetEnabled(look != Look::Glass);
         aboutBackground_->SetVisible(aboutBackground);
+        const bool nothingBlurred = background_.Behind() == Background::Blur && !outside_.showsTransparency();
+        solid_->SetVisible(nothingBlurred && look == Look::Glass);
+        dimmed_->SetVisible(nothingBlurred && look != Look::Glass);
         ShowLength();
         key_->SetKey(microphone_->TalkKey());
         const LanguageChoice language = ReadLanguageChoice(services_.settings.Root());
@@ -160,11 +168,17 @@ private:
         Look look;
     };
 
+    // What there is to know about a line, under it.
+    static Label& AddNote(Column& to, Str text) {
+        auto& note = to.Add<Label>(Tr(text));
+        note.SetWrap(true);
+        return note;
+    }
+
     // Asked in the line itself, under it, only while it is asked.
     Column& AddQuestion(Column& lines) {
         auto& question = lines.Add<Column>(theme::kGap);
-        auto& why = question.Add<Label>(Tr(Str::NoDiscreteGpu));
-        why.SetWrap(true);
+        AddNote(question, Str::NoDiscreteGpu);
         auto& answers = question.Add<Row>(theme::kGap);
         auto& yes = answers.Add<Button>(Tr(Str::UseBlur), Button::Kind::Main);
         yes.SetGrow(1);
@@ -251,6 +265,7 @@ private:
     std::optional<Pair> asked_;  // what is taken if a blur may keep the GPU busy
     Segmented *look_ = nullptr, *choice_ = nullptr;
     Column *aboutLook_ = nullptr, *aboutBackground_ = nullptr;
+    Label *solid_ = nullptr, *dimmed_ = nullptr;  // why there is no Glass and no Blur to be seen
     DropDown* length_ = nullptr;
     std::vector<int> lengths_;  // what length_ offers, in seconds
     KeyPicker* key_ = nullptr;

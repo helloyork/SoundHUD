@@ -11,6 +11,7 @@ target_sources(soundhud_features PRIVATE panels/listening.cpp panels/noise_panel
 target_sources(soundhud_features PRIVATE panels/path_lines.cpp panels/paths_panel.cpp)
 # How SoundHUD itself is set up, and its wheel.
 target_sources(soundhud_features PRIVATE panels/settings_panel.cpp panels/wheel_panel.cpp sectors.cpp)
+target_link_libraries(soundhud_features PUBLIC soundhud_overlay)
 # All of it at once.
 target_sources(soundhud_features PRIVATE panels/scenes_panel.cpp scene_rules.cpp scenes.cpp)
 # What has an end.

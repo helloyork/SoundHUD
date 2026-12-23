@@ -437,7 +437,7 @@ TEST(ALengthChosenInTheSettingsIsFollowedByTheOpenPanel) {
     b.stage->Run(0.15);
     CHECK(b.Offers(L"保存最近 30 秒") && b.Records());
     overlay::BackgroundChoice background;
-    const std::unique_ptr<Panel> settings = MakeSettingsPanel(b.services, background, b.replay, IdleMicrophone(b.services), {.hasDiscreteGpu = [] { return true; }});
+    const std::unique_ptr<Panel> settings = MakeSettingsPanel(b.services, background, b.replay, IdleMicrophone(b.services), {.hasDiscreteGpu = [] { return true; }, .showsTransparency = [] { return true; }});
     PanelBench shown(*settings);
     shown.Look();
     CHECK(shown.Get<ui::DropDown>()->Text() == L"30 秒");
