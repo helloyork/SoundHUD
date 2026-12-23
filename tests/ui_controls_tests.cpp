@@ -794,6 +794,25 @@ TEST(UiMenuHasRoomForANote) {
     CHECK(s.scene.Popup()->Bounds().w > without + 30);
 }
 
+// What text leaves when it is new to a computer is let pass where that is said. The smallest thing that has kept a colour is not.
+TEST(UiPaintedIsTheSameButForAStrayPixel) {
+    struct Patch : View {
+        explicit Patch(Color c) : colour(c) {}
+        void Paint(Canvas& canvas) override { canvas.Fill(LocalBounds(), 0, colour); }
+        Color colour;
+    };
+    const auto with = [](float side) {
+        Stage s;
+        s.Add({0, 0, 60, 40}).SetRoot<Patch>(Rgb(0x1D1F25));
+        if (side > 0) s.Add({20, 10, side, side}).SetRoot<Patch>(Rgb(0x9D9A97));
+        return Painted(s.scene);
+    };
+    const Painted meant = with(0), stray = with(1), sign = with(3);
+    CHECK(meant.Same(with(0)));
+    CHECK(stray.Differences(meant) == 1 && stray.Same(meant, kStrayInText) && !stray.Same(meant));
+    CHECK(sign.Differences(meant) == 9 && !sign.Same(meant, kStrayInText));
+}
+
 // A colour that is worked out from the accent or the look is worked out while painting. A colour that was given as it is stays.
 TEST(UiColoursThatComeFromTheLookGoWithIt) {
     GoesWithTheLook([](const auto& scene) {

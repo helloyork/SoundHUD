@@ -26,6 +26,11 @@
 
 namespace soundhud::ui {
 
+// How many pixels may be different where the same text is painted twice. The first few times that a computer paints text in a font
+// and a size that is new to it, a pixel or two at the edge of a sign can be a little brighter or darker than ever after. A colour
+// that something has kept shows in a whole sign, a line or an area, and never in so few.
+constexpr int kStrayInText = 4;
+
 // `top` painted over `ground`, as the screen shows it.
 inline Color OnGround(Color ground, Color top) { return Mix(ground, top.Alpha(1), top.a).Alpha(1); }
 
@@ -93,9 +98,10 @@ public:
         return count;
     }
 
-    // Whether nothing is different. If something is, says how much, where, and what the first of it is in this one and in the
-    // other: often that is all there is to go by, from a computer that nobody can look at.
-    bool Same(const Painted& other) const {
+    // Whether nothing is different, or no more than `stray` pixels. If something is, says how much, where, and what the first of it
+    // is in this one and in the other, also where it may be: often that is all there is to go by, from a computer that nobody can
+    // look at.
+    bool Same(const Painted& other, int stray = 0) const {
         if (width_ != other.width_ || height_ != other.height_) {
             std::printf("    %d x %d pixels here, %d x %d there\n", width_, height_, other.width_, other.height_);
             return false;
@@ -111,7 +117,7 @@ public:
         }
         std::printf("    %d of %d x %d pixels differ, all within %d,%d to %d,%d; the first at %d,%d: #%06X here, #%06X there\n", count, width_, height_, left, top,
                     right, bottom, first % width_, first / width_, pixels_[first] & 0xFFFFFF, other.pixels_[first] & 0xFFFFFF);
-        return false;
+        return count <= stray;
     }
 
     // The pixel at this place in the window.
@@ -234,7 +240,7 @@ inline void GoesWithTheLook(const std::function<void(const std::function<void(Sc
             wear(look, accent);
             scene.PaintAgain();
             for (const auto& layer : scene.Layers()) CHECK(!layer->Dirty().Empty());
-            CHECK(Painted(scene, page).Same(*meant));
+            CHECK(Painted(scene, page).Same(*meant, kStrayInText));
         });
         CHECK(opened == 1);
     }
