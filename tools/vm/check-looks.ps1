@@ -41,7 +41,8 @@ function Get-Settings { ConvertFrom-Json (Read-Shared "$SoundHUDData\settings.js
 function Get-Lines([string]$log, [string]$of) { (@($log -split "`n" | Where-Object { $_ -match $of }) | ForEach-Object { $_ -replace '^\S+ \S+\s+', '' }) -join ' / ' }
 # With the answer "Use blur" where it is asked for.
 function Choose-Look([string]$look) {
-    $had = (Get-Settings).overlay.look -eq $look  # then a click changes nothing, and nothing is logged
+    $now = "$((Get-Settings).overlay.look)"
+    $had = $(if ($now) { $now } else { 'layers' }) -eq $look  # then a click changes nothing, and nothing is logged
     $null = Get-NewLog
     Click-Look $look
     Start-Sleep -Milliseconds 250
@@ -88,7 +89,7 @@ function Read-Panels([string]$name, [double]$k, [int[]]$s, [int[]]$v) {
     $p = { param($at, $x, $y, $w, $h) , [int[]]@(($at[0] + $x * $k), ($at[1] + $y * $k), ($w * $k), ($h * $k)) }
     $title = Get-Ink (& $p $s 12 8 70 24)
     $dim = Get-Ink (& $p $s 12 ($lookLine - 12) 80 24)
-    $accent = Get-Ink (& $p $v 26 240 40 70) $true  # the fader of the master volume, below its knob
+    $accent = Get-Ink (& $p $v 12 240 68 70) $true  # the fader of the master volume, below its knob, and more of the panel than of it
     $ground = & $p $s 20 305 330 112
     $spot = Get-Ink $ground
     Check "$name : title, small print and accent can be read" ($title[2] -ge 6.5 -and $dim[2] -ge 3.8 -and $accent[2] -ge 3.5) "title $(Say-Ink $title); small print $(Say-Ink $dim); accent $(Say-Ink $accent)"
@@ -241,6 +242,8 @@ function Test-Change {
         [IO.File]::WriteAllLines("$Out\change-$own.txt", [string[]]$lines)
         [Film]::Sheet("$Out\change-$own.png", [int[]](0..([Math]::Min(39, [Film]::Count - 1))), 8, 0.45)
         Note ('{0:0} copies a second, {1} different frames' -f ([Film]::Copies / [Film]::Seconds), [Film]::Count)
+        $most = (@(for ($i = 0; $i -lt [Film]::Count; $i++) { [Film]::Read($i, $parts.rail, $false)[3] }) | Measure-Object -Maximum).Maximum
+        Check "own background ${own}: in no frame is the page sharp behind the rail" ($most -lt 1) ('sharp {0:0.0} at most' -f $most)
         # At rest, one after the other.
         foreach ($look in 'glass', 'tinted', 'layers') {
             Choose-Look $look
@@ -331,6 +334,8 @@ function Press-Again([string]$which) {
 function Test-Without([string]$name, [string]$settingsPage, [string]$which) {
     Start-With @{ look = 'glass'; background = 'blur' } @('settings') @{ settings = $settingsAt }
     Show-Page 'text'
+    # The page may still be painting its text: everything after this is measured by how sharp that is.
+    Check "${name}: the page is there to compare with" (Wait-For { (Get-Sharp $empty) -gt 5 -and (Get-Sharp $beside) -gt 5 } 8000) ('sharp {0:0.0} and {1:0.0}' -f (Get-Sharp $empty), (Get-Sharp $beside))
     $script:bare = (Get-Sharp $empty), (Get-Sharp $beside)
     Open-Settings $settingsPage
     $null = [Looks.Power]::MoveWindow([IntPtr]$script:settings.Current.NativeWindowHandle, 110, 420, 1000, 600, $true)
@@ -338,7 +343,8 @@ function Test-Without([string]$name, [string]$settingsPage, [string]$which) {
     $switch = Find-Switch $which 8000
     if (-not $switch) {
         # It may be in a group that has to be unfolded first.
-        $group = Find-Ui $script:settings { param($e) $e.Current.ControlType -eq [Windows.Automation.ControlType]::Group -and $e.Current.Name -match $which } 4000
+        $called = $which  # Find-Ui has a $which of its own
+        $group = Find-Ui $script:settings { param($e) $e.Current.ControlType -eq [Windows.Automation.ControlType]::Group -and $e.Current.Name -match $called } 4000
         $more = if ($group) { Find-Ui $group { param($e) $e.Current.ControlType -eq [Windows.Automation.ControlType]::Button } 2000 }
         if ($more) {
             $can = @($more.GetSupportedPatterns())
@@ -371,6 +377,8 @@ function Test-Without([string]$name, [string]$settingsPage, [string]$which) {
     Click-Look glass
     Start-Sleep -Milliseconds 300
     Press-Again $which
+    # The overlay had the focus by now, and goes when Windows' settings take it.
+    if (-not (Test-Overlay)) { Note 'the overlay went when the switch was pressed; it is opened again'; $null = Show-Overlay }
     See-Through "$name-back" 'Glass, just after the switch was pressed back'
     $null = Hide-Overlay
     Close-Settings
